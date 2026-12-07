@@ -1,0 +1,415 @@
+use std::collections::HashMap;
+use std::collections::VecDeque;
+
+use xkodr_app_server_protocol::CommandExecutionRequestApprovalResponse;
+use xkodr_app_server_protocol::ExtensionInteractionRequestResponse;
+use xkodr_app_server_protocol::FileChangeRequestApprovalResponse;
+use xkodr_app_server_protocol::McpServerElicitationRequestResponse;
+use xkodr_app_server_protocol::PermissionsRequestApprovalResponse;
+use xkodr_app_server_protocol::RequestId as AppServerRequestId;
+use xkodr_app_server_protocol::ServerRequest;
+use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
+use xkodr_tui_events::AppCommand;
+use xkodr_tui_events::approval_conversions::granted_permission_profile_from_request;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppServerRequestResolution {
+    pub request_id: AppServerRequestId,
+    pub result: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnsupportedAppServerRequest {
+    pub request_id: AppServerRequestId,
+    pub message: String,
+}
+
+pub use xkodr_tui_events::ResolvedAppServerRequest;
+
+#[derive(Debug, Default)]
+pub struct PendingAppServerRequests {
+    exec_approvals: HashMap<String, AppServerRequestId>,
+    file_change_approvals: HashMap<String, AppServerRequestId>,
+    permissions_approvals: HashMap<String, AppServerRequestId>,
+    user_inputs: HashMap<String, VecDeque<PendingUserInputRequest>>,
+    extension_interactions: HashMap<String, AppServerRequestId>,
+    mcp_requests: HashMap<McpRequestKey, AppServerRequestId>,
+}
+
+impl PendingAppServerRequests {
+    pub fn clear(&mut self) {
+        self.exec_approvals.clear();
+        self.file_change_approvals.clear();
+        self.permissions_approvals.clear();
+        self.user_inputs.clear();
+        self.extension_interactions.clear();
+        self.mcp_requests.clear();
+    }
+
+    pub fn note_server_request(
+        &mut self,
+        request: &ServerRequest,
+    ) -> Option<UnsupportedAppServerRequest> {
+        match request {
+            ServerRequest::CommandExecutionRequestApproval { request_id, params } => {
+                let approval_id = params
+                    .approval_id
+                    .clone()
+                    .unwrap_or_else(|| params.item_id.clone());
+                self.exec_approvals.insert(approval_id, request_id.clone());
+                None
+            }
+            ServerRequest::FileChangeRequestApproval { request_id, params } => {
+                self.file_change_approvals
+                    .insert(params.item_id.clone(), request_id.clone());
+                None
+            }
+            ServerRequest::PermissionsRequestApproval { request_id, params } => {
+                // TODO(anp): Remove this duplicate validation once core permission paths remain
+                // PathUri after crossing the app-server boundary. Native permission paths do not
+                // yet have an ingress validation step, so validate them here before recording the
+                // request as pending. Discovering an invalid path later in a UI delivery path
+                // would leave the app-server RPC waiting without a clean rejection path.
+                if let Err(err) = CoreRequestPermissionProfile::try_from(params.permissions.clone())
+                {
+                    return Some(UnsupportedAppServerRequest {
+                        request_id: request_id.clone(),
+                        message: format!("failed to localize requested filesystem paths: {err}"),
+                    });
+                }
+                self.permissions_approvals
+                    .insert(params.item_id.clone(), request_id.clone());
+                None
+            }
+            ServerRequest::ToolRequestUserInput { request_id, params } => {
+                self.user_inputs
+                    .entry(params.turn_id.clone())
+                    .or_default()
+                    .push_back(PendingUserInputRequest {
+                        item_id: params.item_id.clone(),
+                        request_id: request_id.clone(),
+                    });
+                None
+            }
+            ServerRequest::ExtensionInteractionRequest { request_id, params } => {
+                self.extension_interactions
+                    .insert(params.request_id.clone(), request_id.clone());
+                None
+            }
+            ServerRequest::McpServerElicitationRequest { request_id, params } => {
+                self.mcp_requests.insert(
+                    McpRequestKey {
+                        server_name: params.server_name.clone(),
+                        request_id: request_id.clone(),
+                    },
+                    request_id.clone(),
+                );
+                None
+            }
+            ServerRequest::DynamicToolCall { request_id, .. } => {
+                Some(UnsupportedAppServerRequest {
+                    request_id: request_id.clone(),
+                    message: "Dynamic tool calls are not available in TUI yet.".to_string(),
+                })
+            }
+            ServerRequest::RemoteSessionControl { .. } => None,
+            ServerRequest::ChatgptAuthTokensRefresh { .. } => None,
+            ServerRequest::CurrentTimeRead { request_id, .. } => {
+                Some(UnsupportedAppServerRequest {
+                    request_id: request_id.clone(),
+                    message: "External current time is not available in TUI.".to_string(),
+                })
+            }
+            ServerRequest::ApplyPatchApproval { request_id, .. } => {
+                Some(UnsupportedAppServerRequest {
+                    request_id: request_id.clone(),
+                    message: "Legacy patch approval requests are not available in TUI yet."
+                        .to_string(),
+                })
+            }
+            ServerRequest::ExecCommandApproval { request_id, .. } => {
+                Some(UnsupportedAppServerRequest {
+                    request_id: request_id.clone(),
+                    message: "Legacy command approval requests are not available in TUI yet."
+                        .to_string(),
+                })
+            }
+        }
+    }
+
+    pub fn take_resolution<T>(
+        &mut self,
+        op: T,
+    ) -> Result<Option<AppServerRequestResolution>, String>
+    where
+        T: Into<AppCommand>,
+    {
+        let op: AppCommand = op.into();
+        let resolution = match &op {
+            AppCommand::ExecApproval { id, decision, .. } => self
+                .exec_approvals
+                .remove(id)
+                .map(|request_id| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id,
+                        result: serde_json::to_value(CommandExecutionRequestApprovalResponse {
+                            decision: decision.clone(),
+                        })
+                        .map_err(|err| {
+                            format!(
+                                "failed to serialize command execution approval response: {err}"
+                            )
+                        })?,
+                    })
+                })
+                .transpose()?,
+            AppCommand::PatchApproval { id, decision } => self
+                .file_change_approvals
+                .remove(id)
+                .map(|request_id| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id,
+                        result: serde_json::to_value(FileChangeRequestApprovalResponse {
+                            decision: decision.clone(),
+                        })
+                        .map_err(|err| {
+                            format!("failed to serialize file change approval response: {err}")
+                        })?,
+                    })
+                })
+                .transpose()?,
+            AppCommand::RequestPermissionsResponse { id, response } => self
+                .permissions_approvals
+                .remove(id)
+                .map(|request_id| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id,
+                        result: serde_json::to_value(PermissionsRequestApprovalResponse {
+                            permissions: granted_permission_profile_from_request(
+                                response.permissions.clone(),
+                            ),
+                            scope: response.scope.into(),
+                        })
+                        .map_err(|err| {
+                            format!("failed to serialize permissions approval response: {err}")
+                        })?,
+                    })
+                })
+                .transpose()?,
+            AppCommand::UserInputAnswer { id, response } => self
+                .pop_user_input_request_for_turn(id)
+                .map(|pending| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id: pending.request_id,
+                        result: serde_json::to_value(response).map_err(|err| {
+                            format!("failed to serialize request_user_input response: {err}")
+                        })?,
+                    })
+                })
+                .transpose()?,
+            AppCommand::ExtensionInteractionResponse {
+                request_id,
+                response,
+            } => self
+                .extension_interactions
+                .remove(request_id)
+                .map(|request_id| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id,
+                        result: serde_json::to_value(ExtensionInteractionRequestResponse {
+                            extension_id: response.extension_id.clone(),
+                            interaction_id: response.interaction_id.clone(),
+                            continuation: response.continuation.clone(),
+                            state_revision: response.state_revision.clone(),
+                            outcome: response.outcome,
+                            action: response.action.clone(),
+                            values: response.values.clone(),
+                        })
+                        .map_err(|err| {
+                            format!("failed to serialize extension interaction response: {err}")
+                        })?,
+                    })
+                })
+                .transpose()?,
+            AppCommand::ResolveElicitation {
+                server_name,
+                request_id,
+                decision,
+                content,
+                meta,
+            } => self
+                .mcp_requests
+                .remove(&McpRequestKey {
+                    server_name: server_name.to_string(),
+                    request_id: request_id.clone(),
+                })
+                .map(|request_id| {
+                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
+                        request_id,
+                        result: serde_json::to_value(McpServerElicitationRequestResponse {
+                            action: *decision,
+                            content: content.clone(),
+                            meta: meta.clone(),
+                        })
+                        .map_err(|err| {
+                            format!("failed to serialize MCP elicitation response: {err}")
+                        })?,
+                    })
+                })
+                .transpose()?,
+            _ => None,
+        };
+        Ok(resolution)
+    }
+
+    pub fn resolve_notification(
+        &mut self,
+        request_id: &AppServerRequestId,
+    ) -> Option<ResolvedAppServerRequest> {
+        if let Some(id) = self
+            .exec_approvals
+            .iter()
+            .find_map(|(id, value)| (value == request_id).then(|| id.clone()))
+        {
+            self.exec_approvals.remove(&id);
+            return Some(ResolvedAppServerRequest::ExecApproval { id });
+        }
+
+        if let Some(id) = self
+            .file_change_approvals
+            .iter()
+            .find_map(|(id, value)| (value == request_id).then(|| id.clone()))
+        {
+            self.file_change_approvals.remove(&id);
+            return Some(ResolvedAppServerRequest::FileChangeApproval { id });
+        }
+
+        if let Some(id) = self
+            .permissions_approvals
+            .iter()
+            .find_map(|(id, value)| (value == request_id).then(|| id.clone()))
+        {
+            self.permissions_approvals.remove(&id);
+            return Some(ResolvedAppServerRequest::PermissionsApproval { id });
+        }
+
+        if let Some(pending) = self.remove_user_input_request(request_id) {
+            return Some(ResolvedAppServerRequest::UserInput {
+                call_id: pending.item_id,
+            });
+        }
+
+        if let Some(interaction_request_id) =
+            self.extension_interactions
+                .iter()
+                .find_map(|(interaction_request_id, value)| {
+                    (value == request_id).then(|| interaction_request_id.clone())
+                })
+        {
+            self.extension_interactions.remove(&interaction_request_id);
+            return Some(ResolvedAppServerRequest::ExtensionInteraction {
+                request_id: interaction_request_id,
+            });
+        }
+
+        if let Some(key) = self
+            .mcp_requests
+            .iter()
+            .find_map(|(key, value)| (value == request_id).then(|| key.clone()))
+        {
+            self.mcp_requests.remove(&key);
+            return Some(ResolvedAppServerRequest::McpElicitation {
+                server_name: key.server_name,
+                request_id: key.request_id,
+            });
+        }
+
+        None
+    }
+
+    pub fn contains_server_request(&self, request: &ServerRequest) -> bool {
+        match request {
+            ServerRequest::CommandExecutionRequestApproval { request_id, .. } => self
+                .exec_approvals
+                .values()
+                .any(|pending_request_id| pending_request_id == request_id),
+            ServerRequest::FileChangeRequestApproval { request_id, .. } => self
+                .file_change_approvals
+                .values()
+                .any(|pending_request_id| pending_request_id == request_id),
+            ServerRequest::ExtensionInteractionRequest { request_id, .. } => self
+                .extension_interactions
+                .values()
+                .any(|pending_request_id| pending_request_id == request_id),
+            ServerRequest::PermissionsRequestApproval { request_id, .. } => self
+                .permissions_approvals
+                .values()
+                .any(|pending_request_id| pending_request_id == request_id),
+            ServerRequest::ToolRequestUserInput { request_id, .. } => {
+                self.user_inputs.values().any(|queue| {
+                    queue
+                        .iter()
+                        .any(|pending| &pending.request_id == request_id)
+                })
+            }
+            ServerRequest::McpServerElicitationRequest { request_id, .. } => self
+                .mcp_requests
+                .values()
+                .any(|pending_request_id| pending_request_id == request_id),
+            ServerRequest::DynamicToolCall { .. }
+            | ServerRequest::RemoteSessionControl { .. }
+            | ServerRequest::ChatgptAuthTokensRefresh { .. }
+            | ServerRequest::CurrentTimeRead { .. }
+            | ServerRequest::ApplyPatchApproval { .. }
+            | ServerRequest::ExecCommandApproval { .. } => true,
+        }
+    }
+
+    fn pop_user_input_request_for_turn(
+        &mut self,
+        turn_id: &str,
+    ) -> Option<PendingUserInputRequest> {
+        let pending = self
+            .user_inputs
+            .get_mut(turn_id)
+            .and_then(VecDeque::pop_front);
+        if self
+            .user_inputs
+            .get(turn_id)
+            .is_some_and(VecDeque::is_empty)
+        {
+            self.user_inputs.remove(turn_id);
+        }
+        pending
+    }
+
+    fn remove_user_input_request(
+        &mut self,
+        request_id: &AppServerRequestId,
+    ) -> Option<PendingUserInputRequest> {
+        let (turn_id, index) = self.user_inputs.iter().find_map(|(turn_id, queue)| {
+            queue
+                .iter()
+                .position(|pending| &pending.request_id == request_id)
+                .map(|index| (turn_id.clone(), index))
+        })?;
+        let queue = self.user_inputs.get_mut(&turn_id)?;
+        let removed = queue.remove(index);
+        if queue.is_empty() {
+            self.user_inputs.remove(&turn_id);
+        }
+        removed
+    }
+}
+
+#[derive(Debug)]
+struct PendingUserInputRequest {
+    item_id: String,
+    request_id: AppServerRequestId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct McpRequestKey {
+    server_name: String,
+    request_id: AppServerRequestId,
+}

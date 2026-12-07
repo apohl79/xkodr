@@ -1,0 +1,26 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-provider-gemini"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_provider_gemini"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+eventsource-stream = { workspace = true }
+futures = { workspace = true }
+http = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+urlencoding = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-client = { workspace = true }
+xkodr-protocol = { workspace = true }

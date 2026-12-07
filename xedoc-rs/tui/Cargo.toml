@@ -1,0 +1,185 @@
+[package]
+name = "xkodr-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+autobins = false
+
+[[bin]]
+name = "xedoc-tui"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "md-events"
+path = "src/bin/md-events.rs"
+test = false
+
+[lib]
+name = "xkodr_tui"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+clap = { workspace = true, features = ["derive"] }
+xkodr-ansi-escape = { workspace = true }
+xkodr-app-server-client = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-arg0 = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-message-history = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-terminal-detection = { workspace = true }
+xkodr-tui-agents = { workspace = true }
+xkodr-tui-app-server-session = { workspace = true, features = ["test-support"] }
+xkodr-tui-bottom-pane = { workspace = true }
+xkodr-tui-chatwidget = { workspace = true, features = ["test-support"] }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-composer = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-hooks = { workspace = true }
+xkodr-tui-completion = { workspace = true }
+xkodr-tui-debug = { workspace = true }
+xkodr-tui-markdown = { workspace = true }
+xkodr-tui-overlays = { workspace = true }
+xkodr-tui-platform = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-session-picker = { workspace = true }
+xkodr-tui-settings = { workspace = true }
+xkodr-tui-status = { workspace = true }
+xkodr-tui-thread-state = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-tui-workspace = { workspace = true }
+xkodr-uds = { workspace = true }
+xkodr-utils-approval-presets = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-cli = { workspace = true }
+xkodr-utils-elapsed = { workspace = true }
+xkodr-utils-fuzzy-match = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }
+xkodr-utils-oss = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-plugins = { workspace = true }
+xkodr-utils-sandbox-summary = { workspace = true }
+xkodr-utils-sleep-inhibitor = { workspace = true }
+color-eyre = { workspace = true }
+crossterm = { workspace = true, features = ["bracketed-paste", "event-stream"] }
+derive_more = { workspace = true, features = ["is_variant"] }
+dirs = { workspace = true }
+dunce = { workspace = true }
+image = { workspace = true, features = ["jpeg", "png", "gif", "webp"] }
+itertools = { workspace = true }
+lazy_static = { workspace = true }
+pulldown-cmark = { workspace = true }
+rand = { workspace = true }
+ratatui = { workspace = true, features = [
+    "scrolling-regions",
+    "unstable-backend-writer",
+    "unstable-rendered-line-info",
+    "unstable-widget-ref",
+] }
+ratatui-macros = { workspace = true }
+regex-lite = { workspace = true }
+reqwest = { workspace = true, features = ["blocking", "json"] }
+rmcp = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
+sha2 = { workspace = true }
+shlex = { workspace = true }
+strum = { workspace = true }
+strum_macros = { workspace = true }
+supports-color = { workspace = true }
+tempfile = { workspace = true }
+textwrap = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "process",
+    "rt-multi-thread",
+    "signal",
+    "test-util",
+    "time",
+] }
+tokio-stream = { workspace = true, features = ["sync"] }
+toml = { workspace = true }
+tracing = { workspace = true, features = ["log"] }
+tracing-appender = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+url = { workspace = true }
+webbrowser = { workspace = true }
+uuid = { workspace = true }
+
+tokio-util = { workspace = true, features = ["time"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+which = { workspace = true }
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+] }
+winsplit = "0.1"
+
+# Clipboard support via `arboard` is not available on Android/Termux.
+# Only include it for non-Android targets so the crate builds on Android.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard = { workspace = true }
+
+[dev-dependencies]
+app_test_support = { workspace = true }
+xkodr-cli = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-tui-bottom-pane = { workspace = true, features = ["test-support"] }
+xkodr-tui-composer = { workspace = true, features = ["test-support"] }
+xkodr-tui-platform = { workspace = true, features = ["test-support"] }
+xkodr-tui-status = { workspace = true, features = ["test-support"] }
+xkodr-tui-transcript = { workspace = true, features = ["test-support"] }
+core_test_support = { workspace = true }
+xkodr-utils-cargo-bin = { workspace = true }
+xkodr-tui-test-support = { workspace = true }
+assert_matches = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+futures = { workspace = true }
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
+rand = { workspace = true }
+serial_test = { workspace = true }
+tokio-tungstenite = { workspace = true }
+vt100 = { workspace = true }
+uuid = { workspace = true }
+wiremock = { workspace = true }

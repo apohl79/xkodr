@@ -1,0 +1,46 @@
+[package]
+name = "xkodr-tui-composer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_composer"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-message-history = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-completion = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+crossterm = { workspace = true }
+dirs = { workspace = true }
+image = { workspace = true, features = ["jpeg", "png", "gif", "webp"] }
+rand = { workspace = true }
+ratatui = { workspace = true, features = ["unstable-widget-ref"] }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+xkodr-tui-test-support = { workspace = true }
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }

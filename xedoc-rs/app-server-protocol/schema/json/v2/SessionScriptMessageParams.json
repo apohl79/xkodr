@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "SessionExtensionMessageLevel": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "type": "string"
+    }
+  },
+  "description": "Posts a user-visible message from a registered session script.",
+  "properties": {
+    "level": {
+      "$ref": "#/definitions/SessionExtensionMessageLevel"
+    },
+    "message": {
+      "type": "string"
+    },
+    "registrationId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "level",
+    "message",
+    "registrationId"
+  ],
+  "title": "SessionScriptMessageParams",
+  "type": "object"
+}

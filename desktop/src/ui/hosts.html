@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Hosts</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="hosts.css">
+</head>
+<body>
+  <div class="titlebar"></div>
+  <header class="row">
+    <div class="grow">
+      <h1>Hosts</h1>
+      <p class="secondary">Connect to a Xkodr host</p>
+    </div>
+    <button id="pair-host" type="button">Pair a host</button>
+    <button id="manage-hosts" type="button">Manage pairings</button>
+    <button id="refresh" type="button" title="Refresh hosts" aria-label="Refresh hosts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+  </header>
+  <main id="hosts">
+    <section id="local-section" class="list" hidden>
+      <div class="section">THIS COMPUTER</div>
+    </section>
+    <section class="list" id="available">
+      <div class="section">PAIRED HOSTS</div>
+    </section>
+  </main>
+  <form id="connect" class="footer">
+    <h2>Connect to a host</h2>
+    <div class="row">
+      <input id="address" class="mono" type="text" placeholder="https://hostname:port" aria-label="Host URL"
+             autocomplete="off" spellcheck="false">
+      <button id="connect-button" class="primary" type="submit" disabled>Connect</button>
+    </div>
+    <p id="invalid-address" class="failure" role="alert" hidden>Enter an HTTPS host URL, or HTTP for localhost</p>
+  </form>
+
+  <template id="host-row">
+    <button type="button" class="card host">
+      <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+      <span class="grow">
+        <span class="name truncate"></span>
+        <span class="url mono truncate"></span>
+      </span>
+      <span class="route caption"></span>
+      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </template>
+
+  <template id="status-row">
+    <div class="card status">
+      <span class="icon"></span>
+      <span class="grow">
+        <span class="title"></span>
+        <span class="detail secondary"></span>
+      </span>
+    </div>
+  </template>
+
+  <dialog id="pairing" aria-labelledby="pairing-title">
+    <div class="stack dialog-body">
+      <div>
+        <h1 id="pairing-title">Pair a host</h1>
+        <p id="pairing-step" class="secondary"></p>
+      </div>
+      <div class="stack scroll">
+        <div class="stack" data-step="0">
+          <p>Pair directly on the same local network, or use a sendnix bridge across networks. Pairing also connects your agents; no account login is needed.</p>
+          <h2>On a trusted computer connected to the host</h2>
+          <p>In Xkodr, open the host on its own computer or an already-paired device. Choose File → Pair Device… and create an invitation.</p>
+          <p>If you only have terminal access to the host, run this command there:</p>
+          <p class="mono selectable">xedoc-remote-agentd host-gui pair-device</p>
+          <p>In Pair Device, choose Local network for a direct invitation with no bridge. Enable LAN HTTPS on both hosts with host-gui setup so their agents can reach each other.</p>
+          <p>For hosts on different networks, choose Across networks, or use device-pairing invite from a terminal. For first-time bridge setup, use Pair Device to check for an unused sendnix port, then run device-pairing setup on the host. Each public port serves one host.</p>
+          <h2>Then return to this device</h2>
+          <p>Transfer the invitation directly using a trusted channel. Never get it from sendnix or the bridge.</p>
+        </div>
+        <div class="stack" data-step="1">
+          <h2>On this device: paste the invitation</h2>
+          <p>On the trusted computer, use Copy invitation. Each invitation works once and expires after 10 minutes.</p>
+          <input id="invitation" type="password" placeholder="Pairing invitation" aria-label="Pairing invitation"
+                 autocomplete="off" spellcheck="false">
+          <p id="invalid-invitation" class="failure" hidden>This is not a valid invitation. Copy the complete invitation from the trusted host.</p>
+        </div>
+        <div class="stack" data-step="2">
+          <h2>Compare both devices</h2>
+          <p>Check that this host address and certificate fingerprint match those shown on the trusted computer, or printed beside the invitation in the host terminal.</p>
+          <h2 id="preview-origin" class="selectable"></h2>
+          <div>
+            <p class="caption">Host certificate · SHA-256</p>
+            <p id="preview-fingerprint" class="mono caption selectable"></p>
+          </div>
+          <label class="row"><input id="verified" type="checkbox"> I verified the host address and fingerprint</label>
+          <p class="secondary">Pair creates a private key on this device. The key is not sent to the host or bridge.</p>
+          <p class="secondary">Pairing also lets agents on this computer start and control sessions in the host’s configured workspaces, directly or through its bridge.</p>
+        </div>
+        <div class="stack" data-step="3">
+          <h2>This device and its agents are paired</h2>
+          <p id="paired-origin" class="selectable"></p>
+          <p>On this device: connect to the host. No account login or certificate installation is needed.</p>
+        </div>
+        <div id="pairing-failure" class="stack" hidden>
+          <p class="failure"></p>
+          <p>For a direct connection, check that both devices are on the same network and LAN HTTPS is enabled. For a bridge connection, check the host’s bridge connector. If the invitation expired or was already used, create another on the trusted computer and paste it here.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="pairing-cancel" type="button">Cancel</button>
+        <button id="pairing-back" type="button">Back</button>
+        <span class="spacer"></span>
+        <span id="pairing-working" class="spinner" role="status" aria-label="Pairing" hidden></span>
+        <button id="pairing-next" class="primary" type="button"></button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="manage-pairings" aria-labelledby="manage-title">
+    <div class="stack dialog-body">
+      <h1 id="manage-title">Manage pairings</h1>
+      <div id="saved-pairings" class="stack scroll"></div>
+      <div id="unpair-confirmation" class="stack" hidden>
+        <h2 id="unpair-title"></h2>
+        <p>Remove direct and bridge access for this host and its agents? Open host windows will close. A new invitation is required to pair again.</p>
+        <div class="actions">
+          <button id="unpair-cancel" type="button">Cancel</button>
+          <button id="unpair-confirm" class="destructive" type="button">Unpair host</button>
+        </div>
+      </div>
+      <p id="unpair-status" class="secondary" role="status" hidden></p>
+      <div class="actions"><span class="spacer"></span><button id="manage-close" type="button">Done</button></div>
+    </div>
+  </dialog>
+  <script src="host-display-name.js"></script>
+  <script src="hosts.js"></script>
+</body>
+</html>

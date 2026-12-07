@@ -1,0 +1,2570 @@
+use clap::Args;
+use clap::CommandFactory;
+use clap::Parser;
+use clap_complete::Shell;
+use clap_complete::generate;
+use owo_colors::OwoColorize;
+use std::collections::HashSet;
+use std::io::IsTerminal;
+use std::io::Write;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Arc;
+use supports_color::Stream;
+use xkodr_app_server_daemon::LifecycleCommand as AppServerLifecycleCommand;
+use xkodr_arg0::Arg0DispatchPaths;
+use xkodr_arg0::arg0_dispatch_or_else;
+use xkodr_exec::Cli as ExecCli;
+use xkodr_exec::Command as ExecCommand;
+use xkodr_exec::ReviewArgs;
+use xkodr_execpolicy::ExecPolicyCheckCommand;
+use xkodr_responses_api_proxy::Args as ResponsesApiProxyArgs;
+use xkodr_tui::AppExitInfo;
+use xkodr_tui::Cli as TuiCli;
+use xkodr_tui::ExitReason;
+use xkodr_tui::UpdateAction;
+use xkodr_utils_absolute_path::AbsolutePathBuf;
+use xkodr_utils_cli::CliConfigOverrides;
+use xkodr_utils_cli::ProfileV2Name;
+use xkodr_utils_cli::SharedCliOptions;
+
+mod commands;
+pub(crate) mod debug_sandbox;
+mod exec_server_telemetry;
+mod exit_status;
+pub(crate) mod login;
+mod marketplace_cmd;
+mod mcp_cmd;
+mod plugin_cmd;
+mod state_db_recovery;
+mod version;
+
+use crate::mcp_cmd::McpCli;
+use crate::plugin_cmd::PluginCli;
+use crate::plugin_cmd::PluginSubcommand;
+pub use commands::LandlockCommand;
+pub use commands::SandboxStateArgs;
+pub use commands::SeatbeltCommand;
+pub use debug_sandbox::run_command_under_landlock;
+pub use debug_sandbox::run_command_under_seatbelt;
+pub use login::AnthropicOAuthLoginMode;
+pub use login::read_access_token_from_stdin;
+pub use login::read_api_key_from_stdin;
+pub use login::run_login_anthropic_import;
+pub use login::run_login_anthropic_oauth;
+pub use login::run_login_status;
+pub use login::run_login_with_access_token;
+pub use login::run_login_with_api_key;
+pub use login::run_login_with_chatgpt;
+pub use login::run_login_with_device_code;
+pub use login::run_login_with_device_code_fallback_to_browser;
+pub use login::run_logout;
+use state_db_recovery as local_state_db;
+
+use xkodr_config::LoaderOverrides;
+use xkodr_core::build_models_manager;
+use xkodr_core::config::ConfigBuilder;
+use xkodr_core::config::ConfigOverrides;
+use xkodr_core::config::edit::ConfigEditsBuilder;
+use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::resolve_profile_v2_config_path;
+use xkodr_features::FEATURES;
+use xkodr_features::Stage;
+use xkodr_features::is_known_feature_key;
+use xkodr_home::XedocHomeUserInstructionsProvider;
+use xkodr_login::AuthManager;
+use xkodr_login::XedocAuth;
+use xkodr_login::read_xedoc_access_token_from_env;
+use xkodr_models_manager::bundled_models_response;
+use xkodr_models_manager::manager::RefreshStrategy;
+use xkodr_protocol::protocol::AskForApproval;
+use xkodr_protocol::user_input::UserInput;
+use xkodr_terminal_detection::TerminalName;
+
+/// Xkodr CLI
+///
+/// If no subcommand is specified, options will be forwarded to the interactive CLI.
+#[derive(Debug, Parser)]
+#[clap(
+    author,
+    name = "xkodr",
+    version = crate::version::xedoc_cli_version(),
+    // If a sub‑command is given, ignore requirements of the default args.
+    subcommand_negates_reqs = true,
+    // The executable is sometimes invoked via a platform-specific target name,
+    // but help should use the generic command name users run.
+    bin_name = "xkodr",
+    override_usage = "xkodr [OPTIONS] [PROMPT]\n       xkodr [OPTIONS] <COMMAND> [ARGS]"
+)]
+struct MultitoolCli {
+    #[clap(flatten)]
+    pub config_overrides: CliConfigOverrides,
+
+    #[clap(flatten)]
+    pub feature_toggles: FeatureToggles,
+
+    #[clap(flatten)]
+    remote: InteractiveRemoteOptions,
+
+    #[clap(flatten)]
+    interactive: TuiCli,
+
+    #[clap(subcommand)]
+    subcommand: Option<Subcommand>,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum Subcommand {
+    /// Run Xkodr non-interactively.
+    #[clap(visible_alias = "e")]
+    Exec(ExecCli),
+
+    /// Run a code review non-interactively.
+    Review(ReviewCommand),
+
+    /// Manage login.
+    Login(LoginCommand),
+
+    /// Remove stored authentication credentials.
+    Logout(LogoutCommand),
+
+    /// Manage external MCP servers for Xkodr.
+    Mcp(McpCli),
+
+    /// Manage Xkodr plugins.
+    Plugin(PluginCli),
+
+    /// Start Xkodr as an MCP server (stdio).
+    McpServer(McpServerCommand),
+
+    /// [experimental] Run the app server or related tooling.
+    AppServer(AppServerCommand),
+
+    /// Generate shell completion scripts.
+    Completion(CompletionCommand),
+
+    /// Update Xkodr to the latest version.
+    Update,
+
+    /// Run commands within an Xkodr-provided sandbox.
+    Sandbox(HostSandboxArgs),
+
+    /// Debugging tools.
+    Debug(DebugCommand),
+
+    /// Execpolicy tooling.
+    #[clap(hide = true)]
+    Execpolicy(ExecpolicyCommand),
+
+    /// Resume a previous interactive session (picker by default; use --last to continue the most recent).
+    Resume(ResumeCommand),
+
+    /// Archive a saved session by id or session name.
+    Archive(SessionArchiveCommand),
+
+    /// Permanently delete a saved session by id or session name.
+    Delete(DeleteCommand),
+
+    /// Unarchive a saved session by id or session name.
+    Unarchive(SessionArchiveCommand),
+
+    /// Fork a previous interactive session (picker by default; use --last to fork the most recent).
+    Fork(ForkCommand),
+
+    /// Internal: run the responses API proxy.
+    #[clap(hide = true)]
+    ResponsesApiProxy(ResponsesApiProxyArgs),
+
+    /// Internal: relay stdio to a Unix domain socket.
+    #[clap(hide = true, name = "stdio-to-uds")]
+    StdioToUds(StdioToUdsCommand),
+
+    /// [EXPERIMENTAL] Run the standalone exec-server service.
+    ExecServer(ExecServerCommand),
+
+    /// Inspect feature flags.
+    Features(FeaturesCli),
+
+    /// Report durable token savings by day and model.
+    ReportTokenSavings(ReportTokenSavingsCommand),
+}
+
+#[derive(Debug, Args)]
+struct ReportTokenSavingsCommand {
+    /// Number of days ending today (default 90, maximum 366).
+    #[clap(long, conflicts_with_all = ["since", "until"])]
+    days: Option<u32>,
+    /// Start date (UTC), YYYY-MM-DD.
+    #[clap(long)]
+    since: Option<String>,
+    /// End date (UTC), YYYY-MM-DD.
+    #[clap(long)]
+    until: Option<String>,
+    /// Restrict output to one model slug.
+    #[clap(long)]
+    model: Option<String>,
+    /// Emit versioned JSON.
+    #[clap(long)]
+    json: bool,
+    /// Purge the durable report instead of printing it.
+    #[clap(long)]
+    purge: bool,
+}
+
+#[derive(Debug, Parser)]
+struct CompletionCommand {
+    /// Shell to generate completions for
+    #[clap(value_enum, default_value_t = Shell::Bash)]
+    shell: Shell,
+}
+
+#[derive(Debug, Parser)]
+struct DebugCommand {
+    #[command(subcommand)]
+    subcommand: DebugSubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum DebugSubcommand {
+    /// Render the raw model catalog as JSON.
+    Models(DebugModelsCommand),
+
+    /// Tooling: helps debug the app server.
+    AppServer(DebugAppServerCommand),
+
+    /// Render the model-visible prompt input list as JSON.
+    PromptInput(DebugPromptInputCommand),
+
+    /// Inspect token optimizer data.
+    TokenOptimizer(DebugTokenOptimizerCommand),
+}
+
+#[derive(Debug, Parser)]
+struct DebugTokenOptimizerCommand {
+    #[command(subcommand)]
+    subcommand: DebugTokenOptimizerSubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum DebugTokenOptimizerSubcommand {
+    /// Export aggregate token optimizer insights as bounded JSON.
+    Export(DebugTokenOptimizerExportCommand),
+}
+
+#[derive(Debug, Parser)]
+struct DebugTokenOptimizerExportCommand {
+    /// Restrict aggregates to one thread identifier.
+    #[arg(long)]
+    thread_id: Option<String>,
+    /// Emit JSON (the only supported export format).
+    #[arg(long, default_value_t = false)]
+    json: bool,
+}
+
+#[derive(Debug, Parser)]
+struct DebugAppServerCommand {
+    #[command(subcommand)]
+    subcommand: DebugAppServerSubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum DebugAppServerSubcommand {
+    // Send message to app server V2.
+    SendMessageV2(DebugAppServerSendMessageV2Command),
+}
+
+#[derive(Debug, Parser)]
+struct DebugAppServerSendMessageV2Command {
+    #[arg(value_name = "USER_MESSAGE", required = true)]
+    user_message: String,
+}
+
+#[derive(Debug, Parser)]
+struct DebugPromptInputCommand {
+    /// Optional user prompt to append after session context.
+    #[arg(value_name = "PROMPT")]
+    prompt: Option<String>,
+
+    /// Optional image(s) to attach to the user prompt.
+    #[arg(long = "image", short = 'i', value_name = "FILE", value_delimiter = ',', num_args = 1..)]
+    images: Vec<PathBuf>,
+}
+
+#[derive(Debug, Parser)]
+struct DebugModelsCommand {
+    /// Skip refresh and dump only the bundled catalog shipped with this binary.
+    #[arg(long = "bundled", default_value_t = false)]
+    bundled: bool,
+}
+
+#[derive(Debug, Parser)]
+struct ReviewCommand {
+    /// Error out when config.toml contains fields that are not recognized by this version of Xkodr.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+
+    #[clap(flatten)]
+    args: ReviewArgs,
+}
+
+#[derive(Debug, Parser)]
+struct McpServerCommand {
+    /// Error out when config.toml contains fields that are not recognized by this version of Xkodr.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+}
+
+#[derive(Debug, Parser)]
+struct ResumeCommand {
+    /// Session id (UUID) or session name. UUIDs take precedence if it parses.
+    /// If omitted, use --last to pick the most recent recorded session.
+    #[arg(value_name = "SESSION_ID")]
+    session_id: Option<String>,
+
+    /// Continue the most recent session without showing the picker.
+    #[arg(long = "last", default_value_t = false)]
+    last: bool,
+
+    /// Show all sessions (disables cwd filtering and shows CWD column).
+    #[arg(long = "all", default_value_t = false)]
+    all: bool,
+
+    /// Include non-interactive sessions in the resume picker and --last selection.
+    #[arg(long = "include-non-interactive", default_value_t = false)]
+    include_non_interactive: bool,
+
+    #[clap(flatten)]
+    remote: InteractiveRemoteOptions,
+
+    #[clap(flatten)]
+    config_overrides: SessionTuiCli,
+}
+
+#[derive(Debug, Parser)]
+struct SessionArchiveCommand {
+    /// Session id (UUID) or session name. UUIDs take precedence if it parses.
+    #[arg(value_name = "SESSION")]
+    target: String,
+
+    #[clap(flatten)]
+    remote: InteractiveRemoteOptions,
+
+    #[clap(flatten)]
+    config_overrides: SessionArchiveConfigOverrides,
+}
+
+#[derive(Debug, Args, Clone, Default)]
+struct SessionArchiveConfigOverrides {
+    #[clap(flatten)]
+    shared: SharedCliOptions,
+
+    /// Error out when config.toml contains fields that are not recognized by this version of Xkodr.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+
+    #[clap(flatten)]
+    config_overrides: CliConfigOverrides,
+}
+
+#[derive(Debug, Args)]
+struct DeleteCommand {
+    #[clap(flatten)]
+    session: SessionArchiveCommand,
+
+    /// Delete without prompting. SESSION must be a UUID.
+    #[arg(long, default_value_t = false)]
+    force: bool,
+}
+
+#[derive(Debug, Parser)]
+struct ForkCommand {
+    /// Conversation/session id (UUID). When provided, forks this session.
+    /// If omitted, use --last to pick the most recent recorded session.
+    #[arg(value_name = "SESSION_ID")]
+    session_id: Option<String>,
+
+    /// Fork the most recent session without showing the picker.
+    #[arg(long = "last", default_value_t = false)]
+    last: bool,
+
+    /// Show all sessions (disables cwd filtering and shows CWD column).
+    #[arg(long = "all", default_value_t = false)]
+    all: bool,
+
+    #[clap(flatten)]
+    remote: InteractiveRemoteOptions,
+
+    #[clap(flatten)]
+    config_overrides: SessionTuiCli,
+}
+
+/// TUI arguments for session commands where a parsed prompt implies an explicit session id.
+///
+/// This keeps `--last PROMPT` valid while rejecting `--last SESSION_ID PROMPT`.
+#[derive(Debug)]
+struct SessionTuiCli(TuiCli);
+
+impl Args for SessionTuiCli {
+    fn augment_args(cmd: clap::Command) -> clap::Command {
+        TuiCli::augment_args(cmd).mut_arg("prompt", |arg| arg.conflicts_with("last"))
+    }
+
+    fn augment_args_for_update(cmd: clap::Command) -> clap::Command {
+        TuiCli::augment_args_for_update(cmd).mut_arg("prompt", |arg| arg.conflicts_with("last"))
+    }
+}
+
+impl clap::FromArgMatches for SessionTuiCli {
+    fn from_arg_matches(matches: &clap::ArgMatches) -> Result<Self, clap::Error> {
+        TuiCli::from_arg_matches(matches).map(Self)
+    }
+
+    fn update_from_arg_matches(&mut self, matches: &clap::ArgMatches) -> Result<(), clap::Error> {
+        self.0.update_from_arg_matches(matches)
+    }
+}
+
+#[cfg(target_os = "macos")]
+type HostSandboxArgs = crate::SeatbeltCommand;
+#[cfg(target_os = "linux")]
+type HostSandboxArgs = crate::LandlockCommand;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+type HostSandboxArgs = UnsupportedSandboxArgs;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[derive(Debug, Parser)]
+struct UnsupportedSandboxArgs {
+    /// Layer $XEDOC_HOME/<name>.config.toml on top of the base user config.
+    #[arg(long = "profile", short = 'p')]
+    pub config_profile: Option<ProfileV2Name>,
+
+    #[clap(skip)]
+    pub config_overrides: CliConfigOverrides,
+
+    /// Full command args to run under the host sandbox.
+    #[arg(trailing_var_arg = true)]
+    pub command: Vec<String>,
+}
+
+#[derive(Debug, Parser)]
+struct ExecpolicyCommand {
+    #[command(subcommand)]
+    sub: ExecpolicySubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum ExecpolicySubcommand {
+    /// Check execpolicy files against a command.
+    #[clap(name = "check")]
+    Check(ExecPolicyCheckCommand),
+}
+
+#[derive(Debug, Parser)]
+struct LoginCommand {
+    #[clap(skip)]
+    config_overrides: CliConfigOverrides,
+
+    #[arg(
+        long = "with-api-key",
+        help = "Read the API key from stdin (e.g. `printenv OPENAI_API_KEY | xkodr login --with-api-key`)"
+    )]
+    with_api_key: bool,
+
+    #[arg(
+        long = "with-access-token",
+        help = "Read the access token from stdin (e.g. `printenv XEDOC_ACCESS_TOKEN | xkodr login --with-access-token`)"
+    )]
+    with_access_token: bool,
+
+    #[arg(
+        long = "api-key",
+        num_args = 0..=1,
+        default_missing_value = "",
+        value_name = "API_KEY",
+        help = "(deprecated) Previously accepted the API key directly; now exits with guidance to use --with-api-key",
+        hide = true
+    )]
+    api_key: Option<String>,
+
+    #[arg(long = "device-auth")]
+    use_device_code: bool,
+
+    /// EXPERIMENTAL: Use custom OAuth issuer base URL (advanced)
+    /// Override the OAuth issuer base URL (advanced)
+    #[arg(long = "experimental_issuer", value_name = "URL", hide = true)]
+    issuer_base_url: Option<String>,
+
+    /// EXPERIMENTAL: Use custom OAuth client ID (advanced)
+    #[arg(long = "experimental_client-id", value_name = "CLIENT_ID", hide = true)]
+    client_id: Option<String>,
+
+    #[command(subcommand)]
+    action: Option<LoginSubcommand>,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum LoginSubcommand {
+    /// Show login status.
+    Status,
+    /// Manage Anthropic credentials.
+    Anthropic(AnthropicLoginCommand),
+}
+
+#[derive(Debug, Args)]
+struct AnthropicLoginCommand {
+    #[command(subcommand)]
+    action: AnthropicLoginSubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum AnthropicLoginSubcommand {
+    /// Import OAuth credentials from a file or legacy auth directory.
+    Import {
+        /// Credential file or directory to import.
+        path: PathBuf,
+    },
+    /// Sign in with Anthropic OAuth.
+    Oauth {
+        /// Paste the callback URL instead of running a local callback server.
+        #[arg(long)]
+        manual: bool,
+    },
+}
+
+#[derive(Debug, Parser)]
+struct LogoutCommand {
+    #[clap(skip)]
+    config_overrides: CliConfigOverrides,
+}
+
+#[derive(Debug, Parser)]
+struct AppServerCommand {
+    /// Run only the outbound HTTPS bridge connector using this JSON configuration.
+    #[arg(long, value_name = "PATH", conflicts_with_all = ["listen", "stdio"])]
+    bridge_connector: Option<PathBuf>,
+
+    /// Omit to run the app server; specify a subcommand for tooling.
+    #[command(subcommand)]
+    subcommand: Option<AppServerSubcommand>,
+
+    /// Error out when config.toml contains fields that are not recognized by this version of Xkodr.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+
+    /// Transport endpoint URL. Supported values: `stdio://` (default),
+    /// `unix://`, `unix://PATH`, `ws://IP:PORT`, `off`.
+    #[arg(
+        long = "listen",
+        value_name = "URL",
+        default_value = xkodr_app_server::AppServerTransport::DEFAULT_LISTEN_URL
+    )]
+    listen: xkodr_app_server::AppServerTransport,
+
+    /// Use stdio as the transport (equivalent to `--listen stdio://`).
+    #[arg(long = "stdio", conflicts_with = "listen")]
+    stdio: bool,
+
+    #[command(flatten)]
+    auth: xkodr_app_server::AppServerWebsocketAuthArgs,
+}
+
+#[derive(Debug, Parser)]
+struct ExecServerCommand {
+    /// Error out when config.toml contains fields that are not recognized by this version of Xkodr.
+    #[arg(long = "strict-config", default_value_t = false)]
+    strict_config: bool,
+
+    /// Transport endpoint URL. Supported values: `ws://IP:PORT` (default), `stdio`, `stdio://`.
+    #[arg(long = "listen", value_name = "URL", conflicts_with = "remote")]
+    listen: Option<String>,
+
+    /// Register this exec-server as a remote environment using the given base URL.
+    #[arg(long = "remote", value_name = "URL", requires = "environment_id")]
+    remote: Option<String>,
+
+    /// Environment id to attach to when registering remotely.
+    #[arg(long = "environment-id", value_name = "ID")]
+    environment_id: Option<String>,
+
+    /// Human-readable environment name.
+    #[arg(long = "name", value_name = "NAME")]
+    name: Option<String>,
+
+    /// Use Agent Identity auth from XEDOC_ACCESS_TOKEN for remote registration.
+    #[arg(long = "use-agent-identity-auth", requires = "remote")]
+    use_agent_identity_auth: bool,
+}
+
+#[derive(Debug, clap::Subcommand)]
+#[allow(clippy::enum_variant_names)]
+enum AppServerSubcommand {
+    /// Manage the local app-server daemon.
+    Daemon(AppServerDaemonCommand),
+
+    /// Proxy stdio bytes to the running app-server control socket.
+    Proxy(AppServerProxyCommand),
+
+    /// [experimental] Generate TypeScript bindings for the app server protocol.
+    GenerateTs(GenerateTsCommand),
+
+    /// [experimental] Generate JSON Schema for the app server protocol.
+    GenerateJsonSchema(GenerateJsonSchemaCommand),
+
+    /// [internal] Generate internal JSON Schema artifacts for Xkodr tooling.
+    #[clap(hide = true)]
+    GenerateInternalJsonSchema(GenerateInternalJsonSchemaCommand),
+}
+
+#[derive(Debug, Args)]
+struct AppServerDaemonCommand {
+    #[command(subcommand)]
+    subcommand: AppServerDaemonSubcommand,
+}
+
+#[derive(Debug, clap::Subcommand)]
+enum AppServerDaemonSubcommand {
+    /// Install durable local app-server management for SSH-driven use.
+    Bootstrap,
+
+    /// Start the local app server daemon if it is not already running.
+    Start,
+
+    /// Restart the local app server daemon.
+    Restart,
+
+    /// Stop the local app server daemon.
+    Stop,
+
+    /// Print local CLI and running app-server versions as JSON.
+    Version,
+
+    /// [internal] Run the detached pid-backed standalone updater loop.
+    #[clap(hide = true)]
+    PidUpdateLoop,
+}
+
+#[derive(Debug, Args)]
+struct AppServerProxyCommand {
+    /// Path to the app-server Unix domain socket to connect to.
+    #[arg(long = "sock", value_name = "SOCKET_PATH", value_parser = parse_socket_path)]
+    socket_path: Option<AbsolutePathBuf>,
+}
+
+#[derive(Debug, Args)]
+struct GenerateTsCommand {
+    /// Output directory where .ts files will be written
+    #[arg(short = 'o', long = "out", value_name = "DIR")]
+    out_dir: PathBuf,
+
+    /// Optional path to the Prettier executable to format generated files
+    #[arg(short = 'p', long = "prettier", value_name = "PRETTIER_BIN")]
+    prettier: Option<PathBuf>,
+
+    /// Include experimental methods and fields in the generated output
+    #[arg(long = "experimental", default_value_t = false)]
+    experimental: bool,
+}
+
+#[derive(Debug, Args)]
+struct GenerateJsonSchemaCommand {
+    /// Output directory where the schema bundle will be written
+    #[arg(short = 'o', long = "out", value_name = "DIR")]
+    out_dir: PathBuf,
+
+    /// Include experimental methods and fields in the generated output
+    #[arg(long = "experimental", default_value_t = false)]
+    experimental: bool,
+}
+
+#[derive(Debug, Args)]
+struct GenerateInternalJsonSchemaCommand {
+    /// Output directory where internal JSON Schema artifacts will be written
+    #[arg(short = 'o', long = "out", value_name = "DIR")]
+    out_dir: PathBuf,
+}
+
+#[derive(Debug, Parser)]
+struct StdioToUdsCommand {
+    /// Path to the Unix domain socket to connect to.
+    #[arg(value_name = "SOCKET_PATH", value_parser = parse_socket_path)]
+    socket_path: AbsolutePathBuf,
+}
+
+fn parse_socket_path(raw: &str) -> Result<AbsolutePathBuf, String> {
+    AbsolutePathBuf::relative_to_current_dir(raw)
+        .map_err(|err| format!("failed to resolve socket path `{raw}`: {err}"))
+}
+
+fn format_exit_messages(exit_info: AppExitInfo, color_enabled: bool) -> Vec<String> {
+    let is_fatal = matches!(&exit_info.exit_reason, ExitReason::Fatal(_));
+    let AppExitInfo {
+        token_usage,
+        thread_id: conversation_id,
+        resume_hint,
+        ..
+    } = exit_info;
+
+    let mut lines = Vec::new();
+    if !token_usage.is_zero() {
+        lines.push(token_usage.to_string());
+    }
+
+    if let Some(resume_cmd) = resume_hint {
+        let command = if color_enabled {
+            resume_cmd.cyan().to_string()
+        } else {
+            resume_cmd
+        };
+        lines.push(format!("To continue this session, run {command}"));
+    } else if is_fatal && let Some(conversation_id) = conversation_id {
+        lines.push(format!("Session ID: {conversation_id}"));
+    }
+
+    lines
+}
+
+/// Handle the app exit and print the results. Optionally run the update action.
+fn handle_app_exit(exit_info: AppExitInfo) -> anyhow::Result<()> {
+    let is_fatal = match &exit_info.exit_reason {
+        ExitReason::Fatal(message) => {
+            eprintln!("ERROR: {message}");
+            true
+        }
+        ExitReason::UserRequested => false,
+    };
+
+    let update_action = exit_info.update_action;
+    let color_enabled = supports_color::on(Stream::Stdout).is_some();
+    for line in format_exit_messages(exit_info, color_enabled) {
+        println!("{line}");
+    }
+    if is_fatal {
+        std::io::stdout().flush()?;
+        std::process::exit(1);
+    }
+    if let Some(action) = update_action {
+        run_update_action(action)?;
+        println!("\n🎉 Update ran successfully! Launching the updated Xkodr binary.");
+        return relaunch_xedoc();
+    }
+    Ok(())
+}
+
+/// Run the update action and print the result.
+fn run_update_action(action: UpdateAction) -> anyhow::Result<()> {
+    println!();
+    let cmd_str = action.command_str();
+    println!("Updating Xkodr via `{cmd_str}`...");
+
+    let (cmd, args) = action.command_args();
+    let status = std::process::Command::new(cmd).args(args).status()?;
+    if !status.success() {
+        anyhow::bail!("`{cmd_str}` failed with status {status}");
+    }
+    Ok(())
+}
+
+fn relaunch_xedoc() -> anyhow::Result<()> {
+    #[cfg(windows)]
+    {
+        let xedoc_home = find_xedoc_home()?;
+        let binary = xedoc_home
+            .join("packages/standalone/current/bin/xedoc.exe")
+            .to_path_buf();
+        let status = std::process::Command::new(binary)
+            .args(std::env::args_os().skip(1))
+            .status()?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+    #[cfg(not(windows))]
+    {
+        let install_dir = std::env::var_os("XEDOC_INSTALL_DIR")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/bin")))
+            .ok_or_else(|| anyhow::anyhow!("cannot locate the Xkodr install directory"))?;
+        let binary = install_dir.join("xedoc");
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            Err(std::process::Command::new(binary)
+                .args(std::env::args_os().skip(1))
+                .exec()
+                .into())
+        }
+        #[cfg(not(unix))]
+        {
+            let status = std::process::Command::new(binary)
+                .args(std::env::args_os().skip(1))
+                .status()?;
+            std::process::exit(status.code().unwrap_or(1));
+        }
+    }
+}
+
+fn run_update_command() -> anyhow::Result<()> {
+    #[cfg(debug_assertions)]
+    {
+        anyhow::bail!(
+            "`xkodr update` is not available in debug builds. Install a release build of Xkodr to use this command."
+        );
+    }
+
+    #[cfg(not(debug_assertions))]
+    {
+        let Some(action) = xkodr_tui::get_update_action() else {
+            anyhow::bail!(
+                "Xkodr self-update is only available on macOS and Windows. Please update manually: https://github.com/apohl79/xkodr/releases/latest"
+            );
+        };
+        run_update_action(action)?;
+        println!("\n🎉 Update ran successfully! Please restart Xkodr.");
+        Ok(())
+    }
+}
+
+fn run_execpolicycheck(cmd: ExecPolicyCheckCommand) -> anyhow::Result<()> {
+    cmd.run()
+}
+
+async fn run_session_archive_cli_command(
+    action: xkodr_tui::SessionArchiveAction,
+    cmd: SessionArchiveCommand,
+    mut interactive: TuiCli,
+    root_config_overrides: CliConfigOverrides,
+    root_remote: Option<String>,
+    root_remote_auth_token_env: Option<String>,
+    arg0_paths: Arg0DispatchPaths,
+) -> anyhow::Result<String> {
+    let SessionArchiveCommand {
+        target,
+        remote,
+        config_overrides,
+    } = cmd;
+    interactive =
+        finalize_session_archive_interactive(interactive, root_config_overrides, config_overrides);
+    let explicit_remote_endpoint = resolve_remote_endpoint(
+        remote.remote.or(root_remote),
+        remote.remote_auth_token_env.or(root_remote_auth_token_env),
+    )?;
+    xkodr_tui::run_session_archive_command(
+        action,
+        target,
+        xkodr_tui::SessionArchiveCommandOptions {
+            cli: interactive,
+            arg0_paths,
+            explicit_remote_endpoint,
+        },
+    )
+    .await
+    .map_err(|err| anyhow::anyhow!("{err}"))
+}
+
+fn delete_action(target: &str, force: bool) -> anyhow::Result<xkodr_tui::SessionArchiveAction> {
+    if force && xkodr_protocol::ThreadId::from_string(target).is_err() {
+        anyhow::bail!("--force requires a session UUID; names must be confirmed interactively");
+    }
+    let confirmation = match force {
+        true => xkodr_tui::DeleteConfirmation::Skip,
+        false => xkodr_tui::DeleteConfirmation::Prompt,
+    };
+    Ok(xkodr_tui::SessionArchiveAction::Delete(confirmation))
+}
+
+async fn run_debug_app_server_command(cmd: DebugAppServerCommand) -> anyhow::Result<()> {
+    match cmd.subcommand {
+        DebugAppServerSubcommand::SendMessageV2(cmd) => {
+            let xedoc_bin = std::env::current_exe()?;
+            xkodr_app_server_test_client::send_message_v2(&xedoc_bin, &[], cmd.user_message, &None)
+                .await
+        }
+    }
+}
+
+#[derive(Debug, Default, Parser, Clone)]
+struct FeatureToggles {
+    /// Enable a feature (repeatable). Equivalent to `-c features.<name>=true`.
+    #[arg(long = "enable", value_name = "FEATURE", action = clap::ArgAction::Append, global = true)]
+    enable: Vec<String>,
+
+    /// Disable a feature (repeatable). Equivalent to `-c features.<name>=false`.
+    #[arg(long = "disable", value_name = "FEATURE", action = clap::ArgAction::Append, global = true)]
+    disable: Vec<String>,
+}
+
+#[derive(Debug, Default, Parser, Clone)]
+struct InteractiveRemoteOptions {
+    /// Connect the TUI to a remote app server endpoint.
+    ///
+    /// Accepted forms: `ws://host:port`, `wss://host:port`, `unix://`, or `unix://PATH`.
+    #[arg(long = "remote", value_name = "ADDR")]
+    remote: Option<String>,
+
+    /// Name of the environment variable containing the bearer token to send to
+    /// a remote app server websocket.
+    #[arg(long = "remote-auth-token-env", value_name = "ENV_VAR")]
+    remote_auth_token_env: Option<String>,
+}
+
+impl FeatureToggles {
+    fn to_overrides(&self) -> anyhow::Result<Vec<String>> {
+        let mut v = Vec::new();
+        for feature in &self.enable {
+            Self::validate_feature(feature)?;
+            v.push(format!("features.{feature}=true"));
+        }
+        for feature in &self.disable {
+            Self::validate_feature(feature)?;
+            v.push(format!("features.{feature}=false"));
+        }
+        Ok(v)
+    }
+
+    fn validate_feature(feature: &str) -> anyhow::Result<()> {
+        if is_known_feature_key(feature) {
+            Ok(())
+        } else {
+            anyhow::bail!("Unknown feature flag: {feature}")
+        }
+    }
+}
+
+#[derive(Debug, Parser)]
+struct FeaturesCli {
+    #[command(subcommand)]
+    sub: FeaturesSubcommand,
+}
+
+#[derive(Debug, Parser)]
+enum FeaturesSubcommand {
+    /// List known features with their stage and effective state.
+    List,
+    /// Enable a feature in config.toml.
+    Enable(FeatureSetArgs),
+    /// Disable a feature in config.toml.
+    Disable(FeatureSetArgs),
+}
+
+#[derive(Debug, Parser)]
+struct FeatureSetArgs {
+    /// Feature key to update (for example: unified_exec).
+    feature: String,
+}
+
+fn stage_str(stage: Stage) -> &'static str {
+    match stage {
+        Stage::UnderDevelopment => "under development",
+        Stage::Experimental { .. } => "experimental",
+        Stage::Stable => "stable",
+        Stage::Deprecated => "deprecated",
+        Stage::Removed => "removed",
+    }
+}
+
+pub fn run(xedoc_version: &'static str) -> anyhow::Result<()> {
+    version::set_xedoc_cli_version(xedoc_version);
+    xkodr_tui::set_xedoc_cli_version(xedoc_version);
+    arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
+        cli_main(arg0_paths).await?;
+        Ok(())
+    })
+}
+
+async fn cli_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
+    let experimental_invocation = is_experimental_invocation();
+    let daemon_target =
+        AppServerDaemonTarget::from_experimental_invocation(experimental_invocation);
+    let MultitoolCli {
+        config_overrides: mut root_config_overrides,
+        feature_toggles,
+        remote,
+        mut interactive,
+        subcommand,
+    } = MultitoolCli::parse();
+
+    // Fold --enable/--disable into config overrides so they flow to all subcommands.
+    let toggle_overrides = feature_toggles.to_overrides()?;
+    root_config_overrides.raw_overrides.extend(toggle_overrides);
+    let root_remote = remote.remote;
+    let root_remote_auth_token_env = remote.remote_auth_token_env;
+    let default_local_daemon_socket = experimental_invocation
+        .then(experimental_app_server_socket)
+        .transpose()?;
+    let root_strict_config = interactive.strict_config;
+    reject_root_strict_config_for_subcommand(root_strict_config, &subcommand)?;
+    if let Some(subcommand) = subcommand.as_ref() {
+        profile_v2_for_subcommand(&interactive, subcommand)?;
+    }
+
+    match subcommand {
+        None => {
+            prepend_config_flags(
+                &mut interactive.config_overrides,
+                root_config_overrides.clone(),
+            );
+            let exit_info = run_interactive_tui(
+                interactive,
+                root_remote.clone(),
+                root_remote_auth_token_env.clone(),
+                arg0_paths.clone(),
+                default_local_daemon_socket.clone(),
+            )
+            .await?;
+            handle_app_exit(exit_info)?;
+        }
+        Some(Subcommand::Exec(mut exec_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "exec",
+            )?;
+            exec_cli
+                .shared
+                .inherit_exec_root_options(&interactive.shared);
+            exec_cli.strict_config |= root_strict_config;
+            prepend_config_flags(
+                &mut exec_cli.config_overrides,
+                root_config_overrides.clone(),
+            );
+            xkodr_exec::run_main(exec_cli, arg0_paths.clone()).await?;
+        }
+        Some(Subcommand::Review(ReviewCommand {
+            strict_config,
+            args: review_args,
+        })) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "review",
+            )?;
+            let mut exec_cli = ExecCli::try_parse_from(["xkodr", "exec"])?;
+            exec_cli
+                .shared
+                .inherit_exec_root_options(&interactive.shared);
+            exec_cli.command = Some(ExecCommand::Review(review_args));
+            exec_cli.strict_config = strict_config || root_strict_config;
+            prepend_config_flags(
+                &mut exec_cli.config_overrides,
+                root_config_overrides.clone(),
+            );
+            xkodr_exec::run_main(exec_cli, arg0_paths.clone()).await?;
+        }
+        Some(Subcommand::McpServer(McpServerCommand { strict_config })) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "mcp-server",
+            )?;
+            xkodr_mcp_server::run_main(
+                arg0_paths.clone(),
+                root_config_overrides,
+                strict_config || root_strict_config,
+            )
+            .await?;
+        }
+        Some(Subcommand::Mcp(mut mcp_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "mcp",
+            )?;
+            // Propagate any root-level config overrides (e.g. `-c key=value`).
+            prepend_config_flags(&mut mcp_cli.config_overrides, root_config_overrides.clone());
+            let loader_overrides =
+                loader_overrides_for_profile(interactive.config_profile_v2.as_ref())?;
+            mcp_cli.run(loader_overrides).await?;
+        }
+        Some(Subcommand::Plugin(plugin_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "plugin",
+            )?;
+            let PluginCli {
+                mut config_overrides,
+                subcommand,
+            } = plugin_cli;
+            prepend_config_flags(&mut config_overrides, root_config_overrides.clone());
+            match subcommand {
+                PluginSubcommand::Add(args) => {
+                    let overrides = config_overrides
+                        .parse_overrides()
+                        .map_err(anyhow::Error::msg)?;
+                    plugin_cmd::run_plugin_add(overrides, args).await?;
+                }
+                PluginSubcommand::List(args) => {
+                    let overrides = config_overrides
+                        .parse_overrides()
+                        .map_err(anyhow::Error::msg)?;
+                    plugin_cmd::run_plugin_list(overrides, args).await?;
+                }
+                PluginSubcommand::Marketplace(mut marketplace_cli) => {
+                    prepend_config_flags(&mut marketplace_cli.config_overrides, config_overrides);
+                    marketplace_cli.run().await?;
+                }
+                PluginSubcommand::Remove(args) => {
+                    let overrides = config_overrides
+                        .parse_overrides()
+                        .map_err(anyhow::Error::msg)?;
+                    plugin_cmd::run_plugin_remove(overrides, args).await?;
+                }
+            }
+        }
+        Some(Subcommand::AppServer(app_server_cli)) => {
+            let loader_overrides =
+                loader_overrides_for_profile(interactive.config_profile_v2.as_ref())?;
+            let AppServerCommand {
+                bridge_connector,
+                subcommand,
+                strict_config: app_server_strict_config,
+                listen,
+                stdio,
+                auth,
+            } = app_server_cli;
+            if bridge_connector.is_some() && subcommand.is_some() {
+                anyhow::bail!(
+                    "--bridge-connector cannot be combined with an app-server subcommand"
+                );
+            }
+            let strict_config = app_server_strict_config || root_strict_config;
+            reject_strict_config_for_app_server_subcommand(strict_config, subcommand.as_ref())?;
+            reject_remote_mode_for_app_server_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                subcommand.as_ref(),
+            )?;
+            match subcommand {
+                None => {
+                    if let Some(path) = bridge_connector {
+                        xkodr_app_server::run_bridge_connector(&path).await?;
+                        return Ok(());
+                    }
+                    let transport = if stdio {
+                        xkodr_app_server::AppServerTransport::Stdio
+                    } else {
+                        listen
+                    };
+                    let auth = auth.try_into_settings()?;
+                    let runtime_options = xkodr_app_server::AppServerRuntimeOptions::default();
+                    xkodr_app_server::run_main_with_transport_options(
+                        arg0_paths.clone(),
+                        root_config_overrides,
+                        loader_overrides,
+                        strict_config,
+                        transport,
+                        xkodr_protocol::protocol::SessionSource::VSCode,
+                        auth,
+                        runtime_options,
+                    )
+                    .await?;
+                }
+                Some(AppServerSubcommand::Daemon(daemon_cli)) => match daemon_cli.subcommand {
+                    AppServerDaemonSubcommand::Start => {
+                        print_app_server_daemon_output(
+                            AppServerLifecycleCommand::Start,
+                            daemon_target,
+                        )
+                        .await?;
+                    }
+                    AppServerDaemonSubcommand::Bootstrap => {
+                        let output = if experimental_invocation {
+                            xkodr_app_server_daemon::bootstrap_experimental().await?
+                        } else {
+                            xkodr_app_server_daemon::bootstrap().await?
+                        };
+                        println!("{}", serde_json::to_string(&output)?);
+                    }
+                    AppServerDaemonSubcommand::Restart => {
+                        print_app_server_daemon_output(
+                            AppServerLifecycleCommand::Restart,
+                            daemon_target,
+                        )
+                        .await?;
+                    }
+                    AppServerDaemonSubcommand::Stop => {
+                        print_app_server_daemon_output(
+                            AppServerLifecycleCommand::Stop,
+                            daemon_target,
+                        )
+                        .await?;
+                    }
+                    AppServerDaemonSubcommand::Version => {
+                        print_app_server_daemon_output(
+                            AppServerLifecycleCommand::Version,
+                            daemon_target,
+                        )
+                        .await?;
+                    }
+                    AppServerDaemonSubcommand::PidUpdateLoop => {
+                        xkodr_app_server_daemon::run_pid_update_loop().await?;
+                    }
+                },
+                Some(AppServerSubcommand::Proxy(proxy_cli)) => {
+                    let socket_path = match proxy_cli.socket_path {
+                        Some(socket_path) => socket_path,
+                        None if experimental_invocation => {
+                            let xedoc_home = find_xedoc_home()?;
+                            AbsolutePathBuf::from_absolute_path(
+                                xkodr_app_server_daemon::experimental_socket_path(
+                                    xedoc_home.as_path(),
+                                )?,
+                            )?
+                        }
+                        None => {
+                            let xedoc_home = find_xedoc_home()?;
+                            xkodr_app_server::app_server_control_socket_path(&xedoc_home)?
+                        }
+                    };
+                    xkodr_stdio_to_uds::run(socket_path.as_path()).await?;
+                }
+                Some(AppServerSubcommand::GenerateTs(gen_cli)) => {
+                    let options = xkodr_app_server_protocol::GenerateTsOptions {
+                        experimental_api: gen_cli.experimental,
+                        ..Default::default()
+                    };
+                    xkodr_app_server_protocol::generate_ts_with_options(
+                        &gen_cli.out_dir,
+                        gen_cli.prettier.as_deref(),
+                        options,
+                    )?;
+                }
+                Some(AppServerSubcommand::GenerateJsonSchema(gen_cli)) => {
+                    xkodr_app_server_protocol::generate_json_with_experimental(
+                        &gen_cli.out_dir,
+                        gen_cli.experimental,
+                    )?;
+                }
+                Some(AppServerSubcommand::GenerateInternalJsonSchema(gen_cli)) => {
+                    xkodr_app_server_protocol::generate_internal_json_schema(&gen_cli.out_dir)?;
+                }
+            }
+        }
+        Some(Subcommand::Resume(ResumeCommand {
+            session_id,
+            last,
+            all,
+            include_non_interactive,
+            remote,
+            config_overrides,
+        })) => {
+            let SessionTuiCli(config_overrides) = config_overrides;
+            interactive = finalize_resume_interactive(
+                interactive,
+                root_config_overrides.clone(),
+                session_id,
+                last,
+                all,
+                include_non_interactive,
+                config_overrides,
+            );
+            let exit_info = run_interactive_tui(
+                interactive,
+                remote.remote.or(root_remote.clone()),
+                remote
+                    .remote_auth_token_env
+                    .or(root_remote_auth_token_env.clone()),
+                arg0_paths.clone(),
+                default_local_daemon_socket.clone(),
+            )
+            .await?;
+            handle_app_exit(exit_info)?;
+        }
+        Some(Subcommand::Archive(cmd)) => {
+            let output = run_session_archive_cli_command(
+                xkodr_tui::SessionArchiveAction::Archive,
+                cmd,
+                interactive,
+                root_config_overrides.clone(),
+                root_remote.clone(),
+                root_remote_auth_token_env.clone(),
+                arg0_paths.clone(),
+            )
+            .await?;
+            println!("{output}");
+        }
+        Some(Subcommand::Delete(DeleteCommand { session, force })) => {
+            let action = delete_action(&session.target, force)?;
+            let output = run_session_archive_cli_command(
+                action,
+                session,
+                interactive,
+                root_config_overrides.clone(),
+                root_remote.clone(),
+                root_remote_auth_token_env.clone(),
+                arg0_paths.clone(),
+            )
+            .await?;
+            println!("{output}");
+        }
+        Some(Subcommand::Unarchive(cmd)) => {
+            let output = run_session_archive_cli_command(
+                xkodr_tui::SessionArchiveAction::Unarchive,
+                cmd,
+                interactive,
+                root_config_overrides.clone(),
+                root_remote.clone(),
+                root_remote_auth_token_env.clone(),
+                arg0_paths.clone(),
+            )
+            .await?;
+            println!("{output}");
+        }
+        Some(Subcommand::Fork(ForkCommand {
+            session_id,
+            last,
+            all,
+            remote,
+            config_overrides,
+        })) => {
+            let SessionTuiCli(config_overrides) = config_overrides;
+            interactive = finalize_fork_interactive(
+                interactive,
+                root_config_overrides.clone(),
+                session_id,
+                last,
+                all,
+                config_overrides,
+            );
+            let exit_info = run_interactive_tui(
+                interactive,
+                remote.remote.or(root_remote.clone()),
+                remote
+                    .remote_auth_token_env
+                    .or(root_remote_auth_token_env.clone()),
+                arg0_paths.clone(),
+                default_local_daemon_socket,
+            )
+            .await?;
+            handle_app_exit(exit_info)?;
+        }
+        Some(Subcommand::Login(mut login_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "login",
+            )?;
+            prepend_config_flags(
+                &mut login_cli.config_overrides,
+                root_config_overrides.clone(),
+            );
+            match login_cli.action {
+                Some(LoginSubcommand::Status) => {
+                    run_login_status(login_cli.config_overrides).await;
+                }
+                Some(LoginSubcommand::Anthropic(AnthropicLoginCommand {
+                    action: AnthropicLoginSubcommand::Import { path },
+                })) => {
+                    run_login_anthropic_import(login_cli.config_overrides, path).await;
+                }
+                Some(LoginSubcommand::Anthropic(AnthropicLoginCommand {
+                    action: AnthropicLoginSubcommand::Oauth { manual },
+                })) => {
+                    let mode = if manual {
+                        AnthropicOAuthLoginMode::Manual
+                    } else {
+                        AnthropicOAuthLoginMode::Browser
+                    };
+                    run_login_anthropic_oauth(login_cli.config_overrides, mode).await;
+                }
+                None => {
+                    if login_cli.with_api_key && login_cli.with_access_token {
+                        eprintln!(
+                            "Choose one login credential source: --with-api-key or --with-access-token."
+                        );
+                        std::process::exit(1);
+                    } else if login_cli.use_device_code {
+                        run_login_with_device_code(
+                            login_cli.config_overrides,
+                            login_cli.issuer_base_url,
+                            login_cli.client_id,
+                        )
+                        .await;
+                    } else if login_cli.api_key.is_some() {
+                        eprintln!(
+                            "The --api-key flag is no longer supported. Pipe the key instead, e.g. `printenv OPENAI_API_KEY | xkodr login --with-api-key`."
+                        );
+                        std::process::exit(1);
+                    } else if login_cli.with_api_key {
+                        let api_key = read_api_key_from_stdin();
+                        run_login_with_api_key(login_cli.config_overrides, api_key).await;
+                    } else if login_cli.with_access_token {
+                        let access_token = read_access_token_from_stdin();
+                        run_login_with_access_token(login_cli.config_overrides, access_token).await;
+                    } else {
+                        run_login_with_chatgpt(login_cli.config_overrides).await;
+                    }
+                }
+            }
+        }
+        Some(Subcommand::Logout(mut logout_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "logout",
+            )?;
+            prepend_config_flags(
+                &mut logout_cli.config_overrides,
+                root_config_overrides.clone(),
+            );
+            run_logout(logout_cli.config_overrides).await;
+        }
+        Some(Subcommand::Completion(completion_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "completion",
+            )?;
+            print_completion(completion_cli);
+        }
+        Some(Subcommand::Update) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "update",
+            )?;
+            run_update_command()?;
+        }
+        Some(Subcommand::Sandbox(mut sandbox_cli)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "sandbox",
+            )?;
+            let config_profile = sandbox_cli
+                .config_profile
+                .as_ref()
+                .or(interactive.config_profile_v2.as_ref());
+            let loader_overrides = loader_overrides_for_profile(config_profile)?;
+            prepend_config_flags(
+                &mut sandbox_cli.config_overrides,
+                root_config_overrides.clone(),
+            );
+            #[cfg(target_os = "macos")]
+            crate::run_command_under_seatbelt(
+                sandbox_cli,
+                arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                loader_overrides,
+            )
+            .await?;
+            #[cfg(target_os = "linux")]
+            crate::run_command_under_landlock(
+                sandbox_cli,
+                arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                loader_overrides,
+            )
+            .await?;
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            {
+                let _ = loader_overrides;
+                anyhow::bail!("`xkodr sandbox` is not supported on this operating system");
+            }
+        }
+        Some(Subcommand::Debug(DebugCommand { subcommand })) => match subcommand {
+            DebugSubcommand::Models(cmd) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "debug models",
+                )?;
+                run_debug_models_command(cmd, root_config_overrides).await?;
+            }
+            DebugSubcommand::AppServer(cmd) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "debug app-server",
+                )?;
+                run_debug_app_server_command(cmd).await?;
+            }
+            DebugSubcommand::PromptInput(cmd) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "debug prompt-input",
+                )?;
+                run_debug_prompt_input_command(
+                    cmd,
+                    root_config_overrides,
+                    interactive,
+                    arg0_paths.clone(),
+                )
+                .await?;
+            }
+            DebugSubcommand::TokenOptimizer(DebugTokenOptimizerCommand { subcommand }) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "debug token-optimizer export",
+                )?;
+                match subcommand {
+                    DebugTokenOptimizerSubcommand::Export(cmd) => {
+                        run_debug_token_optimizer_export(cmd).await?;
+                    }
+                }
+            }
+        },
+        Some(Subcommand::Execpolicy(ExecpolicyCommand { sub })) => match sub {
+            ExecpolicySubcommand::Check(cmd) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "execpolicy check",
+                )?;
+                run_execpolicycheck(cmd)?
+            }
+        },
+        Some(Subcommand::ResponsesApiProxy(args)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "responses-api-proxy",
+            )?;
+            tokio::task::spawn_blocking(move || xkodr_responses_api_proxy::run_main(args))
+                .await??;
+        }
+        Some(Subcommand::StdioToUds(cmd)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "stdio-to-uds",
+            )?;
+            let socket_path = cmd.socket_path;
+            xkodr_stdio_to_uds::run(socket_path.as_path()).await?;
+        }
+        Some(Subcommand::ExecServer(cmd)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "exec-server",
+            )?;
+            let strict_config = cmd.strict_config || root_strict_config;
+            run_exec_server_command(cmd, &arg0_paths, &root_config_overrides, strict_config)
+                .await?;
+        }
+        Some(Subcommand::Features(FeaturesCli { sub })) => match sub {
+            FeaturesSubcommand::List => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "features list",
+                )?;
+                let mut cli_kv_overrides = root_config_overrides
+                    .parse_overrides()
+                    .map_err(anyhow::Error::msg)?;
+
+                // Honor `--search` via the canonical web_search mode.
+                if interactive.web_search {
+                    cli_kv_overrides.push((
+                        "web_search".to_string(),
+                        toml::Value::String("live".to_string()),
+                    ));
+                }
+
+                let config = ConfigBuilder::default()
+                    .cli_overrides(cli_kv_overrides)
+                    .build()
+                    .await?;
+                let mut rows = Vec::with_capacity(FEATURES.len());
+                let mut name_width = 0;
+                let mut stage_width = 0;
+                for def in FEATURES {
+                    let name = def.key;
+                    let stage = stage_str(def.stage);
+                    let enabled = config.features.enabled(def.id);
+                    name_width = name_width.max(name.len());
+                    stage_width = stage_width.max(stage.len());
+                    rows.push((name, stage, enabled));
+                }
+                rows.sort_unstable_by_key(|(name, _, _)| *name);
+
+                for (name, stage, enabled) in rows {
+                    println!("{name:<name_width$}  {stage:<stage_width$}  {enabled}");
+                }
+            }
+            FeaturesSubcommand::Enable(FeatureSetArgs { feature }) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "features enable",
+                )?;
+                enable_feature_in_config(&feature).await?;
+            }
+            FeaturesSubcommand::Disable(FeatureSetArgs { feature }) => {
+                reject_remote_mode_for_subcommand(
+                    root_remote.as_deref(),
+                    root_remote_auth_token_env.as_deref(),
+                    "features disable",
+                )?;
+                disable_feature_in_config(&feature).await?;
+            }
+        },
+        Some(Subcommand::ReportTokenSavings(cmd)) => {
+            reject_remote_mode_for_subcommand(
+                root_remote.as_deref(),
+                root_remote_auth_token_env.as_deref(),
+                "report-token-savings",
+            )?;
+            run_report_token_savings(cmd).await?;
+        }
+    }
+
+    Ok(())
+}
+
+fn profile_v2_for_subcommand<'a>(
+    interactive: &'a TuiCli,
+    subcommand: &Subcommand,
+) -> anyhow::Result<Option<&'a ProfileV2Name>> {
+    let Some(profile_v2) = interactive.config_profile_v2.as_ref() else {
+        return Ok(None);
+    };
+
+    match subcommand {
+        Subcommand::Exec(_)
+        | Subcommand::Review(_)
+        | Subcommand::Resume(_)
+        | Subcommand::Archive(_)
+        | Subcommand::Delete(_)
+        | Subcommand::Unarchive(_)
+        | Subcommand::Fork(_)
+        | Subcommand::Mcp(_)
+        | Subcommand::Sandbox(_)
+        | Subcommand::AppServer(AppServerCommand {
+            subcommand: None, ..
+        })
+        | Subcommand::Debug(DebugCommand {
+            subcommand: DebugSubcommand::PromptInput(_),
+        }) => Ok(Some(profile_v2)),
+        _ => anyhow::bail!(
+            "--profile only applies to runtime commands and `xkodr mcp`: `xkodr`, `xkodr exec`, `xkodr review`, `xkodr resume`, `xkodr archive`, `xkodr delete`, `xkodr unarchive`, `xkodr fork`, `xkodr mcp`, `xkodr sandbox`, `xkodr app-server`, and `xkodr debug prompt-input`."
+        ),
+    }
+}
+
+async fn run_exec_server_command(
+    cmd: ExecServerCommand,
+    arg0_paths: &Arg0DispatchPaths,
+    root_config_overrides: &CliConfigOverrides,
+    strict_config: bool,
+) -> anyhow::Result<()> {
+    let xedoc_self_exe = arg0_paths
+        .xedoc_self_exe
+        .clone()
+        .ok_or_else(|| anyhow::anyhow!("Xkodr executable path is not configured"))?;
+    let runtime_paths = xkodr_exec_server::ExecServerRuntimePaths::new(
+        xedoc_self_exe,
+        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+    )?;
+    if let Some(base_url) = cmd.remote {
+        let environment_id = cmd
+            .environment_id
+            .ok_or_else(|| anyhow::anyhow!("--environment-id is required when --remote is set"))?;
+        let config = load_exec_server_config(root_config_overrides, strict_config).await?;
+        let (_otel, telemetry) = exec_server_telemetry::init(Some(&config));
+        let auth_provider =
+            load_exec_server_remote_auth_provider(&config, &base_url, cmd.use_agent_identity_auth)
+                .await?;
+        let mut remote_config = xkodr_exec_server::RemoteEnvironmentConfig::new(
+            base_url,
+            environment_id,
+            auth_provider,
+        )?;
+        if let Some(name) = cmd.name {
+            remote_config.name = name;
+        }
+        let remote_config = remote_config.with_telemetry(telemetry);
+        exec_server_telemetry::run_until_shutdown(async move {
+            xkodr_exec_server::run_remote_environment(remote_config, runtime_paths).await
+        })
+        .await?;
+        Ok(())
+    } else {
+        let config_result = load_exec_server_config(root_config_overrides, strict_config).await;
+        let config = if strict_config {
+            Some(config_result?)
+        } else {
+            config_result.ok()
+        };
+        let (_otel, telemetry) = exec_server_telemetry::init(config.as_ref());
+        let listen_url = cmd
+            .listen
+            .unwrap_or_else(|| xkodr_exec_server::DEFAULT_LISTEN_URL.to_string());
+        exec_server_telemetry::run_until_shutdown(async move {
+            xkodr_exec_server::run_main_with_telemetry(&listen_url, runtime_paths, telemetry).await
+        })
+        .await
+        .map_err(anyhow::Error::from_boxed)
+    }
+}
+
+async fn load_exec_server_remote_auth_provider(
+    config: &xkodr_core::config::Config,
+    base_url: &str,
+    use_agent_identity_auth: bool,
+) -> anyhow::Result<xkodr_api::SharedAuthProvider> {
+    if use_agent_identity_auth {
+        let agent_identity_jwt = read_xedoc_access_token_from_env().ok_or_else(|| {
+            anyhow::anyhow!("XEDOC_ACCESS_TOKEN is required when --use-agent-identity-auth is set")
+        })?;
+        let auth_route_config = config.auth_route_config();
+        let auth = XedocAuth::from_agent_identity_jwt(
+            &agent_identity_jwt,
+            Some(&config.chatgpt_base_url),
+            auth_route_config.as_ref(),
+        )
+        .await?;
+        return Ok(xkodr_model_provider::auth_provider_from_auth(&auth));
+    }
+
+    let auth = load_exec_server_remote_auth(
+        config,
+        "remote exec-server registration requires ChatGPT authentication or API key authentication; run `xkodr login` or set XEDOC_API_KEY",
+    )
+    .await?;
+
+    if !is_supported_exec_server_remote_auth(&auth) {
+        anyhow::bail!(
+            "remote exec-server registration requires ChatGPT authentication or API key authentication; Agent Identity auth requires --use-agent-identity-auth"
+        );
+    }
+
+    if auth.is_api_key_auth() {
+        validate_api_key_remote_host(base_url)?;
+    }
+
+    Ok(xkodr_model_provider::auth_provider_from_auth(&auth))
+}
+
+fn is_supported_exec_server_remote_auth(auth: &XedocAuth) -> bool {
+    auth.is_chatgpt_auth() || auth.is_api_key_auth()
+}
+
+fn validate_api_key_remote_host(base_url: &str) -> anyhow::Result<()> {
+    let url = url::Url::parse(base_url)
+        .map_err(|err| anyhow::anyhow!("invalid remote exec-server registration URL: {err}"))?;
+    let host = url.host().ok_or_else(|| {
+        anyhow::anyhow!("remote exec-server registration URL must include a host")
+    })?;
+
+    let is_loopback = match &host {
+        url::Host::Domain(host) => host.eq_ignore_ascii_case("localhost"),
+        url::Host::Ipv4(ip) => ip.is_loopback(),
+        url::Host::Ipv6(ip) => ip.is_loopback(),
+    };
+    let is_openai_host = match &host {
+        url::Host::Domain(host) => ["openai.com", "openai.org"].into_iter().any(|domain| {
+            host.eq_ignore_ascii_case(domain)
+                || host.to_ascii_lowercase().ends_with(&format!(".{domain}"))
+        }),
+        _ => false,
+    };
+    let is_allowed = match url.scheme() {
+        "https" => is_loopback || is_openai_host,
+        "http" => is_loopback,
+        _ => false,
+    };
+
+    if !is_allowed {
+        anyhow::bail!(
+            "remote exec-server API-key authentication is restricted to HTTPS openai.com and openai.org hosts and subdomains or loopback hosts"
+        );
+    }
+
+    Ok(())
+}
+
+async fn load_exec_server_config(
+    root_config_overrides: &CliConfigOverrides,
+    strict_config: bool,
+) -> anyhow::Result<xkodr_core::config::Config> {
+    let cli_kv_overrides = root_config_overrides
+        .parse_overrides()
+        .map_err(anyhow::Error::msg)?;
+    Ok(ConfigBuilder::default()
+        .cli_overrides(cli_kv_overrides)
+        .strict_config(strict_config)
+        .build()
+        .await?)
+}
+
+async fn load_exec_server_remote_auth(
+    config: &xkodr_core::config::Config,
+    missing_auth_error: &'static str,
+) -> anyhow::Result<xkodr_login::XedocAuth> {
+    let auth_manager =
+        AuthManager::shared_from_config(config, /*enable_xedoc_api_key_env*/ true).await;
+
+    let auth = match auth_manager.auth().await {
+        Some(auth) => auth,
+        None => {
+            auth_manager.reload().await;
+            auth_manager
+                .auth()
+                .await
+                .ok_or_else(|| anyhow::anyhow!(missing_auth_error))?
+        }
+    };
+
+    Ok(auth)
+}
+
+async fn enable_feature_in_config(feature: &str) -> anyhow::Result<()> {
+    FeatureToggles::validate_feature(feature)?;
+    let xedoc_home = find_xedoc_home()?;
+    ConfigEditsBuilder::new(&xedoc_home)
+        .set_feature_enabled(feature, /*enabled*/ true)
+        .apply()
+        .await?;
+    println!("Enabled feature `{feature}` in config.toml.");
+    maybe_print_under_development_feature_warning(&xedoc_home, feature);
+    Ok(())
+}
+
+async fn disable_feature_in_config(feature: &str) -> anyhow::Result<()> {
+    FeatureToggles::validate_feature(feature)?;
+    let xedoc_home = find_xedoc_home()?;
+    ConfigEditsBuilder::new(&xedoc_home)
+        .set_feature_enabled(feature, /*enabled*/ false)
+        .apply()
+        .await?;
+    println!("Disabled feature `{feature}` in config.toml.");
+    Ok(())
+}
+
+fn loader_overrides_for_profile(
+    profile_v2: Option<&ProfileV2Name>,
+) -> anyhow::Result<LoaderOverrides> {
+    match profile_v2 {
+        Some(profile_v2) => {
+            let xedoc_home = find_xedoc_home()?;
+            Ok(LoaderOverrides {
+                user_config_path: Some(resolve_profile_v2_config_path(&xedoc_home, profile_v2)),
+                user_config_profile: Some(profile_v2.clone()),
+                ..Default::default()
+            })
+        }
+        None => Ok(LoaderOverrides::default()),
+    }
+}
+
+fn maybe_print_under_development_feature_warning(xedoc_home: &std::path::Path, feature: &str) {
+    let Some(spec) = FEATURES.iter().find(|spec| spec.key == feature) else {
+        return;
+    };
+    if !matches!(spec.stage, Stage::UnderDevelopment) {
+        return;
+    }
+
+    let config_path = xedoc_home.join(xkodr_config::CONFIG_TOML_FILE);
+    eprintln!(
+        "Under-development features enabled: {feature}. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in {}.",
+        config_path.display()
+    );
+}
+
+async fn run_debug_prompt_input_command(
+    cmd: DebugPromptInputCommand,
+    root_config_overrides: CliConfigOverrides,
+    interactive: TuiCli,
+    arg0_paths: Arg0DispatchPaths,
+) -> anyhow::Result<()> {
+    let loader_overrides = loader_overrides_for_profile(interactive.config_profile_v2.as_ref())?;
+    let shared = interactive.shared.into_inner();
+    let mut cli_kv_overrides = root_config_overrides
+        .parse_overrides()
+        .map_err(anyhow::Error::msg)?;
+    if interactive.web_search {
+        cli_kv_overrides.push((
+            "web_search".to_string(),
+            toml::Value::String("live".to_string()),
+        ));
+    }
+
+    let approval_policy = if shared.dangerously_bypass_approvals_and_sandbox {
+        Some(AskForApproval::Never)
+    } else {
+        interactive.approval_policy.map(Into::into)
+    };
+    let sandbox_mode = if shared.dangerously_bypass_approvals_and_sandbox {
+        Some(xkodr_protocol::config_types::SandboxMode::DangerFullAccess)
+    } else {
+        shared.sandbox_mode.map(Into::into)
+    };
+    let overrides = ConfigOverrides {
+        model: shared.model,
+        approval_policy,
+        sandbox_mode,
+        cwd: shared.cwd,
+        xedoc_self_exe: arg0_paths.xedoc_self_exe,
+        xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe,
+        main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe,
+        show_raw_agent_reasoning: shared.oss.then_some(true),
+        ephemeral: Some(true),
+        bypass_hook_trust: shared.bypass_hook_trust.then_some(true),
+        additional_writable_roots: shared.add_dir,
+        ..Default::default()
+    };
+    let config = ConfigBuilder::default()
+        .cli_overrides(cli_kv_overrides)
+        .harness_overrides(overrides)
+        .loader_overrides(loader_overrides)
+        .build()
+        .await?;
+
+    let mut input = shared
+        .images
+        .into_iter()
+        .chain(cmd.images)
+        .map(|path| UserInput::LocalImage { path, detail: None })
+        .collect::<Vec<_>>();
+    if let Some(prompt) = cmd.prompt.or(interactive.prompt) {
+        input.push(UserInput::Text {
+            text: prompt.replace("\r\n", "\n").replace('\r', "\n"),
+            text_elements: Vec::new(),
+        });
+    }
+
+    let user_instructions_provider = Arc::new(XedocHomeUserInstructionsProvider::new(
+        config.xedoc_home.clone(),
+    ));
+    let prompt_input = xkodr_core::build_prompt_input(
+        config,
+        input,
+        /*state_db*/ None,
+        user_instructions_provider,
+    )
+    .await?;
+    println!("{}", serde_json::to_string_pretty(&prompt_input)?);
+
+    Ok(())
+}
+
+async fn run_debug_models_command(
+    cmd: DebugModelsCommand,
+    root_config_overrides: CliConfigOverrides,
+) -> anyhow::Result<()> {
+    let catalog = if cmd.bundled {
+        bundled_models_response()?
+    } else {
+        let cli_overrides = root_config_overrides
+            .parse_overrides()
+            .map_err(anyhow::Error::msg)?;
+        let config = ConfigBuilder::default()
+            .cli_overrides(cli_overrides)
+            .build()
+            .await?;
+        let auth_manager =
+            AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ true).await;
+        let models_manager = build_models_manager(&config, auth_manager);
+        models_manager
+            .raw_model_catalog(
+                RefreshStrategy::OnlineIfUncached,
+                config.http_client_factory(),
+            )
+            .await
+    };
+
+    serde_json::to_writer(std::io::stdout(), &catalog)?;
+    println!();
+    Ok(())
+}
+
+async fn run_debug_token_optimizer_export(
+    cmd: DebugTokenOptimizerExportCommand,
+) -> anyhow::Result<()> {
+    if !cmd.json {
+        anyhow::bail!("`xkodr debug token-optimizer export` requires --json");
+    }
+    let xedoc_home = find_xedoc_home()?;
+    let runtime =
+        xkodr_state::StateRuntime::init(xedoc_home.into_path_buf(), "openai".to_owned()).await?;
+    let insights = runtime
+        .tool_output_reduction_insights(cmd.thread_id.as_deref())
+        .await?;
+    let value = serde_json::json!({
+        "byKind": insights.by_kind.iter().map(|item| serde_json::json!({
+            "dimension": item.dimension, "reductions": item.reductions,
+            "bytesIn": item.bytes_in, "bytesOut": item.bytes_out,
+            "retrievals": item.retrievals, "reruns": item.reruns,
+        })).collect::<Vec<_>>(),
+        "byReducer": insights.by_reducer.iter().map(|item| serde_json::json!({
+            "dimension": item.dimension, "reductions": item.reductions,
+            "bytesIn": item.bytes_in, "bytesOut": item.bytes_out,
+            "retrievals": item.retrievals, "reruns": item.reruns,
+        })).collect::<Vec<_>>(),
+        "byTool": insights.by_tool.iter().map(|item| serde_json::json!({
+            "dimension": item.dimension, "reductions": item.reductions,
+            "bytesIn": item.bytes_in, "bytesOut": item.bytes_out,
+            "retrievals": item.retrievals, "reruns": item.reruns,
+        })).collect::<Vec<_>>(),
+        "topReductions": insights.top_reductions.iter().map(|item| serde_json::json!({
+            "callId": item.call_id, "toolName": item.tool_name, "kind": item.kind,
+            "bytesIn": item.bytes_in, "bytesOut": item.bytes_out,
+            "tokensSaved": item.tokens_saved,
+        })).collect::<Vec<_>>(),
+        "retrievals": insights.retrievals,
+        "spilled": insights.spilled,
+    });
+    serde_json::to_writer_pretty(std::io::stdout(), &value)?;
+    println!();
+    runtime.close().await;
+    Ok(())
+}
+
+async fn run_report_token_savings(cmd: ReportTokenSavingsCommand) -> anyhow::Result<()> {
+    let today = chrono::Utc::now().date_naive();
+    let until = cmd
+        .until
+        .as_deref()
+        .map(|value| chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d"))
+        .transpose()?
+        .unwrap_or(today);
+    let since = if let Some(value) = cmd.since.as_deref() {
+        chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")?
+    } else {
+        until - chrono::Duration::days(cmd.days.unwrap_or(90).min(366).saturating_sub(1) as i64)
+    };
+    if since > until {
+        anyhow::bail!("--since must not be after --until");
+    }
+    let xedoc_home = find_xedoc_home()?;
+    let runtime =
+        xkodr_state::StateRuntime::init(xedoc_home.into_path_buf(), "openai".to_owned()).await?;
+    if cmd.purge {
+        runtime.reset_tool_output_reduction_report().await?;
+        println!("Token optimizer report reset.");
+        return Ok(());
+    }
+    let report = runtime
+        .tool_output_reduction_report(
+            since.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp(),
+            until.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp(),
+            cmd.model.as_deref(),
+        )
+        .await?;
+    if cmd.json {
+        let value = serde_json::json!({
+            "version": 1,
+            "since": since.to_string(),
+            "until": until.to_string(),
+            "reductions": report.reductions,
+            "tokensSaved": report.tokens_saved,
+            "costSavedUsd": report.cost_saved_usd,
+            "days": report.days.iter().map(|day| serde_json::json!({
+                "day": chrono::DateTime::<chrono::Utc>::from_timestamp(day.day, 0).map(|d| d.date_naive().to_string()).unwrap_or_default(),
+                "partial": day.partial,
+                "reductions": day.reductions,
+                "tokensSaved": day.tokens_saved,
+                "costSavedUsd": day.cost_saved_usd,
+                "byModel": day.by_model.iter().map(|model| serde_json::json!({
+                    "model": model.model_slug,
+                    "reductions": model.reductions,
+                    "tokensSaved": model.tokens_saved,
+                    "costSavedUsd": model.cost_saved_usd,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        });
+        serde_json::to_writer_pretty(std::io::stdout(), &value)?;
+        println!();
+    } else {
+        println!("Token optimizer savings ({since} through {until})");
+        println!(
+            "  Reductions: {}  Tokens saved: {}  Cost saved: ${:.6}",
+            report.reductions, report.tokens_saved, report.cost_saved_usd
+        );
+        for day in report.days {
+            let date = chrono::DateTime::<chrono::Utc>::from_timestamp(day.day, 0)
+                .map(|d| d.date_naive().to_string())
+                .unwrap_or_default();
+            println!(
+                "  {date}{}: {} reductions, {} tokens, ${:.6}",
+                if day.partial { " (partial)" } else { "" },
+                day.reductions,
+                day.tokens_saved,
+                day.cost_saved_usd
+            );
+            for model in day.by_model {
+                println!(
+                    "    {}: {} reductions, {} tokens, ${:.6}",
+                    model.model_slug.as_deref().unwrap_or("unknown"),
+                    model.reductions,
+                    model.tokens_saved,
+                    model.cost_saved_usd
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Prepend root-level overrides so they have lower precedence than
+/// CLI-specific ones specified after the subcommand (if any).
+fn prepend_config_flags(
+    subcommand_config_overrides: &mut CliConfigOverrides,
+    cli_config_overrides: CliConfigOverrides,
+) {
+    subcommand_config_overrides.prepend_root_overrides(cli_config_overrides);
+}
+
+fn reject_remote_mode_for_subcommand(
+    remote: Option<&str>,
+    remote_auth_token_env: Option<&str>,
+    subcommand: &str,
+) -> anyhow::Result<()> {
+    if let Some(remote) = remote {
+        anyhow::bail!(
+            "`--remote {remote}` is only supported for interactive TUI commands, not `xkodr {subcommand}`"
+        );
+    }
+    if remote_auth_token_env.is_some() {
+        anyhow::bail!(
+            "`--remote-auth-token-env` is only supported for interactive TUI commands, not `xkodr {subcommand}`"
+        );
+    }
+    Ok(())
+}
+
+fn reject_root_strict_config_for_subcommand(
+    strict_config: bool,
+    subcommand: &Option<Subcommand>,
+) -> anyhow::Result<()> {
+    if !strict_config {
+        return Ok(());
+    }
+
+    match unsupported_subcommand_name_for_strict_config(subcommand) {
+        Some(subcommand_name) => {
+            reject_strict_config_for_unsupported_subcommand(strict_config, subcommand_name)
+        }
+        None => Ok(()),
+    }
+}
+
+/// Return the selected subcommand name when a root-level `--strict-config`
+/// flag should be rejected after parsing.
+///
+/// `--strict-config` is parsed on the root interactive CLI so commands like
+/// `xkodr --strict-config` continue to work for the TUI and for wrappers that
+/// forward root options into another command shape. Clap will still accept that
+/// root flag before the dispatcher knows which subcommand the user selected, so
+/// unsupported subcommands need an explicit post-parse reject path.
+///
+/// `Some(...)` returns the user-facing command name fragment to embed in the
+/// rejection error, such as `cloud` or `app-server proxy`. `None` means the
+/// selected command is allowed to inherit root `--strict-config`.
+fn unsupported_subcommand_name_for_strict_config(
+    subcommand: &Option<Subcommand>,
+) -> Option<&'static str> {
+    match subcommand {
+        None
+        | Some(Subcommand::Exec(_))
+        | Some(Subcommand::Review(_))
+        | Some(Subcommand::McpServer(_))
+        | Some(Subcommand::ExecServer(_))
+        | Some(Subcommand::Resume(_))
+        | Some(Subcommand::Archive(_))
+        | Some(Subcommand::Delete(_))
+        | Some(Subcommand::Unarchive(_))
+        | Some(Subcommand::Fork(_))
+        | Some(Subcommand::ReportTokenSavings(_)) => None,
+        Some(Subcommand::AppServer(app_server)) if app_server.subcommand.is_none() => None,
+        Some(Subcommand::AppServer(app_server)) => {
+            Some(app_server_subcommand_name(app_server.subcommand.as_ref()))
+        }
+        Some(Subcommand::Mcp(_)) => Some("mcp"),
+        Some(Subcommand::Plugin(_)) => Some("plugin"),
+        Some(Subcommand::Login(_)) => Some("login"),
+        Some(Subcommand::Logout(_)) => Some("logout"),
+        Some(Subcommand::Completion(_)) => Some("completion"),
+        Some(Subcommand::Update) => Some("update"),
+        Some(Subcommand::Sandbox(_)) => Some("sandbox"),
+        Some(Subcommand::Debug(_)) => Some("debug"),
+        Some(Subcommand::Execpolicy(_)) => Some("execpolicy"),
+        Some(Subcommand::ResponsesApiProxy(_)) => Some("responses-api-proxy"),
+        Some(Subcommand::StdioToUds(_)) => Some("stdio-to-uds"),
+        Some(Subcommand::Features(_)) => Some("features"),
+    }
+}
+
+fn reject_strict_config_for_app_server_subcommand(
+    strict_config: bool,
+    subcommand: Option<&AppServerSubcommand>,
+) -> anyhow::Result<()> {
+    if subcommand.is_none() {
+        return Ok(());
+    }
+    reject_strict_config_for_unsupported_subcommand(
+        strict_config,
+        app_server_subcommand_name(subcommand),
+    )
+}
+
+fn reject_strict_config_for_unsupported_subcommand(
+    strict_config: bool,
+    subcommand: &str,
+) -> anyhow::Result<()> {
+    if strict_config {
+        anyhow::bail!("`--strict-config` is not supported for `xkodr {subcommand}`");
+    }
+    Ok(())
+}
+
+fn reject_remote_mode_for_app_server_subcommand(
+    remote: Option<&str>,
+    remote_auth_token_env: Option<&str>,
+    subcommand: Option<&AppServerSubcommand>,
+) -> anyhow::Result<()> {
+    let subcommand_name = app_server_subcommand_name(subcommand);
+    reject_remote_mode_for_subcommand(remote, remote_auth_token_env, subcommand_name)
+}
+
+fn app_server_subcommand_name(subcommand: Option<&AppServerSubcommand>) -> &'static str {
+    match subcommand {
+        None => "app-server",
+        Some(AppServerSubcommand::Daemon(daemon)) => match daemon.subcommand {
+            AppServerDaemonSubcommand::Bootstrap => "app-server daemon bootstrap",
+            AppServerDaemonSubcommand::Start => "app-server daemon start",
+            AppServerDaemonSubcommand::Restart => "app-server daemon restart",
+            AppServerDaemonSubcommand::Stop => "app-server daemon stop",
+            AppServerDaemonSubcommand::Version => "app-server daemon version",
+            AppServerDaemonSubcommand::PidUpdateLoop => "app-server daemon pid-update-loop",
+        },
+        Some(AppServerSubcommand::Proxy(_)) => "app-server proxy",
+        Some(AppServerSubcommand::GenerateTs(_)) => "app-server generate-ts",
+        Some(AppServerSubcommand::GenerateJsonSchema(_)) => "app-server generate-json-schema",
+        Some(AppServerSubcommand::GenerateInternalJsonSchema(_)) => {
+            "app-server generate-internal-json-schema"
+        }
+    }
+}
+
+async fn print_app_server_daemon_output(
+    command: AppServerLifecycleCommand,
+    target: AppServerDaemonTarget,
+) -> anyhow::Result<()> {
+    let output = match target {
+        AppServerDaemonTarget::Current => xkodr_app_server_daemon::run(command).await?,
+        AppServerDaemonTarget::Experimental => {
+            xkodr_app_server_daemon::run_experimental(command).await?
+        }
+    };
+    println!("{}", serde_json::to_string(&output)?);
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum AppServerDaemonTarget {
+    Current,
+    Experimental,
+}
+
+impl AppServerDaemonTarget {
+    fn from_experimental_invocation(experimental_invocation: bool) -> Self {
+        if experimental_invocation {
+            Self::Experimental
+        } else {
+            Self::Current
+        }
+    }
+}
+
+fn read_remote_auth_token_from_env_var_with<F>(
+    env_var_name: &str,
+    get_var: F,
+) -> anyhow::Result<String>
+where
+    F: FnOnce(&str) -> Result<String, std::env::VarError>,
+{
+    let auth_token = get_var(env_var_name)
+        .map_err(|_| anyhow::anyhow!("environment variable `{env_var_name}` is not set"))?;
+    let auth_token = auth_token.trim().to_string();
+    if auth_token.is_empty() {
+        anyhow::bail!("environment variable `{env_var_name}` is empty");
+    }
+    Ok(auth_token)
+}
+
+fn read_remote_auth_token_from_env_var(env_var_name: &str) -> anyhow::Result<String> {
+    read_remote_auth_token_from_env_var_with(env_var_name, |name| std::env::var(name))
+}
+
+async fn run_interactive_tui(
+    mut interactive: TuiCli,
+    remote: Option<String>,
+    remote_auth_token_env: Option<String>,
+    arg0_paths: Arg0DispatchPaths,
+    default_local_daemon_socket: Option<AbsolutePathBuf>,
+) -> std::io::Result<AppExitInfo> {
+    if let Some(prompt) = interactive.prompt.take() {
+        // Normalize CRLF/CR to LF so CLI-provided text can't leak `\r` into TUI state.
+        interactive.prompt = Some(prompt.replace("\r\n", "\n").replace('\r', "\n"));
+    }
+
+    let terminal_info = xkodr_terminal_detection::terminal_info();
+    if terminal_info.name == TerminalName::Dumb {
+        if !(std::io::stdin().is_terminal() && std::io::stderr().is_terminal()) {
+            return Ok(AppExitInfo::fatal(
+                "TERM is set to \"dumb\". Refusing to start the interactive TUI because no terminal is available for a confirmation prompt (stdin/stderr is not a TTY). Run in a supported terminal or unset TERM.",
+            ));
+        }
+
+        eprintln!(
+            "WARNING: TERM is set to \"dumb\". Xkodr's interactive TUI may not work in this terminal."
+        );
+        if !confirm("Continue anyway? [y/N]: ")? {
+            return Ok(AppExitInfo::fatal(
+                "Refusing to start the interactive TUI because TERM is set to \"dumb\". Run in a supported terminal or unset TERM.",
+            ));
+        }
+    }
+
+    let remote_endpoint = match resolve_remote_endpoint(remote, remote_auth_token_env) {
+        Ok(remote_endpoint) => remote_endpoint,
+        Err(err) if is_remote_auth_usage_error(&err) => {
+            return Ok(AppExitInfo::fatal(err.to_string()));
+        }
+        Err(err) => return Err(err),
+    };
+    let start_tui = || {
+        xkodr_tui::run_main_with_local_daemon_socket(
+            interactive.clone(),
+            arg0_paths.clone(),
+            xkodr_config::LoaderOverrides::default(),
+            remote_endpoint.clone(),
+            default_local_daemon_socket.clone(),
+        )
+    };
+    let mut attempted_backups = HashSet::new();
+    loop {
+        let err = match start_tui().await {
+            Ok(exit_info) => return Ok(exit_info),
+            Err(err) => err,
+        };
+        let Some(startup_error) = local_state_db::startup_error(&err) else {
+            return Err(err);
+        };
+        if local_state_db::is_locked(startup_error.detail()) {
+            local_state_db::print_locked_guidance(startup_error);
+            return Ok(AppExitInfo::fatal(startup_error.to_string()));
+        }
+        if !local_state_db::is_auto_backup_recoverable(startup_error) {
+            local_state_db::print_diagnostic_guidance(startup_error);
+            return Ok(AppExitInfo::fatal(startup_error.to_string()));
+        }
+        if !attempted_backups.insert(startup_error.database_path().to_path_buf()) {
+            local_state_db::print_diagnostic_guidance(startup_error);
+            return Ok(AppExitInfo::fatal(startup_error.to_string()));
+        }
+
+        local_state_db::print_auto_backup_start(startup_error);
+        match local_state_db::backup_files_for_fresh_start(startup_error).await {
+            Ok(backups) => local_state_db::confirm_fresh_start_rebuild(startup_error, &backups)?,
+            Err(backup_err) => {
+                local_state_db::print_diagnostic_guidance(startup_error);
+                return Ok(AppExitInfo::fatal(format!(
+                    "failed to move damaged Xkodr local database files into a backup folder automatically: {backup_err}"
+                )));
+            }
+        }
+    }
+}
+
+fn is_experimental_invocation() -> bool {
+    std::env::args_os().next().is_some_and(|arg0| {
+        Path::new(&arg0)
+            .file_name()
+            .is_some_and(|file_name| file_name == "xedoc-experimental")
+    })
+}
+
+fn experimental_app_server_socket() -> anyhow::Result<AbsolutePathBuf> {
+    let xedoc_home = find_xedoc_home()?;
+    Ok(AbsolutePathBuf::from_absolute_path(
+        xkodr_app_server_daemon::experimental_socket_path(xedoc_home.as_path())?,
+    )?)
+}
+
+fn resolve_remote_endpoint(
+    remote: Option<String>,
+    remote_auth_token_env: Option<String>,
+) -> std::io::Result<Option<xkodr_tui::RemoteAppServerEndpoint>> {
+    let mut remote_endpoint = remote
+        .as_deref()
+        .map(xkodr_tui::resolve_remote_addr)
+        .transpose()
+        .map_err(std::io::Error::other)?;
+    if let Some(remote_auth_token_env) = remote_auth_token_env {
+        let Some(endpoint) = remote_endpoint.as_mut() else {
+            return Err(std::io::Error::other(
+                "`--remote-auth-token-env` requires `--remote`.",
+            ));
+        };
+        if !xkodr_tui::remote_addr_supports_auth_token(endpoint) {
+            return Err(std::io::Error::other(
+                "`--remote-auth-token-env` requires a `wss://` or loopback `ws://` remote.",
+            ));
+        }
+        let auth_token = read_remote_auth_token_from_env_var(&remote_auth_token_env)
+            .map_err(std::io::Error::other)?;
+        let xkodr_tui::RemoteAppServerEndpoint::WebSocket {
+            auth_token: slot, ..
+        } = endpoint
+        else {
+            return Err(std::io::Error::other(
+                "`--remote-auth-token-env` requires a `wss://` or loopback `ws://` remote.",
+            ));
+        };
+        *slot = Some(auth_token);
+    }
+    Ok(remote_endpoint)
+}
+
+fn is_remote_auth_usage_error(err: &std::io::Error) -> bool {
+    err.to_string()
+        .starts_with("`--remote-auth-token-env` requires")
+}
+
+fn confirm(prompt: &str) -> std::io::Result<bool> {
+    eprintln!("{prompt}");
+
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input)?;
+    let answer = input.trim();
+    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
+}
+
+/// Build the final `TuiCli` for an `xkodr resume` invocation.
+fn finalize_resume_interactive(
+    mut interactive: TuiCli,
+    root_config_overrides: CliConfigOverrides,
+    session_id: Option<String>,
+    last: bool,
+    show_all: bool,
+    include_non_interactive: bool,
+    mut resume_cli: TuiCli,
+) -> TuiCli {
+    // Start with the parsed interactive CLI so resume shares the same
+    // configuration surface area as `xkodr` without additional flags.
+    // Clap assigns the first positional to `session_id`. With `--last`, reinterpret it as the
+    // prompt when no second positional prompt was provided.
+    let resume_session_id = if last && resume_cli.prompt.is_none() {
+        resume_cli.prompt = session_id;
+        None
+    } else {
+        session_id
+    };
+    interactive.resume_picker = resume_session_id.is_none() && !last;
+    interactive.resume_last = last;
+    interactive.resume_session_id = resume_session_id;
+    interactive.resume_show_all = show_all;
+    interactive.resume_include_non_interactive = include_non_interactive;
+
+    // Merge resume-scoped flags and overrides with highest precedence.
+    merge_interactive_cli_flags(&mut interactive, resume_cli);
+
+    // Propagate any root-level config overrides (e.g. `-c key=value`).
+    prepend_config_flags(&mut interactive.config_overrides, root_config_overrides);
+
+    interactive
+}
+
+/// Build the final `TuiCli` for an `xkodr fork` invocation.
+fn finalize_fork_interactive(
+    mut interactive: TuiCli,
+    root_config_overrides: CliConfigOverrides,
+    session_id: Option<String>,
+    last: bool,
+    show_all: bool,
+    mut fork_cli: TuiCli,
+) -> TuiCli {
+    // Start with the parsed interactive CLI so fork shares the same
+    // configuration surface area as `xkodr` without additional flags.
+    // Clap assigns the first positional to `session_id`. With `--last`, reinterpret it as the
+    // prompt when no second positional prompt was provided.
+    let fork_session_id = if last && fork_cli.prompt.is_none() {
+        fork_cli.prompt = session_id;
+        None
+    } else {
+        session_id
+    };
+    interactive.fork_picker = fork_session_id.is_none() && !last;
+    interactive.fork_last = last;
+    interactive.fork_session_id = fork_session_id;
+    interactive.fork_show_all = show_all;
+
+    // Merge fork-scoped flags and overrides with highest precedence.
+    merge_interactive_cli_flags(&mut interactive, fork_cli);
+
+    // Propagate any root-level config overrides (e.g. `-c key=value`).
+    prepend_config_flags(&mut interactive.config_overrides, root_config_overrides);
+
+    interactive
+}
+
+fn finalize_session_archive_interactive(
+    mut interactive: TuiCli,
+    root_config_overrides: CliConfigOverrides,
+    archive_cli: SessionArchiveConfigOverrides,
+) -> TuiCli {
+    let SessionArchiveConfigOverrides {
+        shared,
+        strict_config,
+        config_overrides,
+    } = archive_cli;
+    interactive.shared.apply_subcommand_overrides(shared);
+    if strict_config {
+        interactive.strict_config = true;
+    }
+    interactive
+        .config_overrides
+        .raw_overrides
+        .extend(config_overrides.raw_overrides);
+    prepend_config_flags(&mut interactive.config_overrides, root_config_overrides);
+    interactive
+}
+
+/// Merge flags provided to runtime wrapper commands so they take precedence over any root-level
+/// flags. Only overrides fields explicitly set on the subcommand-scoped CLI. Also appends
+/// `-c key=value` overrides with highest precedence.
+fn merge_interactive_cli_flags(interactive: &mut TuiCli, subcommand_cli: TuiCli) {
+    let TuiCli {
+        shared,
+        strict_config,
+        gui_hosted,
+        approval_policy,
+        web_search,
+        prompt,
+        config_overrides,
+        ..
+    } = subcommand_cli;
+    interactive
+        .shared
+        .apply_subcommand_overrides(shared.into_inner());
+    if let Some(approval) = approval_policy {
+        interactive.approval_policy = Some(approval);
+    }
+    if web_search {
+        interactive.web_search = true;
+    }
+    if gui_hosted {
+        interactive.gui_hosted = true;
+    }
+    if strict_config {
+        interactive.strict_config = true;
+    }
+    if let Some(prompt) = prompt {
+        // Normalize CRLF/CR to LF so CLI-provided text can't leak `\r` into TUI state.
+        interactive.prompt = Some(prompt.replace("\r\n", "\n").replace('\r', "\n"));
+    }
+
+    interactive
+        .config_overrides
+        .raw_overrides
+        .extend(config_overrides.raw_overrides);
+}
+
+fn print_completion(cmd: CompletionCommand) {
+    let mut app = MultitoolCli::command();
+    let name = "xkodr";
+    generate(cmd.shell, &mut app, name, &mut std::io::stdout());
+}

@@ -1,0 +1,33 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-environment"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_environment"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+arc-swap = { workspace = true }
+async-channel = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+futures = { workspace = true }
+libc = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["fs", "process", "rt", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }

@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "SessionExtensionMessageLevel": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "extensionName": {
+      "description": "Host-controlled extension identifier used for user-facing attribution.",
+      "type": "string"
+    },
+    "level": {
+      "$ref": "#/definitions/SessionExtensionMessageLevel"
+    },
+    "message": {
+      "type": "string"
+    },
+    "threadId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "extensionName",
+    "level",
+    "message",
+    "threadId"
+  ],
+  "title": "SessionExtensionMessageNotification",
+  "type": "object"
+}

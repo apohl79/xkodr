@@ -1,0 +1,38 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-tools"
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-features = { workspace = true }
+xkodr-file-system = { workspace = true }
+xkodr-extension-items = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+xkodr-utils-string = { workspace = true }
+jsonptr = { workspace = true }
+rmcp = { workspace = true, default-features = false, features = [
+    "base64",
+    "macros",
+    "schemars",
+    "server",
+] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+urlencoding = { workspace = true }
+
+[dev-dependencies]
+xkodr-utils-cargo-bin = { workspace = true }
+pretty_assertions = { workspace = true }
+
+[lib]
+doctest = false
+test = false

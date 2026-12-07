@@ -1,0 +1,25 @@
+[package]
+name = "xkodr-tui-markdown"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_markdown"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-tui-render = { workspace = true }
+xkodr-utils-string = { workspace = true }
+dirs = { workspace = true }
+pulldown-cmark = { workspace = true }
+ratatui = { workspace = true }
+regex-lite = { workspace = true }
+unicode-width = { workspace = true }
+url = { workspace = true }
+urlencoding = { workspace = true }

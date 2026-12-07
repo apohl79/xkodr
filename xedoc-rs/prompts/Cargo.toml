@@ -1,0 +1,23 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-prompts"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_prompts"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+xkodr-context-fragments = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-template = { workspace = true }

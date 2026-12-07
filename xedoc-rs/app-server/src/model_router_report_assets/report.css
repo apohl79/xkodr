@@ -1,0 +1,251 @@
+:root {
+  color-scheme: dark;
+  font: 14px system-ui, sans-serif;
+}
+
+body {
+  background: #10131a;
+  color: #e7eaf0;
+  margin: 0;
+}
+
+main {
+  margin: 0 auto;
+  max-width: 1280px;
+  padding: 28px 32px 48px;
+}
+
+h1,
+h2 {
+  color: #fff;
+}
+
+h1 {
+  font-size: 28px;
+  margin: 0 0 24px;
+}
+
+h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+
+.section {
+  margin: 20px 0;
+}
+
+.timeframe {
+  border-bottom: 1px solid #2d3441;
+  padding: 0 0 20px;
+}
+
+.timeframe-form {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.timeframe-form label {
+  color: #aeb9cc;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 6px;
+}
+
+.timeframe-form input {
+  background: #10131a;
+  border: 1px solid #4a5568;
+  border-radius: 4px;
+  color: #e7eaf0;
+  font: inherit;
+  min-height: 36px;
+  padding: 0 8px;
+}
+
+.timeframe-form button {
+  background: #63b3ed;
+  border: 0;
+  border-radius: 4px;
+  color: #10131a;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 16px;
+}
+
+.timeframe-form button:hover {
+  background: #90cdf4;
+}
+
+.timeframe-error {
+  color: #eb6f92;
+  margin: 10px 0 0;
+}
+
+.metric-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.metric {
+  background: #1b2230;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  min-height: 76px;
+  padding: 14px;
+}
+
+.metric-label {
+  color: #aeb9cc;
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.metric-value {
+  display: block;
+  font-size: 22px;
+  margin-top: 5px;
+}
+
+.chart {
+  background: #1b2230;
+  border-radius: 6px;
+  overflow-x: auto;
+  padding: 16px;
+}
+
+.chart svg {
+  display: block;
+  height: auto;
+  min-width: 720px;
+  width: 100%;
+}
+
+.bar-chart svg {
+  min-width: 820px;
+}
+
+.chart text {
+  fill: #aeb9cc;
+  font-size: 12px;
+}
+
+.chart-empty {
+  color: #aeb9cc;
+  margin: 12px 0 4px;
+}
+
+.axis {
+  stroke: #718096;
+}
+
+.grid-line {
+  stroke: #2d3441;
+}
+
+.series {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.legend-item {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.legend-swatch {
+  border-radius: 999px;
+  height: 10px;
+  width: 10px;
+}
+
+.color-blue {
+  background: #63b3ed;
+}
+
+.color-green {
+  background: #68d391;
+}
+
+.color-orange {
+  background: #f6ad55;
+}
+
+.color-purple {
+  background: #b794f4;
+}
+
+.color-red {
+  background: #fc8181;
+}
+
+.color-teal {
+  background: #4fd1c5;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid #2d3441;
+  padding: 8px;
+  text-align: left;
+}
+
+th {
+  color: #aeb9cc;
+  font-weight: 600;
+}
+
+.notice,
+#status {
+  color: #aeb9cc;
+  line-height: 1.4;
+  max-width: 960px;
+}
+
+.notice-warning {
+  color: #f6c177;
+}
+
+.notice-error {
+  color: #eb6f92;
+}
+
+@media (max-width: 640px) {
+  main {
+    padding: 20px 16px 36px;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-value {
+    font-size: 19px;
+  }
+}

@@ -1,0 +1,48 @@
+[package]
+name = "xkodr-linux-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "xedoc-linux-sandbox"
+path = "src/main.rs"
+test = false
+
+[lib]
+name = "xkodr_linux_sandbox"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+clap = { workspace = true, features = ["derive"] }
+xkodr-install-context = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-process-hardening = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+globset = { workspace = true }
+landlock = { workspace = true }
+libc = { workspace = true }
+seccompiler = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+url = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+xkodr-core = { workspace = true }
+pretty_assertions = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "process",
+    "rt-multi-thread",
+    "signal",
+] }

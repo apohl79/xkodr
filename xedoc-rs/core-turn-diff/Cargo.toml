@@ -1,0 +1,19 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-turn-diff"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_turn_diff"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-apply-patch = { workspace = true }
+sha1 = { workspace = true }
+similar = { workspace = true }

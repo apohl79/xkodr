@@ -1,0 +1,33 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-thread-store"
+version.workspace = true
+
+[lib]
+name = "xkodr_thread_store"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true, features = ["serde"] }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-utils-path = { workspace = true }
+futures = { workspace = true }
+pulldown-cmark = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

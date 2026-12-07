@@ -1,0 +1,37 @@
+[package]
+name = "xkodr-tui-session-picker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_session_picker"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-tui-app-server-session = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-overlays = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-status = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-utils-path = { workspace = true }
+color-eyre = { workspace = true }
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-stream = { workspace = true }
+tracing = { workspace = true }
+unicode-width = { workspace = true }

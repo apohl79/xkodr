@@ -1,0 +1,59 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-config"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_config"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-core-config-runtime = { workspace = true }
+xkodr-core-skills = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-thread-store = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+dirs = { workspace = true }
+dunce = { workspace = true }
+indexmap = { workspace = true }
+rmcp = { workspace = true, default-features = false, features = [
+    "base64",
+    "macros",
+    "schemars",
+    "server",
+] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+similar = { workspace = true }
+tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread"] }
+toml = { workspace = true }
+toml_edit = { workspace = true }
+tracing = { workspace = true }

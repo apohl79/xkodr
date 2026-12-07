@@ -1,0 +1,22 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-response-items"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_response_items"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core-context = { workspace = true }
+xkodr-core-context-manager = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-stream-parser = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

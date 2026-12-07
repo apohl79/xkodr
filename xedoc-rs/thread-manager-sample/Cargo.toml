@@ -1,0 +1,23 @@
+[package]
+name = "xkodr-thread-manager-sample"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "xedoc-thread-manager-sample"
+path = "src/main.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+# Keep runtime API use routed through `xedoc-core-api`; `xedoc-features` is
+# needed only to construct feature-specific `Config` values.
+xkodr-core-api = { workspace = true }
+xkodr-features = { workspace = true }
+tracing = { workspace = true }

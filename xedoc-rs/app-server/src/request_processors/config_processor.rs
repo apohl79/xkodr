@@ -1,0 +1,992 @@
+use std::sync::Arc;
+
+use crate::config_manager::ConfigManager;
+use crate::config_manager_service::ConfigManagerError;
+use crate::error_code::internal_error;
+use crate::error_code::invalid_request;
+use crate::outgoing_message::ConnectionRequestId;
+use crate::outgoing_message::OutgoingMessageSender;
+use serde_json::json;
+use std::path::PathBuf;
+use xkodr_app_server_protocol::ClientResponsePayload;
+use xkodr_app_server_protocol::ComputerUseRequirements;
+use xkodr_app_server_protocol::ConfigBatchWriteParams;
+use xkodr_app_server_protocol::ConfigReadParams;
+use xkodr_app_server_protocol::ConfigReadResponse;
+use xkodr_app_server_protocol::ConfigRequirements;
+use xkodr_app_server_protocol::ConfigRequirementsReadResponse;
+use xkodr_app_server_protocol::ConfigValueWriteParams;
+use xkodr_app_server_protocol::ConfigWriteErrorCode;
+use xkodr_app_server_protocol::ConfigWriteResponse;
+use xkodr_app_server_protocol::ConfiguredHookHandler;
+use xkodr_app_server_protocol::ConfiguredHookMatcherGroup;
+use xkodr_app_server_protocol::ExperimentalFeatureEnablementSetParams;
+use xkodr_app_server_protocol::ExperimentalFeatureEnablementSetResponse;
+use xkodr_app_server_protocol::JSONRPCErrorError;
+use xkodr_app_server_protocol::ManagedHooksRequirements;
+use xkodr_app_server_protocol::ModelProviderCapabilitiesReadResponse;
+use xkodr_app_server_protocol::ModelRouterModeCycleDirection;
+use xkodr_app_server_protocol::ModelRouterModeCycleParams;
+use xkodr_app_server_protocol::ModelRouterModeCycleResponse;
+use xkodr_app_server_protocol::ModelRouterModeReadParams;
+use xkodr_app_server_protocol::ModelRouterModeReadResponse;
+use xkodr_app_server_protocol::ModelRouterSettingsInteraction;
+use xkodr_app_server_protocol::ModelRouterSettingsOpenResponse;
+use xkodr_app_server_protocol::ModelRouterSettingsRespondParams;
+use xkodr_app_server_protocol::ModelRouterSettingsRespondResponse;
+use xkodr_app_server_protocol::ModelsRequirements;
+use xkodr_app_server_protocol::NetworkDomainPermission;
+use xkodr_app_server_protocol::NetworkRequirements;
+use xkodr_app_server_protocol::NetworkUnixSocketPermission;
+use xkodr_app_server_protocol::NewThreadModelDefaults;
+use xkodr_app_server_protocol::SandboxMode;
+use xkodr_app_server_protocol::TokenUsageOptimizerBreakdown;
+use xkodr_app_server_protocol::TokenUsageOptimizerInsights;
+use xkodr_app_server_protocol::TokenUsageOptimizerLevel;
+use xkodr_app_server_protocol::TokenUsageOptimizerReadResponse;
+use xkodr_app_server_protocol::TokenUsageOptimizerReportDay;
+use xkodr_app_server_protocol::TokenUsageOptimizerReportModel;
+use xkodr_app_server_protocol::TokenUsageOptimizerReportParams;
+use xkodr_app_server_protocol::TokenUsageOptimizerReportResponse;
+use xkodr_app_server_protocol::TokenUsageOptimizerTopReduction;
+use xkodr_app_server_protocol::TokenUsageOptimizerWriteParams;
+use xkodr_app_server_protocol::TokenUsageOptimizerWriteResponse;
+use xkodr_config::ConfigRequirementsToml;
+use xkodr_config::HookEventsToml;
+use xkodr_config::HookHandlerConfig as CoreHookHandlerConfig;
+use xkodr_config::ManagedHooksRequirementsToml;
+use xkodr_config::MatcherGroup as CoreMatcherGroup;
+use xkodr_config::ResidencyRequirement as CoreResidencyRequirement;
+use xkodr_config::SandboxModeRequirement as CoreSandboxModeRequirement;
+use xkodr_core::ThreadManager;
+use xkodr_features::TokenUsageOptimizerLevel as CoreTokenUsageOptimizerLevel;
+use xkodr_features::canonical_feature_for_key;
+use xkodr_features::feature_for_key;
+use xkodr_model_provider::create_model_provider;
+use xkodr_protocol::ThreadId;
+use xkodr_protocol::config_types::WebSearchMode;
+use xkodr_rollout::state_db::StateDbHandle;
+
+const SUPPORTED_EXPERIMENTAL_FEATURE_ENABLEMENT: &[&str] = &["auth_elicitation", "mentions_v2"];
+
+#[derive(Clone)]
+pub(crate) struct ConfigRequestProcessor {
+    outgoing: Arc<OutgoingMessageSender>,
+    config_manager: ConfigManager,
+    thread_manager: Arc<ThreadManager>,
+    state_db: Option<StateDbHandle>,
+}
+
+impl ConfigRequestProcessor {
+    pub(crate) fn new(
+        outgoing: Arc<OutgoingMessageSender>,
+        config_manager: ConfigManager,
+        thread_manager: Arc<ThreadManager>,
+        state_db: Option<StateDbHandle>,
+    ) -> Self {
+        Self {
+            outgoing,
+            config_manager,
+            thread_manager,
+            state_db,
+        }
+    }
+
+    pub(crate) async fn read(
+        &self,
+        params: ConfigReadParams,
+    ) -> Result<ConfigReadResponse, JSONRPCErrorError> {
+        let fallback_cwd = params.cwd.as_ref().map(PathBuf::from);
+        let mut response = self.config_manager.read(params).await.map_err(map_error)?;
+        let config = self.load_latest_config(fallback_cwd).await?;
+        for feature_key in SUPPORTED_EXPERIMENTAL_FEATURE_ENABLEMENT {
+            let Some(feature) = feature_for_key(feature_key) else {
+                continue;
+            };
+            let features = response
+                .config
+                .additional
+                .entry("features".to_string())
+                .or_insert_with(|| json!({}));
+            if !features.is_object() {
+                *features = json!({});
+            }
+            if let Some(features) = features.as_object_mut() {
+                features.insert(
+                    (*feature_key).to_string(),
+                    json!(config.features.enabled(feature)),
+                );
+            }
+        }
+        Ok(response)
+    }
+
+    pub(crate) async fn config_requirements_read(
+        &self,
+    ) -> Result<ConfigRequirementsReadResponse, JSONRPCErrorError> {
+        let requirements = self
+            .config_manager
+            .read_requirements()
+            .await
+            .map_err(map_error)?
+            .map(map_requirements_toml_to_api);
+
+        Ok(ConfigRequirementsReadResponse { requirements })
+    }
+
+    pub(crate) async fn value_write(
+        &self,
+        params: ConfigValueWriteParams,
+    ) -> Result<ClientResponsePayload, JSONRPCErrorError> {
+        self.handle_config_mutation_result(self.write_value(params).await)
+            .await
+            .map(ClientResponsePayload::ConfigValueWrite)
+    }
+
+    pub(crate) async fn batch_write(
+        &self,
+        params: ConfigBatchWriteParams,
+    ) -> Result<ClientResponsePayload, JSONRPCErrorError> {
+        self.handle_config_mutation_result(self.batch_write_inner(params).await)
+            .await
+            .map(ClientResponsePayload::ConfigBatchWrite)
+    }
+
+    pub(crate) async fn token_usage_optimizer_read(
+        &self,
+    ) -> Result<TokenUsageOptimizerReadResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        let (reduction_count, tokens_saved) = match &self.state_db {
+            Some(state_db) => state_db
+                .tool_output_reduction_stats()
+                .await
+                .map_err(|err| internal_error(format!("failed to read optimizer stats: {err}")))?,
+            None => (0, 0),
+        };
+        let (insights, cost_saved_usd) = match &self.state_db {
+            Some(state_db) => {
+                let insights = state_db
+                    .tool_output_reduction_insights(None)
+                    .await
+                    .map_err(|err| {
+                        internal_error(format!("failed to read optimizer insights: {err}"))
+                    })?;
+                let cost_saved_usd = insights.cost_saved_usd;
+                (map_optimizer_insights(insights), cost_saved_usd)
+            }
+            None => (empty_optimizer_insights(), 0.0),
+        };
+        Ok(TokenUsageOptimizerReadResponse {
+            enabled: config.token_usage_optimizer.enabled.unwrap_or(false),
+            level: match config.token_usage_optimizer.level {
+                CoreTokenUsageOptimizerLevel::Conservative => {
+                    TokenUsageOptimizerLevel::Conservative
+                }
+                CoreTokenUsageOptimizerLevel::Balanced => TokenUsageOptimizerLevel::Balanced,
+                CoreTokenUsageOptimizerLevel::Aggressive => TokenUsageOptimizerLevel::Aggressive,
+            },
+            reduction_count,
+            tokens_saved,
+            cost_saved_usd,
+            insights,
+        })
+    }
+
+    pub(crate) async fn token_usage_optimizer_report(
+        &self,
+        params: TokenUsageOptimizerReportParams,
+    ) -> Result<TokenUsageOptimizerReportResponse, JSONRPCErrorError> {
+        let today = chrono::Utc::now().date_naive();
+        let since = params.since_day.unwrap_or_else(|| {
+            (today - chrono::Duration::days(89))
+                .and_hms_opt(0, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp()
+        });
+        let until = params
+            .until_day
+            .unwrap_or_else(|| today.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp());
+        let report = match &self.state_db {
+            Some(state_db) => state_db
+                .tool_output_reduction_report(since, until, params.model.as_deref())
+                .await
+                .map_err(|err| internal_error(format!("failed to read optimizer report: {err}")))?,
+            None => xkodr_state::ToolOutputReductionReport {
+                since_day: since,
+                until_day: until,
+                days: Vec::new(),
+                reductions: 0,
+                tokens_saved: 0,
+                cost_saved_usd: 0.0,
+            },
+        };
+        Ok(TokenUsageOptimizerReportResponse {
+            since_day: report.since_day,
+            until_day: report.until_day,
+            days: report
+                .days
+                .into_iter()
+                .map(|day| TokenUsageOptimizerReportDay {
+                    day: day.day,
+                    partial: day.partial,
+                    by_model: day
+                        .by_model
+                        .into_iter()
+                        .map(|model| TokenUsageOptimizerReportModel {
+                            model: model.model_slug,
+                            reductions: model.reductions,
+                            tokens_saved: model.tokens_saved,
+                            cost_saved_usd: model.cost_saved_usd,
+                        })
+                        .collect(),
+                    reductions: day.reductions,
+                    tokens_saved: day.tokens_saved,
+                    cost_saved_usd: day.cost_saved_usd,
+                })
+                .collect(),
+            reductions: report.reductions,
+            tokens_saved: report.tokens_saved,
+            cost_saved_usd: report.cost_saved_usd,
+        })
+    }
+
+    pub(crate) async fn token_usage_optimizer_write(
+        &self,
+        params: TokenUsageOptimizerWriteParams,
+    ) -> Result<TokenUsageOptimizerWriteResponse, JSONRPCErrorError> {
+        if params.reset_stats
+            && let Some(state_db) = &self.state_db
+        {
+            state_db
+                .reset_tool_output_reduction_stats()
+                .await
+                .map_err(|err| internal_error(format!("failed to reset optimizer stats: {err}")))?;
+        }
+        let mut value = serde_json::Map::new();
+        if let Some(enabled) = params.enabled {
+            value.insert("enabled".to_string(), json!(enabled));
+        }
+        if let Some(level) = params.level {
+            value.insert("level".to_string(), json!(level));
+        }
+        if !value.is_empty() {
+            self.config_manager
+                .write_value(ConfigValueWriteParams {
+                    key_path: "token_usage_optimizer".to_string(),
+                    value: serde_json::Value::Object(value),
+                    merge_strategy: xkodr_app_server_protocol::MergeStrategy::Upsert,
+                    file_path: None,
+                    expected_version: params.expected_version,
+                })
+                .await
+                .map_err(map_error)?;
+            self.handle_config_mutation().await;
+        }
+        self.token_usage_optimizer_read()
+            .await
+            .map(|response| TokenUsageOptimizerWriteResponse {
+                enabled: response.enabled,
+                level: response.level,
+                reduction_count: response.reduction_count,
+                tokens_saved: response.tokens_saved,
+                cost_saved_usd: response.cost_saved_usd,
+                insights: response.insights,
+            })
+    }
+
+    pub(crate) async fn experimental_feature_enablement_set(
+        &self,
+        request_id: ConnectionRequestId,
+        params: ExperimentalFeatureEnablementSetParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        let response = self
+            .handle_config_mutation_result(self.set_experimental_feature_enablement(params).await)
+            .await?;
+        self.outgoing
+            .send_response_as(
+                request_id,
+                ClientResponsePayload::ExperimentalFeatureEnablementSet(response),
+            )
+            .await;
+        Ok(None)
+    }
+
+    pub(crate) async fn model_provider_capabilities_read(
+        &self,
+    ) -> Result<ModelProviderCapabilitiesReadResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        let provider = create_model_provider(config.model_provider, /*auth_manager*/ None);
+        let capabilities = provider.capabilities();
+        Ok(ModelProviderCapabilitiesReadResponse {
+            namespace_tools: capabilities.namespace_tools,
+            image_generation: capabilities.image_generation,
+            web_search: capabilities.web_search,
+        })
+    }
+
+    pub(crate) async fn model_router_settings_open(
+        &self,
+        params: xkodr_app_server_protocol::ModelRouterSettingsOpenParams,
+    ) -> Result<ModelRouterSettingsOpenResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        let thread = self
+            .loaded_model_router_settings_thread(params.thread_id.as_deref())
+            .await?;
+        let session_mode = match thread.as_ref() {
+            Some(thread) => thread.model_router_session_mode().await,
+            None => None,
+        };
+        let result = xkodr_core::model_router_settings::open(
+            &config,
+            self.state_db.as_ref(),
+            &self.thread_manager.get_models_manager(),
+            &self.thread_manager.auth_manager(),
+            session_mode.as_deref(),
+            thread.is_some(),
+            params.thread_id.as_deref(),
+        )
+        .await;
+        Ok(model_router_settings_open_response(result))
+    }
+
+    pub(crate) async fn model_router_mode_read(
+        &self,
+        params: ModelRouterModeReadParams,
+    ) -> Result<ModelRouterModeReadResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        let thread = self
+            .model_router_settings_thread(params.thread_id.as_deref())
+            .await?;
+        let session_mode = match thread.as_ref() {
+            Some(thread) => thread.model_router_session_mode().await,
+            None => None,
+        };
+        let mode =
+            xkodr_core::model_router_settings::effective_mode(&config, session_mode.as_deref())
+                .await
+                .map_err(|error| {
+                    internal_error(format!("failed to read model-router mode: {error}"))
+                })?;
+        Ok(ModelRouterModeReadResponse { mode })
+    }
+
+    pub(crate) async fn model_router_mode_cycle(
+        &self,
+        params: ModelRouterModeCycleParams,
+    ) -> Result<ModelRouterModeCycleResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        if !xkodr_core::model_router_settings::is_available(&config) {
+            return Err(invalid_request(
+                "model-router mode cannot be cycled because no router host is available",
+            ));
+        }
+        let thread = self
+            .model_router_settings_thread(Some(&params.thread_id))
+            .await?
+            .ok_or_else(|| invalid_request("a thread is required to cycle model-router mode"))?;
+        let session_mode = thread.model_router_session_mode().await;
+        if params.direction == ModelRouterModeCycleDirection::Toggle {
+            let mode = if session_mode.as_deref() == Some("off") {
+                "full"
+            } else {
+                "off"
+            };
+            thread
+                .set_model_router_session_mode(Some(mode.to_string()))
+                .await;
+            let mode = thread
+                .model_router_session_mode()
+                .await
+                .unwrap_or_else(|| mode.to_string());
+            return Ok(ModelRouterModeCycleResponse { mode });
+        }
+        let current_mode =
+            xkodr_core::model_router_settings::effective_mode(&config, session_mode.as_deref())
+                .await
+                .map_err(|error| {
+                    internal_error(format!("failed to read model-router mode: {error}"))
+                })?;
+        let modes = ["off", "shadow-full", "subagents", "full"];
+        let current_index = modes
+            .iter()
+            .position(|mode| *mode == current_mode)
+            .unwrap_or_default();
+        let next_index = match params.direction {
+            ModelRouterModeCycleDirection::Previous => {
+                (current_index + modes.len() - 1) % modes.len()
+            }
+            ModelRouterModeCycleDirection::Next => (current_index + 1) % modes.len(),
+            ModelRouterModeCycleDirection::Toggle => unreachable!("handled before reading state"),
+        };
+        let mode = modes[next_index];
+        thread
+            .set_model_router_session_mode(Some(mode.to_string()))
+            .await;
+        let mode = thread
+            .model_router_session_mode()
+            .await
+            .unwrap_or_else(|| mode.to_string());
+        Ok(ModelRouterModeCycleResponse { mode })
+    }
+
+    pub(crate) async fn model_router_settings_respond(
+        &self,
+        params: ModelRouterSettingsRespondParams,
+    ) -> Result<ModelRouterSettingsRespondResponse, JSONRPCErrorError> {
+        let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
+        let thread = self
+            .loaded_model_router_settings_thread(params.thread_id.as_deref())
+            .await?;
+        let session_mode = match thread.as_ref() {
+            Some(thread) => thread.model_router_session_mode().await,
+            None => None,
+        };
+        let response = serde_json::to_value(params.response)
+            .map_err(|_| invalid_request("invalid model-router settings response"))?;
+        let result = xkodr_core::model_router_settings::respond(
+            &config,
+            self.state_db.as_ref(),
+            &self.thread_manager.get_models_manager(),
+            &self.thread_manager.auth_manager(),
+            response,
+            params.jev_api_key,
+            session_mode.as_deref(),
+            thread.is_some(),
+            params.thread_id.as_deref(),
+        )
+        .await;
+        Ok(match result {
+            Ok(result) => {
+                if let Some(session_update) = result.session_update {
+                    let Some(thread) = thread else {
+                        return Ok(ModelRouterSettingsRespondResponse {
+                            interaction: None,
+                            error: Some(
+                                "model-router script requested a session update without a session"
+                                    .to_string(),
+                            ),
+                        });
+                    };
+                    thread
+                        .set_model_router_session_mode(session_update.router_mode)
+                        .await;
+                }
+                match parse_model_router_settings_interaction(result.interaction) {
+                    Ok(interaction) => ModelRouterSettingsRespondResponse {
+                        interaction: Some(interaction),
+                        error: None,
+                    },
+                    Err(_) => ModelRouterSettingsRespondResponse {
+                        interaction: None,
+                        error: Some(
+                            "model-router script returned an invalid settings surface".to_string(),
+                        ),
+                    },
+                }
+            }
+            Err(error) => ModelRouterSettingsRespondResponse {
+                interaction: None,
+                error: Some(error),
+            },
+        })
+    }
+
+    pub(crate) async fn handle_config_mutation(&self) {
+        self.thread_manager.plugins_manager().clear_cache();
+        self.thread_manager.skills_service().clear_cache();
+    }
+
+    async fn model_router_settings_thread(
+        &self,
+        thread_id: Option<&str>,
+    ) -> Result<Option<Arc<xkodr_core::XedocThread>>, JSONRPCErrorError> {
+        let Some(thread_id) = thread_id else {
+            return Ok(None);
+        };
+        let thread_id = ThreadId::from_string(thread_id)
+            .map_err(|error| invalid_request(format!("invalid thread id: {error}")))?;
+        self.thread_manager
+            .get_thread(thread_id)
+            .await
+            .map(Some)
+            .map_err(|error| invalid_request(format!("failed to load thread: {error}")))
+    }
+
+    async fn loaded_model_router_settings_thread(
+        &self,
+        thread_id: Option<&str>,
+    ) -> Result<Option<Arc<xkodr_core::XedocThread>>, JSONRPCErrorError> {
+        let Some(thread_id) = thread_id else {
+            return Ok(None);
+        };
+        let thread_id = ThreadId::from_string(thread_id)
+            .map_err(|error| invalid_request(format!("invalid thread id: {error}")))?;
+        Ok(self.thread_manager.get_thread(thread_id).await.ok())
+    }
+
+    async fn handle_config_mutation_result<T>(
+        &self,
+        result: std::result::Result<T, JSONRPCErrorError>,
+    ) -> Result<T, JSONRPCErrorError> {
+        let response = result?;
+        self.handle_config_mutation().await;
+        Ok(response)
+    }
+
+    async fn load_latest_config(
+        &self,
+        fallback_cwd: Option<PathBuf>,
+    ) -> Result<xkodr_core::config::Config, JSONRPCErrorError> {
+        self.config_manager
+            .load_latest_config(fallback_cwd)
+            .await
+            .map_err(|err| {
+                internal_error(format!(
+                    "failed to resolve feature override precedence: {err}"
+                ))
+            })
+    }
+
+    async fn write_value(
+        &self,
+        params: ConfigValueWriteParams,
+    ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
+        let refresh_model_router = writes_model_router_config(&params.key_path);
+        let response = self
+            .config_manager
+            .write_value(params)
+            .await
+            .map_err(map_error)?;
+        if refresh_model_router {
+            self.reload_user_config().await;
+        }
+        Ok(response)
+    }
+
+    async fn batch_write_inner(
+        &self,
+        params: ConfigBatchWriteParams,
+    ) -> Result<ConfigWriteResponse, JSONRPCErrorError> {
+        let reload_user_config = params.reload_user_config
+            || params
+                .edits
+                .iter()
+                .any(|edit| writes_model_router_config(&edit.key_path));
+        let response = self
+            .config_manager
+            .batch_write(params)
+            .await
+            .map_err(map_error)?;
+        if reload_user_config {
+            self.reload_user_config().await;
+        }
+        Ok(response)
+    }
+
+    async fn set_experimental_feature_enablement(
+        &self,
+        params: ExperimentalFeatureEnablementSetParams,
+    ) -> Result<ExperimentalFeatureEnablementSetResponse, JSONRPCErrorError> {
+        let ExperimentalFeatureEnablementSetParams { mut enablement } = params;
+        let mut invalid_keys = Vec::new();
+        enablement.retain(|key, _| {
+            let valid = canonical_feature_for_key(key).is_some()
+                && SUPPORTED_EXPERIMENTAL_FEATURE_ENABLEMENT.contains(&key.as_str());
+            if !valid {
+                invalid_keys.push(key.clone());
+            }
+            valid
+        });
+        if !invalid_keys.is_empty() {
+            let invalid_keys = invalid_keys.join(", ");
+            tracing::warn!("ignoring invalid experimental feature enablement keys: {invalid_keys}");
+        }
+
+        if enablement.is_empty() {
+            return Ok(ExperimentalFeatureEnablementSetResponse { enablement });
+        }
+
+        self.config_manager
+            .extend_runtime_feature_enablement(
+                enablement
+                    .iter()
+                    .map(|(name, enabled)| (name.clone(), *enabled)),
+            )
+            .map_err(|_| internal_error("failed to update feature enablement"))?;
+
+        self.load_latest_config(/*fallback_cwd*/ None).await?;
+        self.reload_user_config().await;
+
+        Ok(ExperimentalFeatureEnablementSetResponse { enablement })
+    }
+
+    pub(crate) async fn reload_user_config(&self) {
+        let thread_ids = self.thread_manager.list_thread_ids().await;
+        for thread_id in thread_ids {
+            let Ok(thread) = self.thread_manager.get_thread(thread_id).await else {
+                continue;
+            };
+            let thread_config = thread.config().await;
+            let next_config = match self
+                .config_manager
+                .load_latest_config_for_thread(thread_config.as_ref())
+                .await
+            {
+                Ok(config) => config,
+                Err(err) => {
+                    tracing::warn!(
+                        %thread_id,
+                        "failed to rebuild user config for runtime refresh: {err}"
+                    );
+                    continue;
+                }
+            };
+            thread.refresh_runtime_config(next_config).await;
+        }
+    }
+}
+
+fn model_router_settings_open_response(
+    result: Result<xkodr_core::model_router_settings::ModelRouterSettingsResult, String>,
+) -> ModelRouterSettingsOpenResponse {
+    match result {
+        Ok(result) => match parse_model_router_settings_interaction(result.interaction) {
+            Ok(interaction) => ModelRouterSettingsOpenResponse {
+                interaction: Some(interaction),
+                error: None,
+            },
+            Err(_) => ModelRouterSettingsOpenResponse {
+                interaction: None,
+                error: Some("model-router script returned an invalid settings surface".to_string()),
+            },
+        },
+        Err(error) => ModelRouterSettingsOpenResponse {
+            interaction: None,
+            error: Some(error),
+        },
+    }
+}
+
+fn parse_model_router_settings_interaction(
+    interaction: serde_json::Value,
+) -> Result<ModelRouterSettingsInteraction, serde_json::Error> {
+    let interaction: xkodr_script_protocol::Interaction = serde_json::from_value(interaction)?;
+    let surface = serde_json::from_value(serde_json::to_value(interaction.surface)?)?;
+    let Some(state_revision) = interaction.state_revision else {
+        return Err(serde_json::Error::io(std::io::Error::other(
+            "settings interaction missing state revision",
+        )));
+    };
+    Ok(ModelRouterSettingsInteraction {
+        interaction_id: interaction.id.as_str().to_string(),
+        continuation: interaction.continuation.as_str().to_string(),
+        state_revision: state_revision.as_str().to_string(),
+        surface,
+    })
+}
+
+fn writes_model_router_config(key_path: &str) -> bool {
+    key_path == "model_router" || key_path.starts_with("model_router.")
+}
+
+fn empty_optimizer_insights() -> TokenUsageOptimizerInsights {
+    TokenUsageOptimizerInsights {
+        by_kind: Vec::new(),
+        by_reducer: Vec::new(),
+        by_tool: Vec::new(),
+        by_model: Vec::new(),
+        top_reductions: Vec::new(),
+        retrievals: 0,
+        spilled: 0,
+    }
+}
+
+fn map_optimizer_insights(
+    insights: xkodr_state::ToolOutputReductionInsights,
+) -> TokenUsageOptimizerInsights {
+    let map_breakdown = |items: Vec<xkodr_state::ToolOutputReductionBreakdown>| {
+        items
+            .into_iter()
+            .map(|item| TokenUsageOptimizerBreakdown {
+                dimension: item.dimension,
+                reductions: item.reductions,
+                bytes_in: item.bytes_in,
+                bytes_out: item.bytes_out,
+                retrievals: item.retrievals,
+                reruns: item.reruns,
+                cost_saved_usd: None,
+            })
+            .collect()
+    };
+    TokenUsageOptimizerInsights {
+        by_kind: map_breakdown(insights.by_kind),
+        by_reducer: map_breakdown(insights.by_reducer),
+        by_tool: map_breakdown(insights.by_tool),
+        by_model: insights
+            .by_model
+            .into_iter()
+            .map(|item| TokenUsageOptimizerBreakdown {
+                dimension: item.dimension,
+                reductions: item.reductions,
+                bytes_in: 0,
+                bytes_out: 0,
+                retrievals: 0,
+                reruns: 0,
+                cost_saved_usd: item.cost_saved_usd,
+            })
+            .collect(),
+        top_reductions: insights
+            .top_reductions
+            .into_iter()
+            .map(|item| TokenUsageOptimizerTopReduction {
+                call_id: item.call_id,
+                tool_name: item.tool_name,
+                kind: item.kind,
+                bytes_in: item.bytes_in,
+                bytes_out: item.bytes_out,
+                tokens_saved: item.tokens_saved,
+                cost_saved_usd: item.cost_saved_usd,
+            })
+            .collect(),
+        retrievals: insights.retrievals,
+        spilled: insights.spilled,
+    }
+}
+
+fn map_requirements_toml_to_api(requirements: ConfigRequirementsToml) -> ConfigRequirements {
+    ConfigRequirements {
+        allowed_approval_policies: requirements.allowed_approval_policies.map(|policies| {
+            policies
+                .into_iter()
+                .map(xkodr_app_server_protocol::AskForApproval::from)
+                .collect()
+        }),
+        allowed_sandbox_modes: requirements.allowed_sandbox_modes.map(|modes| {
+            modes
+                .into_iter()
+                .filter_map(map_sandbox_mode_requirement_to_api)
+                .collect()
+        }),
+        allowed_permission_profiles: requirements.allowed_permission_profiles,
+        default_permissions: requirements.default_permissions,
+        allowed_web_search_modes: requirements.allowed_web_search_modes.map(|modes| {
+            let mut normalized = modes
+                .into_iter()
+                .map(Into::into)
+                .collect::<Vec<WebSearchMode>>();
+            if !normalized.contains(&WebSearchMode::Disabled) {
+                normalized.push(WebSearchMode::Disabled);
+            }
+            normalized
+        }),
+        allow_managed_hooks_only: requirements.allow_managed_hooks_only,
+        allow_appshots: requirements.allow_appshots,
+        computer_use: requirements
+            .computer_use
+            .map(map_computer_use_requirements_to_api),
+        feature_requirements: requirements
+            .feature_requirements
+            .map(|requirements| requirements.entries),
+        hooks: requirements.hooks.map(map_hooks_requirements_to_api),
+        enforce_residency: requirements
+            .enforce_residency
+            .map(map_residency_requirement_to_api),
+        network: requirements.network.map(map_network_requirements_to_api),
+        models: requirements.models.map(|models| ModelsRequirements {
+            new_thread: models.new_thread.map(|new_thread| NewThreadModelDefaults {
+                model: new_thread.model,
+                model_reasoning_effort: new_thread.model_reasoning_effort,
+                service_tier: new_thread.service_tier,
+            }),
+        }),
+    }
+}
+
+fn map_computer_use_requirements_to_api(
+    computer_use: xkodr_config::ComputerUseRequirementsToml,
+) -> ComputerUseRequirements {
+    ComputerUseRequirements {
+        allow_locked_computer_use: computer_use.allow_locked_computer_use,
+    }
+}
+
+fn map_hooks_requirements_to_api(hooks: ManagedHooksRequirementsToml) -> ManagedHooksRequirements {
+    let ManagedHooksRequirementsToml {
+        managed_dir,
+        windows_managed_dir,
+        hooks,
+    } = hooks;
+    let HookEventsToml {
+        pre_tool_use,
+        permission_request,
+        post_tool_use,
+        pre_compact,
+        post_compact,
+        session_start,
+        session_end,
+        user_prompt_submit,
+        subagent_start,
+        subagent_stop,
+        stop,
+    } = hooks;
+
+    ManagedHooksRequirements {
+        managed_dir,
+        windows_managed_dir,
+        pre_tool_use: map_hook_matcher_groups_to_api(pre_tool_use),
+        permission_request: map_hook_matcher_groups_to_api(permission_request),
+        post_tool_use: map_hook_matcher_groups_to_api(post_tool_use),
+        pre_compact: map_hook_matcher_groups_to_api(pre_compact),
+        post_compact: map_hook_matcher_groups_to_api(post_compact),
+        session_start: map_hook_matcher_groups_to_api(session_start),
+        session_end: map_hook_matcher_groups_to_api(session_end),
+        user_prompt_submit: map_hook_matcher_groups_to_api(user_prompt_submit),
+        subagent_start: map_hook_matcher_groups_to_api(subagent_start),
+        subagent_stop: map_hook_matcher_groups_to_api(subagent_stop),
+        stop: map_hook_matcher_groups_to_api(stop),
+    }
+}
+
+fn map_hook_matcher_groups_to_api(
+    groups: Vec<CoreMatcherGroup>,
+) -> Vec<ConfiguredHookMatcherGroup> {
+    groups
+        .into_iter()
+        .map(map_hook_matcher_group_to_api)
+        .collect()
+}
+
+fn map_hook_matcher_group_to_api(group: CoreMatcherGroup) -> ConfiguredHookMatcherGroup {
+    ConfiguredHookMatcherGroup {
+        matcher: group.matcher,
+        hooks: group
+            .hooks
+            .into_iter()
+            .map(map_hook_handler_to_api)
+            .collect(),
+    }
+}
+
+fn map_hook_handler_to_api(handler: CoreHookHandlerConfig) -> ConfiguredHookHandler {
+    match handler {
+        CoreHookHandlerConfig::Command {
+            command,
+            command_windows,
+            timeout_sec,
+            r#async,
+            status_message,
+            additional_context_limit,
+        } => ConfiguredHookHandler::Command {
+            command,
+            command_windows,
+            timeout_sec,
+            r#async,
+            status_message,
+            additional_context_limit,
+        },
+        CoreHookHandlerConfig::Prompt {} => ConfiguredHookHandler::Prompt {},
+        CoreHookHandlerConfig::Agent {} => ConfiguredHookHandler::Agent {},
+    }
+}
+
+fn map_sandbox_mode_requirement_to_api(mode: CoreSandboxModeRequirement) -> Option<SandboxMode> {
+    match mode {
+        CoreSandboxModeRequirement::ReadOnly => Some(SandboxMode::ReadOnly),
+        CoreSandboxModeRequirement::WorkspaceWrite => Some(SandboxMode::WorkspaceWrite),
+        CoreSandboxModeRequirement::DangerFullAccess => Some(SandboxMode::DangerFullAccess),
+        CoreSandboxModeRequirement::ExternalSandbox => None,
+    }
+}
+
+fn map_residency_requirement_to_api(
+    residency: CoreResidencyRequirement,
+) -> xkodr_app_server_protocol::ResidencyRequirement {
+    match residency {
+        CoreResidencyRequirement::Us => xkodr_app_server_protocol::ResidencyRequirement::Us,
+    }
+}
+
+fn map_network_requirements_to_api(
+    network: xkodr_config::NetworkRequirementsToml,
+) -> NetworkRequirements {
+    let allowed_domains = network
+        .domains
+        .as_ref()
+        .and_then(xkodr_config::NetworkDomainPermissionsToml::allowed_domains);
+    let denied_domains = network
+        .domains
+        .as_ref()
+        .and_then(xkodr_config::NetworkDomainPermissionsToml::denied_domains);
+    let allow_unix_sockets = network
+        .unix_sockets
+        .as_ref()
+        .map(xkodr_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
+        .filter(|entries| !entries.is_empty());
+
+    NetworkRequirements {
+        enabled: network.enabled,
+        http_port: network.http_port,
+        socks_port: network.socks_port,
+        allow_upstream_proxy: network.allow_upstream_proxy,
+        dangerously_allow_non_loopback_proxy: network.dangerously_allow_non_loopback_proxy,
+        dangerously_allow_all_unix_sockets: network.dangerously_allow_all_unix_sockets,
+        domains: network.domains.map(|domains| {
+            domains
+                .entries
+                .into_iter()
+                .map(|(pattern, permission)| {
+                    (pattern, map_network_domain_permission_to_api(permission))
+                })
+                .collect()
+        }),
+        managed_allowed_domains_only: network.managed_allowed_domains_only,
+        allowed_domains,
+        denied_domains,
+        unix_sockets: network.unix_sockets.map(|unix_sockets| {
+            unix_sockets
+                .entries
+                .into_iter()
+                .map(|(path, permission)| {
+                    (path, map_network_unix_socket_permission_to_api(permission))
+                })
+                .collect()
+        }),
+        allow_unix_sockets,
+        allow_local_binding: network.allow_local_binding,
+    }
+}
+
+fn map_network_domain_permission_to_api(
+    permission: xkodr_config::NetworkDomainPermissionToml,
+) -> NetworkDomainPermission {
+    match permission {
+        xkodr_config::NetworkDomainPermissionToml::Allow => NetworkDomainPermission::Allow,
+        xkodr_config::NetworkDomainPermissionToml::Deny => NetworkDomainPermission::Deny,
+    }
+}
+
+fn map_network_unix_socket_permission_to_api(
+    permission: xkodr_config::NetworkUnixSocketPermissionToml,
+) -> NetworkUnixSocketPermission {
+    match permission {
+        xkodr_config::NetworkUnixSocketPermissionToml::Allow => NetworkUnixSocketPermission::Allow,
+        xkodr_config::NetworkUnixSocketPermissionToml::Deny => NetworkUnixSocketPermission::Deny,
+    }
+}
+
+pub(super) fn map_error(err: ConfigManagerError) -> JSONRPCErrorError {
+    if let Some(code) = err.write_error_code() {
+        return config_write_error(code, err.to_string());
+    }
+
+    internal_error(err.to_string())
+}
+
+fn config_write_error(code: ConfigWriteErrorCode, message: impl Into<String>) -> JSONRPCErrorError {
+    let mut error = invalid_request(message);
+    error.data = Some(json!({
+        "config_write_error_code": code,
+    }));
+    error
+}

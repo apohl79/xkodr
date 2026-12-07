@@ -1,0 +1,23 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-rollout-reconstruction"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_rollout_reconstruction"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core-context = { workspace = true }
+xkodr-core-context-manager = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

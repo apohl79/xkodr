@@ -1,0 +1,30 @@
+[package]
+name = "xkodr-tui-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_settings"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-bottom-pane = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-status = { workspace = true }
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+textwrap = { workspace = true }
+unicode-width = { workspace = true }

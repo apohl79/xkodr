@@ -1,0 +1,12 @@
+[package]
+name = "xkodr-utils-stream-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+doctest = false
+test = false

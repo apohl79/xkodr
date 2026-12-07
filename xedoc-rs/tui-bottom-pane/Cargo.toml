@@ -1,0 +1,47 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-tui-bottom-pane"
+version.workspace = true
+
+[lib]
+name = "xkodr_tui_bottom_pane"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[features]
+test-support = ["xkodr-tui-composer/test-support"]
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-completion = { workspace = true }
+xkodr-tui-composer = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-hooks = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-overlays = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-status = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+crossterm = { workspace = true }
+ratatui = { workspace = true, features = ["unstable-widget-ref"] }
+tokio = { workspace = true, features = ["rt", "time"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+xkodr-tui-composer = { workspace = true, features = ["test-support"] }
+xkodr-tui-status = { workspace = true, features = ["test-support"] }
+xkodr-tui-test-support = { workspace = true }
+xkodr-tui-transcript = { workspace = true, features = ["test-support"] }
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }

@@ -1,0 +1,30 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-approval-policy"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_approval_policy"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-apply-patch = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-rmcp-client = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+rmcp = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }

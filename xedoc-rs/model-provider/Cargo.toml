@@ -1,0 +1,33 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-model-provider"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_model_provider"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-api = { workspace = true }
+xkodr-agent-identity = { workspace = true }
+xkodr-aws-auth = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-provider-anthropic = { workspace = true }
+xkodr-provider-gemini = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-response-debug-context = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }
+http = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true, features = ["log"] }

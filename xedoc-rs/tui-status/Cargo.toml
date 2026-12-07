@@ -1,0 +1,52 @@
+[package]
+name = "xkodr-tui-status"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_status"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+chrono = { workspace = true }
+xkodr-ansi-escape = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-sandbox-summary = { workspace = true }
+crossterm = { workspace = true }
+dunce = { workspace = true }
+dirs = { workspace = true }
+ratatui = { workspace = true, features = ["unstable-widget-ref"] }
+serde = { workspace = true, features = ["derive"] }
+textwrap = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "process", "rt", "time"] }
+tracing = { workspace = true }
+unicode-width = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }

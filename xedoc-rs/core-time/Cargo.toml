@@ -1,0 +1,22 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-time"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_time"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-protocol = { workspace = true }
+tokio = { workspace = true }

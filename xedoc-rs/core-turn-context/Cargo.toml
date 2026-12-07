@@ -1,0 +1,36 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-turn-context"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_turn_context"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-core-environment = { workspace = true }
+xkodr-core-skills = { workspace = true }
+xkodr-core-turn-metadata = { workspace = true }
+xkodr-core-turn-timing = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-system = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }

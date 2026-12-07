@@ -1,0 +1,18 @@
+[package]
+name = "xkodr-utils-oss"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core = { workspace = true }
+xkodr-lmstudio = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-ollama = { workspace = true }
+
+[lib]
+doctest = false
+test = false

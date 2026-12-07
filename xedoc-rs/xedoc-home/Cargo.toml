@@ -1,0 +1,17 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-home"
+version.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-extension-api = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }

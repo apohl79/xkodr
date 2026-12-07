@@ -1,0 +1,102 @@
+[package]
+name = "xkodr-tui-chatwidget"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_chatwidget"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[features]
+test-support = ["dep:xkodr-tui-test-support"]
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+xkodr-app-server-client = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-tool-output = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-terminal-detection = { workspace = true }
+xkodr-tui-agents = { workspace = true }
+xkodr-tui-app-server-session = { workspace = true }
+xkodr-tui-bottom-pane = { workspace = true, features = ["test-support"] }
+xkodr-tui-completion = { workspace = true }
+xkodr-tui-debug = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-hooks = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-overlays = { workspace = true }
+xkodr-tui-platform = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-settings = { workspace = true }
+xkodr-tui-status = { workspace = true }
+xkodr-tui-test-support = { workspace = true, optional = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-tui-workspace = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-approval-presets = { workspace = true }
+xkodr-utils-cli = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-plugins = { workspace = true }
+xkodr-utils-sandbox-summary = { workspace = true }
+xkodr-utils-sleep-inhibitor = { workspace = true }
+color-eyre = { workspace = true }
+crossterm = { workspace = true }
+derive_more = { workspace = true, features = ["is_variant"] }
+dirs = { workspace = true }
+image = { workspace = true, features = ["jpeg", "png", "gif", "webp"] }
+rand = { workspace = true }
+ratatui = { workspace = true, features = ["unstable-widget-ref"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
+shlex = { workspace = true }
+strum = { workspace = true }
+tempfile = { workspace = true }
+textwrap = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio-stream = { workspace = true, features = ["sync"] }
+tokio-util = { workspace = true, features = ["time"] }
+toml = { workspace = true }
+tracing = { workspace = true, features = ["log"] }
+unicode-segmentation = { workspace = true }
+unicode-width = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+assert_matches = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-tui-bottom-pane = { workspace = true, features = ["test-support"] }
+xkodr-tui-composer = { workspace = true, features = ["test-support"] }
+xkodr-tui-platform = { workspace = true, features = ["test-support"] }
+xkodr-tui-status = { workspace = true, features = ["test-support"] }
+xkodr-tui-transcript = { workspace = true, features = ["test-support"] }
+xkodr-utils-cargo-bin = { workspace = true }
+futures = { workspace = true }
+insta = { workspace = true }
+pretty_assertions = { workspace = true }
+ratatui-macros = { workspace = true }
+regex-lite = { workspace = true }
+serial_test = { workspace = true }
+vt100 = { workspace = true }
+wiremock = { workspace = true }

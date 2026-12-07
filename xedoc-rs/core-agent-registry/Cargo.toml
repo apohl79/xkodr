@@ -1,0 +1,19 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-agent-registry"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_agent_registry"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+rand = { workspace = true }

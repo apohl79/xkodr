@@ -1,0 +1,29 @@
+[package]
+name = "xkodr-tui-completion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_completion"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-utils-fuzzy-match = { workspace = true }
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+strum = { workspace = true }
+strum_macros = { workspace = true }
+textwrap = { workspace = true }
+unicode-width = { workspace = true }

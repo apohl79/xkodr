@@ -1,0 +1,18 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-utils"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_utils"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rand = { workspace = true }
+tracing = { workspace = true, features = ["log"] }

@@ -1,0 +1,29 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-models-manager"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_models_manager"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true, features = ["serde"] }
+xkodr-collaboration-mode-templates = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-template = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["fs", "sync", "time"] }
+tracing = { workspace = true, features = ["log"] }

@@ -1,0 +1,28 @@
+[package]
+name = "xkodr-arg0"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_arg0"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+xkodr-apply-patch = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-linux-sandbox = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-shell-escalation = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }
+dotenvy = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"] }

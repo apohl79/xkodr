@@ -1,0 +1,36 @@
+[package]
+name = "xkodr-tui-events"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_events"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-message-history = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-approval-presets = { workspace = true }
+ratatui = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+shlex = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+tracing = { workspace = true }

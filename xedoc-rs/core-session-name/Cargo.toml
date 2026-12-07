@@ -1,0 +1,18 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-session-name"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_session_name"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-model-provider-info = { workspace = true }
+xkodr-protocol = { workspace = true }

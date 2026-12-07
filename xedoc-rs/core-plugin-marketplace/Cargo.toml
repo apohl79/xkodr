@@ -1,0 +1,45 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-plugin-marketplace"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_core_plugin_marketplace"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-plugins = { workspace = true }
+dirs = { workspace = true }
+flate2 = { workspace = true }
+regex = { workspace = true }
+semver = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+tar = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "time"] }
+toml = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+which = { workspace = true }

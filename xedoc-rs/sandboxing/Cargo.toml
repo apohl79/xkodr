@@ -1,0 +1,29 @@
+[package]
+name = "xkodr-sandboxing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_sandboxing"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+dunce = { workspace = true }
+libc = { workspace = true }
+serde_json = { workspace = true }
+regex-lite = { workspace = true }
+tracing = { workspace = true, features = ["log"] }
+url = { workspace = true }
+which = { workspace = true }

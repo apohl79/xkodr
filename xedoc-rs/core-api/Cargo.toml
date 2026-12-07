@@ -1,0 +1,30 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-api"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_core_api"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-arg0 = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-home = { workspace = true }
+xkodr-image-generation-extension = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }

@@ -1,0 +1,48 @@
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+#![deny(clippy::disallowed_methods)]
+
+pub mod legacy_core {
+    pub use xkodr_core_config::config;
+}
+pub use xkodr_tui_markdown as markdown_render;
+pub use xkodr_tui_render::city_lights;
+pub use xkodr_tui_render::color;
+pub use xkodr_tui_render::diff_model;
+pub use xkodr_tui_render::diff_render;
+pub use xkodr_tui_render::render;
+pub use xkodr_tui_render::style;
+pub use xkodr_tui_render::terminal_hyperlinks;
+pub use xkodr_tui_render::terminal_palette;
+pub use xkodr_tui_render::wrapping;
+
+pub mod custom_terminal;
+pub mod exec_cell;
+pub mod exec_command;
+pub mod git_action_directives;
+pub mod history_cell;
+pub mod inline_visualization;
+pub mod insert_history;
+pub mod line_truncation;
+pub mod live_wrap;
+pub mod markdown;
+pub mod markdown_stream;
+pub mod motion;
+pub mod replay;
+pub mod session_state;
+pub mod shimmer;
+pub mod streaming;
+pub mod table_detect;
+pub mod text_formatting;
+pub mod thread_transcript;
+pub mod tooltips;
+pub mod ui_consts;
+pub mod update_action;
+pub mod update_versions;
+pub mod version;
+pub mod width;
+
+pub use custom_terminal::Terminal;
+pub use insert_history::insert_history_lines;
+pub use live_wrap::RowBuilder;
+pub use update_action::UpdateAction;
+pub use version::set_xedoc_cli_version;

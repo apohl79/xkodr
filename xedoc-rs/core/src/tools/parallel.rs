@@ -1,0 +1,346 @@
+use std::sync::Arc;
+use std::sync::OnceLock;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+use std::time::Instant;
+
+use tokio::sync::RwLock;
+use tokio::task::JoinError;
+use tokio_util::either::Either;
+use tokio_util::sync::CancellationToken;
+use tokio_util::task::AbortOnDropHandle;
+use tracing::Instrument;
+use tracing::info;
+use tracing::instrument;
+use tracing::trace_span;
+
+use crate::function_tool::FunctionCallError;
+use crate::session::session::Session;
+use crate::session::step_context::StepContext;
+use crate::tools::context::AbortedToolOutput;
+use crate::tools::context::SharedTurnDiffTracker;
+use crate::tools::context::ToolPayload;
+use crate::tools::lifecycle::notify_tool_aborted;
+use crate::tools::registry::AnyToolResult;
+use crate::tools::registry::ToolArgumentDiffConsumer;
+use crate::tools::router::ToolCall;
+use crate::tools::router::ToolCallSource;
+use crate::tools::router::ToolRouter;
+use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::models::ResponseInputItem;
+
+struct ToolCallTimingGuard {
+    started_at: Instant,
+    execution_started_at: Arc<OnceLock<Instant>>,
+    conversation_id: String,
+    turn_id: String,
+    call_id: String,
+    tool_name: xkodr_tools::ToolName,
+}
+
+#[derive(Clone)]
+pub(crate) struct ToolCallRuntime {
+    router: Arc<ToolRouter>,
+    session: Arc<Session>,
+    // Tool calls may run later, so retain the step whose tool list advertised them.
+    step_context: Arc<StepContext>,
+    tracker: SharedTurnDiffTracker,
+    parallel_execution: Arc<RwLock<()>>,
+}
+
+impl ToolCallRuntime {
+    pub(crate) fn new(
+        router: Arc<ToolRouter>,
+        session: Arc<Session>,
+        step_context: Arc<StepContext>,
+        tracker: SharedTurnDiffTracker,
+    ) -> Self {
+        Self {
+            router,
+            session,
+            step_context,
+            tracker,
+            parallel_execution: Arc::new(RwLock::new(())),
+        }
+    }
+
+    pub(crate) fn create_diff_consumer(
+        &self,
+        tool_name: &xkodr_tools::ToolName,
+    ) -> Option<Box<dyn ToolArgumentDiffConsumer>> {
+        self.router.create_diff_consumer(tool_name)
+    }
+
+    #[instrument(level = "trace", skip_all)]
+    pub(crate) fn handle_tool_call(
+        self,
+        call: ToolCall,
+        cancellation_token: CancellationToken,
+    ) -> impl std::future::Future<Output = Result<ResponseInputItem, XedocErr>> {
+        let error_call = call.clone();
+        let future =
+            self.handle_tool_call_with_source(call, ToolCallSource::Direct, cancellation_token);
+        async move {
+            match future.await {
+                Ok(response) => Ok(response.into_response()),
+                Err(FunctionCallError::Fatal(message)) => Err(XedocErr::Fatal(message)),
+                Err(other) => Ok(Self::failure_response(error_call, other)),
+            }
+        }
+        .in_current_span()
+    }
+
+    #[instrument(level = "trace", skip_all)]
+    pub(crate) fn handle_tool_call_with_source(
+        self,
+        call: ToolCall,
+        source: ToolCallSource,
+        cancellation_token: CancellationToken,
+    ) -> impl std::future::Future<Output = Result<AnyToolResult, FunctionCallError>> {
+        let supports_parallel = self.router.tool_supports_parallel(&call);
+        let router = Arc::clone(&self.router);
+        let session = Arc::clone(&self.session);
+        let step_context = Arc::clone(&self.step_context);
+        let turn = Arc::clone(&step_context.turn);
+        let tracker = Arc::clone(&self.tracker);
+        let lock = Arc::clone(&self.parallel_execution);
+        let invocation_cancellation_token = cancellation_token.clone();
+        let wait_for_runtime_cancellation = self.router.tool_waits_for_runtime_cancellation(&call);
+        let started = Instant::now();
+        let tool_call_timing_guard =
+            ToolCallTimingGuard::capture(started, &session.thread_id, &turn.sub_id, &call);
+        let execution_started_at = tool_call_timing_guard
+            .as_ref()
+            .map(|timing| Arc::clone(&timing.execution_started_at));
+        let abort_session = Arc::clone(&session);
+        let abort_source = source.clone();
+        let abort_turn = Arc::clone(&turn);
+        let terminal_outcome_reached = Arc::new(AtomicBool::new(false));
+        let dispatch_terminal_outcome_reached = Arc::clone(&terminal_outcome_reached);
+        let dispatch_call = call.clone();
+
+        let dispatch_span = trace_span!(
+            "dispatch_tool_call",
+            otel.name = %call.tool_name,
+            tool_name = %call.tool_name,
+            call_id = call.call_id.as_str(),
+            aborted = false,
+        );
+        let abort_dispatch_span = dispatch_span.clone();
+
+        let mut dispatch_handle: AbortOnDropHandle<Result<AnyToolResult, FunctionCallError>> =
+            AbortOnDropHandle::new(tokio::spawn(async move {
+                let _guard = if supports_parallel {
+                    Either::Left(lock.read().await)
+                } else {
+                    Either::Right(lock.write().await)
+                };
+                // Admission through the parallel-execution gate marks the end
+                // of dispatch waiting and the start of handler execution.
+                if let Some(execution_started_at) = execution_started_at {
+                    let _ = execution_started_at.set(Instant::now());
+                }
+
+                router
+                    .dispatch_tool_call_with_terminal_outcome(
+                        session,
+                        step_context,
+                        invocation_cancellation_token,
+                        tracker,
+                        dispatch_call,
+                        source,
+                        dispatch_terminal_outcome_reached,
+                    )
+                    .instrument(dispatch_span.clone())
+                    .await
+            }));
+
+        async move {
+            let _tool_call_timing_guard = tool_call_timing_guard;
+            tokio::select! {
+                res = &mut dispatch_handle => res.map_err(Self::tool_task_join_error)?,
+                _ = cancellation_token.cancelled() => {
+                    if terminal_outcome_reached.load(Ordering::Acquire) || dispatch_handle.is_finished() {
+                        dispatch_handle.await.map_err(Self::tool_task_join_error)?
+                    } else {
+                        let secs = started.elapsed().as_secs_f32().max(0.1);
+                        abort_dispatch_span.record("aborted", true);
+                        if wait_for_runtime_cancellation {
+                            if terminal_outcome_reached.swap(true, Ordering::AcqRel) {
+                                return dispatch_handle.await.map_err(Self::tool_task_join_error)?;
+                            }
+                            // The abort owns the terminal outcome; await only so
+                            // the runtime can finish process teardown.
+                            match dispatch_handle.await {
+                                Ok(_) => {}
+                                Err(err) if err.is_cancelled() => {}
+                                Err(err) => return Err(Self::tool_task_join_error(err)),
+                            }
+                        } else {
+                            dispatch_handle.abort();
+                            match dispatch_handle.await {
+                                Ok(result) => return result,
+                                Err(err) if err.is_cancelled() => {}
+                                Err(err) => return Err(Self::tool_task_join_error(err)),
+                            }
+                        }
+                        let response = Self::aborted_response(&call, secs);
+                        notify_tool_aborted(
+                            abort_session.as_ref(),
+                            abort_turn.as_ref(),
+                            call.call_id.as_str(),
+                            &call.tool_name,
+                            abort_source,
+                        )
+                        .await;
+                        Ok(response)
+                    }
+                },
+            }
+        }
+        .in_current_span()
+    }
+}
+
+impl ToolCallRuntime {
+    fn tool_task_join_error(err: JoinError) -> FunctionCallError {
+        FunctionCallError::Fatal(format!("tool task failed to receive: {err:?}"))
+    }
+
+    fn failure_response(call: ToolCall, err: FunctionCallError) -> ResponseInputItem {
+        let message = err.to_string();
+        match call.payload {
+            ToolPayload::ToolSearch { .. } => ResponseInputItem::ToolSearchOutput {
+                call_id: call.call_id,
+                status: "completed".to_string(),
+                execution: "client".to_string(),
+                tools: Vec::new(),
+            },
+            ToolPayload::Custom { .. } => ResponseInputItem::CustomToolCallOutput {
+                call_id: call.call_id,
+                name: None,
+                output: xkodr_protocol::models::FunctionCallOutputPayload {
+                    body: xkodr_protocol::models::FunctionCallOutputBody::Text(message),
+                    success: Some(false),
+                },
+            },
+            _ => ResponseInputItem::FunctionCallOutput {
+                call_id: call.call_id,
+                output: xkodr_protocol::models::FunctionCallOutputPayload {
+                    body: xkodr_protocol::models::FunctionCallOutputBody::Text(message),
+                    success: Some(false),
+                },
+            },
+        }
+    }
+
+    fn aborted_response(call: &ToolCall, secs: f32) -> AnyToolResult {
+        AnyToolResult {
+            call_id: call.call_id.clone(),
+            payload: call.payload.clone(),
+            result: Box::new(AbortedToolOutput {
+                message: Self::abort_message(call, secs),
+            }),
+            post_tool_use_payload: None,
+            reduction_sink: None,
+            tool_name: call.tool_name.name.clone(),
+            thread_id: None,
+            turn_id: None,
+            reduction_config: None,
+            command_hash: None,
+            model_slug: None,
+            input_price_per_1m: None,
+        }
+    }
+
+    fn abort_message(call: &ToolCall, secs: f32) -> String {
+        if call.tool_name.namespace.is_none()
+            && matches!(
+                call.tool_name.name.as_str(),
+                "shell_command" | "unified_exec"
+            )
+        {
+            format!("Wall time: {secs:.1} seconds\naborted by user")
+        } else {
+            format!("aborted by user after {secs:.1}s")
+        }
+    }
+}
+
+impl ToolCallTimingGuard {
+    fn capture(
+        started_at: Instant,
+        conversation_id: &impl std::fmt::Display,
+        turn_id: &str,
+        call: &ToolCall,
+    ) -> Option<Self> {
+        if !tracing::enabled!(tracing::Level::INFO) {
+            return None;
+        }
+
+        Some(Self {
+            started_at,
+            execution_started_at: Arc::new(OnceLock::new()),
+            conversation_id: conversation_id.to_string(),
+            turn_id: turn_id.to_string(),
+            call_id: call.call_id.clone(),
+            tool_name: call.tool_name.clone(),
+        })
+    }
+}
+
+impl Drop for ToolCallTimingGuard {
+    fn drop(&mut self) {
+        let completed_at = Instant::now();
+        // Snapshot once so a concurrently-starting dispatch cannot make one
+        // event internally inconsistent.
+        let execution_started_at = self
+            .execution_started_at
+            .get()
+            .copied()
+            .filter(|execution_started_at| *execution_started_at <= completed_at);
+        let duration_ms = |duration: std::time::Duration| u64::try_from(duration.as_millis()).ok();
+        let total_duration_ms = duration_ms(completed_at.duration_since(self.started_at));
+        let dispatch_duration_ms = execution_started_at.map_or_else(
+            || total_duration_ms,
+            |execution_started_at| {
+                duration_ms(execution_started_at.duration_since(self.started_at))
+            },
+        );
+        let handler_duration_ms = execution_started_at.map_or(Some(0), |execution_started_at| {
+            duration_ms(completed_at.duration_since(execution_started_at))
+        });
+
+        macro_rules! log_tool_call {
+            ($dispatch_duration_ms:expr, $handler_duration_ms:expr, $total_duration_ms:expr) => {
+                info!(
+                    event.name = "xedoc.tool_call",
+                    trace_id = %xkodr_otel::current_span_trace_id().unwrap_or_default(),
+                    conversation.id = %self.conversation_id,
+                    turn_id = %self.turn_id,
+                    tool_name = %self.tool_name,
+                    call_id = %self.call_id,
+                    tool_source = "direct",
+                    execution_started = execution_started_at.is_some(),
+                    dispatch_duration_ms = $dispatch_duration_ms,
+                    handler_duration_ms = $handler_duration_ms,
+                    total_duration_ms = $total_duration_ms,
+                    "tool call completed"
+                );
+            };
+        }
+
+        match (dispatch_duration_ms, handler_duration_ms, total_duration_ms) {
+            (Some(dispatch_duration_ms), Some(handler_duration_ms), Some(total_duration_ms)) => {
+                log_tool_call!(dispatch_duration_ms, handler_duration_ms, total_duration_ms);
+            }
+            _ => {
+                log_tool_call!(
+                    tracing::field::Empty,
+                    tracing::field::Empty,
+                    tracing::field::Empty
+                );
+            }
+        }
+    }
+}

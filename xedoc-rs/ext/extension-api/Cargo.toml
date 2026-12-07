@@ -1,0 +1,27 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-extension-api"
+version.workspace = true
+
+[lib]
+name = "xkodr_extension_api"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-config = { workspace = true }
+xkodr-context-fragments = { workspace = true }
+xkodr-exec-server-protocol = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,36 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-mcp-extension"
+version.workspace = true
+
+[lib]
+name = "xkodr_mcp_extension"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

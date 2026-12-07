@@ -1,0 +1,24 @@
+[package]
+name = "xkodr-tui-thread-state"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_thread_state"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-app-server-session = { workspace = true }
+xkodr-tui-chatwidget = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }

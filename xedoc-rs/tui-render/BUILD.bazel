@@ -1,0 +1,9 @@
+load("//:defs.bzl", "xedoc_rust_crate")
+
+xedoc_rust_crate(
+    name = "tui-render",
+    compile_data = glob([
+        "src/render/themes/**",
+    ]),
+    crate_name = "xkodr_tui_render",
+)

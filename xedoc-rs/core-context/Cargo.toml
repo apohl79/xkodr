@@ -1,0 +1,32 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-context"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_context"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+xkodr-context-fragments = { workspace = true }
+xkodr-core-skills = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-prompts = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-string = { workspace = true }
+indexmap = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

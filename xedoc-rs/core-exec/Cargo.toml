@@ -1,0 +1,50 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-exec"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_exec"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+arc-swap = { workspace = true }
+async-channel = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-core-environment = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-file-system = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+libc = { workspace = true }
+shlex = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "process",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing = { workspace = true, features = ["log"] }
+
+[target.'cfg(windows)'.dependencies]

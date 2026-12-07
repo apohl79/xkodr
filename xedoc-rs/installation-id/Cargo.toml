@@ -1,0 +1,19 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-installation-id"
+version.workspace = true
+
+[lib]
+name = "xkodr_installation_id"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-utils-absolute-path = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }

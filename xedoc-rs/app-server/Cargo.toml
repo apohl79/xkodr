@@ -1,0 +1,143 @@
+[package]
+name = "xkodr-app-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "xedoc-app-server"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "xedoc-app-server-test-notify-capture"
+path = "src/bin/notify_capture.rs"
+test = false
+
+[[bin]]
+name = "exec-server"
+path = "src/bin/exec_server.rs"
+test = false
+
+[[bin]]
+name = "test_notify_capture"
+path = "src/bin/test_notify_capture.rs"
+test = false
+
+[lib]
+name = "xkodr_app_server"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+axum = { workspace = true, default-features = false, features = [
+    "http1",
+    "json",
+    "tokio",
+    "ws",
+] }
+xkodr-agent-extension = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-app-server-jsonrpc = { workspace = true }
+xkodr-arg0 = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-home = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-goal-extension = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-file-watcher = { workspace = true }
+xkodr-hooks = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-process-hardening = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-skills = { workspace = true }
+xkodr-skills-extension = { workspace = true }
+xkodr-utils-cli = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+xkodr-file-search = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-image-generation-extension = { workspace = true }
+xkodr-web-search-extension = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-mcp-extension = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-provider-anthropic = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-app-server-transport = { workspace = true }
+xkodr-rmcp-client = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-script-protocol = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-thread-store = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-json-to-toml = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+futures = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+time = { workspace = true }
+toml = { workspace = true }
+toml_edit = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "process",
+    "rt-multi-thread",
+    "signal",
+] }
+tokio-util = { workspace = true }
+tracing = { workspace = true, features = ["log"] }
+tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "json"] }
+uuid = { workspace = true, features = ["serde", "v7"] }
+
+[dev-dependencies]
+app_test_support = { workspace = true }
+axum = { workspace = true, default-features = false, features = [
+    "http1",
+    "json",
+    "tokio",
+] }
+base64 = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-keyring-store = { workspace = true }
+xkodr-utils-cargo-bin = { workspace = true }
+core_test_support = { workspace = true }
+hmac = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry_sdk = { workspace = true }
+pretty_assertions = { workspace = true }
+reqwest = { workspace = true, features = ["rustls-tls"] }
+rmcp = { workspace = true, default-features = false, features = [
+    "elicitation",
+    "server",
+    "transport-streamable-http-server",
+] }
+serial_test = { workspace = true }
+shlex = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+url = { workspace = true }
+wiremock = { workspace = true }

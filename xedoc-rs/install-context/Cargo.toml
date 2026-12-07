@@ -1,0 +1,18 @@
+[package]
+name = "xkodr-install-context"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_install_context"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-home-dir = { workspace = true }

@@ -1,0 +1,20 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-response-debug-context"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_response_debug_context"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+xkodr-api = { workspace = true }
+http = { workspace = true }
+serde_json = { workspace = true }

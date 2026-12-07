@@ -1,0 +1,28 @@
+pub mod availability;
+pub(crate) mod cache;
+mod catalog;
+pub mod collaboration_mode_presets;
+pub(crate) mod config;
+pub mod instructions;
+pub mod manager;
+pub mod model_info;
+pub mod model_presets;
+pub mod registry;
+mod registry_defaults;
+pub mod registry_manager;
+pub mod test_support;
+
+pub use config::ModelsManagerConfig;
+pub use xkodr_protocol::auth::AuthMode;
+
+/// Load the bundled model catalog shipped with `xedoc-models-manager`.
+pub fn bundled_models_response()
+-> std::result::Result<xkodr_protocol::openai_models::ModelsResponse, serde_json::Error> {
+    serde_json::from_str(include_str!("../models.json"))
+}
+
+/// Convert the client version string to a whole version string (e.g. "1.2.3-alpha.4" -> "1.2.3").
+pub fn client_version_to_whole() -> String {
+    let version = xkodr_login::default_client::xedoc_version();
+    version.split('-').next().unwrap_or(version).to_string()
+}

@@ -1,0 +1,50 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-plugins"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_core_plugins"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-plugin-marketplace = { workspace = true }
+xkodr-core-skills = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-hooks = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-skills = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-plugins = { workspace = true }
+chrono = { workspace = true }
+dirs = { workspace = true }
+reqwest = { workspace = true }
+regex = { workspace = true }
+semver = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "macros", "rt", "time"] }
+toml = { workspace = true }
+tracing = { workspace = true }
+zip = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+which = { workspace = true }

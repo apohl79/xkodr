@@ -1,0 +1,74 @@
+[package]
+name = "xkodr-cli-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_cli_runtime"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, features = ["derive", "env"] }
+clap_complete = { workspace = true }
+xkodr-app-server = { workspace = true }
+xkodr-app-server-daemon = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-app-server-test-client = { workspace = true }
+xkodr-arg0 = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-utils-cli = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-home = { workspace = true }
+xkodr-exec = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-mcp-server = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-provider-anthropic = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-responses-api-proxy = { workspace = true }
+xkodr-rmcp-client = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-stdio-to-uds = { workspace = true }
+xkodr-terminal-detection = { workspace = true }
+xkodr-tui = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-path = { workspace = true }
+libc = { workspace = true }
+owo-colors = { workspace = true }
+regex-lite = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+supports-color = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "net",
+    "process",
+    "rt-multi-thread",
+    "signal",
+    "time",
+] }
+toml = { workspace = true }
+tracing = { workspace = true }
+tracing-appender = { workspace = true }
+tracing-subscriber = { workspace = true }
+url = { workspace = true }

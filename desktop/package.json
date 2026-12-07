@@ -1,0 +1,101 @@
+{
+  "name": "xedoc-desktop",
+  "productName": "Xkodr",
+  "version": "1.77.0",
+  "private": true,
+  "description": "Xkodr host GUI app for macOS, Linux and Windows",
+  "author": "e47",
+  "homepage": "https://github.com/apohl79/xkodr",
+  "license": "Apache-2.0",
+  "main": "src/main.js",
+  "desktopName": "xedoc-desktop.desktop",
+  "scripts": {
+    "start": "node scripts/prepare-onepassword.cjs && node scripts/build-macos-helper.cjs && electron .",
+    "dist:mac": "electron-builder --mac --universal",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "bonjour-service": "1.4.4",
+    "debug": "4.4.3",
+    "electron-chrome-extensions": "4.10.0"
+  },
+  "devDependencies": {
+    "@electron-internal/extract-zip": "1.0.8",
+    "electron": "45.3.0",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "org.e47.xedoc.desktop",
+    "productName": "Xkodr",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "icon": "../ios/Xedoc/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "beforePack": "./scripts/before-pack.cjs",
+    "extraResources": [{
+      "from": "build/onepassword",
+      "to": "onepassword"
+    }],
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "mac": {
+      "target": ["zip"],
+      "category": "public.app-category.developer-tools",
+      "minimumSystemVersion": "14.0",
+      "hardenedRuntime": true,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "notarize": false,
+      "extraResources": [{
+        "from": "build/macos/${arch}/xedoc-macos-discovery",
+        "to": "bin/xedoc-macos-discovery"
+      }],
+      "extendInfo": {
+        "NSBonjourServices": ["_xedoc-gui._tcp"],
+        "NSLocalNetworkUsageDescription": "Find Xkodr hosts and connect to their GUI on your local network.",
+        "NSMicrophoneUsageDescription": "Xkodr uses the microphone for voice conversations in Host GUI sessions."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "executableName": "xedoc-desktop",
+      "maintainer": "apohl79 <1129160+apohl79@users.noreply.github.com>",
+      "syncDesktopName": true
+    },
+    "deb": {
+      "packageName": "xedoc-desktop",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false
+    }
+  }
+}

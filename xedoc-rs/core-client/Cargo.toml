@@ -1,0 +1,40 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-client"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_client"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-provider-anthropic = { workspace = true }
+xkodr-provider-gemini = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-response-debug-context = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+xkodr-utils-string = { workspace = true }
+eventsource-stream = { workspace = true }
+futures = { workspace = true }
+http = { workspace = true }
+reqwest = { workspace = true, features = ["json", "stream"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio-tungstenite = { workspace = true }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing = { workspace = true, features = ["log"] }

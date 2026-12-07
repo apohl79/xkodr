@@ -1,0 +1,21 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-model-provider-info"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_model_provider_info"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-api = { workspace = true }
+xkodr-protocol = { workspace = true }
+http = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }

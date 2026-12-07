@@ -1,0 +1,39 @@
+[package]
+name = "xkodr-tui-overlays"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "xkodr_tui_overlays"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-app-server-protocol = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tui-completion = { workspace = true }
+xkodr-tui-composer = { workspace = true }
+xkodr-tui-events = { workspace = true }
+xkodr-tui-frame = { workspace = true }
+xkodr-tui-input = { workspace = true }
+xkodr-tui-render = { workspace = true }
+xkodr-tui-transcript = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-fuzzy-match = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+crossterm = { workspace = true }
+itertools = { workspace = true }
+ratatui = { workspace = true, features = ["unstable-widget-ref"] }
+serde_json = { workspace = true }
+strum = { workspace = true }
+strum_macros = { workspace = true }
+textwrap = { workspace = true }
+unicode-width = { workspace = true }
+url = { workspace = true }

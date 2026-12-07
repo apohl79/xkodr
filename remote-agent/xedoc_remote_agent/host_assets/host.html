@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xkodr</title>
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+  <link rel="stylesheet" href="/host.css">
+  <link rel="stylesheet" href="/xterm.css">
+  <script src="/xterm.js" defer></script>
+  <script src="/xterm-addon-fit.js" defer></script>
+  <script src="/updates.js" defer></script>
+  <script src="/activity.js" defer></script>
+  <script src="/plugin-panels.js" defer></script>
+  <script src="/browser-page.js" defer></script>
+  <script src="/browser-automation.js" defer></script>
+  <script src="/terminals.js" defer></script>
+  <script src="/host.js" defer></script>
+  <script src="/sidebar-menu.js" defer></script>
+</head>
+<body>
+  <p id="notice" role="status" hidden></p>
+  <main id="access-view">
+    <p class="empty-state">Connecting to host…</p>
+  </main>
+  <main id="host-view" hidden>
+    <button id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar" aria-expanded="true">☰</button>
+    <aside id="sidebar" aria-label="Workspaces and projects">
+      <div class="sidebar-brand"><div class="sidebar-brand-label"><strong aria-label="Xkodr"><svg class="brand-mark" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false"><path d="m16 3.5-6 6.5 6 6.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 3.5 10 10l-6 6.5" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>kodr</strong><button id="host-name-button" class="host-name-button" type="button" aria-haspopup="dialog" aria-controls="hosts-dialog" aria-expanded="false" hidden></button></div><button id="host-actions-button" type="button" title="Host actions" aria-label="Host actions" popovertarget="navigation" aria-haspopup="menu" aria-controls="navigation" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6"/></svg></button></div>
+      <div id="navigation" popover="auto" role="menu" aria-label="Host actions">
+        <div id="sidebar-menu" role="presentation">
+          <button id="update-button" type="button" role="menuitem" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>Updates</span></button>
+          <button id="settings-button" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51v.17a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H2a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 3.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H8a1.65 1.65 0 0 0 1-1.51V2a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V8a1.65 1.65 0 0 0 1.51 1H20a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-.51 2z"/></svg><span>Settings</span></button>
+        </div>
+      </div>
+      <div class="section-title workspace-sidebar-title"><h2>Workspaces</h2><button id="add-workspace" title="Add workspace" aria-label="Add workspace" hidden>＋</button></div>
+      <div id="workspaces"></div>
+      <div class="section-title project-sidebar-title"><h2>Projects</h2><div class="project-sidebar-actions"><button id="search-projects" title="Search projects" aria-label="Search projects" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6.5" cy="6.5" r="4.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10 10 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button><button id="instant-chat" type="button" title="Instant chat" aria-label="Instant chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m13 2-9 12h7l-1 8 10-12h-7z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="new-project" title="Add project" aria-label="Add project">＋</button></div></div>
+      <input id="project-search" class="project-search" type="search" placeholder="Filter projects" autocomplete="off" aria-label="Filter projects" hidden>
+      <div id="projects"></div>
+      <p id="project-search-empty" class="muted project-search-empty" hidden>No matching projects.</p>
+    </aside>
+    <section class="content">
+      <div id="project-empty" class="empty-state">Select a project to view its sessions.</div>
+      <section id="session-workspace" hidden>
+        <div class="tab-strip"><div id="sessions" class="session-tabs" role="tablist" aria-label="Project sessions"></div><button id="session-menu-button" type="button" title="New or resume session" aria-label="New or resume session" popovertarget="session-menu" aria-haspopup="menu" aria-controls="session-menu" aria-expanded="false">＋</button></div>
+        <div id="session-empty" class="empty-state" hidden>No recent sessions. Start a new session or resume one.</div>
+        <section id="session-view" hidden>
+          <div id="session-loading" class="loading loading-session" role="status" hidden>Loading session…</div>
+          <div id="session-layout">
+            <div id="session-frames"></div>
+            <div id="plugin-panel-divider" role="separator" aria-label="Resize plugin panel" aria-orientation="vertical" aria-controls="plugin-panels" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" hidden></div>
+            <section id="plugin-panels" aria-label="Plugin panels" hidden>
+              <nav id="plugin-panel-tabs" class="tab-strip session-tabs" role="tablist" aria-label="Open plugin panels"></nav>
+              <div id="plugin-panel-frames"></div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </section>
+  </main>
+  <dialog id="hosts-dialog" aria-labelledby="hosts-heading">
+    <div class="section-title"><h2 id="hosts-heading">Paired hosts</h2><button type="button" data-close aria-label="Close">×</button></div>
+    <p id="hosts-status" class="loading loading-row" role="status">Loading paired hosts…</p>
+    <div id="discovered-hosts" class="host-list"></div>
+    <footer><button type="button" data-close>Close</button></footer>
+  </dialog>
+  <dialog id="workspace-dialog"><form id="workspace-form"><h2>Add workspace</h2><label>Workspace ID<input name="workspaceId" required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" maxlength="64"></label><label>Root directory<input name="root" required></label><button id="browse" type="button">Choose directory…</button><label class="check"><input name="create" type="checkbox">Create directory if missing</label><footer><button type="button" data-close>Cancel</button><button class="primary">Add</button></footer></form></dialog>
+  <dialog id="picker"><div class="section-title"><h2>Choose directory</h2><button type="button" data-close aria-label="Close">×</button></div><form id="picker-form"><label>Server directory<input id="picker-path" required></label><button>Open</button></form><div id="directories"></div><footer><button id="choose-directory" class="primary">Select directory</button></footer></dialog>
+  <dialog id="project-dialog"><form id="project-form"><h2>Add project</h2><div class="project-source" role="group" aria-label="Project source"><button type="button" data-project-source="create" aria-pressed="true">New folder</button><button type="button" data-project-source="clone" aria-pressed="false">Public HTTPS</button><button type="button" data-project-source="github" aria-pressed="false" title="Uses the host administrator’s authenticated gh CLI">GitHub via gh</button></div><label id="project-name-field">Directory name<input name="name" required maxlength="128"></label><div id="project-clone-fields" hidden><label><span id="project-clone-label">Public HTTPS repository URL</span><input name="url" type="url" inputmode="url" placeholder="https://github.com/owner/repository.git" autocomplete="off" disabled></label><label>Directory name (optional)<input name="cloneName" maxlength="128" autocomplete="off" disabled></label><p id="project-clone-help" class="muted" hidden>Uses the host administrator’s authenticated GitHub CLI session. Admins only.</p></div><footer><button type="button" data-close>Cancel</button><button id="project-submit" class="primary">Create</button></footer></form></dialog>
+  <div id="session-menu" popover="auto" role="menu" aria-label="Project session actions"><button id="new-session" type="button" role="menuitem">New session</button><button id="resume-session" type="button" role="menuitem">Resume session</button><button id="new-terminal" type="button" role="menuitem">New Terminal</button><button id="new-browser-tab" type="button" role="menuitem" hidden>New browser tab</button></div>
+  <dialog id="resume-dialog"><div class="section-title"><div><h2>Resume session</h2><p id="resume-project" class="muted"></p></div><button type="button" data-close aria-label="Close">×</button></div><input id="resume-search" type="search" placeholder="Search sessions" aria-label="Search sessions" autocomplete="off" autofocus><p id="resume-search-empty" class="muted" role="status" hidden>No matching sessions.</p><div id="resume-sessions"></div></dialog>
+  <dialog id="settings-dialog"><form id="settings-form"><div class="section-title"><h2>Settings</h2><button type="button" data-close aria-label="Close">×</button></div><label>Interface font<select id="sans-font" name="sansFont"><option value="Iosevka Aile">Iosevka Aile (default)</option><option value="">System default</option></select></label><label>Monospace font<select id="mono-font" name="monoFont"><option value="IosevkaTerm NFM Medium">Iosevka (default)</option><option value="">System default</option></select></label><p class="muted">Saved in this browser.</p>
+    <fieldset id="computer-settings" hidden><legend>This computer</legend>
+      <div id="discovery-settings" hidden><label class="check"><input id="discovery-enabled" name="discoveryEnabled" type="checkbox" disabled>Local network discovery (Bonjour)</label><p class="muted">Advertise this host and search for nearby Xkodr hosts. Turning this off keeps saved direct and bridge pairings working.</p><p id="discovery-status" role="status"></p></div>
+      <div id="bridge-settings" hidden><label class="check"><input id="bridge-enabled" name="bridgeEnabled" type="checkbox" disabled>Bridge access</label><p class="muted">Allow access across networks through this host’s configured bridge. Direct access and local network discovery are unchanged.</p><p id="bridge-status" role="status"></p></div>
+      <p class="muted">Saved on this computer. Applies immediately without restarting sessions.</p>
+    </fieldset>
+    <footer><button type="button" data-close>Cancel</button><button class="primary">Save</button></footer></form></dialog>
+  <dialog id="update-dialog" aria-labelledby="update-heading">
+    <div class="section-title"><h2 id="update-heading">Xkodr updates</h2><button type="button" data-close aria-label="Close">×</button></div>
+    <div class="update-toolbar"><span id="update-version" class="muted"></span><button id="update-check">Check</button><button id="update-install" class="primary" hidden>Install update</button></div>
+    <p id="update-status" role="status"></p>
+    <div id="update-progress-area" hidden><progress id="update-progress" max="100" aria-label="Installation progress"></progress><span id="update-percent"></span></div>
+    <p id="update-info" class="muted"></p>
+    <section id="update-question" aria-labelledby="update-prompt" hidden><p id="update-prompt" aria-live="polite"></p><div class="update-answers"><button type="button" id="update-yes" class="primary">Yes</button><button type="button" id="update-no">No</button></div></section>
+    <details id="update-details" hidden><summary>Installer details</summary><div id="update-terminal" aria-label="Interactive Xkodr installer" hidden></div>
+    <footer id="update-keys" hidden><button type="button" data-update-key="up" aria-label="Up">↑</button><button type="button" data-update-key="down" aria-label="Down">↓</button><button type="button" data-update-key="tab">Tab</button><button type="button" data-update-key="escape">Esc</button><button type="button" data-update-key="enter">Enter</button></footer></details>
+  </dialog>
+</body>
+</html>

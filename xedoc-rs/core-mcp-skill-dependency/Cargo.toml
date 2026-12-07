@@ -1,0 +1,19 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-mcp-skill-dependency"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_mcp_skill_dependency"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-config = { workspace = true }
+xkodr-core-skills = { workspace = true }
+tracing = { workspace = true }

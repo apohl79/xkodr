@@ -1,0 +1,35 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-image-generation-extension"
+version.workspace = true
+
+[lib]
+name = "xkodr_image_generation_extension"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-core = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-extension-items = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-image = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+http = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tracing = { workspace = true }

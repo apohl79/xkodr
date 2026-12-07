@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xedoc-remote-agent"
+version = "0.1.0"
+description = "Local Xedoc remote-agent broker core"
+requires-python = ">=3.10"
+dependencies = [
+    "cryptography==46.0.5",
+    "httpcore[http2]==1.0.9",
+    "ifaddr==0.2.0",
+    "zeroconf==0.148.0",
+]
+
+[project.scripts]
+xedoc-remote-agentd = "xedoc_remote_agent.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.setuptools.package-data]
+xedoc_remote_agent = [
+    "host_assets/*.css",
+    "host_assets/*.html",
+    "host_assets/*.js",
+    "host_assets/*.svg",
+    "host_assets/*.png",
+    "host_assets/*.ico",
+    "host_assets/*.woff2",
+    "host_assets/*LICENSE.txt",
+]

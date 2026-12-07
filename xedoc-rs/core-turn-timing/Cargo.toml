@@ -1,0 +1,19 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-turn-timing"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_turn_timing"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core-client = { workspace = true }
+xkodr-protocol = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }

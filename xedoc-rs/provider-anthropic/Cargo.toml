@@ -1,0 +1,36 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-provider-anthropic"
+version.workspace = true
+
+[lib]
+doctest = false
+name = "xkodr_provider_anthropic"
+path = "src/lib.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = { workspace = true }
+chrono = { workspace = true }
+eventsource-stream = { workspace = true }
+futures = { workspace = true }
+http = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tiny_http = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+reqwest = { workspace = true, features = ["json", "rustls-tls"] }
+tracing = { workspace = true }
+url = { workspace = true }
+webbrowser = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-client = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-path = { workspace = true }

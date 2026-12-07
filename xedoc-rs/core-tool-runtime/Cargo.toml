@@ -1,0 +1,31 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-tool-runtime"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_tool_runtime"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-core-tool-output = { workspace = true }
+xkodr-core-tool-specs = { workspace = true }
+xkodr-core-turn-context = { workspace = true }
+bm25 = { workspace = true }
+xkodr-core-turn-diff = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-tool-output-reduce = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-tools = { workspace = true }
+futures = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }

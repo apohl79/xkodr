@@ -1,0 +1,24 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-config-runtime"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_config_runtime"
+path = "src/lib.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-config = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+tracing = { workspace = true }

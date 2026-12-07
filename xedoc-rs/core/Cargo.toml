@@ -1,0 +1,199 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core"
+version.workspace = true
+
+[lib]
+name = "xkodr_core"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "xedoc-write-config-schema"
+path = "src/bin/config_schema.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+arc-swap = { workspace = true }
+async-channel = { workspace = true }
+base64 = { workspace = true }
+bm25 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+clap = { workspace = true, features = ["derive"] }
+xkodr-agent-graph-store = { workspace = true }
+xkodr-api = { workspace = true }
+xkodr-app-server-protocol = { workspace = true }
+xkodr-apply-patch = { workspace = true }
+xkodr-async-utils = { workspace = true }
+xkodr-context-fragments = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-plugins = { workspace = true }
+xkodr-core-client = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-core-context = { workspace = true }
+xkodr-core-auto-compact-window = { workspace = true }
+xkodr-core-plugin-context = { workspace = true }
+xkodr-core-session-name = { workspace = true }
+xkodr-core-agent-registry = { workspace = true }
+xkodr-core-agent-role = { workspace = true }
+xkodr-core-subagent-activity = { workspace = true }
+xkodr-core-context-manager = { workspace = true }
+xkodr-core-project-docs = { workspace = true }
+xkodr-core-response-items = { workspace = true }
+xkodr-core-rollout-reconstruction = { workspace = true }
+xkodr-core-rollout-truncation = { workspace = true }
+xkodr-core-exec = { workspace = true }
+xkodr-core-approval-policy = { workspace = true }
+xkodr-core-mcp-runtime = { workspace = true }
+xkodr-core-mcp-skill-dependency = { workspace = true }
+xkodr-core-elicitation = { workspace = true }
+xkodr-core-time = { workspace = true }
+xkodr-installation-id = { workspace = true }
+xkodr-core-environment = { workspace = true }
+xkodr-core-turn-context = { workspace = true }
+xkodr-core-skills = { workspace = true }
+xkodr-core-tool-specs = { workspace = true }
+xkodr-core-tool-output = { workspace = true }
+xkodr-core-tool-runtime = { workspace = true }
+xkodr-tool-output-reduce = { workspace = true }
+xkodr-core-turn-metadata = { workspace = true }
+xkodr-core-turn-timing = { workspace = true }
+xkodr-core-turn-diff = { workspace = true }
+xkodr-core-utils = { workspace = true }
+xkodr-exec-server = { workspace = true }
+xkodr-extension-api = { workspace = true }
+xkodr-extension-items = { workspace = true }
+xkodr-features = { workspace = true }
+xkodr-file-system = { workspace = true }
+xkodr-login = { workspace = true }
+xkodr-mcp = { workspace = true }
+xkodr-model-provider-info = { workspace = true }
+xkodr-models-manager = { workspace = true }
+xkodr-shell-command = { workspace = true }
+xkodr-secrets = { workspace = true }
+xkodr-execpolicy = { workspace = true }
+xkodr-git-utils = { workspace = true }
+xkodr-hooks = { workspace = true }
+xkodr-http-client = { workspace = true }
+xkodr-install-context = { workspace = true }
+xkodr-network-proxy = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-plugin = { workspace = true }
+xkodr-model-provider = { workspace = true }
+xkodr-protocol = { workspace = true }
+xkodr-script-protocol = { workspace = true }
+xkodr-response-debug-context = { workspace = true }
+xkodr-prompts = { workspace = true }
+xkodr-rollout = { workspace = true }
+xkodr-rmcp-client = { workspace = true }
+xkodr-sandboxing = { workspace = true }
+xkodr-skills = { workspace = true }
+xkodr-state = { workspace = true }
+xkodr-terminal-detection = { workspace = true }
+xkodr-thread-store = { workspace = true }
+xkodr-tools = { workspace = true }
+xkodr-utils-absolute-path = { workspace = true }
+xkodr-utils-cache = { workspace = true }
+xkodr-utils-image = { workspace = true }
+xkodr-utils-output-truncation = { workspace = true }
+xkodr-utils-path = { workspace = true }
+xkodr-utils-path-uri = { workspace = true }
+xkodr-utils-plugins = { workspace = true }
+xkodr-utils-pty = { workspace = true }
+xkodr-utils-string = { workspace = true }
+xkodr-utils-stream-parser = { workspace = true }
+dirs = { workspace = true }
+dunce = { workspace = true }
+eventsource-stream = { workspace = true }
+futures = { workspace = true }
+http = { workspace = true }
+iana-time-zone = { workspace = true }
+image = { workspace = true, features = ["jpeg", "png", "webp"] }
+indexmap = { workspace = true }
+libc = { workspace = true }
+once_cell = { workspace = true }
+rand = { workspace = true }
+regex-lite = { workspace = true }
+reqwest = { workspace = true, features = ["json", "stream"] }
+rmcp = { workspace = true, default-features = false, features = [
+    "base64",
+    "macros",
+    "schemars",
+    "server",
+] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+shlex = { workspace = true }
+similar = { workspace = true }
+symphonia = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = [
+    "io-std",
+    "macros",
+    "process",
+    "rt-multi-thread",
+    "signal",
+] }
+tokio-util = { workspace = true, features = ["rt"] }
+tokio-tungstenite = { workspace = true }
+toml = { workspace = true }
+toml_edit = { workspace = true }
+tracing = { workspace = true, features = ["log"] }
+url = { workspace = true }
+uuid = { workspace = true, features = ["serde", "v4", "v5", "v7"] }
+which = { workspace = true }
+whoami = { workspace = true }
+
+# Build OpenSSL from source for musl builds.
+[target.x86_64-unknown-linux-musl.dependencies]
+openssl-sys = { workspace = true, features = ["vendored"] }
+
+# Build OpenSSL from source for musl builds.
+[target.aarch64-unknown-linux-musl.dependencies]
+openssl-sys = { workspace = true, features = ["vendored"] }
+
+[target.'cfg(unix)'.dependencies]
+xkodr-shell-escalation = { workspace = true }
+
+[dev-dependencies]
+assert_cmd = { workspace = true }
+assert_matches = { workspace = true }
+xkodr-image-generation-extension = { workspace = true }
+xkodr-home = { workspace = true }
+xkodr-keyring-store = { workspace = true }
+xkodr-otel = { workspace = true }
+xkodr-test-binary-support = { workspace = true }
+xkodr-utils-cargo-bin = { workspace = true }
+xkodr-web-search-extension = { workspace = true }
+core_test_support = { workspace = true }
+ctor = { workspace = true }
+insta = { workspace = true }
+opentelemetry = { workspace = true }
+predicates = { workspace = true }
+pretty_assertions = { workspace = true }
+test-case = "3.3.1"
+opentelemetry_sdk = { workspace = true, features = [
+    "experimental_metrics_custom_reader",
+    "metrics",
+] }
+serial_test = { workspace = true }
+tempfile = { workspace = true }
+test-log = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+tracing-subscriber = { workspace = true }
+tracing-test = { workspace = true, features = ["no-env-filter"] }
+walkdir = { workspace = true }
+wiremock = { workspace = true }
+zstd = { workspace = true }
+
+[package.metadata.cargo-shear]
+ignored = ["openssl-sys"]
+ignored-paths = ["tests/remote_env_windows/*.rs"]

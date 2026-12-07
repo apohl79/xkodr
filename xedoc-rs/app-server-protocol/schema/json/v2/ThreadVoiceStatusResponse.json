@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "ThreadVoice": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/definitions/ThreadVoiceProvider"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "ThreadVoiceProvider": {
+      "enum": [
+        "local",
+        "live"
+      ],
+      "type": "string"
+    }
+  },
+  "properties": {
+    "available": {
+      "type": "boolean"
+    },
+    "liveAvailable": {
+      "type": "boolean"
+    },
+    "liveUnavailableReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unavailableReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "voices": {
+      "items": {
+        "$ref": "#/definitions/ThreadVoice"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "available",
+    "liveAvailable",
+    "voices"
+  ],
+  "title": "ThreadVoiceStatusResponse",
+  "type": "object"
+}

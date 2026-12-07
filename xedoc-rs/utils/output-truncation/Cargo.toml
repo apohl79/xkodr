@@ -1,0 +1,16 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-utils-output-truncation"
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xkodr-protocol = { workspace = true }
+xkodr-utils-string = { workspace = true }
+
+[lib]
+doctest = false
+test = false

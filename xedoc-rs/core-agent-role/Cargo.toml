@@ -1,0 +1,23 @@
+[package]
+edition.workspace = true
+license.workspace = true
+name = "xkodr-core-agent-role"
+version.workspace = true
+
+[lib]
+name = "xkodr_core_agent_role"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+xkodr-config = { workspace = true }
+xkodr-core-config = { workspace = true }
+xkodr-exec-server = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
+toml = { workspace = true }
+tracing = { workspace = true }
