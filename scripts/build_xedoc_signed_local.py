@@ -76,7 +76,7 @@ def bazel_binary_path(bazel: str) -> Path:
             [bazel, "info", "bazel-bin"], cwd=REPO_ROOT, text=True
         ).strip()
     )
-    binary = bazel_bin / "xedoc-rs" / "cli" / "xedoc"
+    binary = bazel_bin / "xkodr-rs" / "cli" / "xedoc"
     if not binary.is_file():
         raise RuntimeError(f"Bazel did not produce the expected Xedoc binary: {binary}")
     return binary
@@ -86,7 +86,7 @@ def build_signed_local_binary(args: argparse.Namespace) -> Path:
     if platform.system() != "Darwin":
         raise RuntimeError("Signed local Xedoc builds are supported only on macOS.")
 
-    run([args.bazel, "build", "//xedoc-rs/cli:xedoc"])
+    run([args.bazel, "build", "//xkodr-rs/cli:xedoc"])
     source = bazel_binary_path(args.bazel)
     output = resolve_repo_path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

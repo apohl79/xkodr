@@ -130,7 +130,7 @@ If you are changing the lint crate itself, use the source-build wrapper:
 ./tools/argument-comment-lint/run.py -p xkodr-core
 ```
 
-Run the lint against `xedoc-rs` from the repo root:
+Run the lint against `xkodr-rs` from the repo root:
 
 ```bash
 just argument-comment-lint
@@ -141,7 +141,7 @@ just argument-comment-lint -p xkodr-core
 ```
 
 If no package selection is provided, `just argument-comment-lint` defaults
-to the Bazel aspect path over production Rust targets in `//xedoc-rs/...`.
+to the Bazel aspect path over production Rust targets in `//xkodr-rs/...`.
 The Python wrappers remain the package-scoped escape hatch and leave Cargo's
 default production-target selection intact unless you explicitly select
 another target set. This also supports binary-only packages. The Bazel entrypoints use

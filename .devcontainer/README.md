@@ -37,10 +37,10 @@ To build the contributor image locally for x64 and then run it with the repo mou
 ```shell
 XEDOC_DOCKER_IMAGE_NAME=xedoc-linux-dev
 docker build --platform=linux/amd64 -t "$XEDOC_DOCKER_IMAGE_NAME" ./.devcontainer
-docker run --platform=linux/amd64 --rm -it -e CARGO_TARGET_DIR=/workspace/xedoc-rs/target-amd64 -v "$PWD":/workspace -w /workspace/xedoc-rs "$XEDOC_DOCKER_IMAGE_NAME"
+docker run --platform=linux/amd64 --rm -it -e CARGO_TARGET_DIR=/workspace/xkodr-rs/target-amd64 -v "$PWD":/workspace -w /workspace/xkodr-rs "$XEDOC_DOCKER_IMAGE_NAME"
 ```
 
-Note that `/workspace/target` will contain the binaries built for your host platform, so we include `-e CARGO_TARGET_DIR=/workspace/xedoc-rs/target-amd64` in the `docker run` command so that the binaries built inside your container are written to a separate directory.
+Note that `/workspace/target` will contain the binaries built for your host platform, so we include `-e CARGO_TARGET_DIR=/workspace/xkodr-rs/target-amd64` in the `docker run` command so that the binaries built inside your container are written to a separate directory.
 
 For arm64, specify `--platform=linux/arm64` instead for both `docker build` and `docker run`.
 

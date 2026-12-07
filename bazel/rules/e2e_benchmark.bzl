@@ -2,7 +2,7 @@ load("@crates//:defs.bzl", "all_crate_deps")
 load("@rules_rust//rust:defs.bzl", "rust_binary")
 load("//:defs.bzl", "workspace_root_test")
 
-_WORKSPACE_ROOT_MARKER = "//xedoc-rs/utils/cargo-bin:repo_root.marker"
+_WORKSPACE_ROOT_MARKER = "//xkodr-rs/utils/cargo-bin:repo_root.marker"
 
 def xedoc_e2e_benchmark(name, binaries = [], data = [], deps = []):
     """Defines a Bazel-only Divan end-to-end benchmark.
@@ -51,6 +51,6 @@ def xedoc_e2e_benchmark(name, binaries = [], data = [], deps = []):
         runfile_env = runfile_env,
         tags = ["manual"],
         test_bin = ":" + binary_name,
-        visibility = ["//xedoc-rs:__pkg__"],
+        visibility = ["//xkodr-rs:__pkg__"],
         workspace_root_marker = _WORKSPACE_ROOT_MARKER,
     )

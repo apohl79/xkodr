@@ -53,7 +53,7 @@ def preflight_release(
                 "scripts/model-router/reference-router",
                 "scripts/model-router/reference-router-embedder.py",
                 "scripts/model-router/reference-router.policy.json",
-                "xedoc-rs/models-manager/catalog.json",
+                "xkodr-rs/models-manager/catalog.json",
                 "remote-agent/remote-tools.json",
                 "remote-agent/__main__.py",
             )

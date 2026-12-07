@@ -77,7 +77,7 @@ rsync \
   --human-readable \
   --itemize-changes \
   --exclude '.git/' \
-  --exclude 'xedoc-rs/target/' \
+  --exclude 'xkodr-rs/target/' \
   --filter=':- .gitignore' \
   "$@" \
   "${repo_root}/" \
@@ -98,7 +98,7 @@ remote_exec_server_log_path="$1"
 remote_exec_server_pid_path="$2"
 remote_exec_server_start_timeout_seconds="$3"
 remote_repo_root="$HOME/code/xedoc-sync"
-remote_xedoc_rs="$remote_repo_root/xedoc-rs"
+remote_xedoc_rs="$remote_repo_root/xkodr-rs"
 
 cd "${remote_xedoc_rs}"
 cargo build -p xkodr-cli --bin xedoc

@@ -171,8 +171,8 @@ register_toolchains("@rust_toolchains//:all")
 
 crate = use_extension("@rules_rs//rs:extensions.bzl", "crate")
 crate.from_cargo(
-    cargo_lock = "//xedoc-rs:Cargo.lock",
-    cargo_toml = "//xedoc-rs:Cargo.toml",
+    cargo_lock = "//xkodr-rs:Cargo.lock",
+    cargo_toml = "//xkodr-rs:Cargo.toml",
     platform_triples = [
         "aarch64-unknown-linux-gnu",
         "aarch64-unknown-linux-musl",
@@ -422,5 +422,5 @@ xedoc_workspace_version = use_repo_rule("//bazel/rules:workspace_version.bzl", "
 
 xedoc_workspace_version(
     name = "xedoc_version",
-    cargo_toml = "//xedoc-rs:Cargo.toml",
+    cargo_toml = "//xkodr-rs:Cargo.toml",
 )

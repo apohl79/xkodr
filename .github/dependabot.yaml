@@ -10,8 +10,8 @@ updates:
       default-days: 7
   - package-ecosystem: cargo
     directories:
-      - xedoc-rs
-      - xedoc-rs/*
+      - xkodr-rs
+      - xkodr-rs/*
     schedule:
       interval: weekly
     cooldown:
@@ -29,7 +29,7 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: rust-toolchain
-    directory: xedoc-rs
+    directory: xkodr-rs
     schedule:
       interval: weekly
     cooldown:

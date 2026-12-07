@@ -200,7 +200,7 @@ def bundled_routing_tables(model_roles=None):
     catalogs = []
     for path in (
         Path(__file__).with_name("model-catalog.json"),
-        Path(__file__).resolve().parents[2] / "xedoc-rs" / "models-manager" / "catalog.json",
+        Path(__file__).resolve().parents[2] / "xkodr-rs" / "models-manager" / "catalog.json",
     ):
         try:
             if path.stat().st_size > 131072:

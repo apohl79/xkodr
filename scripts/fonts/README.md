@@ -1,6 +1,6 @@
 # Bundled Aile
 
-`xedoc-rs/app-server/src/web_ui_assets/XedocAile-Regular.woff2` is a custom
+`xkodr-rs/app-server/src/web_ui_assets/XedocAile-Regular.woff2` is a custom
 Iosevka Aile build with a 500/1000-em base width, matching Iosevka Term's base
 width instead of upstream Aile's 600. It retains quasi-proportional spacing;
 individual letters and whole strings need not match monospace text widths.

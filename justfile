@@ -1,4 +1,4 @@
-set working-directory := "xedoc-rs"
+set working-directory := "xkodr-rs"
 set positional-arguments
 
 export JUST_SHELL := justfile_directory() / "scripts/just-shell.py"
@@ -93,7 +93,7 @@ bench-smoke:
 # Run Bazel-backed end-to-end macrobenchmarks with optimized binaries.
 bench-e2e:
     # Keep measured binaries comparable to production-style optimized builds.
-    bazel test --compilation_mode=opt --cache_test_results=no --test_output=streamed //xedoc-rs:e2e-benchmarks
+    bazel test --compilation_mode=opt --cache_test_results=no --test_output=streamed //xkodr-rs:e2e-benchmarks
 
 # Run Bazel-backed end-to-end macrobenchmarks once per case with release-like
 
@@ -102,7 +102,7 @@ bench-e2e-smoke:
     # Avoid optimizer cost because smoke runs only check that benchmarks work.
     # Compile target Rust code through the same release-only cfg paths as opt.
     # Compile exec-platform Rust tools through those release-only cfg paths too.
-    bazel test --compilation_mode=fastbuild --@rules_rust//rust/settings:extra_rustc_flag=-Cdebug-assertions=no --@rules_rust//rust/settings:extra_exec_rustc_flag=-Cdebug-assertions=no --cache_test_results=no --test_output=streamed --test_arg=--test //xedoc-rs:e2e-benchmarks
+    bazel test --compilation_mode=fastbuild --@rules_rust//rust/settings:extra_rustc_flag=-Cdebug-assertions=no --@rules_rust//rust/settings:extra_exec_rustc_flag=-Cdebug-assertions=no --cache_test_results=no --test_output=streamed --test_arg=--test //xkodr-rs:e2e-benchmarks
 
 # Build and run Xedoc from source using Bazel.
 # On Unix, use `[no-cd]` and `--run_under="cd $PWD &&"` to ensure Bazel runs
@@ -111,11 +111,11 @@ bench-e2e-smoke:
 [no-cd]
 [unix]
 bazel-xedoc *args:
-    bazel run //xedoc-rs/cli:xedoc --run_under="cd $PWD &&" -- "$@"
+    bazel run //xkodr-rs/cli:xedoc --run_under="cd $PWD &&" -- "$@"
 
 [windows]
 bazel-xedoc *args:
-    bazel run //xedoc-rs/cli:xedoc --run_under='cd /d "{{ invocation_directory_native() }}" &&' -- @($args | Select-Object -Skip 1)
+    bazel run //xkodr-rs/cli:xedoc --run_under='cd /d "{{ invocation_directory_native() }}" &&' -- @($args | Select-Object -Skip 1)
 
 [no-cd]
 bazel-lock-update:
@@ -149,7 +149,7 @@ bazel-argument-comment-lint:
     bazel build --config=argument-comment-lint -- $({{ justfile_directory() }}/tools/argument-comment-lint/list-bazel-targets.sh)
 
 build-for-release:
-    bazel build //xedoc-rs/cli:release_binaries
+    bazel build //xkodr-rs/cli:release_binaries
 
 # Build a Developer ID-signed local Xedoc binary outside Bazel's output tree.
 [no-cd]
@@ -170,9 +170,9 @@ write-app-server-schema *args:
 
 [no-cd]
 write-hooks-schema:
-    cargo run --manifest-path {{ justfile_directory() }}/xedoc-rs/Cargo.toml -p xkodr-hooks --bin write_hooks_schema_fixtures
+    cargo run --manifest-path {{ justfile_directory() }}/xkodr-rs/Cargo.toml -p xkodr-hooks --bin write_hooks_schema_fixtures
 
-# Run the argument-comment Dylint checks across xedoc-rs.
+# Run the argument-comment Dylint checks across xkodr-rs.
 [no-cd]
 [unix]
 argument-comment-lint *args:

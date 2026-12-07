@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
-# Remote-env setup script for xedoc-rs integration tests.
+# Remote-env setup script for xkodr-rs integration tests.
 #
 # Usage (source-only):
 #   source scripts/test-remote-env.sh
-#   cd xedoc-rs
+#   cd xkodr-rs
 #   just test -p xkodr-core --test all remote_test_env_can_connect_and_use_filesystem
 #   xedoc_remote_env_cleanup
 
@@ -25,7 +25,7 @@ setup_remote_env() {
   local remote_exec_server_stdout_path
 
   container_name="${XEDOC_TEST_REMOTE_ENV_CONTAINER_NAME:-xedoc-remote-test-env-local-$(date +%s)-${RANDOM}}"
-  xedoc_binary_path="${CARGO_TARGET_DIR:-${REPO_ROOT}/xedoc-rs/target}/debug/xedoc"
+  xedoc_binary_path="${CARGO_TARGET_DIR:-${REPO_ROOT}/xkodr-rs/target}/debug/xedoc"
 
   if ! command -v docker >/dev/null 2>&1; then
     echo "docker is required (Colima or Docker Desktop)" >&2
@@ -43,7 +43,7 @@ setup_remote_env() {
   fi
 
   (
-    cd "${REPO_ROOT}/xedoc-rs"
+    cd "${REPO_ROOT}/xkodr-rs"
     cargo build -p xkodr-cli --bin xedoc
   )
 

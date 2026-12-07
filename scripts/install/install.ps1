@@ -193,12 +193,12 @@ function Get-LatestReleaseTag {
 function Get-CheckoutReleaseTag {
     if (-not $ScriptDir) { return $null }
     $repoRoot = [IO.Path]::GetFullPath([IO.Path]::Combine($ScriptDir, "..", ".."))
-    if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($repoRoot, "xedoc-rs")))) { return $null }
+    if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($repoRoot, "xkodr-rs")))) { return $null }
     if ((Test-Path -LiteralPath (Join-Path $repoRoot ".git")) -and (Get-Command git -ErrorAction SilentlyContinue)) {
         $tag = (Invoke-Native "git" @("-C", $repoRoot, "tag", "--points-at", "HEAD")).Output -split "\r?\n" | Where-Object { $_ -match '^v[0-9]+\.[0-9]+\.[0-9]+' } | Select-Object -Last 1
         if ($tag) { return $tag }
     }
-    $cargoToml = Join-Path $repoRoot "xedoc-rs\Cargo.toml"
+    $cargoToml = Join-Path $repoRoot "xkodr-rs\Cargo.toml"
     if (-not (Test-Path -LiteralPath $cargoToml)) { return $null }
     $inWorkspacePackage = $false
     foreach ($line in Get-Content -LiteralPath $cargoToml) {

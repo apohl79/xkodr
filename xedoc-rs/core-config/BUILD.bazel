@@ -1,7 +1,0 @@
-load("//:defs.bzl", "xedoc_rust_crate")
-
-xedoc_rust_crate(
-    name = "core-config",
-    crate_name = "xkodr_core_config",
-    test_data_extra = ["//xedoc-rs/core:config.schema.json"],
-)

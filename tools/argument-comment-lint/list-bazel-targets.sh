@@ -9,7 +9,7 @@ cd "${repo_root}"
 production_targets="$(
   ./.github/scripts/run-bazel-query-ci.sh \
     --output=label \
-    -- 'kind("rust_(library|proc_macro|binary) rule", //xedoc-rs/...) except attr(testonly, 1, //xedoc-rs/...)'
+    -- 'kind("rust_(library|proc_macro|binary) rule", //xkodr-rs/...) except attr(testonly, 1, //xkodr-rs/...)'
 )"
 
 # Convert semantic lint opt-outs into negative target patterns so wildcard
@@ -17,7 +17,7 @@ production_targets="$(
 excluded_targets="$(
   ./.github/scripts/run-bazel-query-ci.sh \
     --output=label \
-    -- 'attr(tags, "no-argument-comment-lint", //xedoc-rs/...)'
+    -- 'attr(tags, "no-argument-comment-lint", //xkodr-rs/...)'
 )"
 
 printf '%s\n' "${production_targets}"

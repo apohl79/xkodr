@@ -77,11 +77,11 @@ API.
   and resume operations, including `cwd`, `isRunning`, and `lastActivity`
   ([SDK controller contract](../../scripts/session_script_sdk.md:507-543)).
 - App-server v2 already exposes the required `thread/*` control surface
-  ([thread protocol](../../xedoc-rs/app-server-protocol/src/protocol/v2/thread.rs:56-1088)).
+  ([thread protocol](../../xkodr-rs/app-server-protocol/src/protocol/v2/thread.rs:56-1088)).
 - Dynamic tool calls already travel as `item/tool/call`
-  ([server request](../../xedoc-rs/app-server-protocol/src/protocol/common.rs:1443-1448)).
+  ([server request](../../xkodr-rs/app-server-protocol/src/protocol/common.rs:1443-1448)).
 - The current session-extension manager is plugin-discovered and activates
-  extensions asynchronously ([manager](../../xedoc-rs/app-server/src/session_extension_manager.rs:145-194)).
+  extensions asynchronously ([manager](../../xkodr-rs/app-server/src/session_extension_manager.rs:145-194)).
   It cannot satisfy the built-in, pre-first-turn readiness contract without a
   new built-in provider path.
 
@@ -329,7 +329,7 @@ The configuration implementation must:
    escapes;
 4. keep controller endpoints, key material, peer grants, and broker IPC paths
    local-only;
-5. update [`xedoc-rs/core/config.schema.json`](../../xedoc-rs/core/config.schema.json:1)
+5. update [`xkodr-rs/core/config.schema.json`](../../xkodr-rs/core/config.schema.json:1)
    when `ConfigToml` changes.
 6. require managed peers to configure coordinator eligibility material before
    accepting enrollment; changing `role` invalidates incompatible grants.
@@ -588,21 +588,21 @@ pre-first-turn, ownership-safe dispatch path.
 **Xedoc work**
 
 1. Add a dedicated built-in remote-extension module adjacent to, not inside,
-   [`xedoc-rs/app-server/src/session_extension_manager.rs`](../../xedoc-rs/app-server/src/session_extension_manager.rs:90-194).
+   [`xkodr-rs/app-server/src/session_extension_manager.rs`](../../xkodr-rs/app-server/src/session_extension_manager.rs:90-194).
    It owns the static tool schemas, packaged Python child descriptor, and
    readiness state. Its app-server-facing leg reuses the `xedoc.script/v1`
    one-shot envelope and declarative interaction surfaces.
 2. Add a provider registry keyed by `{threadId, extensionId}`. A dynamic call
    is routed only to its declaring provider rather than to an arbitrary
    app-server client. The current generic server-request dispatch originates
-   in [`bespoke_event_handling.rs`](../../xedoc-rs/app-server/src/bespoke_event_handling.rs:1171-1197).
+   in [`bespoke_event_handling.rs`](../../xkodr-rs/app-server/src/bespoke_event_handling.rs:1171-1197).
 3. Start the built-in child and complete a local broker handshake before
    accepting the first model turn for a root session. A failed handshake is an
    explicit startup error, not a silently omitted tool set.
 4. Bind the tool schemas, dispatch metadata, payload version, and payload hash
    into the built-in extension declaration digest. Existing plugin declaration
    digests demonstrate the invalidation model
-   ([digest construction](../../xedoc-rs/app-server/src/session_extension_manager.rs:1120-1143)).
+   ([digest construction](../../xkodr-rs/app-server/src/session_extension_manager.rs:1120-1143)).
 5. Dispatch mutating tool calls through the normal local approval flow. The
    broker receives only the approved operation, never an approval-responder
    capability.

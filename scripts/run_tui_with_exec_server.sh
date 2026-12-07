@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cargo_root="$repo_root/xedoc-rs"
+cargo_root="$repo_root/xkodr-rs"
 listen_url="${XEDOC_EXEC_SERVER_LISTEN_URL:-ws://127.0.0.1:0}"
 start_timeout_seconds="${XEDOC_EXEC_SERVER_START_TIMEOUT_SECONDS:-120}"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xedoc-tui-with-exec-server.XXXXXX")"

@@ -39,7 +39,7 @@ The `--variant` flag selects the package entrypoint. Supported variants are
 `xedoc`, `xkodr`, and `xedoc-app-server`. The `xkodr` variant also includes a
 copy of the CLI as `bin/xedoc[.exe]` for compatibility with existing scripts.
 The `version` field in `xedoc-package.json` is read from
-`[workspace.package].version` in `xedoc-rs/Cargo.toml`.
+`[workspace.package].version` in `xkodr-rs/Cargo.toml`.
 
 Pass `--include-session-control` for the fork package variant to include the
 `xedoc-session` control CLI; this uses the session-control package layout

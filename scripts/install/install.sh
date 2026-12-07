@@ -601,7 +601,7 @@ validate_target() {
 }
 
 read_workspace_version() {
-  cargo_toml="$repo_root/xedoc-rs/Cargo.toml"
+  cargo_toml="$repo_root/xkodr-rs/Cargo.toml"
   [ -f "$cargo_toml" ] || return 1
 
   awk '

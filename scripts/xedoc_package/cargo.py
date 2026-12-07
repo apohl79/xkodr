@@ -9,7 +9,7 @@ from .targets import REPO_ROOT
 from .targets import PackageVariant
 from .targets import TargetSpec
 
-XEDOC_RS_ROOT = REPO_ROOT / "xedoc-rs"
+XEDOC_RS_ROOT = REPO_ROOT / "xkodr-rs"
 
 
 @dataclass(frozen=True)

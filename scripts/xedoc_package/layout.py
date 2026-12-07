@@ -52,7 +52,7 @@ MODEL_ROUTER_SEMANTIC_POLICY_PATH = (
 MODEL_ROUTER_POLICY_PATH = Path("model-router") / "reference-router.policy.json"
 MODEL_CATALOG_SOURCE = (
     MODEL_ROUTER_RESOURCE_SOURCE.parents[2]
-    / "xedoc-rs"
+    / "xkodr-rs"
     / "models-manager"
     / "catalog.json"
 )

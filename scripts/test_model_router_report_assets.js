@@ -90,7 +90,7 @@ globalThis.fetch = () => Promise.resolve({
   }),
 });
 
-await import(new URL("../xedoc-rs/app-server/src/model_router_report_assets/report.js", import.meta.url));
+await import(new URL("../xkodr-rs/app-server/src/model_router_report_assets/report.js", import.meta.url));
 await new Promise((resolve) => setImmediate(resolve));
 
 const markers = nodes.filter((node) => node.name === "circle");

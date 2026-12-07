@@ -17,7 +17,7 @@ readonly source_router="$repo_root/scripts/model-router/reference-router"
 readonly source_policy="$repo_root/scripts/model-router/reference-router.policy.json"
 readonly source_embedder="$repo_root/scripts/model-router/reference-router-embedder.py"
 readonly source_semantic_policy="$repo_root/scripts/model-router/reference-router.semantic-policy.json"
-readonly source_catalog="$repo_root/xedoc-rs/models-manager/models.json"
+readonly source_catalog="$repo_root/xkodr-rs/models-manager/models.json"
 readonly mock_server="$script_dir/model_router_tmux_responses_mock.py"
 initial_model="gpt-5.6-luna"
 if [[ "${XEDOC_TMUX_TEST_PHASE:-}" == "classifier-retry" || "${XEDOC_TMUX_TEST_PHASE:-}" == "classifier-timeout" ]]; then
@@ -28,7 +28,7 @@ readonly initial_effort="low"
 readonly jev_api_key="${XEDOC_TMUX_JEV_API_KEY:-}"
 readonly keep_tmp_dir="${XEDOC_TMUX_TEST_KEEP_DIR:-0}"
 readonly attach_delay_seconds="${XEDOC_TMUX_TEST_ATTACH_DELAY_SECONDS:-0}"
-readonly binary="${XEDOC_TMUX_TEST_BIN:-$repo_root/bazel-bin/xedoc-rs/cli/xedoc}"
+readonly binary="${XEDOC_TMUX_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xedoc}"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xedoc-model-router-tmux.XXXXXX")"
 readonly tmp_dir
 readonly package_dir="$tmp_dir/package"
@@ -1094,7 +1094,7 @@ prepare_package() {
   cp "$source_embedder" "$package_dir/xedoc-resources/model-router/reference-router-embedder.py"
   cp "$source_semantic_policy" "$package_dir/xedoc-resources/model-router/reference-router.semantic-policy.json"
   cp "$source_policy" "$package_dir/xedoc-resources/model-router/reference-router.policy.json"
-  cp "$repo_root/xedoc-rs/models-manager/catalog.json" \
+  cp "$repo_root/xkodr-rs/models-manager/catalog.json" \
     "$package_dir/xedoc-resources/model-router/model-catalog.json"
   [[ ! -e "$policy_path" ]] || fail "router state unexpectedly exists before bootstrap"
   chmod +x \

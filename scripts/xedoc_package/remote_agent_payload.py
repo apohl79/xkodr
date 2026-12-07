@@ -12,7 +12,7 @@ import zipfile
 REMOTE_AGENT_SOURCE = Path(__file__).resolve().parents[2] / "remote-agent"
 REMOTE_AGENT_PACKAGE_SOURCE = REMOTE_AGENT_SOURCE / "xedoc_remote_agent"
 WEB_UI_ASSETS_SOURCE = (
-    REMOTE_AGENT_SOURCE.parent / "xedoc-rs" / "app-server" / "src" / "web_ui_assets"
+    REMOTE_AGENT_SOURCE.parent / "xkodr-rs" / "app-server" / "src" / "web_ui_assets"
 )
 SESSION_SCRIPT_SDK_SOURCE = (
     Path(__file__).resolve().parents[1] / "session_script_sdk.py"

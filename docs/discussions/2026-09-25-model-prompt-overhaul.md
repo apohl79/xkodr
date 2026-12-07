@@ -37,8 +37,8 @@ for every provider, tool set, and permission mode, and that change in one place.
 
 | Models | Source | Size |
 | --- | --- | --- |
-| Anthropic, Google, DeepSeek, unknown slugs, registry `*` templates | `xedoc-rs/models-manager/prompt.md` plus a generated `# Model Identity` footer (`models-manager/src/model_info.rs:182`) | 20.7 KB, ~5.2k tokens |
-| `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-*` | inline in `xedoc-rs/models-manager/models.json` | 17.7 KB, ~4.4k tokens |
+| Anthropic, Google, DeepSeek, unknown slugs, registry `*` templates | `xkodr-rs/models-manager/prompt.md` plus a generated `# Model Identity` footer (`models-manager/src/model_info.rs:182`) | 20.7 KB, ~5.2k tokens |
+| `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-*` | inline in `xkodr-rs/models-manager/models.json` | 17.7 KB, ~4.4k tokens |
 | `gpt-5.5` | inline in `models.json` | 19.7 KB, ~4.9k tokens |
 | `gpt-5.4`, `xedoc-auto-review` | inline in `models.json` | 12.9 KB, ~3.2k tokens |
 | `gpt-5.4-mini` | inline in `models.json` | 11.1 KB, ~2.8k tokens |
@@ -377,7 +377,7 @@ Prompt text is never stored in either `models.json`.
 
 - **Frontend design.** The `gpt-5.5` "Build with empathy" and "Design
   instructions" sections (~7 KB in `models-manager/models.json`) move into a
-  new built-in skill at `xedoc-rs/skills/src/assets/samples/frontend-design/SKILL.md`
+  new built-in skill at `xkodr-rs/skills/src/assets/samples/frontend-design/SKILL.md`
   instead of being dropped.
   - Its description says clearly that it applies to frontend and UI work.
   - It keeps implicit invocation on and declares no dependencies, so the model
@@ -387,7 +387,7 @@ Prompt text is never stored in either `models.json`.
   - No Bazel change is needed (`skills/BUILD.bazel` globs the directory), and
     existing installs pick it up through the fingerprint check in
     `skills/src/lib.rs:53`.
-- **Remove `openai-docs`.** Delete `xedoc-rs/skills/src/assets/samples/openai-docs/`.
+- **Remove `openai-docs`.** Delete `xkodr-rs/skills/src/assets/samples/openai-docs/`.
   No shipped code depends on it; the only other mention is fixture data in
   `core/tests/common/context_snapshot.rs:707`. Installs drop it automatically
   because the installer rewrites `.system` when the shipped skills change

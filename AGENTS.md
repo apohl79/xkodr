@@ -12,12 +12,12 @@
   (e.g. post-turn vs pre-commit) create noise without benefit.
 -->
 
-- [pre-commit] On `main`, bump `[workspace.package].version` in `xedoc-rs/Cargo.toml` (and `xedoc-rs/Cargo.lock`) in every commit or merge that changes code shipped in the binary, following Conventional Commits (`feat` → minor, `fix`/`perf`/`refactor` → patch, `!`/`BREAKING CHANGE` → major). Do not bump it for documentation, installer, test-only, or instruction-only changes.
+- [pre-commit] On `main`, bump `[workspace.package].version` in `xkodr-rs/Cargo.toml` (and `xkodr-rs/Cargo.lock`) in every commit or merge that changes code shipped in the binary, following Conventional Commits (`feat` → minor, `fix`/`perf`/`refactor` → patch, `!`/`BREAKING CHANGE` → major). Do not bump it for documentation, installer, test-only, or instruction-only changes.
 - [pre-edit] Re-read the repository evidence gate in AGENTS.md before touching source files.
 
-# Rust/xedoc-rs
+# Rust/xkodr-rs
 
-In the xedoc-rs folder where the rust code lives:
+In the xkodr-rs folder where the rust code lives:
 
 - Crate names are prefixed with `xkodr-`. For example, the `core` folder's crate is named `xkodr-core`
 - When using format! and you can inline variables into {}, always do that.
@@ -48,20 +48,20 @@ In the xedoc-rs folder where the rust code lives:
 - Do not add negative tests for logic that was removed.
 - Do not add general product or user-facing documentation to the `docs/` folder. The official Xedoc documentation lives elsewhere. The exception is app-server API documentation, which is covered by the app-server guidance below.
 - Prefer private modules and explicitly exported public crate API.
-- If you change `ConfigToml` or nested config types, run `just write-config-schema` to update `xedoc-rs/core/config.schema.json`.
-- When working with MCP tool calls, prefer using `xedoc-rs/xedoc-mcp/src/mcp_connection_manager.rs` to handle mutation of tools and tool calls. Aim to minimize the footprint of changes and leverage existing abstractions rather than plumbing code through multiple levels of function calls.
+- If you change `ConfigToml` or nested config types, run `just write-config-schema` to update `xkodr-rs/core/config.schema.json`.
+- When working with MCP tool calls, prefer using `xkodr-rs/xedoc-mcp/src/mcp_connection_manager.rs` to handle mutation of tools and tool calls. Aim to minimize the footprint of changes and leverage existing abstractions rather than plumbing code through multiple levels of function calls.
 - Do not call `reset_client_session` unnecessarily; let the incremental check logic decide whether to reuse the previous request.
 - If you change Rust dependencies (`Cargo.toml` or `Cargo.lock`), run `just bazel-lock-update` from the
   repo root to refresh `MODULE.bazel.lock`, and include that lockfile update in the same change.
-- Refresh `xedoc-rs/Cargo.lock` after dependency removals without upgrading unrelated packages
+- Refresh `xkodr-rs/Cargo.lock` after dependency removals without upgrading unrelated packages
   (`cargo update --workspace`). Verify resolution with
-  `cargo metadata --locked --format-version 1 --manifest-path xedoc-rs/Cargo.toml`;
+  `cargo metadata --locked --format-version 1 --manifest-path xkodr-rs/Cargo.toml`;
   `--no-deps` does not validate dependency lockfile freshness.
 - After dependency changes, run `just bazel-lock-check` from the repo root so lockfile drift is caught
   locally before CI.
 - Xedoc uses its own semantic version, independent of the upstream Codex version. Every `main`
   commit or merge that changes code shipped in the binary must bump `[workspace.package].version` in
-  `xedoc-rs/Cargo.toml` (and the matching `xedoc-rs/Cargo.lock` entries) per Conventional Commits:
+  `xkodr-rs/Cargo.toml` (and the matching `xkodr-rs/Cargo.lock` entries) per Conventional Commits:
   `feat` → minor, `fix`/`perf`/`refactor` → patch, `!`/`BREAKING CHANGE` → major. Release tags are
   `v[version]`.
 - Bazel does not automatically make source-tree files available to compile-time Rust file access. If
@@ -79,17 +79,17 @@ In the xedoc-rs folder where the rust code lives:
   - If a file exceeds roughly 800 LoC, add new functionality in a new module instead of extending
     the existing file unless there is a strong documented reason not to.
   - This rule applies especially to high-touch files that already attract unrelated changes, such
-    as `xedoc-rs/tui/src/app.rs`, `xedoc-rs/tui/src/bottom_pane/chat_composer.rs`,
-    `xedoc-rs/tui/src/bottom_pane/footer.rs`, `xedoc-rs/tui/src/chatwidget.rs`,
-    `xedoc-rs/tui/src/bottom_pane/mod.rs`, and similarly central orchestration modules.
+    as `xkodr-rs/tui/src/app.rs`, `xkodr-rs/tui/src/bottom_pane/chat_composer.rs`,
+    `xkodr-rs/tui/src/bottom_pane/footer.rs`, `xkodr-rs/tui/src/chatwidget.rs`,
+    `xkodr-rs/tui/src/bottom_pane/mod.rs`, and similarly central orchestration modules.
   - When extracting code from a large module, move the related tests and module/type docs toward
     the new implementation so the invariants stay close to the code that owns them.
-  - Avoid adding new standalone methods to `xedoc-rs/tui/src/chatwidget.rs` unless the change is
+  - Avoid adding new standalone methods to `xkodr-rs/tui/src/chatwidget.rs` unless the change is
     trivial; prefer new modules/files and keep `chatwidget.rs` focused on orchestration.
 - When running Rust commands (e.g. `just fix` or `bazel test`) be patient with the command and never try to kill them using the PID. Rust lock can make the execution slow, this is expected.
-- Use scoped Bazel targets for Rust build, check, test, and lint validation instead of `cargo check`, `cargo build`, or `cargo test`. This reuses remote execution and cache for faster release builds while avoiding local `xedoc-rs/target` artifacts.
+- Use scoped Bazel targets for Rust build, check, test, and lint validation instead of `cargo check`, `cargo build`, or `cargo test`. This reuses remote execution and cache for faster release builds while avoiding local `xkodr-rs/target` artifacts.
 
-Run `just fmt` (in the `xedoc-rs` directory) automatically after you have finished making code changes anywhere in this repository; do not ask for approval to run it.
+Run `just fmt` (in the `xkodr-rs` directory) automatically after you have finished making code changes anywhere in this repository; do not ask for approval to run it.
 
 ### Experimental-harness test policy
 
@@ -126,7 +126,7 @@ only affected scenarios. Retain unrelated valid evidence instead of rerunning ev
 
 ## The `xkodr-core` crate
 
-Over time, the `xkodr-core` crate (defined in `xedoc-rs/core/`) has become bloated because it is the largest crate, so it is often easier to add something new to `xkodr-core` rather than refactor out the library code you need so your new code neither takes a dependency on, nor contributes to the size of, `xkodr-core`.
+Over time, the `xkodr-core` crate (defined in `xkodr-rs/core/`) has become bloated because it is the largest crate, so it is often easier to add something new to `xkodr-core` rather than refactor out the library code you need so your new code neither takes a dependency on, nor contributes to the size of, `xkodr-core`.
 
 To that end: **resist adding code to xkodr-core**!
 
@@ -182,7 +182,7 @@ Base the staging suggestion on the actual diff, dependencies, and affected call 
 
 ## TUI style conventions
 
-See `xedoc-rs/tui/styles.md`.
+See `xkodr-rs/tui/styles.md`.
 
 ## TUI code conventions
 
@@ -277,7 +277,7 @@ Use `just bench-smoke` to dry-run the benchmark for a single iteration to ensure
 
 ## App-server API Development Best Practices
 
-These guidelines apply to app-server protocol work in `xedoc-rs`, especially:
+These guidelines apply to app-server protocol work in `xkodr-rs`, especially:
 
 - `app-server-protocol/src/protocol/common.rs`
 - `app-server-protocol/src/protocol/v2.rs`
@@ -319,7 +319,7 @@ These guidelines apply to app-server protocol work in `xedoc-rs`, especially:
 - Regenerate schema fixtures when API shapes change:
   `just write-app-server-schema`
   (and `just write-app-server-schema --experimental` when experimental API fixtures are affected).
-- Validate with `bazel test //xedoc-rs/app-server-protocol/...`.
+- Validate with `bazel test //xkodr-rs/app-server-protocol/...`.
 - Avoid boilerplate tests that only assert experimental field markers for individual
   request fields in `common.rs`; rely on schema generation/tests and behavioral coverage instead.
 

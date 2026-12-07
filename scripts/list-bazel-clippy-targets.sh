@@ -23,6 +23,6 @@ done
 production_targets="$(
   ./.github/scripts/run-bazel-query-ci.sh \
     --output=label \
-    -- 'kind("rust_(library|proc_macro|binary) rule", //xedoc-rs/...) except attr(testonly, 1, //xedoc-rs/...)'
+    -- 'kind("rust_(library|proc_macro|binary) rule", //xkodr-rs/...) except attr(testonly, 1, //xkodr-rs/...)'
 )"
 printf '%s\n' "${production_targets}"

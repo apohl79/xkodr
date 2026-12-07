@@ -21,7 +21,7 @@
 
       # Read the version from the workspace Cargo.toml (the single source of
       # truth used by the release workflow).
-      cargoToml = builtins.fromTOML (builtins.readFile ./xedoc-rs/Cargo.toml);
+      cargoToml = builtins.fromTOML (builtins.readFile ./xkodr-rs/Cargo.toml);
       cargoVersion = cargoToml.workspace.package.version;
 
       # When building from a release commit the Cargo.toml already carries the
@@ -39,7 +39,7 @@
             inherit system;
             overlays = [ rust-overlay.overlays.default ];
           };
-          xedoc-rs = pkgs.callPackage ./xedoc-rs {
+          xkodr-rs = pkgs.callPackage ./xkodr-rs {
             inherit version;
             rustPlatform = pkgs.makeRustPlatform {
               cargo = pkgs.rust-bin.stable.latest.minimal;
@@ -48,8 +48,8 @@
           };
         in
         {
-          xedoc-rs = xedoc-rs;
-          default = xedoc-rs;
+          xkodr-rs = xkodr-rs;
+          default = xkodr-rs;
         }
       );
 

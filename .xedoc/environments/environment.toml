@@ -9,4 +9,4 @@ script = ""
 [[actions]]
 name = "Run"
 icon = "run"
-command = "cargo +1.95.0 run --manifest-path=xedoc-rs/Cargo.toml --bin xedoc -- -c mcp_oauth_credentials_store=file"
+command = "cargo +1.95.0 run --manifest-path=xkodr-rs/Cargo.toml --bin xedoc -- -c mcp_oauth_credentials_store=file"

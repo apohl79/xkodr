@@ -76,7 +76,7 @@ importers:
         specifier: 26.18.1
         version: 26.18.1(electron-builder-squirrel-windows@26.18.1)
 
-  xedoc-rs/responses-api-proxy/npm: {}
+  xkodr-rs/responses-api-proxy/npm: {}
 
 packages:
 

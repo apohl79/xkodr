@@ -377,7 +377,7 @@ The response contains the effective registration and one atomic snapshot:
         "title": "Design session scripts",
         "projectName": "xedoc",
         "projectRoot": "/workspace/xedoc",
-        "cwd": "/workspace/xedoc/xedoc-rs"
+        "cwd": "/workspace/xedoc/xkodr-rs"
       },
       "thread": {
         "status": {
@@ -561,7 +561,7 @@ resolution:
       "title": "Renamed session",
       "projectName": "xedoc",
       "projectRoot": "/workspace/xedoc",
-      "cwd": "/workspace/xedoc/xedoc-rs"
+      "cwd": "/workspace/xedoc/xkodr-rs"
     }
   }
 }

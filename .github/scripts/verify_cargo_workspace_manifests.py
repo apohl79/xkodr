@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 
-"""Verify that xedoc-rs Cargo manifests follow workspace manifest policy.
+"""Verify that xkodr-rs Cargo manifests follow workspace manifest policy.
 
 Checks:
 - Crates inherit `[workspace.package]` metadata.
 - Crates opt into `[lints] workspace = true`.
-- Crate names follow the xedoc-rs directory naming conventions.
+- Crate names follow the xkodr-rs directory naming conventions.
 - Workspace manifests do not introduce workspace crate feature toggles.
 """
 
@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CARGO_RS_ROOT = ROOT / "xedoc-rs"
+CARGO_RS_ROOT = ROOT / "xkodr-rs"
 WORKSPACE_PACKAGE_FIELDS = ("version", "edition", "license")
 TOP_LEVEL_NAME_EXCEPTIONS: dict[str, str] = {}
 UTILITY_NAME_EXCEPTIONS = {
@@ -54,7 +54,7 @@ def main() -> int:
         return 0
 
     print(
-        "Cargo manifests under xedoc-rs must inherit workspace package metadata, "
+        "Cargo manifests under xkodr-rs must inherit workspace package metadata, "
         "opt into workspace lints, and avoid introducing new workspace crate "
         "features."
     )
@@ -65,7 +65,7 @@ def main() -> int:
         "permutations we want to avoid."
     )
     print(
-        "Cargo only applies `xedoc-rs/Cargo.toml` `[workspace.lints.clippy]` "
+        "Cargo only applies `xkodr-rs/Cargo.toml` `[workspace.lints.clippy]` "
         "entries to a crate when that crate declares:"
     )
     print()
@@ -78,8 +78,8 @@ def main() -> int:
     )
     print()
     print(
-        "Package-name checks apply to `xedoc-rs/<crate>/Cargo.toml` and "
-        "`xedoc-rs/utils/<crate>/Cargo.toml`."
+        "Package-name checks apply to `xkodr-rs/<crate>/Cargo.toml` and "
+        "`xkodr-rs/utils/<crate>/Cargo.toml`."
     )
     print(
         "Workspace crate features are forbidden; add a targeted exception here "

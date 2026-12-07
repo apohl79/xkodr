@@ -16,7 +16,7 @@
 
   "containerEnv": {
     "RUST_BACKTRACE": "1",
-    "CARGO_TARGET_DIR": "${containerWorkspaceFolder}/xedoc-rs/target-arm64"
+    "CARGO_TARGET_DIR": "${containerWorkspaceFolder}/xkodr-rs/target-arm64"
   },
 
   "remoteUser": "ubuntu",

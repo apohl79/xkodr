@@ -57,7 +57,7 @@ RELEASE_TAG_RE = re.compile(
 )
 WORKSPACE_VERSION_LINE_RE = re.compile(r'^(\s*version\s*=\s*)"[^"]+"(.*)$')
 BAZEL_RELEASE_CONFIGS = ("buildbuddy-generic-rbe", "xedoc-release")
-BAZEL_RELEASE_BUNDLE = "//xedoc-rs:xedoc-release-binaries"
+BAZEL_RELEASE_BUNDLE = "//xkodr-rs:xedoc-release-binaries"
 BAZEL_RELEASE_STARTUP_OPTIONS = ["--noexperimental_remote_repo_contents_cache"]
 BAZEL_RELEASE_CACHE_OPTIONS = ["--repo_contents_cache="]
 DEFAULT_BAZEL_REMOTE_JOBS = 30
@@ -78,16 +78,16 @@ BAZEL_PLATFORM_BY_TARGET = {
     "x86_64-apple-darwin": "macos_amd64",
 }
 BAZEL_MULTIPLATFORM_TARGET_BY_TARGET = {
-    "aarch64-apple-darwin": "//xedoc-rs/cli:xkodr_macos_arm64",
-    "x86_64-apple-darwin": "//xedoc-rs/cli:xkodr_macos_amd64",
-    "aarch64-unknown-linux-gnu": "//xedoc-rs/cli:xkodr_linux_arm64_gnu.2.28",
-    "x86_64-unknown-linux-gnu": "//xedoc-rs/cli:xkodr_linux_amd64_gnu.2.28",
+    "aarch64-apple-darwin": "//xkodr-rs/cli:xkodr_macos_arm64",
+    "x86_64-apple-darwin": "//xkodr-rs/cli:xkodr_macos_amd64",
+    "aarch64-unknown-linux-gnu": "//xkodr-rs/cli:xkodr_linux_arm64_gnu.2.28",
+    "x86_64-unknown-linux-gnu": "//xkodr-rs/cli:xkodr_linux_amd64_gnu.2.28",
     # Built for gnullvm (see bazel/platforms/release_binaries.bzl).
-    "x86_64-pc-windows-msvc": "//xedoc-rs/cli:xkodr_windows_x86_64_gnullvm",
+    "x86_64-pc-windows-msvc": "//xkodr-rs/cli:xkodr_windows_x86_64_gnullvm",
 }
 BAZEL_MULTIPLATFORM_BWRAP_TARGET_BY_TARGET = {
-    "aarch64-unknown-linux-gnu": "//xedoc-rs/bwrap:bwrap_linux_arm64_gnu.2.28",
-    "x86_64-unknown-linux-gnu": "//xedoc-rs/bwrap:bwrap_linux_amd64_gnu.2.28",
+    "aarch64-unknown-linux-gnu": "//xkodr-rs/bwrap:bwrap_linux_arm64_gnu.2.28",
+    "x86_64-unknown-linux-gnu": "//xkodr-rs/bwrap:bwrap_linux_amd64_gnu.2.28",
 }
 
 
@@ -446,8 +446,8 @@ def build_release(args: argparse.Namespace) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     source_root = REPO_ROOT
-    cargo_toml = source_root / "xedoc-rs" / "Cargo.toml"
-    cargo_lock = source_root / "xedoc-rs" / "Cargo.lock"
+    cargo_toml = source_root / "xkodr-rs" / "Cargo.toml"
+    cargo_lock = source_root / "xkodr-rs" / "Cargo.lock"
     ensure_current_checkout_matches_ref(args.ref)
     if not getattr(args, "allow_dirty", False):
         ensure_git_path_clean(cargo_toml)
@@ -966,7 +966,7 @@ def build_cargo_release_binaries(
     target: str,
 ) -> ReleaseBinaries:
     target_dir = Path(
-        os.environ.get("CARGO_TARGET_DIR", source_root / "xedoc-rs" / "target")
+        os.environ.get("CARGO_TARGET_DIR", source_root / "xkodr-rs" / "target")
     ).resolve()
     env = os.environ.copy()
     env["CARGO_TARGET_DIR"] = str(target_dir)
@@ -984,7 +984,7 @@ def build_cargo_release_binaries(
             "build",
             "--locked",
             "--manifest-path",
-            str(source_root / "xedoc-rs" / "Cargo.toml"),
+            str(source_root / "xkodr-rs" / "Cargo.toml"),
             "--package",
             "xkodr-cli",
             "--bin",
@@ -994,7 +994,7 @@ def build_cargo_release_binaries(
             "--target",
             target,
         ],
-        cwd=source_root / "xedoc-rs",
+        cwd=source_root / "xkodr-rs",
         env=env,
     )
 
@@ -1368,7 +1368,7 @@ def repair_stale_release_lockfiles(
             "--filter-platform",
             target,
         ],
-        cwd=source_root / "xedoc-rs",
+        cwd=source_root / "xkodr-rs",
         stdout=subprocess.DEVNULL,
     )
     refresh_bazel_lockfiles(source_root)

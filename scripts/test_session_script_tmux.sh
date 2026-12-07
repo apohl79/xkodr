@@ -12,7 +12,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly script_dir
 repo_root="$(cd -- "$script_dir/.." && pwd)"
 readonly repo_root
-readonly binary="${XEDOC_SESSION_SCRIPT_TEST_BIN:-$repo_root/bazel-bin/xedoc-rs/cli/xedoc}"
+readonly binary="${XEDOC_SESSION_SCRIPT_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xedoc}"
 readonly extension="$script_dir/session_script_test_extension.py"
 readonly session_extension="$script_dir/session_extension_test_entrypoint.py"
 readonly mcp_server="$script_dir/test_session_script_mcp_server.py"
@@ -244,7 +244,7 @@ policy["mode"] = "full"
 policy["approval"] = "all"
 path.write_text(json.dumps(policy, separators=(",", ":")), encoding="utf-8")
 PY
-  "$python_bin" - "$repo_root/xedoc-rs/models-manager/models.json" "$model_catalog" <<'PY'
+  "$python_bin" - "$repo_root/xkodr-rs/models-manager/models.json" "$model_catalog" <<'PY'
 import json
 import pathlib
 import sys

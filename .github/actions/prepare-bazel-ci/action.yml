@@ -33,7 +33,7 @@ runs:
       env:
         CACHE_SCOPE: ${{ inputs.cache-scope }}
         TARGET: ${{ inputs.target }}
-        CACHE_HASH: ${{ hashFiles('MODULE.bazel', 'xedoc-rs/Cargo.lock', 'xedoc-rs/Cargo.toml') }}
+        CACHE_HASH: ${{ hashFiles('MODULE.bazel', 'xkodr-rs/Cargo.lock', 'xkodr-rs/Cargo.toml') }}
       run: |
         echo "repository-cache-key=bazel-cache-${CACHE_SCOPE}-${TARGET}-${CACHE_HASH}" >> "${GITHUB_OUTPUT}"
         echo "repository-cache-restore-key=bazel-cache-${CACHE_SCOPE}-${TARGET}-" >> "${GITHUB_OUTPUT}"

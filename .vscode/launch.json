@@ -6,7 +6,7 @@
       "request": "launch",
       "name": "Cargo launch",
       "cargo": {
-        "cwd": "${workspaceFolder}/xedoc-rs",
+        "cwd": "${workspaceFolder}/xkodr-rs",
         "args": ["build", "--bin=xedoc-tui"]
       },
       "args": []

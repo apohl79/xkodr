@@ -37,12 +37,12 @@ search path.
 
 Primary files:
 
-- `xedoc-rs/tui/src/file_search.rs`
-- `xedoc-rs/tui/src/file_search_tests.rs`
-- `xedoc-rs/tui/src/bottom_pane/chat_composer.rs`
-- `xedoc-rs/tui/src/bottom_pane/file_search_popup.rs`
-- `xedoc-rs/tui/src/bottom_pane/mentions_v2/popup.rs`
-- `xedoc-rs/tui/src/bottom_pane/mentions_v2/render.rs`
+- `xkodr-rs/tui/src/file_search.rs`
+- `xkodr-rs/tui/src/file_search_tests.rs`
+- `xkodr-rs/tui/src/bottom_pane/chat_composer.rs`
+- `xkodr-rs/tui/src/bottom_pane/file_search_popup.rs`
+- `xkodr-rs/tui/src/bottom_pane/mentions_v2/popup.rs`
+- `xkodr-rs/tui/src/bottom_pane/mentions_v2/render.rs`
 
 ### Custom TUI Status Line
 
@@ -78,12 +78,12 @@ external command mode.
 
 Primary files:
 
-- `xedoc-rs/config/src/types.rs`
-- `xedoc-rs/tui/src/bottom_pane/status_line_setup.rs`
-- `xedoc-rs/tui/src/chatwidget/status_controls.rs`
-- `xedoc-rs/tui/src/chatwidget/status.rs`
-- `xedoc-rs/tui/src/chatwidget/status_surfaces.rs`
-- `xedoc-rs/tui/src/status_line_command.rs`
+- `xkodr-rs/config/src/types.rs`
+- `xkodr-rs/tui/src/bottom_pane/status_line_setup.rs`
+- `xkodr-rs/tui/src/chatwidget/status_controls.rs`
+- `xkodr-rs/tui/src/chatwidget/status.rs`
+- `xkodr-rs/tui/src/chatwidget/status_surfaces.rs`
+- `xkodr-rs/tui/src/status_line_command.rs`
 - `scripts/statusline.sh`
 
 ### TUI Session Name Composer Label
@@ -103,10 +103,10 @@ composer border when a name is set.
 
 Primary files:
 
-- `xedoc-rs/tui/src/bottom_pane/chat_composer.rs`
-- `xedoc-rs/tui/src/bottom_pane/mod.rs`
-- `xedoc-rs/tui/src/chatwidget/session_flow.rs`
-- `xedoc-rs/tui/src/chatwidget/tests/status_and_layout.rs`
+- `xkodr-rs/tui/src/bottom_pane/chat_composer.rs`
+- `xkodr-rs/tui/src/bottom_pane/mod.rs`
+- `xkodr-rs/tui/src/chatwidget/session_flow.rs`
+- `xkodr-rs/tui/src/chatwidget/tests/status_and_layout.rs`
 
 ### Terminal Title Identity Fallback
 
@@ -118,8 +118,8 @@ The fork keeps the terminal title meaningful before a thread has a stable name.
 
 Primary files:
 
-- `xedoc-rs/tui/src/chatwidget/status_surfaces.rs`
-- `xedoc-rs/tui/src/terminal_title.rs`
+- `xkodr-rs/tui/src/chatwidget/status_surfaces.rs`
+- `xkodr-rs/tui/src/terminal_title.rs`
 
 ### City Lights (Doom Emacs) Color Theme
 
@@ -142,12 +142,12 @@ TUI chrome colors to the City Lights palette.
 
 Primary files:
 
-- `xedoc-rs/tui/src/city_lights.rs`
-- `xedoc-rs/tui/src/style.rs`
-- `xedoc-rs/tui/src/render/highlight.rs`
-- `xedoc-rs/tui/src/render/themes/city-lights.tmTheme`
-- `xedoc-rs/tui/src/bottom_pane/chat_composer.rs`
-- `xedoc-rs/tui/src/history_cell/messages.rs`
+- `xkodr-rs/tui/src/city_lights.rs`
+- `xkodr-rs/tui/src/style.rs`
+- `xkodr-rs/tui/src/render/highlight.rs`
+- `xkodr-rs/tui/src/render/themes/city-lights.tmTheme`
+- `xkodr-rs/tui/src/bottom_pane/chat_composer.rs`
+- `xkodr-rs/tui/src/history_cell/messages.rs`
 
 ### Automatic Session Naming
 
@@ -179,15 +179,15 @@ without changing the visible model response.
 
 Primary files:
 
-- `xedoc-rs/core/src/session/session_name.rs`
-- `xedoc-rs/app-server/src/auto_session_name.rs`
-- `xedoc-rs/app-server/src/thread_state.rs`
-- `xedoc-rs/app-server-protocol/src/protocol/v2/thread.rs`
-- `xedoc-rs/state/migrations/0040_threads_title_source.sql`
-- `xedoc-rs/state/src/model/thread_metadata.rs`
-- `xedoc-rs/thread-store/src/local/update_thread_metadata.rs`
-- `xedoc-rs/tui/src/chatwidget/slash_dispatch.rs`
-- `xedoc-rs/tui/src/config_update.rs`
+- `xkodr-rs/core/src/session/session_name.rs`
+- `xkodr-rs/app-server/src/auto_session_name.rs`
+- `xkodr-rs/app-server/src/thread_state.rs`
+- `xkodr-rs/app-server-protocol/src/protocol/v2/thread.rs`
+- `xkodr-rs/state/migrations/0040_threads_title_source.sql`
+- `xkodr-rs/state/src/model/thread_metadata.rs`
+- `xkodr-rs/thread-store/src/local/update_thread_metadata.rs`
+- `xkodr-rs/tui/src/chatwidget/slash_dispatch.rs`
+- `xkodr-rs/tui/src/config_update.rs`
 
 ### Persistent Active Task List
 
@@ -204,10 +204,10 @@ task is running.
 
 Primary files:
 
-- `xedoc-rs/tui/src/bottom_pane/active_task_list.rs`
-- `xedoc-rs/tui/src/bottom_pane/mod.rs`
-- `xedoc-rs/tui/src/chatwidget/turn_runtime.rs`
-- `xedoc-rs/tui/src/chatwidget/tests/status_and_layout.rs`
+- `xkodr-rs/tui/src/bottom_pane/active_task_list.rs`
+- `xkodr-rs/tui/src/bottom_pane/mod.rs`
+- `xkodr-rs/tui/src/chatwidget/turn_runtime.rs`
+- `xkodr-rs/tui/src/chatwidget/tests/status_and_layout.rs`
 
 ### Active Agent and Thread Context UI
 
@@ -246,17 +246,17 @@ custom status line.
 
 Primary files:
 
-- `xedoc-rs/protocol/src/protocol.rs`
-- `xedoc-rs/app-server-protocol/src/protocol/event_mapping.rs`
-- `xedoc-rs/tui/src/app/agent_navigation.rs`
-- `xedoc-rs/tui/src/app/session_lifecycle.rs`
-- `xedoc-rs/tui/src/app/thread_routing.rs`
-- `xedoc-rs/tui/src/bottom_pane/active_agent_list.rs`
-- `xedoc-rs/tui/src/bottom_pane/footer.rs`
-- `xedoc-rs/tui/src/bottom_pane/mod.rs`
-- `xedoc-rs/tui/src/multi_agents.rs`
-- `xedoc-rs/core/src/agent/control.rs`
-- `xedoc-rs/core/src/session/turn.rs`
+- `xkodr-rs/protocol/src/protocol.rs`
+- `xkodr-rs/app-server-protocol/src/protocol/event_mapping.rs`
+- `xkodr-rs/tui/src/app/agent_navigation.rs`
+- `xkodr-rs/tui/src/app/session_lifecycle.rs`
+- `xkodr-rs/tui/src/app/thread_routing.rs`
+- `xkodr-rs/tui/src/bottom_pane/active_agent_list.rs`
+- `xkodr-rs/tui/src/bottom_pane/footer.rs`
+- `xkodr-rs/tui/src/bottom_pane/mod.rs`
+- `xkodr-rs/tui/src/multi_agents.rs`
+- `xkodr-rs/core/src/agent/control.rs`
+- `xkodr-rs/core/src/session/turn.rs`
 
 ### Multi-Agent Configuration and Safety
 
@@ -272,11 +272,11 @@ The fork adds provider and depth controls for multi-agent sessions.
 
 Primary files:
 
-- `xedoc-rs/config/src/thread_config.rs`
-- `xedoc-rs/core/src/config/mod.rs`
-- `xedoc-rs/core/src/session/config_lock.rs`
-- `xedoc-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs`
-- `xedoc-rs/core/src/session/mcp_runtime.rs`
+- `xkodr-rs/config/src/thread_config.rs`
+- `xkodr-rs/core/src/config/mod.rs`
+- `xkodr-rs/core/src/session/config_lock.rs`
+- `xkodr-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs`
+- `xkodr-rs/core/src/session/mcp_runtime.rs`
 
 ### Cost and Provider Pricing
 
@@ -291,10 +291,10 @@ provider-specific pricing overrides.
 
 Primary files:
 
-- `xedoc-rs/config/src/types.rs`
-- `xedoc-rs/core/src/session/mod.rs`
-- `xedoc-rs/core/src/token_usage.rs`
-- `xedoc-rs/tui/src/token_usage.rs`
+- `xkodr-rs/config/src/types.rs`
+- `xkodr-rs/core/src/session/mod.rs`
+- `xkodr-rs/core/src/token_usage.rs`
+- `xkodr-rs/tui/src/token_usage.rs`
 
 ### State Database and Replay Compatibility
 
@@ -310,10 +310,10 @@ upgrade and downgrade validation path.
 
 Primary files:
 
-- `xedoc-rs/state/src/migrations.rs`
-- `xedoc-rs/state/src/migrations_tests.rs`
-- `xedoc-rs/app-server/src/request_processors/token_usage_replay.rs`
-- `xedoc-rs/app-server/src/request_processors/thread_processor.rs`
+- `xkodr-rs/state/src/migrations.rs`
+- `xkodr-rs/state/src/migrations_tests.rs`
+- `xkodr-rs/app-server/src/request_processors/token_usage_replay.rs`
+- `xkodr-rs/app-server/src/request_processors/thread_processor.rs`
 
 ### Hook Output Visibility
 
@@ -330,11 +330,11 @@ quiet.
 
 Primary files:
 
-- `xedoc-rs/config/src/config_toml.rs`
-- `xedoc-rs/core/src/config/mod.rs`
-- `xedoc-rs/core/config.schema.json`
-- `xedoc-rs/tui/src/chatwidget/hook_lifecycle.rs`
-- `xedoc-rs/tui/src/history_cell/hook_cell.rs`
+- `xkodr-rs/config/src/config_toml.rs`
+- `xkodr-rs/core/src/config/mod.rs`
+- `xkodr-rs/core/config.schema.json`
+- `xkodr-rs/tui/src/chatwidget/hook_lifecycle.rs`
+- `xkodr-rs/tui/src/history_cell/hook_cell.rs`
 
 ### Multi-Provider Agent Message Delivery
 
@@ -352,11 +352,11 @@ The fork carries fixes for mixed-provider multi-agent sessions.
 
 Primary files:
 
-- `xedoc-rs/core/src/agent/control.rs`
-- `xedoc-rs/core/src/tools/handlers/multi_agents_v2.rs`
-- `xedoc-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs`
-- `xedoc-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs`
-- `xedoc-rs/core/tests/suite/subagent_notifications.rs`
+- `xkodr-rs/core/src/agent/control.rs`
+- `xkodr-rs/core/src/tools/handlers/multi_agents_v2.rs`
+- `xkodr-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs`
+- `xkodr-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs`
+- `xkodr-rs/core/tests/suite/subagent_notifications.rs`
 
 ### Inter-Agent Trace Diagnostics
 
@@ -376,10 +376,10 @@ payload shape without writing full sensitive payloads by default.
 
 Primary files:
 
-- `xedoc-rs/xedoc-api/src/inter_agent_trace.rs`
-- `xedoc-rs/xedoc-api/src/endpoint/responses_websocket.rs`
-- `xedoc-rs/xedoc-api/src/endpoint/session.rs`
-- `xedoc-rs/xedoc-api/src/sse/responses.rs`
+- `xkodr-rs/xedoc-api/src/inter_agent_trace.rs`
+- `xkodr-rs/xedoc-api/src/endpoint/responses_websocket.rs`
+- `xkodr-rs/xedoc-api/src/endpoint/session.rs`
+- `xkodr-rs/xedoc-api/src/sse/responses.rs`
 
 ### Provider Stream and Error Handling Fixes
 
@@ -393,10 +393,10 @@ upstream rebases.
 
 Primary files:
 
-- `xedoc-rs/core/src/session/turn.rs`
-- `xedoc-rs/core/tests/suite/stream_no_completed.rs`
-- `xedoc-rs/xedoc-api/src/api_bridge.rs`
-- `xedoc-rs/xedoc-api/src/api_bridge_tests.rs`
+- `xkodr-rs/core/src/session/turn.rs`
+- `xkodr-rs/core/tests/suite/stream_no_completed.rs`
+- `xkodr-rs/xedoc-api/src/api_bridge.rs`
+- `xkodr-rs/xedoc-api/src/api_bridge_tests.rs`
 
 ### Queued Input Recall Cleanup
 
@@ -412,11 +412,11 @@ sent as a pending steer.
 
 Primary files:
 
-- `xedoc-rs/tui/src/app_command.rs`
-- `xedoc-rs/tui/src/chatwidget/input_queue.rs`
-- `xedoc-rs/tui/src/chatwidget/input_restore.rs`
-- `xedoc-rs/tui/src/chatwidget/input_submission.rs`
-- `xedoc-rs/tui/src/chatwidget/user_messages.rs`
+- `xkodr-rs/tui/src/app_command.rs`
+- `xkodr-rs/tui/src/chatwidget/input_queue.rs`
+- `xkodr-rs/tui/src/chatwidget/input_restore.rs`
+- `xkodr-rs/tui/src/chatwidget/input_submission.rs`
+- `xkodr-rs/tui/src/chatwidget/user_messages.rs`
 
 ### Xkodr Release Packaging
 
@@ -431,7 +431,7 @@ The fork adds release helpers for building Xkodr packages from `main`.
 - The default output directory is `dist/xedoc`.
 - The release helper verifies that the current checkout matches the requested
   ref.
-- The helper requires `xedoc-rs/Cargo.toml` and `xedoc-rs/Cargo.lock` to be
+- The helper requires `xkodr-rs/Cargo.toml` and `xkodr-rs/Cargo.lock` to be
   clean before packaging by default. Pass `--allow-dirty --skip-github-release`
   to build a local package from uncommitted manifest changes; dirty builds
   cannot create or upload a GitHub release.
@@ -460,13 +460,13 @@ The fork adds release helpers for building Xkodr packages from `main`.
   codesign mutates them. Signing, verification, packaging, and publishing remain
   local.
 - Cargo fallback builds preserve incremental artifacts by using the current
-  checkout and `xedoc-rs/target` as the default target directory. They limit
+  checkout and `xkodr-rs/target` as the default target directory. They limit
   default Cargo parallelism while respecting `--cargo-build-jobs`,
   `XEDOC_CARGO_BUILD_JOBS`, and Cargo's native `CARGO_BUILD_JOBS`.
 - The helper can auto-repair stale workspace package versions in
-  `xedoc-rs/Cargo.lock` before a locked release build.
+  `xkodr-rs/Cargo.lock` before a locked release build.
 - The release version is `[workspace.package].version` in
-  `xedoc-rs/Cargo.toml`; GitHub release tags are `v[version]`. Release notes
+  `xkodr-rs/Cargo.toml`; GitHub release tags are `v[version]`. Release notes
   list Xkodr commits grouped by Conventional Commit type and do not mention the
   upstream Codex version.
 - The installer targets GitHub releases in `apohl79/codex`, resolves the
@@ -503,12 +503,12 @@ with the original arguments.
 
 Primary files:
 
-- `xedoc-rs/tui-transcript/src/update_action.rs`
-- `xedoc-rs/tui-transcript/src/update_versions.rs`
-- `xedoc-rs/tui/src/update_prompt.rs`
-- `xedoc-rs/tui/src/updates.rs`
-- `xedoc-rs/cli-runtime/src/lib.rs`
-- `xedoc-rs/app-server-daemon/src/update_loop.rs`
+- `xkodr-rs/tui-transcript/src/update_action.rs`
+- `xkodr-rs/tui-transcript/src/update_versions.rs`
+- `xkodr-rs/tui/src/update_prompt.rs`
+- `xkodr-rs/tui/src/updates.rs`
+- `xkodr-rs/cli-runtime/src/lib.rs`
+- `xkodr-rs/app-server-daemon/src/update_loop.rs`
 
 Primary files:
 
@@ -529,8 +529,8 @@ development and release hygiene.
 - Generated files and TUI snapshots are refreshed after release rebases when
   upstream changes require it.
 - Xkodr uses its own semantic version, starting at `1.0.0`, stored in
-  `[workspace.package].version` in `xedoc-rs/Cargo.toml` (and mirrored in
-  `xedoc-rs/Cargo.lock`). Every `main` commit that changes binary-shipped
+  `[workspace.package].version` in `xkodr-rs/Cargo.toml` (and mirrored in
+  `xkodr-rs/Cargo.lock`). Every `main` commit that changes binary-shipped
   code bumps it per Conventional Commits: `feat` → minor, `fix`/`perf`/
   `refactor` → patch, `!`/`BREAKING CHANGE` → major. Documentation,
   installer-only, test-only, and instruction-only commits do not bump it.
@@ -538,8 +538,8 @@ development and release hygiene.
 Primary files:
 
 - `.gitleaksignore`
-- `xedoc-rs/Cargo.toml`
-- `xedoc-rs/tui/src/**/*.snap`
+- `xkodr-rs/Cargo.toml`
+- `xkodr-rs/tui/src/**/*.snap`
 
 ### Plugin Context
 
