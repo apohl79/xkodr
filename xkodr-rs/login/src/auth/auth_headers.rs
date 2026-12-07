@@ -4,7 +4,7 @@ use reqwest::header::HeaderMap;
 
 /// Request headers returned by an external auth provider.
 ///
-/// The provider owns credential validation, rotation, and persistence. Xedoc
+/// The provider owns credential validation, rotation, and persistence. Xkodr
 /// keeps the resolved headers in memory and attaches them to backend requests.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AuthHeaders {

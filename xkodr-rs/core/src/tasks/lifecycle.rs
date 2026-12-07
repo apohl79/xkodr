@@ -1,7 +1,7 @@
 use xkodr_extension_api::ExtensionData;
 use xkodr_protocol::protocol::TokenUsage;
 use xkodr_protocol::protocol::TurnAbortReason;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
@@ -76,7 +76,7 @@ impl Session {
     pub(crate) async fn emit_turn_error_lifecycle(
         &self,
         turn_context: &TurnContext,
-        error: XedocErrorInfo,
+        error: XkodrErrorInfo,
     ) {
         for contributor in self.services.extensions.turn_lifecycle_contributors() {
             contributor

@@ -35,7 +35,7 @@ use xkodr_secrets::SecretScope;
 use xkodr_secrets::SecretsBackendKind;
 use xkodr_secrets::SecretsManager;
 
-/// Expected structure for $XEDOC_HOME/auth.json.
+/// Expected structure for $XKODR_HOME/auth.json.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
 pub struct AuthDotJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -147,12 +147,12 @@ impl From<AgentIdentityJwtClaims> for AgentIdentityAuthRecord {
     }
 }
 
-pub(super) fn get_auth_file(xedoc_home: &Path) -> PathBuf {
-    xedoc_home.join("auth.json")
+pub(super) fn get_auth_file(xkodr_home: &Path) -> PathBuf {
+    xkodr_home.join("auth.json")
 }
 
-pub(super) fn delete_file_if_exists(xedoc_home: &Path) -> std::io::Result<bool> {
-    let auth_file = get_auth_file(xedoc_home);
+pub(super) fn delete_file_if_exists(xkodr_home: &Path) -> std::io::Result<bool> {
+    let auth_file = get_auth_file(xkodr_home);
     match std::fs::remove_file(&auth_file) {
         Ok(()) => Ok(true),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
@@ -168,15 +168,15 @@ pub(super) trait AuthStorageBackend: Debug + Send + Sync {
 
 #[derive(Clone, Debug)]
 pub(super) struct FileAuthStorage {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
 }
 
 impl FileAuthStorage {
-    pub(super) fn new(xedoc_home: PathBuf) -> Self {
-        Self { xedoc_home }
+    pub(super) fn new(xkodr_home: PathBuf) -> Self {
+        Self { xkodr_home }
     }
 
-    /// Attempt to read and parse the `auth.json` file in the given `XEDOC_HOME` directory.
+    /// Attempt to read and parse the `auth.json` file in the given `XKODR_HOME` directory.
     /// Returns the full AuthDotJson structure.
     pub(super) fn try_read_auth_json(&self, auth_file: &Path) -> std::io::Result<AuthDotJson> {
         let mut file = File::open(auth_file)?;
@@ -190,7 +190,7 @@ impl FileAuthStorage {
 
 impl AuthStorageBackend for FileAuthStorage {
     fn load(&self) -> std::io::Result<Option<AuthDotJson>> {
-        let auth_file = get_auth_file(&self.xedoc_home);
+        let auth_file = get_auth_file(&self.xkodr_home);
         let auth_dot_json = match self.try_read_auth_json(&auth_file) {
             Ok(auth) => auth,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -200,7 +200,7 @@ impl AuthStorageBackend for FileAuthStorage {
     }
 
     fn save(&self, auth_dot_json: &AuthDotJson) -> std::io::Result<()> {
-        let auth_file = get_auth_file(&self.xedoc_home);
+        let auth_file = get_auth_file(&self.xkodr_home);
 
         if let Some(parent) = auth_file.parent() {
             std::fs::create_dir_all(parent)?;
@@ -219,22 +219,22 @@ impl AuthStorageBackend for FileAuthStorage {
     }
 
     fn delete(&self) -> std::io::Result<bool> {
-        delete_file_if_exists(&self.xedoc_home)
+        delete_file_if_exists(&self.xkodr_home)
     }
 }
 
-static XEDOC_AUTH_SECRET_NAME: Lazy<SecretName> =
-    Lazy::new(|| match SecretName::new("XEDOC_AUTH") {
+static XKODR_AUTH_SECRET_NAME: Lazy<SecretName> =
+    Lazy::new(|| match SecretName::new("XKODR_AUTH") {
         Ok(name) => name,
-        Err(err) => unreachable!("XEDOC_AUTH should be a valid secret name: {err}"),
+        Err(err) => unreachable!("XKODR_AUTH should be a valid secret name: {err}"),
     });
-const KEYRING_SERVICE: &str = "Xedoc Auth";
+const KEYRING_SERVICE: &str = "Xkodr Auth";
 
-// turns xedoc_home path into a stable, short key string
-fn compute_store_key(xedoc_home: &Path) -> std::io::Result<String> {
-    let canonical = xedoc_home
+// turns xkodr_home path into a stable, short key string
+fn compute_store_key(xkodr_home: &Path) -> std::io::Result<String> {
+    let canonical = xkodr_home
         .canonicalize()
-        .unwrap_or_else(|_| xedoc_home.to_path_buf());
+        .unwrap_or_else(|_| xkodr_home.to_path_buf());
     let path_str = canonical.to_string_lossy();
     let mut hasher = Sha256::new();
     hasher.update(path_str.as_bytes());
@@ -246,14 +246,14 @@ fn compute_store_key(xedoc_home: &Path) -> std::io::Result<String> {
 
 #[derive(Clone, Debug)]
 struct DirectKeyringAuthStorage {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     keyring_store: Arc<dyn KeyringStore>,
 }
 
 impl DirectKeyringAuthStorage {
-    fn new(xedoc_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
+    fn new(xkodr_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
         Self {
-            xedoc_home,
+            xkodr_home,
             keyring_store,
         }
     }
@@ -290,37 +290,37 @@ impl DirectKeyringAuthStorage {
 
 impl AuthStorageBackend for DirectKeyringAuthStorage {
     fn load(&self) -> std::io::Result<Option<AuthDotJson>> {
-        let key = compute_store_key(&self.xedoc_home)?;
+        let key = compute_store_key(&self.xkodr_home)?;
         self.load_from_keyring(&key)
     }
 
     fn save(&self, auth: &AuthDotJson) -> std::io::Result<()> {
-        let key = compute_store_key(&self.xedoc_home)?;
+        let key = compute_store_key(&self.xkodr_home)?;
         // Simpler error mapping per style: prefer method reference over closure
         let serialized = serde_json::to_string(auth).map_err(std::io::Error::other)?;
         self.save_to_keyring(&key, &serialized)?;
-        if let Err(err) = delete_file_if_exists(&self.xedoc_home) {
+        if let Err(err) = delete_file_if_exists(&self.xkodr_home) {
             warn!("failed to remove CLI auth fallback file: {err}");
         }
         Ok(())
     }
 
     fn delete(&self) -> std::io::Result<bool> {
-        let key = compute_store_key(&self.xedoc_home)?;
+        let key = compute_store_key(&self.xkodr_home)?;
         let keyring_removed = self
             .keyring_store
             .delete(KEYRING_SERVICE, &key)
             .map_err(|err| {
                 std::io::Error::other(format!("failed to delete auth from keyring: {err}"))
             })?;
-        let file_removed = delete_file_if_exists(&self.xedoc_home)?;
+        let file_removed = delete_file_if_exists(&self.xkodr_home)?;
         Ok(keyring_removed || file_removed)
     }
 }
 
 #[derive(Clone)]
 struct SecretsKeyringAuthStorage {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     direct_storage: DirectKeyringAuthStorage,
     secrets_manager: SecretsManager,
 }
@@ -328,23 +328,23 @@ struct SecretsKeyringAuthStorage {
 impl Debug for SecretsKeyringAuthStorage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SecretsKeyringAuthStorage")
-            .field("xedoc_home", &self.xedoc_home)
+            .field("xkodr_home", &self.xkodr_home)
             .finish_non_exhaustive()
     }
 }
 
 impl SecretsKeyringAuthStorage {
-    fn new(xedoc_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
+    fn new(xkodr_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
         let direct_storage =
-            DirectKeyringAuthStorage::new(xedoc_home.clone(), Arc::clone(&keyring_store));
+            DirectKeyringAuthStorage::new(xkodr_home.clone(), Arc::clone(&keyring_store));
         let secrets_manager = SecretsManager::new_with_keyring_store_and_namespace(
-            xedoc_home.clone(),
+            xkodr_home.clone(),
             SecretsBackendKind::Local,
             keyring_store,
-            LocalSecretsNamespace::XedocAuth,
+            LocalSecretsNamespace::XkodrAuth,
         );
         Self {
-            xedoc_home,
+            xkodr_home,
             direct_storage,
             secrets_manager,
         }
@@ -355,7 +355,7 @@ impl AuthStorageBackend for SecretsKeyringAuthStorage {
     fn load(&self) -> std::io::Result<Option<AuthDotJson>> {
         match self
             .secrets_manager
-            .get(&SecretScope::Global, &XEDOC_AUTH_SECRET_NAME)
+            .get(&SecretScope::Global, &XKODR_AUTH_SECRET_NAME)
             .map_err(|err| {
                 std::io::Error::other(format!(
                     "failed to load CLI auth from encrypted auth storage: {err}"
@@ -373,14 +373,14 @@ impl AuthStorageBackend for SecretsKeyringAuthStorage {
     fn save(&self, auth: &AuthDotJson) -> std::io::Result<()> {
         let serialized = serde_json::to_string(auth).map_err(std::io::Error::other)?;
         self.secrets_manager
-            .set(&SecretScope::Global, &XEDOC_AUTH_SECRET_NAME, &serialized)
+            .set(&SecretScope::Global, &XKODR_AUTH_SECRET_NAME, &serialized)
             .map_err(|err| {
                 let message =
                     format!("failed to write OAuth tokens to encrypted auth storage: {err}");
                 warn!("{message}");
                 std::io::Error::other(message)
             })?;
-        if let Err(err) = delete_file_if_exists(&self.xedoc_home) {
+        if let Err(err) = delete_file_if_exists(&self.xkodr_home) {
             warn!("failed to remove CLI auth fallback file: {err}");
         }
         Ok(())
@@ -389,13 +389,13 @@ impl AuthStorageBackend for SecretsKeyringAuthStorage {
     fn delete(&self) -> std::io::Result<bool> {
         let keyring_removed = self
             .secrets_manager
-            .delete(&SecretScope::Global, &XEDOC_AUTH_SECRET_NAME)
+            .delete(&SecretScope::Global, &XKODR_AUTH_SECRET_NAME)
             .map_err(|err| {
                 std::io::Error::other(format!(
                     "failed to delete auth from encrypted auth storage: {err}"
                 ))
             })?;
-        let file_removed = delete_file_if_exists(&self.xedoc_home)?;
+        let file_removed = delete_file_if_exists(&self.xkodr_home)?;
         let direct_removed = self.direct_storage.delete()?;
         Ok(keyring_removed || file_removed || direct_removed)
     }
@@ -409,17 +409,17 @@ struct AutoAuthStorage {
 
 impl AutoAuthStorage {
     fn new(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         keyring_store: Arc<dyn KeyringStore>,
         keyring_backend_kind: AuthKeyringBackendKind,
     ) -> Self {
         Self {
             keyring_storage: create_keyring_auth_storage(
-                xedoc_home.clone(),
+                xkodr_home.clone(),
                 keyring_store,
                 keyring_backend_kind,
             ),
-            file_storage: Arc::new(FileAuthStorage::new(xedoc_home)),
+            file_storage: Arc::new(FileAuthStorage::new(xkodr_home)),
         }
     }
 }
@@ -452,25 +452,25 @@ impl AuthStorageBackend for AutoAuthStorage {
     }
 }
 
-// A global in-memory store for mapping xedoc_home -> AuthDotJson.
+// A global in-memory store for mapping xkodr_home -> AuthDotJson.
 static EPHEMERAL_AUTH_STORE: Lazy<Mutex<HashMap<String, AuthDotJson>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
 
 #[derive(Clone, Debug)]
 struct EphemeralAuthStorage {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
 }
 
 impl EphemeralAuthStorage {
-    fn new(xedoc_home: PathBuf) -> Self {
-        Self { xedoc_home }
+    fn new(xkodr_home: PathBuf) -> Self {
+        Self { xkodr_home }
     }
 
     fn with_store<F, T>(&self, action: F) -> std::io::Result<T>
     where
         F: FnOnce(&mut HashMap<String, AuthDotJson>, String) -> std::io::Result<T>,
     {
-        let key = compute_store_key(&self.xedoc_home)?;
+        let key = compute_store_key(&self.xkodr_home)?;
         let mut store = EPHEMERAL_AUTH_STORE
             .lock()
             .map_err(|_| std::io::Error::other("failed to lock ephemeral auth storage"))?;
@@ -496,45 +496,45 @@ impl AuthStorageBackend for EphemeralAuthStorage {
 }
 
 pub(super) fn create_auth_storage(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> Arc<dyn AuthStorageBackend> {
     let keyring_store: Arc<dyn KeyringStore> = Arc::new(DefaultKeyringStore);
-    create_auth_storage_with_store(xedoc_home, mode, keyring_store, keyring_backend_kind)
+    create_auth_storage_with_store(xkodr_home, mode, keyring_store, keyring_backend_kind)
 }
 
 fn create_auth_storage_with_store(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     mode: AuthCredentialsStoreMode,
     keyring_store: Arc<dyn KeyringStore>,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> Arc<dyn AuthStorageBackend> {
     match mode {
-        AuthCredentialsStoreMode::File => Arc::new(FileAuthStorage::new(xedoc_home)),
+        AuthCredentialsStoreMode::File => Arc::new(FileAuthStorage::new(xkodr_home)),
         AuthCredentialsStoreMode::Keyring => {
-            create_keyring_auth_storage(xedoc_home, keyring_store, keyring_backend_kind)
+            create_keyring_auth_storage(xkodr_home, keyring_store, keyring_backend_kind)
         }
         AuthCredentialsStoreMode::Auto => Arc::new(AutoAuthStorage::new(
-            xedoc_home,
+            xkodr_home,
             keyring_store,
             keyring_backend_kind,
         )),
-        AuthCredentialsStoreMode::Ephemeral => Arc::new(EphemeralAuthStorage::new(xedoc_home)),
+        AuthCredentialsStoreMode::Ephemeral => Arc::new(EphemeralAuthStorage::new(xkodr_home)),
     }
 }
 
 fn create_keyring_auth_storage(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     keyring_store: Arc<dyn KeyringStore>,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> Arc<dyn AuthStorageBackend> {
     match keyring_backend_kind {
         AuthKeyringBackendKind::Direct => {
-            Arc::new(DirectKeyringAuthStorage::new(xedoc_home, keyring_store))
+            Arc::new(DirectKeyringAuthStorage::new(xkodr_home, keyring_store))
         }
         AuthKeyringBackendKind::Secrets => {
-            Arc::new(SecretsKeyringAuthStorage::new(xedoc_home, keyring_store))
+            Arc::new(SecretsKeyringAuthStorage::new(xkodr_home, keyring_store))
         }
     }
 }

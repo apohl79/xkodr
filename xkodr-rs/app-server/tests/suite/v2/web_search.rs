@@ -84,16 +84,16 @@ async fn standalone_web_search_round_trips_output() -> Result<()> {
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -267,7 +267,7 @@ async fn standalone_web_search_round_trips_output() -> Result<()> {
 
     drop(mcp);
     let mut reloaded_mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -370,9 +370,9 @@ async fn search_request(server: &MockServer) -> Result<wiremock::Request> {
         .context("expected standalone search request")
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

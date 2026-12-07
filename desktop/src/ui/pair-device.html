@@ -66,7 +66,7 @@
     <div id="lan-setup" class="stack" hidden>
       <h2>Local network HTTPS required</h2>
       <p>On this host, run setup and enable HTTPS access on your private network, then restart Host GUI and choose Check again.</p>
-      <p class="mono selectable">xedoc-remote-agentd host-gui setup</p>
+      <p class="mono selectable">xkodr-remote-agentd host-gui setup</p>
       <p>No bridge is needed on the same network. For agents to reach both hosts, enable LAN HTTPS on both computers.</p>
       <p class="secondary">For hosts on different networks, choose Across networks instead.</p>
     </div>
@@ -75,7 +75,7 @@
       <p id="mismatch" class="warning" hidden>The public bridge presents another host’s certificate. Do not pair using that route.</p>
       <div id="unreachable" class="stack" hidden>
         <p>This host’s bridge route could not be verified. Run setup on that host to install or repair its outbound connector. Restarting Host GUI alone does not start the tunnel.</p>
-        <p class="mono selectable">xedoc-remote-agentd device-pairing setup</p>
+        <p class="mono selectable">xkodr-remote-agentd device-pairing setup</p>
       </div>
       <p>Each public bridge port serves one host. All devices pairing with that host share its port. A bridge is not needed on the same local network.</p>
       <div id="checking-ports" class="row" hidden><span class="spinner"></span><span>Checking bridge ports 50001–50010…</span></div>

@@ -12,7 +12,7 @@ use xkodr_core::sandboxing::SandboxPermissions;
 use xkodr_protocol::config_types::ShellEnvironmentPolicy;
 use xkodr_protocol::error::Result;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::permissions::FileSystemAccessMode;
 use xkodr_protocol::permissions::FileSystemPath;
@@ -46,8 +46,8 @@ fn create_env_from_core_vars() -> HashMap<String, String> {
     create_env(&policy, /*thread_id*/ None)
 }
 
-fn xedoc_linux_sandbox_exe() -> PathBuf {
-    let sandbox_program = PathBuf::from(env!("CARGO_BIN_EXE_xedoc-linux-sandbox"));
+fn xkodr_linux_sandbox_exe() -> PathBuf {
+    let sandbox_program = PathBuf::from(env!("CARGO_BIN_EXE_xkodr-linux-sandbox"));
     match sandbox_program.canonicalize() {
         Ok(path) => path,
         Err(_) => sandbox_program,
@@ -179,14 +179,14 @@ async fn run_cmd_result_with_permission_profile_for_cwd(
         justification: None,
         arg0: None,
     };
-    let xedoc_linux_sandbox_exe = Some(xedoc_linux_sandbox_exe());
+    let xkodr_linux_sandbox_exe = Some(xkodr_linux_sandbox_exe());
 
     process_exec_tool_call(
         params,
         &permission_profile,
         &sandbox_cwd,
         std::slice::from_ref(&sandbox_cwd),
-        &xedoc_linux_sandbox_exe,
+        &xkodr_linux_sandbox_exe,
         use_legacy_landlock,
         /*stdout_stream*/ None,
     )
@@ -215,12 +215,12 @@ async fn should_skip_bwrap_tests() -> bool {
     .await
     {
         Ok(output) => is_bwrap_unavailable_output(&output),
-        Err(XedocErr::Sandbox(SandboxErr::Denied { output, .. })) => {
+        Err(XkodrErr::Sandbox(SandboxErr::Denied { output, .. })) => {
             is_bwrap_unavailable_output(&output)
         }
         // Probe timeouts are not actionable for the bwrap-specific assertions below;
         // skip rather than fail the whole suite.
-        Err(XedocErr::Sandbox(SandboxErr::Timeout { .. })) => true,
+        Err(XkodrErr::Sandbox(SandboxErr::Timeout { .. })) => true,
         Err(err) => panic!("bwrap availability probe failed unexpectedly: {err:?}"),
     }
 }
@@ -234,7 +234,7 @@ fn expect_denied(
             assert_ne!(output.exit_code, 0, "{context}: expected nonzero exit code");
             output
         }
-        Err(XedocErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
+        Err(XkodrErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
         Err(err) => panic!("{context}: {err:?}"),
     }
 }
@@ -436,14 +436,14 @@ async fn assert_network_blocked(cmd: &[&str]) {
         arg0: None,
     };
 
-    let xedoc_linux_sandbox_exe: Option<PathBuf> = Some(xedoc_linux_sandbox_exe());
+    let xkodr_linux_sandbox_exe: Option<PathBuf> = Some(xkodr_linux_sandbox_exe());
     let permission_profile = PermissionProfile::read_only();
     let result = process_exec_tool_call(
         params,
         &permission_profile,
         &sandbox_cwd,
         std::slice::from_ref(&sandbox_cwd),
-        &xedoc_linux_sandbox_exe,
+        &xkodr_linux_sandbox_exe,
         /*use_legacy_landlock*/ false,
         /*stdout_stream*/ None,
     )
@@ -451,7 +451,7 @@ async fn assert_network_blocked(cmd: &[&str]) {
 
     let output = match result {
         Ok(output) => output,
-        Err(XedocErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
+        Err(XkodrErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
         _ => {
             panic!("expected sandbox denied error, got: {result:?}");
         }
@@ -496,7 +496,7 @@ async fn sandbox_blocks_nc() {
 }
 
 #[tokio::test]
-async fn sandbox_blocks_git_and_xedoc_writes_inside_writable_root() {
+async fn sandbox_blocks_git_and_xkodr_writes_inside_writable_root() {
     if should_skip_bwrap_tests().await {
         eprintln!("skipping bwrap test: bwrap sandbox prerequisites are unavailable");
         return;
@@ -504,12 +504,12 @@ async fn sandbox_blocks_git_and_xedoc_writes_inside_writable_root() {
 
     let tmpdir = tempfile::tempdir().expect("tempdir");
     let dot_git = tmpdir.path().join(".git");
-    let dot_xedoc = tmpdir.path().join(".xedoc");
+    let dot_xkodr = tmpdir.path().join(".xedoc");
     std::fs::create_dir_all(&dot_git).expect("create .git");
-    std::fs::create_dir_all(&dot_xedoc).expect("create .xedoc");
+    std::fs::create_dir_all(&dot_xkodr).expect("create .xedoc");
 
     let git_target = dot_git.join("config");
-    let xedoc_target = dot_xedoc.join("config.toml");
+    let xkodr_target = dot_xkodr.join("config.toml");
 
     let git_output = expect_denied(
         run_cmd_result_with_writable_roots(
@@ -527,12 +527,12 @@ async fn sandbox_blocks_git_and_xedoc_writes_inside_writable_root() {
         ".git write should be denied under bubblewrap",
     );
 
-    let xedoc_output = expect_denied(
+    let xkodr_output = expect_denied(
         run_cmd_result_with_writable_roots(
             &[
                 "bash",
                 "-lc",
-                &format!("echo denied > {}", xedoc_target.to_string_lossy()),
+                &format!("echo denied > {}", xkodr_target.to_string_lossy()),
             ],
             &[tmpdir.path().to_path_buf()],
             LONG_TIMEOUT_MS,
@@ -543,11 +543,11 @@ async fn sandbox_blocks_git_and_xedoc_writes_inside_writable_root() {
         ".xedoc write should be denied under bubblewrap",
     );
     assert_ne!(git_output.exit_code, 0);
-    assert_ne!(xedoc_output.exit_code, 0);
+    assert_ne!(xkodr_output.exit_code, 0);
 }
 
 #[tokio::test]
-async fn sandbox_blocks_xedoc_symlink_replacement_attack() {
+async fn sandbox_blocks_xkodr_symlink_replacement_attack() {
     if should_skip_bwrap_tests().await {
         eprintln!("skipping bwrap test: bwrap sandbox prerequisites are unavailable");
         return;
@@ -556,20 +556,20 @@ async fn sandbox_blocks_xedoc_symlink_replacement_attack() {
     use std::os::unix::fs::symlink;
 
     let tmpdir = tempfile::tempdir().expect("tempdir");
-    let decoy = tmpdir.path().join("decoy-xedoc");
+    let decoy = tmpdir.path().join("decoy-xkodr");
     std::fs::create_dir_all(&decoy).expect("create decoy dir");
 
-    let dot_xedoc = tmpdir.path().join(".xedoc");
-    symlink(&decoy, &dot_xedoc).expect("create .xedoc symlink");
+    let dot_xkodr = tmpdir.path().join(".xedoc");
+    symlink(&decoy, &dot_xkodr).expect("create .xedoc symlink");
 
-    let xedoc_target = dot_xedoc.join("config.toml");
+    let xkodr_target = dot_xkodr.join("config.toml");
 
-    let xedoc_output = expect_denied(
+    let xkodr_output = expect_denied(
         run_cmd_result_with_writable_roots(
             &[
                 "bash",
                 "-lc",
-                &format!("echo denied > {}", xedoc_target.to_string_lossy()),
+                &format!("echo denied > {}", xkodr_target.to_string_lossy()),
             ],
             &[tmpdir.path().to_path_buf()],
             LONG_TIMEOUT_MS,
@@ -579,11 +579,11 @@ async fn sandbox_blocks_xedoc_symlink_replacement_attack() {
         .await,
         ".xedoc symlink replacement should be denied",
     );
-    assert_ne!(xedoc_output.exit_code, 0);
+    assert_ne!(xkodr_output.exit_code, 0);
 }
 
 #[tokio::test]
-async fn sandbox_reports_xedoc_symlink_build_failure_without_panicking() {
+async fn sandbox_reports_xkodr_symlink_build_failure_without_panicking() {
     if should_skip_bwrap_tests().await {
         eprintln!("skipping bwrap test: bwrap sandbox prerequisites are unavailable");
         return;
@@ -592,11 +592,11 @@ async fn sandbox_reports_xedoc_symlink_build_failure_without_panicking() {
     use std::os::unix::fs::symlink;
 
     let tmpdir = tempfile::tempdir().expect("tempdir");
-    let decoy = tmpdir.path().join("decoy-xedoc");
+    let decoy = tmpdir.path().join("decoy-xkodr");
     std::fs::create_dir_all(&decoy).expect("create decoy dir");
 
-    let dot_xedoc = tmpdir.path().join(".xedoc");
-    symlink(&decoy, &dot_xedoc).expect("create .xedoc symlink");
+    let dot_xkodr = tmpdir.path().join(".xedoc");
+    symlink(&decoy, &dot_xkodr).expect("create .xedoc symlink");
 
     let output = match run_cmd_result_with_writable_roots(
         &["bash", "-lc", "true"],
@@ -607,7 +607,7 @@ async fn sandbox_reports_xedoc_symlink_build_failure_without_panicking() {
     )
     .await
     {
-        Err(XedocErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
+        Err(XkodrErr::Sandbox(SandboxErr::Denied { output, .. })) => *output,
         result => panic!(".xedoc symlink build failure should deny: {result:?}"),
     };
 
@@ -675,7 +675,7 @@ async fn sandbox_keeps_parent_repo_discovery_while_blocking_child_metadata() {
         r#"set -e
 test "$(git rev-parse --show-toplevel)" = '{repo}'
 git status --short > status.before
-if grep -E '(^|[[:space:]])\.(git|xedoc|agents)(/|$)' status.before; then
+if grep -E '(^|[[:space:]])\.(git|xkodr|agents)(/|$)' status.before; then
   cat status.before
   exit 21
 fi
@@ -714,7 +714,7 @@ fi
     assert_ne!(git_init_output.exit_code, 0);
     assert!(!subdir.join(".git").exists());
 
-    let mkdir_xedoc_output = expect_denied(
+    let mkdir_xkodr_output = expect_denied(
         run_cmd_result_with_cwd_and_writable_roots(
             &["mkdir", ".xedoc"],
             &subdir,
@@ -726,7 +726,7 @@ fi
         .await,
         "child .xedoc directory creation should be denied",
     );
-    assert_ne!(mkdir_xedoc_output.exit_code, 0);
+    assert_ne!(mkdir_xkodr_output.exit_code, 0);
     assert!(!subdir.join(".xedoc").exists());
 
     let script = format!(
@@ -771,7 +771,7 @@ async fn sandbox_blocks_explicit_split_policy_carveouts_under_bwrap() {
     let blocked_target = blocked.join("secret.txt");
     // These tests bypass the usual legacy-policy bridge, so explicitly keep
     // the sandbox helper binary and minimal runtime paths readable.
-    let sandbox_helper_dir = xedoc_linux_sandbox_exe()
+    let sandbox_helper_dir = xkodr_linux_sandbox_exe()
         .parent()
         .expect("sandbox helper should have a parent")
         .to_path_buf();
@@ -839,7 +839,7 @@ async fn sandbox_reenables_writable_subpaths_under_unreadable_parents() {
     let allowed_target = allowed.join("note.txt");
     // These tests bypass the usual legacy-policy bridge, so explicitly keep
     // the sandbox helper binary and minimal runtime paths readable.
-    let sandbox_helper_dir = xedoc_linux_sandbox_exe()
+    let sandbox_helper_dir = xkodr_linux_sandbox_exe()
         .parent()
         .expect("sandbox helper should have a parent")
         .to_path_buf();

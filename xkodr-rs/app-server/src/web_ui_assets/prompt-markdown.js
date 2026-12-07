@@ -1,6 +1,6 @@
 "use strict";
 
-window.XedocPromptMarkdown = (() => {
+window.XkodrPromptMarkdown = (() => {
   function protocolUrl(destination) {
     if (!/^[a-z][a-z\d+.-]*:\/\//i.test(destination)) return null;
     try {

@@ -11,13 +11,13 @@ use xkodr_api::AuthProvider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_login::AuthHeaders;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::AgentIdentityAuth;
 use xkodr_login::auth::AgentIdentityAuthError;
 use xkodr_login::auth::AgentIdentityAuthPolicy;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::WireApi;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::SessionSource;
 
 use crate::anthropic_api_key_auth_provider::AnthropicApiKeyAuthProvider;
@@ -128,7 +128,7 @@ struct AuthManagerAuthProvider {
     auth_manager: Arc<AuthManager>,
     // Startup auth is only the account-scoped identity anchor. Request
     // headers always come from the current AuthManager snapshot below.
-    expected_auth: XedocAuth,
+    expected_auth: XkodrAuth,
 }
 
 impl AuthProvider for AuthManagerAuthProvider {
@@ -136,7 +136,7 @@ impl AuthProvider for AuthManagerAuthProvider {
         let Some(auth) = self
             .auth_manager
             .auth_cached()
-            .filter(XedocAuth::uses_xedoc_backend)
+            .filter(XkodrAuth::uses_xkodr_backend)
         else {
             return;
         };
@@ -180,7 +180,7 @@ pub(crate) fn auth_manager_for_provider(
 }
 
 pub(crate) fn resolve_provider_auth(
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
     provider: &ModelProviderInfo,
 ) -> xkodr_protocol::error::Result<SharedAuthProvider> {
     let api_key = provider.api_key()?;
@@ -188,12 +188,12 @@ pub(crate) fn resolve_provider_auth(
 }
 
 pub(crate) fn resolve_provider_auth_with_api_key(
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
     provider: &ModelProviderInfo,
     api_key: Option<String>,
 ) -> xkodr_protocol::error::Result<SharedAuthProvider> {
-    if matches!(auth, Some(XedocAuth::BedrockApiKey(_))) {
-        return Err(XedocErr::UnsupportedOperation(
+    if matches!(auth, Some(XkodrAuth::BedrockApiKey(_))) {
+        return Err(XkodrErr::UnsupportedOperation(
             BEDROCK_API_KEY_UNSUPPORTED_MESSAGE.to_string(),
         ));
     }
@@ -210,7 +210,7 @@ pub(crate) fn resolve_provider_auth_with_api_key(
 
 pub(crate) async fn resolve_provider_auth_for_scope(
     auth_manager: Option<Arc<AuthManager>>,
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
     provider: &ModelProviderInfo,
     scope: ProviderAuthScope,
 ) -> xkodr_protocol::error::Result<ResolvedProviderAuth> {
@@ -219,7 +219,7 @@ pub(crate) async fn resolve_provider_auth_for_scope(
         session_source,
         agent_identity_session_fallback,
     } = scope;
-    if let Some(XedocAuth::AgentIdentity(agent_identity_auth)) = auth {
+    if let Some(XkodrAuth::AgentIdentity(agent_identity_auth)) = auth {
         return Ok(ResolvedProviderAuth::for_agent_identity(
             agent_identity_auth.clone(),
         ));
@@ -270,10 +270,10 @@ pub(crate) async fn resolve_provider_auth_for_scope(
 
 fn should_bootstrap_chatgpt_agent_identity(
     agent_identity_policy: AgentIdentityAuthPolicy,
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
 ) -> bool {
     agent_identity_policy == AgentIdentityAuthPolicy::ChatGptAuth
-        && matches!(auth, Some(XedocAuth::Chatgpt(_)))
+        && matches!(auth, Some(XkodrAuth::Chatgpt(_)))
 }
 
 fn configured_auth_for_provider(
@@ -296,18 +296,18 @@ fn configured_auth_for_provider(
     None
 }
 
-/// Builds request-header auth for a first-party Xedoc auth snapshot.
-pub fn auth_provider_from_auth(auth: &XedocAuth) -> SharedAuthProvider {
+/// Builds request-header auth for a first-party Xkodr auth snapshot.
+pub fn auth_provider_from_auth(auth: &XkodrAuth) -> SharedAuthProvider {
     match auth {
-        XedocAuth::AgentIdentity(auth) => {
+        XkodrAuth::AgentIdentity(auth) => {
             Arc::new(AgentIdentityAuthProvider { auth: auth.clone() })
         }
-        XedocAuth::Headers(auth) => Arc::new(HeaderAuthProvider { auth: auth.clone() }),
-        XedocAuth::BedrockApiKey(_) => unreachable!("{BEDROCK_API_KEY_UNSUPPORTED_MESSAGE}"),
-        XedocAuth::ApiKey(_)
-        | XedocAuth::Chatgpt(_)
-        | XedocAuth::ChatgptAuthTokens(_)
-        | XedocAuth::PersonalAccessToken(_) => Arc::new(BearerAuthProvider {
+        XkodrAuth::Headers(auth) => Arc::new(HeaderAuthProvider { auth: auth.clone() }),
+        XkodrAuth::BedrockApiKey(_) => unreachable!("{BEDROCK_API_KEY_UNSUPPORTED_MESSAGE}"),
+        XkodrAuth::ApiKey(_)
+        | XkodrAuth::Chatgpt(_)
+        | XkodrAuth::ChatgptAuthTokens(_)
+        | XkodrAuth::PersonalAccessToken(_) => Arc::new(BearerAuthProvider {
             token: auth.get_token().ok(),
             account_id: auth.get_account_id(),
             is_fedramp_account: auth.is_fedramp_account(),
@@ -322,7 +322,7 @@ pub fn auth_provider_from_auth(auth: &XedocAuth) -> SharedAuthProvider {
 /// that state so a later account switch cannot reuse it.
 pub fn auth_provider_from_auth_manager(
     auth_manager: Arc<AuthManager>,
-    expected_auth: &XedocAuth,
+    expected_auth: &XkodrAuth,
 ) -> SharedAuthProvider {
     Arc::new(AuthManagerAuthProvider {
         auth_manager,

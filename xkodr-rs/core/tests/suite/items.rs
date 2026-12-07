@@ -17,10 +17,10 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use pretty_assertions::assert_eq;
@@ -74,7 +74,7 @@ async fn user_message_item_is_emitted() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let first_response = sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]);
     mount_sse_once(&server, first_response).await;
@@ -88,7 +88,7 @@ async fn user_message_item_is_emitted() -> anyhow::Result<()> {
         text_elements: text_elements.clone(),
     };
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![expected_input.clone()],
             final_output_json_schema: None,
@@ -98,7 +98,7 @@ async fn user_message_item_is_emitted() -> anyhow::Result<()> {
         })
         .await?;
 
-    let started_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let started_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::UserMessage(item),
             ..
@@ -106,7 +106,7 @@ async fn user_message_item_is_emitted() -> anyhow::Result<()> {
         _ => None,
     })
     .await;
-    let completed_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::UserMessage(item),
             ..
@@ -119,7 +119,7 @@ async fn user_message_item_is_emitted() -> anyhow::Result<()> {
     assert_eq!(started_item.content, vec![expected_input.clone()]);
     assert_eq!(completed_item.content, vec![expected_input]);
 
-    let legacy_message = wait_for_event_match(&xedoc, |ev| match ev {
+    let legacy_message = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::UserMessage(event) => Some(event.clone()),
         _ => None,
     })
@@ -135,7 +135,7 @@ async fn assistant_message_item_is_emitted() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let first_response = sse(vec![
         ev_response_created("resp-1"),
@@ -144,7 +144,7 @@ async fn assistant_message_item_is_emitted() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, first_response).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please summarize results".into(),
@@ -157,7 +157,7 @@ async fn assistant_message_item_is_emitted() -> anyhow::Result<()> {
         })
         .await?;
 
-    let started = wait_for_event_match(&xedoc, |ev| match ev {
+    let started = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::AgentMessage(item),
             ..
@@ -165,7 +165,7 @@ async fn assistant_message_item_is_emitted() -> anyhow::Result<()> {
         _ => None,
     })
     .await;
-    let completed = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::AgentMessage(item),
             ..
@@ -190,7 +190,7 @@ async fn reasoning_item_is_emitted() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let reasoning_item = ev_reasoning_item(
         "reasoning-1",
@@ -205,7 +205,7 @@ async fn reasoning_item_is_emitted() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, first_response).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "explain your reasoning".into(),
@@ -218,7 +218,7 @@ async fn reasoning_item_is_emitted() -> anyhow::Result<()> {
         })
         .await?;
 
-    let started = wait_for_event_match(&xedoc, |ev| match ev {
+    let started = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -226,7 +226,7 @@ async fn reasoning_item_is_emitted() -> anyhow::Result<()> {
         _ => None,
     })
     .await;
-    let completed = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -253,7 +253,7 @@ async fn missing_streamed_reasoning_id_is_reused_for_completion() -> anyhow::Res
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_config(|config| {
             let _ = config.features.enable(Feature::ItemIds);
         })
@@ -281,7 +281,7 @@ async fn missing_streamed_reasoning_id_is_reused_for_completion() -> anyhow::Res
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "explain your reasoning".into(),
@@ -294,7 +294,7 @@ async fn missing_streamed_reasoning_id_is_reused_for_completion() -> anyhow::Res
         })
         .await?;
 
-    let started_id = wait_for_event_match(&xedoc, |ev| match ev {
+    let started_id = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -302,7 +302,7 @@ async fn missing_streamed_reasoning_id_is_reused_for_completion() -> anyhow::Res
         _ => None,
     })
     .await;
-    let completed_id = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed_id = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -324,7 +324,7 @@ async fn web_search_item_is_emitted() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let web_search_added = ev_web_search_call_added_partial("web-search-1", "in_progress");
     let web_search_done = ev_web_search_call_done("web-search-1", "completed", "weather seattle");
@@ -337,7 +337,7 @@ async fn web_search_item_is_emitted() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, first_response).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "find the weather".into(),
@@ -350,7 +350,7 @@ async fn web_search_item_is_emitted() -> anyhow::Result<()> {
         })
         .await?;
 
-    let started = wait_for_event_match(&xedoc, |ev| match ev {
+    let started = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::WebSearch(item),
             started_at_ms,
@@ -359,12 +359,12 @@ async fn web_search_item_is_emitted() -> anyhow::Result<()> {
         _ => None,
     })
     .await;
-    let begin = wait_for_event_match(&xedoc, |ev| match ev {
+    let begin = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::WebSearchBegin(event) => Some(event.clone()),
         _ => None,
     })
     .await;
-    let completed = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::WebSearch(item),
             completed_at_ms,
@@ -396,11 +396,11 @@ async fn agent_message_content_delta_has_item_metadata() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let stream = sse(vec![
         ev_response_created("resp-1"),
@@ -411,7 +411,7 @@ async fn agent_message_content_delta_has_item_metadata() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, stream).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please stream text".into(),
@@ -424,7 +424,7 @@ async fn agent_message_content_delta_has_item_metadata() -> anyhow::Result<()> {
         })
         .await?;
 
-    let (started_turn_id, started_item) = wait_for_event_match(&xedoc, |ev| match ev {
+    let (started_turn_id, started_item) = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             turn_id,
             item: TurnItem::AgentMessage(item),
@@ -434,12 +434,12 @@ async fn agent_message_content_delta_has_item_metadata() -> anyhow::Result<()> {
     })
     .await;
 
-    let delta_event = wait_for_event_match(&xedoc, |ev| match ev {
+    let delta_event = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::AgentMessageContentDelta(event) => Some(event.clone()),
         _ => None,
     })
     .await;
-    let completed_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::AgentMessage(item),
             ..
@@ -464,11 +464,11 @@ async fn plan_mode_emits_plan_item_from_proposed_plan_block() -> anyhow::Result<
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let plan_block = "<proposed_plan>\n- Step 1\n- Step 2\n</proposed_plan>\n";
     let full_message = format!("Intro\n{plan_block}Outro");
@@ -490,7 +490,7 @@ async fn plan_mode_emits_plan_item_from_proposed_plan_block() -> anyhow::Result<
         },
     };
 
-    xedoc
+    xkodr
         .submit(disabled_plan_turn(
             "please plan",
             session_configured.model.clone(),
@@ -498,13 +498,13 @@ async fn plan_mode_emits_plan_item_from_proposed_plan_block() -> anyhow::Result<
         )?)
         .await?;
 
-    let plan_delta = wait_for_event_match(&xedoc, |ev| match ev {
+    let plan_delta = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::PlanDelta(event) => Some(event.clone()),
         _ => None,
     })
     .await;
 
-    let plan_completed = wait_for_event_match(&xedoc, |ev| match ev {
+    let plan_completed = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemCompleted(ItemCompletedEvent {
             item: TurnItem::Plan(item),
             ..
@@ -529,11 +529,11 @@ async fn plan_mode_strips_plan_from_agent_messages() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let plan_block = "<proposed_plan>\n- Step 1\n- Step 2\n</proposed_plan>\n";
     let full_message = format!("Intro\n{plan_block}Outro");
@@ -555,7 +555,7 @@ async fn plan_mode_strips_plan_from_agent_messages() -> anyhow::Result<()> {
         },
     };
 
-    xedoc
+    xkodr
         .submit(disabled_plan_turn(
             "please plan",
             session_configured.model.clone(),
@@ -569,7 +569,7 @@ async fn plan_mode_strips_plan_from_agent_messages() -> anyhow::Result<()> {
     let mut plan_item = None;
 
     while plan_delta.is_none() || agent_item.is_none() || plan_item.is_none() {
-        let ev = wait_for_event(&xedoc, |_| true).await;
+        let ev = wait_for_event(&xkodr, |_| true).await;
         match ev {
             EventMsg::AgentMessageContentDelta(event) => {
                 agent_deltas.push(event.delta);
@@ -617,11 +617,11 @@ async fn plan_mode_streaming_citations_are_stripped_across_added_deltas_and_done
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let added_text = "Intro <oai-mem-";
     let deltas = [
@@ -652,7 +652,7 @@ async fn plan_mode_streaming_citations_are_stripped_across_added_deltas_and_done
         },
     };
 
-    xedoc
+    xkodr
         .submit(disabled_plan_turn(
             "please plan with citations",
             session_configured.model.clone(),
@@ -677,7 +677,7 @@ async fn plan_mode_streaming_citations_are_stripped_across_added_deltas_and_done
     let mut idx = 0usize;
 
     let turn_complete_idx = loop {
-        let ev = wait_for_event(&xedoc, |_| true).await;
+        let ev = wait_for_event(&xkodr, |_| true).await;
         match ev {
             EventMsg::ItemStarted(ItemStartedEvent {
                 item: TurnItem::AgentMessage(item),
@@ -797,11 +797,11 @@ async fn plan_mode_streaming_proposed_plan_tag_split_across_added_and_delta_is_p
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let added_text = "Intro\n<proposed";
     let deltas = ["_plan>\n- Step 1\n</proposed_plan>\nOutro"];
@@ -827,7 +827,7 @@ async fn plan_mode_streaming_proposed_plan_tag_split_across_added_and_delta_is_p
         },
     };
 
-    xedoc
+    xkodr
         .submit(disabled_plan_turn(
             "please plan",
             session_configured.model.clone(),
@@ -843,7 +843,7 @@ async fn plan_mode_streaming_proposed_plan_tag_split_across_added_and_delta_is_p
     let mut plan_deltas = Vec::new();
 
     loop {
-        let ev = wait_for_event(&xedoc, |_| true).await;
+        let ev = wait_for_event(&xkodr, |_| true).await;
         match ev {
             EventMsg::ItemStarted(ItemStartedEvent {
                 item: TurnItem::AgentMessage(item),
@@ -904,11 +904,11 @@ async fn plan_mode_handles_missing_plan_close_tag() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let full_message = "Intro\n<proposed_plan>\n- Step 1\n";
     let stream = sse(vec![
@@ -929,7 +929,7 @@ async fn plan_mode_handles_missing_plan_close_tag() -> anyhow::Result<()> {
         },
     };
 
-    xedoc
+    xkodr
         .submit(disabled_plan_turn(
             "please plan",
             session_configured.model.clone(),
@@ -942,7 +942,7 @@ async fn plan_mode_handles_missing_plan_close_tag() -> anyhow::Result<()> {
     let mut agent_item = None;
 
     while plan_delta.is_none() || plan_item.is_none() || agent_item.is_none() {
-        let ev = wait_for_event(&xedoc, |_| true).await;
+        let ev = wait_for_event(&xkodr, |_| true).await;
         match ev {
             EventMsg::PlanDelta(event) => {
                 plan_delta = Some(event.delta);
@@ -984,7 +984,7 @@ async fn reasoning_content_delta_has_item_metadata() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let stream = sse(vec![
         ev_response_created("resp-1"),
@@ -995,7 +995,7 @@ async fn reasoning_content_delta_has_item_metadata() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, stream).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "reason through it".into(),
@@ -1008,7 +1008,7 @@ async fn reasoning_content_delta_has_item_metadata() -> anyhow::Result<()> {
         })
         .await?;
 
-    let reasoning_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let reasoning_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -1017,7 +1017,7 @@ async fn reasoning_content_delta_has_item_metadata() -> anyhow::Result<()> {
     })
     .await;
 
-    let delta_event = wait_for_event_match(&xedoc, |ev| match ev {
+    let delta_event = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ReasoningContentDelta(event) => Some(event.clone()),
         _ => None,
     })
@@ -1035,7 +1035,7 @@ async fn sequential_cutoff_renders_done_summaries_for_active_reasoning_item() ->
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_config(|config| {
             config
                 .features
@@ -1072,7 +1072,7 @@ async fn sequential_cutoff_renders_done_summaries_for_active_reasoning_item() ->
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "reason through it".into(),
@@ -1085,7 +1085,7 @@ async fn sequential_cutoff_renders_done_summaries_for_active_reasoning_item() ->
         })
         .await?;
 
-    let reasoning_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let reasoning_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -1097,7 +1097,7 @@ async fn sequential_cutoff_renders_done_summaries_for_active_reasoning_item() ->
     let mut summary_deltas = Vec::new();
     let mut summary_sections = Vec::new();
     loop {
-        match wait_for_event(&xedoc, |_| true).await {
+        match wait_for_event(&xkodr, |_| true).await {
             EventMsg::ReasoningContentDelta(event) => {
                 summary_deltas.push((event.item_id, event.delta, event.summary_index));
             }
@@ -1126,7 +1126,7 @@ async fn reasoning_raw_content_delta_respects_flag() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_config(|config| {
             config.show_raw_agent_reasoning = true;
         })
@@ -1142,7 +1142,7 @@ async fn reasoning_raw_content_delta_respects_flag() -> anyhow::Result<()> {
     ]);
     mount_sse_once(&server, stream).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "show raw reasoning".into(),
@@ -1155,7 +1155,7 @@ async fn reasoning_raw_content_delta_respects_flag() -> anyhow::Result<()> {
         })
         .await?;
 
-    let reasoning_item = wait_for_event_match(&xedoc, |ev| match ev {
+    let reasoning_item = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::Reasoning(item),
             ..
@@ -1164,7 +1164,7 @@ async fn reasoning_raw_content_delta_respects_flag() -> anyhow::Result<()> {
     })
     .await;
 
-    let delta_event = wait_for_event_match(&xedoc, |ev| match ev {
+    let delta_event = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ReasoningRawContentDelta(event) => Some(event.clone()),
         _ => None,
     })

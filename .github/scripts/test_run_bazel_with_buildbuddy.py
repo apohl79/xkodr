@@ -18,7 +18,7 @@ class RunBazelWithBuildBuddyTest(unittest.TestCase):
             f"import sys; sys.exit(37 if sys.argv[1] == {spaced_arg!r} else 91)"
         )
         env = os.environ.copy()
-        env["XEDOC_BAZEL_BIN"] = sys.executable
+        env["XKODR_BAZEL_BIN"] = sys.executable
         env.pop("BAZEL_OUTPUT_USER_ROOT", None)
         env.pop("BUILDBUDDY_API_KEY", None)
         env.pop("GITHUB_ACTIONS", None)

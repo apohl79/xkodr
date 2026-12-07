@@ -15,7 +15,7 @@ use xkodr_protocol::protocol::SessionSource;
 // Ensures SessionTelemetry attaches metadata tags when forwarding metrics.
 #[test]
 fn manager_attaches_metadata_tags_to_metrics() -> Result<()> {
-    let (metrics, exporter) = build_metrics_with_defaults(&[("service", "xedoc-cli")])?;
+    let (metrics, exporter) = build_metrics_with_defaults(&[("service", "xkodr-cli")])?;
     let manager = SessionTelemetry::new(
         ThreadId::new(),
         "gpt-5.1",
@@ -31,7 +31,7 @@ fn manager_attaches_metadata_tags_to_metrics() -> Result<()> {
     .with_metrics(metrics);
 
     manager.counter(
-        "xedoc.session_started",
+        "xkodr.session_started",
         /*inc*/ 1,
         &[("source", "tui")],
     );
@@ -39,7 +39,7 @@ fn manager_attaches_metadata_tags_to_metrics() -> Result<()> {
 
     let resource_metrics = latest_metrics(&exporter);
     let metric =
-        find_metric(&resource_metrics, "xedoc.session_started").expect("counter metric missing");
+        find_metric(&resource_metrics, "xkodr.session_started").expect("counter metric missing");
     let attrs = match metric.data() {
         AggregatedMetrics::U64(data) => match data {
             MetricData::Sum(sum) => {
@@ -63,7 +63,7 @@ fn manager_attaches_metadata_tags_to_metrics() -> Result<()> {
         ),
         ("model".to_string(), "gpt-5.1".to_string()),
         ("originator".to_string(), "test_originator".to_string()),
-        ("service".to_string(), "xedoc-cli".to_string()),
+        ("service".to_string(), "xkodr-cli".to_string()),
         ("session_source".to_string(), "cli".to_string()),
         ("source".to_string(), "tui".to_string()),
     ]);
@@ -91,7 +91,7 @@ fn manager_allows_disabling_metadata_tags() -> Result<()> {
     .with_metrics_without_metadata_tags(metrics);
 
     manager.counter(
-        "xedoc.session_started",
+        "xkodr.session_started",
         /*inc*/ 1,
         &[("source", "tui")],
     );
@@ -99,7 +99,7 @@ fn manager_allows_disabling_metadata_tags() -> Result<()> {
 
     let resource_metrics = latest_metrics(&exporter);
     let metric =
-        find_metric(&resource_metrics, "xedoc.session_started").expect("counter metric missing");
+        find_metric(&resource_metrics, "xkodr.session_started").expect("counter metric missing");
     let attrs = match metric.data() {
         AggregatedMetrics::U64(data) => match data {
             MetricData::Sum(sum) => {
@@ -136,12 +136,12 @@ fn manager_attaches_optional_service_name_tag() -> Result<()> {
     .with_metrics_service_name("my_app_server_client")
     .with_metrics(metrics);
 
-    manager.counter("xedoc.session_started", /*inc*/ 1, &[]);
+    manager.counter("xkodr.session_started", /*inc*/ 1, &[]);
     manager.shutdown_metrics()?;
 
     let resource_metrics = latest_metrics(&exporter);
     let metric =
-        find_metric(&resource_metrics, "xedoc.session_started").expect("counter metric missing");
+        find_metric(&resource_metrics, "xkodr.session_started").expect("counter metric missing");
     let attrs = match metric.data() {
         AggregatedMetrics::U64(data) => match data {
             MetricData::Sum(sum) => {

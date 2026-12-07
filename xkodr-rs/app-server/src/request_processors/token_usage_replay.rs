@@ -18,7 +18,7 @@ use xkodr_app_server_protocol::ThreadTokenUsage;
 use xkodr_app_server_protocol::ThreadTokenUsageUpdatedNotification;
 use xkodr_app_server_protocol::Turn;
 use xkodr_app_server_protocol::TurnStatus;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::RolloutItem;
@@ -37,7 +37,7 @@ pub(super) async fn send_thread_token_usage_update_to_connection(
     outgoing: &Arc<OutgoingMessageSender>,
     connection_id: ConnectionId,
     thread_id: ThreadId,
-    conversation: &XedocThread,
+    conversation: &XkodrThread,
     token_usage_turn_id: String,
 ) {
     let Some(info) = conversation.token_usage_info().await else {

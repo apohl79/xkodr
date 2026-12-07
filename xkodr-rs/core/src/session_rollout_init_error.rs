@@ -2,35 +2,35 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::rollout::SESSIONS_SUBDIR;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_thread_store::ThreadStoreError;
 
-pub(crate) fn map_session_init_error(err: &anyhow::Error, xedoc_home: &Path) -> XedocErr {
+pub(crate) fn map_session_init_error(err: &anyhow::Error, xkodr_home: &Path) -> XkodrErr {
     if let Some(ThreadStoreError::Unsupported { operation }) = err
         .chain()
         .find_map(|cause| cause.downcast_ref::<ThreadStoreError>())
     {
-        return XedocErr::UnsupportedOperation(format!("{operation} is not supported yet"));
+        return XkodrErr::UnsupportedOperation(format!("{operation} is not supported yet"));
     }
 
     if let Some(mapped) = err
         .chain()
         .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
-        .find_map(|io_err| map_rollout_io_error(io_err, xedoc_home))
+        .find_map(|io_err| map_rollout_io_error(io_err, xkodr_home))
     {
         return mapped;
     }
 
-    XedocErr::Fatal(format!("Failed to initialize session: {err:#}"))
+    XkodrErr::Fatal(format!("Failed to initialize session: {err:#}"))
 }
 
-fn map_rollout_io_error(io_err: &std::io::Error, xedoc_home: &Path) -> Option<XedocErr> {
-    let sessions_dir = xedoc_home.join(SESSIONS_SUBDIR);
+fn map_rollout_io_error(io_err: &std::io::Error, xkodr_home: &Path) -> Option<XkodrErr> {
+    let sessions_dir = xkodr_home.join(SESSIONS_SUBDIR);
     let hint = match io_err.kind() {
         ErrorKind::PermissionDenied => format!(
             "Xkodr cannot access session files at {} (permission denied). If sessions were created using sudo, fix ownership: sudo chown -R $(whoami) {}",
             sessions_dir.display(),
-            xedoc_home.display()
+            xkodr_home.display()
         ),
         ErrorKind::NotFound => format!(
             "Session storage missing at {}. Create the directory or choose a different Xkodr home.",
@@ -51,7 +51,7 @@ fn map_rollout_io_error(io_err: &std::io::Error, xedoc_home: &Path) -> Option<Xe
         _ => return None,
     };
 
-    Some(XedocErr::Fatal(format!(
+    Some(XkodrErr::Fatal(format!(
         "{hint} (underlying error: {io_err})"
     )))
 }

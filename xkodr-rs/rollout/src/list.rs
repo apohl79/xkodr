@@ -338,7 +338,7 @@ impl From<xkodr_state::Anchor> for Cursor {
 /// concurrent new sessions being appended. Ordering is stable by the requested sort key
 /// (timestamp desc).
 pub async fn get_threads(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -347,7 +347,7 @@ pub async fn get_threads(
     cwd_filters: Option<&[PathBuf]>,
     default_provider: &str,
 ) -> io::Result<ThreadsPage> {
-    let root = xedoc_home.join(SESSIONS_SUBDIR);
+    let root = xkodr_home.join(SESSIONS_SUBDIR);
     get_threads_in_root(
         root,
         page_size,
@@ -1293,7 +1293,7 @@ fn truncate_to_millis(dt: OffsetDateTime) -> Option<OffsetDateTime> {
 }
 
 async fn find_thread_path_by_id_str_in_subdir(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     subdir: &str,
     id_str: &str,
     state_db_ctx: Option<&xkodr_state::StateRuntime>,
@@ -1376,7 +1376,7 @@ async fn find_thread_path_by_id_str_in_subdir(
         }
     }
 
-    let mut root = xedoc_home.to_path_buf();
+    let mut root = xkodr_home.to_path_buf();
     root.push(subdir);
     if !root.exists() {
         return Ok(unverified_db_path);
@@ -1507,20 +1507,20 @@ async fn find_rollout_path_by_id_from_filenames(
 /// paginated listing implementation. Returns `Ok(Some(path))` if found, `Ok(None)` if not present
 /// or the id is invalid.
 pub async fn find_thread_path_by_id_str(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     id_str: &str,
     state_db_ctx: Option<&xkodr_state::StateRuntime>,
 ) -> io::Result<Option<PathBuf>> {
-    find_thread_path_by_id_str_in_subdir(xedoc_home, SESSIONS_SUBDIR, id_str, state_db_ctx).await
+    find_thread_path_by_id_str_in_subdir(xkodr_home, SESSIONS_SUBDIR, id_str, state_db_ctx).await
 }
 
 /// Locate an archived thread rollout file by its UUID string.
 pub async fn find_archived_thread_path_by_id_str(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     id_str: &str,
     state_db_ctx: Option<&xkodr_state::StateRuntime>,
 ) -> io::Result<Option<PathBuf>> {
-    find_thread_path_by_id_str_in_subdir(xedoc_home, ARCHIVED_SESSIONS_SUBDIR, id_str, state_db_ctx)
+    find_thread_path_by_id_str_in_subdir(xkodr_home, ARCHIVED_SESSIONS_SUBDIR, id_str, state_db_ctx)
         .await
 }
 

@@ -27,27 +27,27 @@ pub enum RemoveMarketplaceConfigOutcome {
 }
 
 pub fn record_user_marketplace(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace_name: &str,
     update: &MarketplaceConfigUpdate<'_>,
 ) -> std::io::Result<()> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let mut doc = read_or_create_document(&config_path)?;
     upsert_marketplace(&mut doc, marketplace_name, update);
-    fs::create_dir_all(xedoc_home)?;
+    fs::create_dir_all(xkodr_home)?;
     fs::write(config_path, doc.to_string())
 }
 
-pub fn remove_user_marketplace(xedoc_home: &Path, marketplace_name: &str) -> std::io::Result<bool> {
-    let outcome = remove_user_marketplace_config(xedoc_home, marketplace_name)?;
+pub fn remove_user_marketplace(xkodr_home: &Path, marketplace_name: &str) -> std::io::Result<bool> {
+    let outcome = remove_user_marketplace_config(xkodr_home, marketplace_name)?;
     Ok(outcome == RemoveMarketplaceConfigOutcome::Removed)
 }
 
 pub fn remove_user_marketplace_config(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace_name: &str,
 ) -> std::io::Result<RemoveMarketplaceConfigOutcome> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let mut doc = match fs::read_to_string(&config_path) {
         Ok(raw) => raw
             .parse::<DocumentMut>()
@@ -63,7 +63,7 @@ pub fn remove_user_marketplace_config(
         return Ok(outcome);
     }
 
-    fs::create_dir_all(xedoc_home)?;
+    fs::create_dir_all(xkodr_home)?;
     fs::write(config_path, doc.to_string())?;
     Ok(RemoveMarketplaceConfigOutcome::Removed)
 }

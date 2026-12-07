@@ -6,7 +6,7 @@ license.workspace = true
 autotests = false
 
 [[bin]]
-name = "xedoc-exec"
+name = "xkodr-exec"
 path = "src/main.rs"
 test = false
 

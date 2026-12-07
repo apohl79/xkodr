@@ -22,10 +22,10 @@ use xkodr_login::default_client::set_default_client_residency_requirement;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_json_to_toml::json_to_toml;
 
-/// Shared app-server entry point for loading effective Xedoc configuration.
+/// Shared app-server entry point for loading effective Xkodr configuration.
 #[derive(Clone)]
 pub(crate) struct ConfigManager {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     cli_overrides: Arc<RwLock<Vec<(String, TomlValue)>>>,
     runtime_feature_enablement: Arc<RwLock<BTreeMap<String, bool>>>,
     loader_overrides: LoaderOverrides,
@@ -37,7 +37,7 @@ pub(crate) struct ConfigManager {
 
 impl ConfigManager {
     pub(crate) fn new(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         cli_overrides: Vec<(String, TomlValue)>,
         loader_overrides: LoaderOverrides,
         strict_config: bool,
@@ -46,7 +46,7 @@ impl ConfigManager {
         thread_config_loader: Arc<dyn ThreadConfigLoader>,
     ) -> Self {
         Self {
-            xedoc_home,
+            xkodr_home,
             cli_overrides: Arc::new(RwLock::new(cli_overrides)),
             runtime_feature_enablement: Arc::new(RwLock::new(BTreeMap::new())),
             loader_overrides,
@@ -57,12 +57,12 @@ impl ConfigManager {
         }
     }
 
-    pub(crate) fn xedoc_home(&self) -> &Path {
-        self.xedoc_home.as_path()
+    pub(crate) fn xkodr_home(&self) -> &Path {
+        self.xkodr_home.as_path()
     }
 
     pub(crate) fn user_config_path(&self) -> std::io::Result<AbsolutePathBuf> {
-        self.loader_overrides.user_config_path(self.xedoc_home())
+        self.loader_overrides.user_config_path(self.xkodr_home())
     }
 
     pub(crate) fn current_cli_overrides(&self) -> Vec<(String, TomlValue)> {
@@ -148,15 +148,15 @@ impl ConfigManager {
     }
 
     pub(crate) async fn load_default_config(&self) -> std::io::Result<Config> {
-        let mut config = Config::load_default_with_cli_overrides_for_xedoc_home(
-            self.xedoc_home.clone(),
+        let mut config = Config::load_default_with_cli_overrides_for_xkodr_home(
+            self.xkodr_home.clone(),
             self.current_cli_overrides(),
         )
         .await?;
         if self.loader_overrides.user_config_path.is_some()
             || self.loader_overrides.user_config_profile.is_some()
         {
-            let user_config_path = self.loader_overrides.user_config_path(self.xedoc_home())?;
+            let user_config_path = self.loader_overrides.user_config_path(self.xkodr_home())?;
             config.config_layer_stack = config.config_layer_stack.with_user_config_profile(
                 &user_config_path,
                 self.loader_overrides.user_config_profile.as_ref(),
@@ -225,7 +225,7 @@ impl ConfigManager {
             .collect::<Vec<_>>();
 
         let mut config = xkodr_core::config::ConfigBuilder::default()
-            .xedoc_home(self.xedoc_home.clone())
+            .xkodr_home(self.xkodr_home.clone())
             .cli_overrides(merged_cli_overrides)
             .loader_overrides(self.loader_overrides.clone())
             .strict_config(self.strict_config)
@@ -254,7 +254,7 @@ impl ConfigManager {
         let thread_config_loader = self.current_thread_config_loader();
         load_config_layers_state(
             LOCAL_FS.as_ref(),
-            &self.xedoc_home,
+            &self.xkodr_home,
             cwd,
             &self.current_cli_overrides(),
             xkodr_config::ConfigLoadOptions {
@@ -279,8 +279,8 @@ impl ConfigManager {
     }
 
     fn apply_arg0_paths(&self, config: &mut Config) {
-        config.xedoc_self_exe = self.arg0_paths.xedoc_self_exe.clone();
-        config.xedoc_linux_sandbox_exe = self.arg0_paths.xedoc_linux_sandbox_exe.clone();
+        config.xkodr_self_exe = self.arg0_paths.xkodr_self_exe.clone();
+        config.xkodr_linux_sandbox_exe = self.arg0_paths.xkodr_linux_sandbox_exe.clone();
         config.main_execve_wrapper_exe = self.arg0_paths.main_execve_wrapper_exe.clone();
     }
 }

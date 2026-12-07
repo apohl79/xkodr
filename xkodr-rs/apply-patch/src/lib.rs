@@ -31,14 +31,14 @@ pub use standalone_executable::main;
 
 use crate::invocation::ExtractHeredocError;
 
-/// Special argv[1] flag used when the Xedoc executable self-invokes to run the
+/// Special argv[1] flag used when the Xkodr executable self-invokes to run the
 /// internal `apply_patch` path.
 ///
-/// Although this constant lives in `xedoc-apply-patch` (to avoid forcing
-/// `xedoc-arg0` to depend on `xedoc-core`), it remains part of the "xedoc core"
+/// Although this constant lives in `xkodr-apply-patch` (to avoid forcing
+/// `xkodr-arg0` to depend on `xkodr-core`), it remains part of the "xkodr core"
 /// process-invocation contract for the standalone `apply_patch` command
 /// surface.
-pub const XEDOC_CORE_APPLY_PATCH_ARG1: &str = "--xedoc-run-as-apply-patch";
+pub const XKODR_CORE_APPLY_PATCH_ARG1: &str = "--xkodr-run-as-apply-patch";
 
 #[derive(Debug, Error, PartialEq)]
 pub enum ApplyPatchError {

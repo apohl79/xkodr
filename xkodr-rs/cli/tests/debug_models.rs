@@ -3,16 +3,16 @@ use std::path::Path;
 use anyhow::Result;
 use tempfile::TempDir;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
 #[test]
 fn debug_models_bundled_prints_json() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     let output = cmd.args(["debug", "models", "--bundled"]).output()?;
 
     assert!(output.status.success());
@@ -26,8 +26,8 @@ fn debug_models_bundled_prints_json() -> Result<()> {
 
 #[test]
 fn debug_models_default_prints_json_without_auth() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     let output = cmd.args(["debug", "models"]).output()?;
 
     assert!(output.status.success());

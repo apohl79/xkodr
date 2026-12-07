@@ -21,13 +21,13 @@ use crate::protocol::WritableRoot;
 
 const PROTECTED_METADATA_GIT_PATH_NAME: &str = ".git";
 const PROTECTED_METADATA_AGENTS_PATH_NAME: &str = ".agents";
-const PROTECTED_METADATA_XEDOC_PATH_NAME: &str = ".xedoc";
+const PROTECTED_METADATA_XKODR_PATH_NAME: &str = ".xedoc";
 
 /// Top-level workspace metadata paths that stay protected under writable roots.
 pub const PROTECTED_METADATA_PATH_NAMES: &[&str] = &[
     PROTECTED_METADATA_GIT_PATH_NAME,
     PROTECTED_METADATA_AGENTS_PATH_NAME,
-    PROTECTED_METADATA_XEDOC_PATH_NAME,
+    PROTECTED_METADATA_XKODR_PATH_NAME,
 ];
 
 /// Returns true when a path basename is one of the protected workspace metadata names.
@@ -144,8 +144,8 @@ pub enum FileSystemSpecialPath {
     /// WARNING: `:special_path` tokens are part of config compatibility.
     /// Do not make older runtimes reject newly introduced tokens.
     /// New parser support should be additive, while unknown values must stay
-    /// representable so config from a newer Xedoc degrades to warn-and-ignore
-    /// instead of failing to load. Xedoc 0.112.0 rejected unknown values here,
+    /// representable so config from a newer Xkodr degrades to warn-and-ignore
+    /// instead of failing to load. Xkodr 0.112.0 rejected unknown values here,
     /// which broke forward compatibility for newer config.
     /// Preserves future special-path tokens so older runtimes can ignore them
     /// without rejecting config authored by a newer release.
@@ -348,7 +348,7 @@ pub enum FileSystemPath {
     },
 }
 
-const PROJECT_ROOTS_GLOB_PATTERN_PREFIX: &str = "xedoc-project-roots://";
+const PROJECT_ROOTS_GLOB_PATTERN_PREFIX: &str = "xkodr-project-roots://";
 
 pub fn project_roots_glob_pattern(subpath: &Path) -> String {
     format!("{PROJECT_ROOTS_GLOB_PATTERN_PREFIX}{}", subpath.display())
@@ -566,7 +566,7 @@ impl FileSystemSandboxPolicy {
         for writable_root in writable_roots {
             for protected_path in default_read_only_subpaths_for_writable_root(
                 writable_root,
-                /*protect_missing_dot_xedoc*/ false,
+                /*protect_missing_dot_xkodr*/ false,
             ) {
                 append_default_read_only_path_if_no_explicit_rule(&mut entries, protected_path);
             }
@@ -587,7 +587,7 @@ impl FileSystemSandboxPolicy {
         if let SandboxPolicy::WorkspaceWrite { writable_roots, .. } = sandbox_policy {
             if let Ok(cwd_root) = AbsolutePathBuf::from_absolute_path(cwd) {
                 for protected_path in default_read_only_subpaths_for_writable_root(
-                    &cwd_root, /*protect_missing_dot_xedoc*/ true,
+                    &cwd_root, /*protect_missing_dot_xkodr*/ true,
                 ) {
                     append_default_read_only_path_if_no_explicit_rule(
                         &mut file_system_policy.entries,
@@ -598,7 +598,7 @@ impl FileSystemSandboxPolicy {
             for writable_root in writable_roots {
                 for protected_path in default_read_only_subpaths_for_writable_root(
                     writable_root,
-                    /*protect_missing_dot_xedoc*/ false,
+                    /*protect_missing_dot_xkodr*/ false,
                 ) {
                     append_default_read_only_path_if_no_explicit_rule(
                         &mut file_system_policy.entries,
@@ -878,7 +878,7 @@ impl FileSystemSandboxPolicy {
             }
 
             for protected_path in default_read_only_subpaths_for_writable_root(
-                path, /*protect_missing_dot_xedoc*/ false,
+                path, /*protect_missing_dot_xkodr*/ false,
             ) {
                 append_default_read_only_path_if_no_explicit_rule(
                     &mut self.entries,
@@ -970,11 +970,11 @@ impl FileSystemSandboxPolicy {
                 .collect();
             let protected_metadata_names =
                 protected_metadata_names_for_writable_root(self, &root, &raw_writable_roots, cwd);
-            let protect_missing_dot_xedoc = AbsolutePathBuf::from_absolute_path(cwd)
+            let protect_missing_dot_xkodr = AbsolutePathBuf::from_absolute_path(cwd)
                 .ok()
                 .is_some_and(|cwd| normalize_effective_absolute_path(cwd) == root);
             let mut read_only_subpaths: Vec<AbsolutePathBuf> =
-                default_read_only_subpaths_for_writable_root(&root, protect_missing_dot_xedoc)
+                default_read_only_subpaths_for_writable_root(&root, protect_missing_dot_xkodr)
                     .into_iter()
                     .filter(|path| !has_explicit_resolved_path_entry(&resolved_entries, path))
                     .collect();
@@ -1541,7 +1541,7 @@ fn normalize_effective_absolute_path(path: AbsolutePathBuf) -> AbsolutePathBuf {
 
 pub(crate) fn default_read_only_subpaths_for_writable_root(
     writable_root: &AbsolutePathBuf,
-    protect_missing_dot_xedoc: bool,
+    protect_missing_dot_xkodr: bool,
 ) -> Vec<AbsolutePathBuf> {
     let mut subpaths: Vec<AbsolutePathBuf> = Vec::new();
     let top_level_git = writable_root.join(PROTECTED_METADATA_GIT_PATH_NAME);
@@ -1570,9 +1570,9 @@ pub(crate) fn default_read_only_subpaths_for_writable_root(
     // default. For the workspace root itself, protect it even before the
     // directory exists so first-time creation still goes through the
     // protected-path approval flow.
-    let top_level_xedoc = writable_root.join(PROTECTED_METADATA_XEDOC_PATH_NAME);
-    if protect_missing_dot_xedoc || top_level_xedoc.as_path().is_dir() {
-        subpaths.push(top_level_xedoc);
+    let top_level_xkodr = writable_root.join(PROTECTED_METADATA_XKODR_PATH_NAME);
+    if protect_missing_dot_xkodr || top_level_xkodr.as_path().is_dir() {
+        subpaths.push(top_level_xkodr);
     }
 
     dedup_absolute_paths(subpaths, /*normalize_effective_paths*/ false)
@@ -1642,7 +1642,7 @@ fn legacy_runtime_file_system_policy_for_cwd(
 
     if let Ok(cwd_root) = AbsolutePathBuf::from_absolute_path(cwd) {
         for protected_path in default_read_only_subpaths_for_writable_root(
-            &cwd_root, /*protect_missing_dot_xedoc*/ true,
+            &cwd_root, /*protect_missing_dot_xkodr*/ true,
         ) {
             append_default_read_only_path_if_no_explicit_rule(&mut entries, protected_path);
         }
@@ -1650,7 +1650,7 @@ fn legacy_runtime_file_system_policy_for_cwd(
     for writable_root in writable_roots {
         for protected_path in default_read_only_subpaths_for_writable_root(
             writable_root,
-            /*protect_missing_dot_xedoc*/ false,
+            /*protect_missing_dot_xkodr*/ false,
         ) {
             append_default_read_only_path_if_no_explicit_rule(&mut entries, protected_path);
         }

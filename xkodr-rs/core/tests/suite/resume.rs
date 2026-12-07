@@ -8,9 +8,9 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::TestXedocBuilder;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::TestXkodrBuilder;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
@@ -25,12 +25,12 @@ use xkodr_protocol::user_input::TextElement;
 use xkodr_protocol::user_input::UserInput;
 
 async fn resume_until_initial_messages(
-    builder: &mut TestXedocBuilder,
+    builder: &mut TestXkodrBuilder,
     server: &MockServer,
     home: Arc<TempDir>,
     rollout_path: PathBuf,
     predicate: impl Fn(&[EventMsg]) -> bool,
-) -> Result<TestXedoc> {
+) -> Result<TestXkodr> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
     let poll_interval = Duration::from_millis(10);
     let mut last_initial_messages = "<missing initial messages>".to_string();
@@ -62,9 +62,9 @@ async fn resume_includes_initial_messages_from_rollout_events() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc();
+    let mut builder = test_xkodr();
     let initial = builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -84,7 +84,7 @@ async fn resume_includes_initial_messages_from_rollout_events() -> Result<()> {
         Some("<note>".into()),
     )];
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Record some messages".into(),
@@ -97,7 +97,7 @@ async fn resume_includes_initial_messages_from_rollout_events() -> Result<()> {
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let resumed = resume_until_initial_messages(
         &mut builder,
@@ -150,11 +150,11 @@ async fn resume_includes_initial_messages_from_reasoning_events() -> Result<()> 
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.show_raw_agent_reasoning = true;
     });
     let initial = builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -170,7 +170,7 @@ async fn resume_includes_initial_messages_from_reasoning_events() -> Result<()> 
     ]);
     mount_sse_once(&server, initial_sse).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Record reasoning messages".into(),
@@ -183,7 +183,7 @@ async fn resume_includes_initial_messages_from_reasoning_events() -> Result<()> 
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let resumed = resume_until_initial_messages(
         &mut builder,
@@ -241,11 +241,11 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.2".to_string());
     });
     let initial = builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -260,7 +260,7 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
     ]);
     let initial_mock = mount_sse_once(&server, initial_sse).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Record initial instructions".into(),
@@ -272,7 +272,7 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let initial_body = initial_mock.single_request().body_json();
     let initial_instructions = initial_body
@@ -298,12 +298,12 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
     )
     .await;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.4".to_string());
     });
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Resume with different model".into(),
@@ -315,13 +315,13 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Second turn after resume".into(),
@@ -333,7 +333,7 @@ async fn resume_switches_models_preserves_base_instructions() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -373,11 +373,11 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.2".to_string());
     });
     let initial = builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -394,7 +394,7 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
         ]),
     )
     .await;
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Record initial instructions".into(),
@@ -406,7 +406,7 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     let _ = initial_mock.single_request();
 
     let resumed_mock = mount_sse_once(
@@ -419,12 +419,12 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
     )
     .await;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.5".to_string());
     });
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
     core_test_support::submit_thread_settings(
-        &resumed.xedoc,
+        &resumed.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some("gpt-5.4".to_string()),
             ..Default::default()
@@ -432,7 +432,7 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
     )
     .await?;
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first turn after override".into(),
@@ -444,7 +444,7 @@ async fn resume_model_switch_is_not_duplicated_after_pre_turn_override() -> Resu
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

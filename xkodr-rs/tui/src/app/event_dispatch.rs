@@ -137,7 +137,7 @@ impl App {
             }
             AppEvent::ForkCurrentSession => {
                 self.session_telemetry.counter(
-                    "xedoc.thread.fork",
+                    "xkodr.thread.fork",
                     /*inc*/ 1,
                     &[("source", "slash_command")],
                 );
@@ -219,7 +219,7 @@ impl App {
                     return Ok(AppRunControl::Continue);
                 }
                 self.session_telemetry.counter(
-                    "xedoc.thread.fork",
+                    "xkodr.thread.fork",
                     /*inc*/ 1,
                     &[("source", "transcript")],
                 );
@@ -385,7 +385,7 @@ impl App {
             AppEvent::FatalExitRequest(message) => {
                 return Ok(AppRunControl::Exit(ExitReason::Fatal(message)));
             }
-            AppEvent::XedocOp(op) => {
+            AppEvent::XkodrOp(op) => {
                 if !self.chat_widget.is_stale_pending_steer_op(&op) {
                     if matches!(&op, AppCommand::UserTurn { .. }) {
                         self.handle_draw_pre_render(tui)?;
@@ -1823,7 +1823,7 @@ impl App {
                         // navigating, the runtime theme must still be applied.
                         if let Some(theme) = crate::render::highlight::resolve_theme_by_name(
                             &name,
-                            Some(&self.config.xedoc_home),
+                            Some(&self.config.xkodr_home),
                         ) {
                             crate::render::highlight::set_syntax_theme(theme);
                         }

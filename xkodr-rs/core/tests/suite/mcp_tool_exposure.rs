@@ -60,7 +60,7 @@ async fn session_resource_client_follows_published_mcp_runtime() -> Result<()> {
     extensions.thread_lifecycle_contributor(Arc::new(McpResourceClientCapture {
         client: Arc::clone(&captured_client),
     }));
-    let test = core_test_support::test_xedoc::test_xedoc()
+    let test = core_test_support::test_xkodr::test_xkodr()
         .with_extensions(Arc::new(extensions.build()))
         .build(&server)
         .await?;
@@ -94,7 +94,7 @@ async fn session_resource_client_follows_published_mcp_runtime() -> Result<()> {
         oauth_resource: None,
         tools: HashMap::new(),
     };
-    test.xedoc
+    test.xkodr
         .submit(Op::RefreshMcpServers {
             config: McpServerRefreshConfig {
                 mcp_servers: serde_json::to_value(HashMap::from([(

@@ -28,8 +28,8 @@ fn configured_marketplace_update() -> MarketplaceConfigUpdate<'static> {
     }
 }
 
-fn write_installed_marketplace(xedoc_home: &std::path::Path, marketplace_name: &str) -> Result<()> {
-    let root = marketplace_install_root(xedoc_home).join(marketplace_name);
+fn write_installed_marketplace(xkodr_home: &std::path::Path, marketplace_name: &str) -> Result<()> {
+    let root = marketplace_install_root(xkodr_home).join(marketplace_name);
     std::fs::create_dir_all(root.join(".agents/plugins"))?;
     std::fs::write(root.join(".agents/plugins/marketplace.json"), "{}")?;
     Ok(())
@@ -48,13 +48,13 @@ fn canonicalize_path_with_existing_parent(path: &std::path::Path) -> Result<std:
 
 #[tokio::test]
 async fn marketplace_remove_deletes_config_and_installed_root() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    record_user_marketplace(xedoc_home.path(), "debug", &configured_marketplace_update())?;
-    write_installed_marketplace(xedoc_home.path(), "debug")?;
-    let installed_root = marketplace_install_root(xedoc_home.path()).join("debug");
+    let xkodr_home = TempDir::new()?;
+    record_user_marketplace(xkodr_home.path(), "debug", &configured_marketplace_update())?;
+    write_installed_marketplace(xkodr_home.path(), "debug")?;
+    let installed_root = marketplace_install_root(xkodr_home.path()).join("debug");
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -81,10 +81,10 @@ async fn marketplace_remove_deletes_config_and_installed_root() -> Result<()> {
         canonicalize_path_with_existing_parent(&installed_root)?,
     );
 
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(!config.contains("[marketplaces.debug]"));
     assert!(
-        !marketplace_install_root(xedoc_home.path())
+        !marketplace_install_root(xkodr_home.path())
             .join("debug")
             .exists()
     );
@@ -93,10 +93,10 @@ async fn marketplace_remove_deletes_config_and_installed_root() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_remove_rejects_unknown_marketplace() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

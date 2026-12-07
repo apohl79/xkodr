@@ -103,7 +103,7 @@ pub(super) fn resolve(request_url: &str, origin: &RequestOrigin) -> SystemProxyD
 }
 
 fn system_proxy_settings() -> Option<CFDictionary<CFString, CFType>> {
-    let store = SCDynamicStoreBuilder::new("Xedoc").build()?;
+    let store = SCDynamicStoreBuilder::new("Xkodr").build()?;
     store.get_proxies()
 }
 

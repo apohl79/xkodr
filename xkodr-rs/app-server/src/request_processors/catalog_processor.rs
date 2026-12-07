@@ -615,7 +615,7 @@ impl CatalogRequestProcessor {
                 xkodr_core_plugins::PluginHookLoadOutcome::default()
             };
             let hooks = xkodr_hooks::list_hooks(xkodr_hooks::HooksConfig {
-                feature_enabled: config.features.enabled(Feature::XedocHooks),
+                feature_enabled: config.features.enabled(Feature::XkodrHooks),
                 bypass_hook_trust: config.bypass_hook_trust,
                 config_layer_stack: Some(config.config_layer_stack),
                 plugin_hook_sources: plugin_hooks.hook_sources,
@@ -656,7 +656,7 @@ impl CatalogRequestProcessor {
             }
         };
         let edits = vec![edit];
-        ConfigEditsBuilder::new(&self.config.xedoc_home)
+        ConfigEditsBuilder::new(&self.config.xkodr_home)
             .with_edits(edits)
             .apply()
             .await

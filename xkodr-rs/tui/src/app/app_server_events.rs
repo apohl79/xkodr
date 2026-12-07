@@ -76,7 +76,7 @@ impl App {
                 return;
             }
             ServerNotification::AccountUpdated(notification) => {
-                let has_xedoc_backend_auth = matches!(
+                let has_xkodr_backend_auth = matches!(
                     notification.auth_mode,
                     Some(
                         AuthMode::Chatgpt
@@ -94,7 +94,7 @@ impl App {
                     notification
                         .auth_mode
                         .is_some_and(AuthMode::has_chatgpt_account),
-                    has_xedoc_backend_auth,
+                    has_xkodr_backend_auth,
                 );
                 return;
             }

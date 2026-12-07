@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use std::time::Instant;
 
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 const OAUTH_LOCK_DIR: &str = "mcp-oauth-locks";
 const STORE_LOCK_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -53,21 +53,21 @@ pub(super) struct OAuthStoreLock {
 impl OAuthStoreLock {
     pub(super) fn acquire(store: OAuthStore) -> Result<Self, OAuthStoreLockFailure> {
         // This lock intentionally follows the existing local File/Secrets credential-store
-        // authority. Those stores are XEDOC_HOME-backed today: if XEDOC_HOME is unset they use
+        // authority. Those stores are XKODR_HOME-backed today: if XKODR_HOME is unset they use
         // the default home (`~/.xedoc`), and if an embedder has no local home/filesystem authority
         // those stores already cannot operate. A future provider-backed credential store should
         // provide its own matching lock authority instead of using this local path.
-        let xedoc_home = find_xedoc_home()
-            .map_err(|source| OAuthStoreLockFailure::XedocHome { store, source })?;
-        Self::acquire_in(&xedoc_home, store, STORE_LOCK_ACQUIRE_TIMEOUT)
+        let xkodr_home = find_xkodr_home()
+            .map_err(|source| OAuthStoreLockFailure::XkodrHome { store, source })?;
+        Self::acquire_in(&xkodr_home, store, STORE_LOCK_ACQUIRE_TIMEOUT)
     }
 
     pub(super) fn acquire_in(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         store: OAuthStore,
         acquire_timeout: Duration,
     ) -> Result<Self, OAuthStoreLockFailure> {
-        let path = oauth_store_lock_path(xedoc_home, store);
+        let path = oauth_store_lock_path(xkodr_home, store);
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(|source| OAuthStoreLockFailure::CreateDir {
                 store,
@@ -129,8 +129,8 @@ impl OAuthStoreLock {
 /// newer credential in File while a stale Secrets entry remains preferred.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum OAuthStoreLockFailure {
-    #[error("failed to resolve XEDOC_HOME for MCP OAuth {store} aggregate-store lock")]
-    XedocHome {
+    #[error("failed to resolve XKODR_HOME for MCP OAuth {store} aggregate-store lock")]
+    XkodrHome {
         store: OAuthStore,
         #[source]
         source: io::Error,
@@ -167,6 +167,6 @@ pub(super) enum OAuthStoreLockFailure {
     },
 }
 
-fn oauth_store_lock_path(xedoc_home: &Path, store: OAuthStore) -> PathBuf {
-    xedoc_home.join(OAUTH_LOCK_DIR).join(store.lock_filename())
+fn oauth_store_lock_path(xkodr_home: &Path, store: OAuthStore) -> PathBuf {
+    xkodr_home.join(OAUTH_LOCK_DIR).join(store.lock_filename())
 }

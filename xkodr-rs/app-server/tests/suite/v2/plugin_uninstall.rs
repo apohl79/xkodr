@@ -15,10 +15,10 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::test]
 async fn plugin_uninstall_removes_plugin_cache_and_config_entry() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_installed_plugin(&xedoc_home, "debug", "sample-plugin")?;
+    let xkodr_home = TempDir::new()?;
+    write_installed_plugin(&xkodr_home, "debug", "sample-plugin")?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
@@ -28,7 +28,7 @@ enabled = true
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -48,12 +48,12 @@ enabled = true
     assert_eq!(response, PluginUninstallResponse {});
 
     assert!(
-        !xedoc_home
+        !xkodr_home
             .path()
             .join("plugins/cache/debug/sample-plugin")
             .exists()
     );
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(!config.contains(r#"[plugins."sample-plugin@debug"]"#));
 
     let request_id = mcp.send_plugin_uninstall_request(params).await?;
@@ -69,11 +69,11 @@ enabled = true
 }
 
 fn write_installed_plugin(
-    xedoc_home: &TempDir,
+    xkodr_home: &TempDir,
     marketplace_name: &str,
     plugin_name: &str,
 ) -> Result<()> {
-    let plugin_root = xedoc_home
+    let plugin_root = xkodr_home
         .path()
         .join("plugins/cache")
         .join(marketplace_name)

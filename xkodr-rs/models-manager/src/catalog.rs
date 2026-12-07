@@ -264,7 +264,7 @@ pub(crate) fn install(home: &Path, contents: &str) -> io::Result<()> {
 }
 
 pub(crate) fn schedule_refresh(registry: SharedModelRegistry, factory: HttpClientFactory) {
-    let home = registry.xedoc_home().to_path_buf();
+    let home = registry.xkodr_home().to_path_buf();
     let Ok(mut last) = LAST_REFRESH.lock() else {
         return;
     };

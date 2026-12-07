@@ -24,8 +24,8 @@ use xkodr_protocol::auth::AuthMode;
 use xkodr_protocol::config_types::ForcedLoginMethod;
 use xkodr_protocol::config_types::ModelProviderAuthInfo;
 
-use super::access_token::XedocAccessToken;
-use super::access_token::classify_xedoc_access_token;
+use super::access_token::XkodrAccessToken;
+use super::access_token::classify_xkodr_access_token;
 use super::agent_identity::ManagedChatGptAgentIdentityBinding;
 use super::agent_identity::agent_identity_authapi_base_url;
 use super::agent_identity::classify_bootstrap_error;
@@ -66,7 +66,7 @@ use xkodr_protocol::protocol::SessionSource;
 
 /// Authentication mechanism used by the current user.
 #[derive(Debug, Clone)]
-pub enum XedocAuth {
+pub enum XkodrAuth {
     ApiKey(ApiKeyAuth),
     Chatgpt(ChatgptAuth),
     ChatgptAuthTokens(ChatgptAuthTokens),
@@ -76,7 +76,7 @@ pub enum XedocAuth {
     BedrockApiKey(BedrockApiKeyAuth),
 }
 
-/// Policy for resolving Agent Identity auth from a broader Xedoc auth snapshot.
+/// Policy for resolving Agent Identity auth from a broader Xkodr auth snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AgentIdentityAuthPolicy {
     /// Use Agent Identity auth only when the current auth is already Agent Identity.
@@ -142,7 +142,7 @@ impl AgentIdentityBootstrapCooldown {
     }
 }
 
-impl PartialEq for XedocAuth {
+impl PartialEq for XkodrAuth {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Headers(a), Self::Headers(b)) => a == b,
@@ -186,9 +186,9 @@ const REFRESH_TOKEN_UNKNOWN_MESSAGE: &str =
 const REFRESH_TOKEN_ACCOUNT_MISMATCH_MESSAGE: &str = "Your access token could not be refreshed because you have since logged out or signed in to another account. Please sign in again.";
 const REFRESH_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 pub(super) const REVOKE_TOKEN_URL: &str = "https://auth.openai.com/oauth/revoke";
-pub const REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR: &str = "XEDOC_REFRESH_TOKEN_URL_OVERRIDE";
-pub const REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR: &str = "XEDOC_REVOKE_TOKEN_URL_OVERRIDE";
-pub const CLIENT_ID_OVERRIDE_ENV_VAR: &str = "XEDOC_APP_SERVER_LOGIN_CLIENT_ID";
+pub const REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR: &str = "XKODR_REFRESH_TOKEN_URL_OVERRIDE";
+pub const REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR: &str = "XKODR_REVOKE_TOKEN_URL_OVERRIDE";
+pub const CLIENT_ID_OVERRIDE_ENV_VAR: &str = "XKODR_APP_SERVER_LOGIN_CLIENT_ID";
 static NEXT_DUMMY_AUTH_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Error)]
@@ -215,10 +215,10 @@ pub struct ExternalAuthRefreshContext {
 /// Implementations own the current auth value and any source-specific refresh mechanism.
 pub trait ExternalAuth: Send + Sync {
     /// Returns the provider's current auth value.
-    fn resolve(&self) -> ExternalAuthFuture<'_, XedocAuth>;
+    fn resolve(&self) -> ExternalAuthFuture<'_, XkodrAuth>;
 
     /// Refreshes auth and makes the returned value current for future `resolve()` calls.
-    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XedocAuth>;
+    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XkodrAuth>;
 }
 
 pub type ExternalAuthFuture<'a, T> = Pin<Box<dyn Future<Output = std::io::Result<T>> + Send + 'a>>;
@@ -241,9 +241,9 @@ impl From<RefreshTokenError> for std::io::Error {
     }
 }
 
-impl XedocAuth {
+impl XkodrAuth {
     async fn from_auth_dot_json(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         auth_dot_json: AuthDotJson,
         auth_credentials_store_mode: AuthCredentialsStoreMode,
         chatgpt_base_url: Option<&str>,
@@ -325,7 +325,7 @@ impl XedocAuth {
         match auth_mode {
             AuthMode::Chatgpt => {
                 let storage = create_auth_storage(
-                    xedoc_home.to_path_buf(),
+                    xkodr_home.to_path_buf(),
                     storage_mode,
                     keyring_backend_kind,
                 );
@@ -345,7 +345,7 @@ impl XedocAuth {
     }
 
     pub async fn from_auth_storage(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         auth_credentials_store_mode: AuthCredentialsStoreMode,
         chatgpt_base_url: Option<&str>,
         keyring_backend_kind: AuthKeyringBackendKind,
@@ -354,8 +354,8 @@ impl XedocAuth {
         let agent_identity_authapi_base_url =
             agent_identity_authapi_base_url(chatgpt_base_url).ok();
         load_auth(
-            xedoc_home,
-            /*enable_xedoc_api_key_env*/ false,
+            xkodr_home,
+            /*enable_xkodr_api_key_env*/ false,
             auth_credentials_store_mode,
             /*forced_chatgpt_workspace_id*/ None,
             chatgpt_base_url,
@@ -450,8 +450,8 @@ impl XedocAuth {
         self.api_auth_mode().has_chatgpt_account()
     }
 
-    pub fn uses_xedoc_backend(&self) -> bool {
-        self.api_auth_mode().uses_xedoc_backend()
+    pub fn uses_xkodr_backend(&self) -> bool {
+        self.api_auth_mode().uses_xkodr_backend()
     }
 
     pub fn is_external_chatgpt_tokens(&self) -> bool {
@@ -507,12 +507,12 @@ impl XedocAuth {
             )),
             Self::PersonalAccessToken(auth) => Ok(auth.access_token().to_string()),
             Self::BedrockApiKey(_) => Err(std::io::Error::other(
-                "Bedrock API key auth does not expose a Xedoc bearer token",
+                "Bedrock API key auth does not expose a Xkodr bearer token",
             )),
         }
     }
 
-    /// Returns `None` if Xedoc backend auth does not expose an account id.
+    /// Returns `None` if Xkodr backend auth does not expose an account id.
     pub fn get_account_id(&self) -> Option<String> {
         match self {
             Self::Headers(_) => None,
@@ -522,7 +522,7 @@ impl XedocAuth {
         }
     }
 
-    /// Returns false if Xedoc backend auth omits the FedRAMP claim.
+    /// Returns false if Xkodr backend auth omits the FedRAMP claim.
     pub fn is_fedramp_account(&self) -> bool {
         match self {
             Self::Headers(_) => false,
@@ -534,7 +534,7 @@ impl XedocAuth {
         }
     }
 
-    /// Returns `None` if Xedoc backend auth does not expose an account email.
+    /// Returns `None` if Xkodr backend auth does not expose an account email.
     pub fn get_account_email(&self) -> Option<String> {
         match self {
             Self::Headers(_) => None,
@@ -544,7 +544,7 @@ impl XedocAuth {
         }
     }
 
-    /// Returns `None` if Xedoc backend auth does not expose a ChatGPT user id.
+    /// Returns `None` if Xkodr backend auth does not expose a ChatGPT user id.
     pub fn get_chatgpt_user_id(&self) -> Option<String> {
         match self {
             Self::Headers(_) => None,
@@ -665,7 +665,7 @@ impl XedocAuth {
             ManagedChatGptAgentIdentityBinding::from_auth(self, forced_chatgpt_workspace_id)
                 .ok_or_else(|| std::io::Error::other("ChatGPT auth is unavailable"))?;
 
-        // JWT auth is loaded as XedocAuth::AgentIdentity; this path only reuses
+        // JWT auth is loaded as XkodrAuth::AgentIdentity; this path only reuses
         // records created by the managed ChatGPT Agent Identity bootstrap.
         if let Some(record) = self.stored_managed_chatgpt_agent_identity_record(&binding.account_id)
             && record_matches_managed_chatgpt_binding(&record, &binding)
@@ -751,7 +751,7 @@ impl XedocAuth {
 }
 
 impl ManagedChatGptAgentIdentityBinding {
-    fn from_auth(auth: &XedocAuth, forced_workspace_id: Option<Vec<String>>) -> Option<Self> {
+    fn from_auth(auth: &XkodrAuth, forced_workspace_id: Option<Vec<String>>) -> Option<Self> {
         if !auth.is_chatgpt_auth() {
             return None;
         }
@@ -832,8 +832,8 @@ fn persist_agent_identity_record(
 }
 
 pub const OPENAI_API_KEY_ENV_VAR: &str = "OPENAI_API_KEY";
-pub const XEDOC_API_KEY_ENV_VAR: &str = "XEDOC_API_KEY";
-pub const XEDOC_ACCESS_TOKEN_ENV_VAR: &str = "XEDOC_ACCESS_TOKEN";
+pub const XKODR_API_KEY_ENV_VAR: &str = "XKODR_API_KEY";
+pub const XKODR_ACCESS_TOKEN_ENV_VAR: &str = "XKODR_ACCESS_TOKEN";
 
 pub fn read_openai_api_key_from_env() -> Option<String> {
     env::var(OPENAI_API_KEY_ENV_VAR)
@@ -842,12 +842,12 @@ pub fn read_openai_api_key_from_env() -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-pub fn read_xedoc_api_key_from_env() -> Option<String> {
-    read_non_empty_env_var(XEDOC_API_KEY_ENV_VAR)
+pub fn read_xkodr_api_key_from_env() -> Option<String> {
+    read_non_empty_env_var(XKODR_API_KEY_ENV_VAR)
 }
 
-pub fn read_xedoc_access_token_from_env() -> Option<String> {
-    read_non_empty_env_var(XEDOC_ACCESS_TOKEN_ENV_VAR)
+pub fn read_xkodr_access_token_from_env() -> Option<String> {
+    read_non_empty_env_var(XKODR_ACCESS_TOKEN_ENV_VAR)
 }
 
 fn read_non_empty_env_var(key: &str) -> Option<String> {
@@ -857,15 +857,15 @@ fn read_non_empty_env_var(key: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Delete the auth.json file inside `xedoc_home` if it exists. Returns `Ok(true)`
+/// Delete the auth.json file inside `xkodr_home` if it exists. Returns `Ok(true)`
 /// if a file was removed, `Ok(false)` if no auth file was present.
 pub fn logout(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<bool> {
     let storage = create_auth_storage(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
         keyring_backend_kind,
     );
@@ -873,13 +873,13 @@ pub fn logout(
 }
 
 pub async fn logout_with_revoke(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
     auth_route_config: Option<&AuthRouteConfig>,
 ) -> std::io::Result<bool> {
     let auth_dot_json = match load_auth_dot_json(
-        xedoc_home,
+        xkodr_home,
         auth_credentials_store_mode,
         keyring_backend_kind,
     ) {
@@ -893,7 +893,7 @@ pub async fn logout_with_revoke(
         tracing::warn!("failed to revoke auth tokens during logout: {err}");
     }
     logout_all_stores(
-        xedoc_home,
+        xkodr_home,
         auth_credentials_store_mode,
         keyring_backend_kind,
     )
@@ -901,7 +901,7 @@ pub async fn logout_with_revoke(
 
 /// Writes an `auth.json` that contains only the API key.
 pub fn login_with_api_key(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     api_key: &str,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
@@ -916,7 +916,7 @@ pub fn login_with_api_key(
         bedrock_api_key: None,
     };
     save_auth(
-        xedoc_home,
+        xkodr_home,
         &auth_dot_json,
         auth_credentials_store_mode,
         keyring_backend_kind,
@@ -925,7 +925,7 @@ pub fn login_with_api_key(
 
 /// Writes an `auth.json` that contains only the access token.
 pub async fn login_with_access_token(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     access_token: &str,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     forced_chatgpt_workspace_id: Option<&[String]>,
@@ -933,12 +933,12 @@ pub async fn login_with_access_token(
     keyring_backend_kind: AuthKeyringBackendKind,
     auth_route_config: Option<&AuthRouteConfig>,
 ) -> std::io::Result<()> {
-    let auth_dot_json = match classify_xedoc_access_token(access_token) {
-        XedocAccessToken::PersonalAccessToken(access_token) => {
+    let auth_dot_json = match classify_xkodr_access_token(access_token) {
+        XkodrAccessToken::PersonalAccessToken(access_token) => {
             let auth = PersonalAccessTokenAuth::load(access_token, auth_route_config).await?;
             ensure_personal_access_token_workspace_allowed(forced_chatgpt_workspace_id, &auth)?;
             AuthDotJson {
-                // Infer PAT auth from the credential field so older Xedoc builds can still
+                // Infer PAT auth from the credential field so older Xkodr builds can still
                 // deserialize auth.json after a rollback.
                 auth_mode: None,
                 openai_api_key: None,
@@ -949,7 +949,7 @@ pub async fn login_with_access_token(
                 bedrock_api_key: None,
             }
         }
-        XedocAccessToken::AgentIdentityJwt(jwt) => {
+        XkodrAccessToken::AgentIdentityJwt(jwt) => {
             let base_url = chatgpt_base_url
                 .unwrap_or(ChatGptEnvironment::default().chatgpt_base_url())
                 .trim_end_matches('/')
@@ -967,7 +967,7 @@ pub async fn login_with_access_token(
         }
     };
     save_auth(
-        xedoc_home,
+        xkodr_home,
         &auth_dot_json,
         auth_credentials_store_mode,
         keyring_backend_kind,
@@ -984,7 +984,7 @@ fn ensure_personal_access_token_workspace_allowed(
 
 /// Writes an in-memory auth payload for externally managed ChatGPT tokens.
 pub fn login_with_chatgpt_auth_tokens(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     access_token: &str,
     chatgpt_account_id: &str,
     chatgpt_plan_type: Option<&str>,
@@ -995,7 +995,7 @@ pub fn login_with_chatgpt_auth_tokens(
         chatgpt_plan_type,
     )?;
     save_auth(
-        xedoc_home,
+        xkodr_home,
         &auth_dot_json,
         AuthCredentialsStoreMode::Ephemeral,
         AuthKeyringBackendKind::default(),
@@ -1004,13 +1004,13 @@ pub fn login_with_chatgpt_auth_tokens(
 
 /// Persist the provided auth payload using the specified backend.
 pub fn save_auth(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth: &AuthDotJson,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<()> {
     let storage = create_auth_storage(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
         keyring_backend_kind,
     );
@@ -1023,12 +1023,12 @@ pub fn save_auth(
 /// ordinary production reads; this helper is for tests and write-side
 /// maintenance that must inspect the exact payload in storage.
 pub fn load_auth_dot_json(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<Option<AuthDotJson>> {
     let storage = create_auth_storage(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
         keyring_backend_kind,
     );
@@ -1037,7 +1037,7 @@ pub fn load_auth_dot_json(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthConfig {
-    pub xedoc_home: PathBuf,
+    pub xkodr_home: PathBuf,
     pub auth_credentials_store_mode: AuthCredentialsStoreMode,
     pub keyring_backend_kind: AuthKeyringBackendKind,
     pub forced_login_method: Option<ForcedLoginMethod>,
@@ -1062,8 +1062,8 @@ async fn enforce_login_restrictions_with_agent_identity_authapi_base_url(
     agent_identity_authapi_base_url: Option<&str>,
 ) -> std::io::Result<()> {
     let Some(auth) = load_auth(
-        &config.xedoc_home,
-        /*enable_xedoc_api_key_env*/ true,
+        &config.xkodr_home,
+        /*enable_xkodr_api_key_env*/ true,
         config.auth_credentials_store_mode,
         /*forced_chatgpt_workspace_id*/ None,
         config.chatgpt_base_url.as_deref(),
@@ -1102,7 +1102,7 @@ async fn enforce_login_restrictions_with_agent_identity_authapi_base_url(
 
         if let Some(message) = method_violation {
             return logout_with_message(
-                &config.xedoc_home,
+                &config.xkodr_home,
                 message,
                 config.auth_credentials_store_mode,
                 config.keyring_backend_kind,
@@ -1112,18 +1112,18 @@ async fn enforce_login_restrictions_with_agent_identity_authapi_base_url(
 
     if let Some(expected_account_ids) = config.forced_chatgpt_workspace_id.as_deref() {
         let chatgpt_account_id = match &auth {
-            XedocAuth::ApiKey(_) | XedocAuth::Headers(_) | XedocAuth::BedrockApiKey(_) => {
+            XkodrAuth::ApiKey(_) | XkodrAuth::Headers(_) | XkodrAuth::BedrockApiKey(_) => {
                 return Ok(());
             }
-            XedocAuth::AgentIdentity(_) | XedocAuth::PersonalAccessToken(_) => {
+            XkodrAuth::AgentIdentity(_) | XkodrAuth::PersonalAccessToken(_) => {
                 auth.get_account_id()
             }
-            XedocAuth::Chatgpt(_) | XedocAuth::ChatgptAuthTokens(_) => {
+            XkodrAuth::Chatgpt(_) | XkodrAuth::ChatgptAuthTokens(_) => {
                 let token_data = match auth.get_token_data() {
                     Ok(data) => data,
                     Err(err) => {
                         return logout_with_message(
-                            &config.xedoc_home,
+                            &config.xkodr_home,
                             format!(
                                 "Failed to load ChatGPT credentials while enforcing workspace restrictions: {err}. Logging out."
                             ),
@@ -1153,7 +1153,7 @@ async fn enforce_login_restrictions_with_agent_identity_authapi_base_url(
                 ),
             };
             return logout_with_message(
-                &config.xedoc_home,
+                &config.xkodr_home,
                 message,
                 config.auth_credentials_store_mode,
                 config.keyring_backend_kind,
@@ -1165,7 +1165,7 @@ async fn enforce_login_restrictions_with_agent_identity_authapi_base_url(
 }
 
 fn logout_with_message(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     message: String,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
@@ -1173,7 +1173,7 @@ fn logout_with_message(
     // External auth tokens live in the ephemeral store, but persistent auth may still exist
     // from earlier logins. Clear both so a forced logout truly removes all active auth.
     let removal_result = logout_all_stores(
-        xedoc_home,
+        xkodr_home,
         auth_credentials_store_mode,
         keyring_backend_kind,
     );
@@ -1185,24 +1185,24 @@ fn logout_with_message(
 }
 
 fn logout_all_stores(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<bool> {
     if auth_credentials_store_mode == AuthCredentialsStoreMode::Ephemeral {
         return logout(
-            xedoc_home,
+            xkodr_home,
             AuthCredentialsStoreMode::Ephemeral,
             AuthKeyringBackendKind::default(),
         );
     }
     let removed_ephemeral = logout(
-        xedoc_home,
+        xkodr_home,
         AuthCredentialsStoreMode::Ephemeral,
         AuthKeyringBackendKind::default(),
     )?;
     let removed_managed = logout(
-        xedoc_home,
+        xkodr_home,
         auth_credentials_store_mode,
         keyring_backend_kind,
     )?;
@@ -1211,30 +1211,30 @@ fn logout_all_stores(
 
 #[allow(clippy::too_many_arguments)]
 async fn load_auth(
-    xedoc_home: &Path,
-    enable_xedoc_api_key_env: bool,
+    xkodr_home: &Path,
+    enable_xkodr_api_key_env: bool,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     forced_chatgpt_workspace_id: Option<&[String]>,
     chatgpt_base_url: Option<&str>,
     keyring_backend_kind: AuthKeyringBackendKind,
     agent_identity_authapi_base_url: Option<&str>,
     auth_route_config: Option<&AuthRouteConfig>,
-) -> std::io::Result<Option<XedocAuth>> {
+) -> std::io::Result<Option<XkodrAuth>> {
     // API key via env var takes precedence over any other auth method.
-    if enable_xedoc_api_key_env && let Some(api_key) = read_xedoc_api_key_from_env() {
-        return Ok(Some(XedocAuth::from_api_key(api_key.as_str())));
+    if enable_xkodr_api_key_env && let Some(api_key) = read_xkodr_api_key_from_env() {
+        return Ok(Some(XkodrAuth::from_api_key(api_key.as_str())));
     }
 
     // External ChatGPT auth tokens live in the in-memory (ephemeral) store. Always check this
     // first so external auth takes precedence over any persisted credentials.
     let ephemeral_storage = create_auth_storage(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         AuthCredentialsStoreMode::Ephemeral,
         AuthKeyringBackendKind::default(),
     );
     if let Some(auth_dot_json) = ephemeral_storage.load()? {
-        let auth = XedocAuth::from_auth_dot_json(
-            xedoc_home,
+        let auth = XkodrAuth::from_auth_dot_json(
+            xkodr_home,
             auth_dot_json,
             AuthCredentialsStoreMode::Ephemeral,
             chatgpt_base_url,
@@ -1243,21 +1243,21 @@ async fn load_auth(
             auth_route_config,
         )
         .await?;
-        if let XedocAuth::PersonalAccessToken(auth) = &auth {
+        if let XkodrAuth::PersonalAccessToken(auth) = &auth {
             ensure_personal_access_token_workspace_allowed(forced_chatgpt_workspace_id, auth)?;
         }
         return Ok(Some(auth));
     }
 
-    if let Some(access_token) = read_xedoc_access_token_from_env() {
-        return match classify_xedoc_access_token(&access_token) {
-            XedocAccessToken::PersonalAccessToken(access_token) => {
+    if let Some(access_token) = read_xkodr_access_token_from_env() {
+        return match classify_xkodr_access_token(&access_token) {
+            XkodrAccessToken::PersonalAccessToken(access_token) => {
                 let auth = PersonalAccessTokenAuth::load(access_token, auth_route_config).await?;
                 ensure_personal_access_token_workspace_allowed(forced_chatgpt_workspace_id, &auth)?;
-                Ok(Some(XedocAuth::PersonalAccessToken(auth)))
+                Ok(Some(XkodrAuth::PersonalAccessToken(auth)))
             }
-            XedocAccessToken::AgentIdentityJwt(jwt) => {
-                XedocAuth::from_agent_identity_jwt_with_authapi_base_url(
+            XkodrAccessToken::AgentIdentityJwt(jwt) => {
+                XkodrAuth::from_agent_identity_jwt_with_authapi_base_url(
                     jwt,
                     chatgpt_base_url,
                     require_agent_identity_authapi_base_url(agent_identity_authapi_base_url)?,
@@ -1276,7 +1276,7 @@ async fn load_auth(
 
     // Fall back to the configured persistent store (file/keyring/auto) for managed auth.
     let storage = create_auth_storage(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
         keyring_backend_kind,
     );
@@ -1285,8 +1285,8 @@ async fn load_auth(
         None => return Ok(None),
     };
 
-    let auth = XedocAuth::from_auth_dot_json(
-        xedoc_home,
+    let auth = XkodrAuth::from_auth_dot_json(
+        xkodr_home,
         auth_dot_json,
         auth_credentials_store_mode,
         chatgpt_base_url,
@@ -1295,7 +1295,7 @@ async fn load_auth(
         auth_route_config,
     )
     .await?;
-    if let XedocAuth::PersonalAccessToken(auth) = &auth {
+    if let XkodrAuth::PersonalAccessToken(auth) = &auth {
         ensure_personal_access_token_workspace_allowed(forced_chatgpt_workspace_id, auth)?;
     }
     Ok(Some(auth))
@@ -1517,7 +1517,7 @@ impl AuthDotJson {
 /// Internal cached auth state.
 #[derive(Clone)]
 struct CachedAuth {
-    auth: Option<XedocAuth>,
+    auth: Option<XkodrAuth>,
     /// Permanent refresh failure cached for the current auth snapshot so
     /// later refresh attempts for the same credentials fail fast without network.
     permanent_refresh_failure: Option<AuthScopedRefreshFailure>,
@@ -1525,7 +1525,7 @@ struct CachedAuth {
 
 #[derive(Clone)]
 struct AuthScopedRefreshFailure {
-    auth: XedocAuth,
+    auth: XkodrAuth,
     error: RefreshTokenFailedError,
 }
 
@@ -1534,7 +1534,7 @@ impl Debug for CachedAuth {
         f.debug_struct("CachedAuth")
             .field(
                 "auth_mode",
-                &self.auth.as_ref().map(XedocAuth::api_auth_mode),
+                &self.auth.as_ref().map(XkodrAuth::api_auth_mode),
             )
             .field(
                 "permanent_refresh_failure",
@@ -1603,7 +1603,7 @@ impl UnauthorizedRecoveryStepResult {
 impl UnauthorizedRecovery {
     fn new(manager: Arc<AuthManager>) -> Self {
         let cached_auth = manager.auth_cached();
-        let expected_account_id = cached_auth.as_ref().and_then(XedocAuth::get_account_id);
+        let expected_account_id = cached_auth.as_ref().and_then(XkodrAuth::get_account_id);
         let mode = if manager.has_external_auth() {
             UnauthorizedRecoveryMode::External
         } else {
@@ -1630,7 +1630,7 @@ impl UnauthorizedRecovery {
             .manager
             .auth_cached()
             .as_ref()
-            .is_some_and(XedocAuth::supports_unauthorized_recovery)
+            .is_some_and(XkodrAuth::supports_unauthorized_recovery)
         {
             return false;
         }
@@ -1655,7 +1655,7 @@ impl UnauthorizedRecovery {
             .manager
             .auth_cached()
             .as_ref()
-            .is_some_and(XedocAuth::is_personal_access_token_auth)
+            .is_some_and(XkodrAuth::is_personal_access_token_auth)
         {
             return "not_refreshable_auth";
         }
@@ -1664,7 +1664,7 @@ impl UnauthorizedRecovery {
             .manager
             .auth_cached()
             .as_ref()
-            .is_some_and(XedocAuth::supports_unauthorized_recovery)
+            .is_some_and(XkodrAuth::supports_unauthorized_recovery)
         {
             return "not_chatgpt_auth";
         }
@@ -1756,18 +1756,18 @@ impl UnauthorizedRecovery {
 
 /// Central manager providing a single source of truth for auth.json derived
 /// authentication data. It loads once (or on preference change) and then
-/// hands out cloned `XedocAuth` values so the rest of the program has a
+/// hands out cloned `XkodrAuth` values so the rest of the program has a
 /// consistent snapshot.
 ///
 /// External modifications to `auth.json` will NOT be observed until
 /// `reload()` is called explicitly. This matches the design goal of avoiding
 /// different parts of the program seeing inconsistent auth data mid‑run.
 pub struct AuthManager {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     provider_credentials: Option<crate::ProviderCredentialStore>,
     inner: RwLock<CachedAuth>,
     auth_change_tx: watch::Sender<u64>,
-    enable_xedoc_api_key_env: bool,
+    enable_xkodr_api_key_env: bool,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
     forced_chatgpt_workspace_id: RwLock<Option<Vec<String>>>,
@@ -1784,11 +1784,11 @@ pub struct AuthManager {
 ///
 /// Implementations should return the auth-related config values for the
 /// already-resolved runtime configuration. The primary implementation is
-/// `xkodr_core::config::Config`, but this trait keeps `xedoc-login` independent
-/// from `xedoc-core`.
+/// `xkodr_core::config::Config`, but this trait keeps `xkodr-login` independent
+/// from `xkodr-core`.
 pub trait AuthManagerConfig {
-    /// Returns the Xedoc home directory used for auth storage.
-    fn xedoc_home(&self) -> PathBuf;
+    /// Returns the Xkodr home directory used for auth storage.
+    fn xkodr_home(&self) -> PathBuf;
 
     /// Returns the CLI auth credential storage mode for auth loading.
     fn cli_auth_credentials_store_mode(&self) -> AuthCredentialsStoreMode;
@@ -1809,9 +1809,9 @@ pub trait AuthManagerConfig {
 impl Debug for AuthManager {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AuthManager")
-            .field("xedoc_home", &self.xedoc_home)
+            .field("xkodr_home", &self.xkodr_home)
             .field("inner", &self.inner)
-            .field("enable_xedoc_api_key_env", &self.enable_xedoc_api_key_env)
+            .field("enable_xkodr_api_key_env", &self.enable_xkodr_api_key_env)
             .field(
                 "auth_credentials_store_mode",
                 &self.auth_credentials_store_mode,
@@ -1833,15 +1833,15 @@ fn default_agent_identity_authapi_base_url() -> Option<String> {
 }
 
 impl AuthManager {
-    pub fn xedoc_home(&self) -> &Path {
-        &self.xedoc_home
+    pub fn xkodr_home(&self) -> &Path {
+        &self.xkodr_home
     }
 
     #[doc(hidden)]
     pub fn provider_credentials(&self) -> crate::ProviderCredentialStore {
         self.provider_credentials
             .clone()
-            .unwrap_or_else(|| crate::ProviderCredentialStore::new(self.xedoc_home.clone()))
+            .unwrap_or_else(|| crate::ProviderCredentialStore::new(self.xkodr_home.clone()))
     }
 
     /// Create a new manager loading the initial auth using the provided
@@ -1849,8 +1849,8 @@ impl AuthManager {
     /// simply return `None` in that case so callers can treat it as an
     /// unauthenticated state.
     pub async fn new(
-        xedoc_home: PathBuf,
-        enable_xedoc_api_key_env: bool,
+        xkodr_home: PathBuf,
+        enable_xkodr_api_key_env: bool,
         auth_credentials_store_mode: AuthCredentialsStoreMode,
         forced_chatgpt_workspace_id: Option<Vec<String>>,
         chatgpt_base_url: Option<String>,
@@ -1860,8 +1860,8 @@ impl AuthManager {
         let agent_identity_authapi_base_url =
             agent_identity_authapi_base_url(chatgpt_base_url.as_deref()).ok();
         let managed_auth = load_auth(
-            &xedoc_home,
-            enable_xedoc_api_key_env,
+            &xkodr_home,
+            enable_xkodr_api_key_env,
             auth_credentials_store_mode,
             forced_chatgpt_workspace_id.as_deref(),
             chatgpt_base_url.as_deref(),
@@ -1874,14 +1874,14 @@ impl AuthManager {
         .flatten();
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
         Self {
-            provider_credentials: Some(crate::ProviderCredentialStore::new(xedoc_home.clone())),
-            xedoc_home,
+            provider_credentials: Some(crate::ProviderCredentialStore::new(xkodr_home.clone())),
+            xkodr_home,
             inner: RwLock::new(CachedAuth {
                 auth: managed_auth,
                 permanent_refresh_failure: None,
             }),
             auth_change_tx,
-            enable_xedoc_api_key_env,
+            enable_xkodr_api_key_env,
             auth_credentials_store_mode,
             keyring_backend_kind,
             forced_chatgpt_workspace_id: RwLock::new(forced_chatgpt_workspace_id),
@@ -1895,8 +1895,8 @@ impl AuthManager {
         }
     }
 
-    /// Create an AuthManager with a specific XedocAuth, for testing only.
-    pub fn from_auth_for_testing(auth: XedocAuth) -> Arc<Self> {
+    /// Create an AuthManager with a specific XkodrAuth, for testing only.
+    pub fn from_auth_for_testing(auth: XkodrAuth) -> Arc<Self> {
         let cached = CachedAuth {
             auth: Some(auth),
             permanent_refresh_failure: None,
@@ -1904,11 +1904,11 @@ impl AuthManager {
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
 
         Arc::new(Self {
-            xedoc_home: PathBuf::from("non-existent"),
+            xkodr_home: PathBuf::from("non-existent"),
             provider_credentials: None,
             inner: RwLock::new(cached),
             auth_change_tx,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
             forced_chatgpt_workspace_id: RwLock::new(None),
@@ -1922,19 +1922,19 @@ impl AuthManager {
         })
     }
 
-    /// Create an AuthManager with a specific XedocAuth and xedoc home, for testing only.
-    pub fn from_auth_for_testing_with_home(auth: XedocAuth, xedoc_home: PathBuf) -> Arc<Self> {
+    /// Create an AuthManager with a specific XkodrAuth and xkodr home, for testing only.
+    pub fn from_auth_for_testing_with_home(auth: XkodrAuth, xkodr_home: PathBuf) -> Arc<Self> {
         let cached = CachedAuth {
             auth: Some(auth),
             permanent_refresh_failure: None,
         };
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
         Arc::new(Self {
-            xedoc_home,
+            xkodr_home,
             provider_credentials: None,
             inner: RwLock::new(cached),
             auth_change_tx,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
             forced_chatgpt_workspace_id: RwLock::new(None),
@@ -1950,8 +1950,8 @@ impl AuthManager {
 
     #[doc(hidden)]
     pub fn from_auth_for_testing_with_provider_credentials(
-        auth: XedocAuth,
-        xedoc_home: PathBuf,
+        auth: XkodrAuth,
+        xkodr_home: PathBuf,
         provider_credentials: crate::ProviderCredentialStore,
     ) -> Arc<Self> {
         let cached = CachedAuth {
@@ -1960,11 +1960,11 @@ impl AuthManager {
         };
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
         Arc::new(Self {
-            xedoc_home,
+            xkodr_home,
             provider_credentials: Some(provider_credentials),
             inner: RwLock::new(cached),
             auth_change_tx,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
             forced_chatgpt_workspace_id: RwLock::new(None),
@@ -1978,10 +1978,10 @@ impl AuthManager {
         })
     }
 
-    /// Create an AuthManager with a specific XedocAuth and Agent Identity AuthAPI base URL, for testing only.
+    /// Create an AuthManager with a specific XkodrAuth and Agent Identity AuthAPI base URL, for testing only.
     #[doc(hidden)]
     pub fn from_auth_for_testing_with_agent_identity_authapi_base_url(
-        auth: XedocAuth,
+        auth: XkodrAuth,
         agent_identity_authapi_base_url: String,
     ) -> Arc<Self> {
         let cached = CachedAuth {
@@ -1990,11 +1990,11 @@ impl AuthManager {
         };
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
         Arc::new(Self {
-            xedoc_home: PathBuf::from("non-existent"),
+            xkodr_home: PathBuf::from("non-existent"),
             provider_credentials: None,
             inner: RwLock::new(cached),
             auth_change_tx,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
             forced_chatgpt_workspace_id: RwLock::new(None),
@@ -2015,14 +2015,14 @@ impl AuthManager {
     pub fn external_bearer_only(config: ModelProviderAuthInfo) -> Arc<Self> {
         let (auth_change_tx, _auth_change_rx) = watch::channel(0);
         Arc::new(Self {
-            xedoc_home: PathBuf::from("non-existent"),
+            xkodr_home: PathBuf::from("non-existent"),
             provider_credentials: None,
             inner: RwLock::new(CachedAuth {
                 auth: None,
                 permanent_refresh_failure: None,
             }),
             auth_change_tx,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
             forced_chatgpt_workspace_id: RwLock::new(None),
@@ -2039,7 +2039,7 @@ impl AuthManager {
     }
 
     /// Current cached auth (clone) without attempting a refresh.
-    pub fn auth_cached(&self) -> Option<XedocAuth> {
+    pub fn auth_cached(&self) -> Option<XkodrAuth> {
         self.inner
             .read()
             .ok()
@@ -2051,7 +2051,7 @@ impl AuthManager {
         self.auth_change_tx.subscribe()
     }
 
-    pub fn refresh_failure_for_auth(&self, auth: &XedocAuth) -> Option<RefreshTokenFailedError> {
+    pub fn refresh_failure_for_auth(&self, auth: &XkodrAuth) -> Option<RefreshTokenFailedError> {
         self.inner.read().ok().and_then(|cached| {
             cached
                 .permanent_refresh_failure
@@ -2065,7 +2065,7 @@ impl AuthManager {
     /// For managed ChatGPT auth that needs a proactive refresh, first performs
     /// a guarded reload and then refreshes only if the on-disk auth is unchanged.
     #[instrument(level = "trace", skip_all)]
-    pub async fn auth(&self) -> Option<XedocAuth> {
+    pub async fn auth(&self) -> Option<XkodrAuth> {
         if self.has_external_auth() {
             self.reload().await;
             return self.auth_cached();
@@ -2089,7 +2089,7 @@ impl AuthManager {
         let Some(auth) = self.auth().await else {
             return Ok(None);
         };
-        if policy == AgentIdentityAuthPolicy::ChatGptAuth && matches!(auth, XedocAuth::Chatgpt(_)) {
+        if policy == AgentIdentityAuthPolicy::ChatGptAuth && matches!(auth, XkodrAuth::Chatgpt(_)) {
             let _bootstrap_permit = self
                 .agent_identity_lock
                 .acquire()
@@ -2164,7 +2164,7 @@ impl AuthManager {
         };
 
         let new_auth = self.load_auth().await;
-        let new_account_id = new_auth.as_ref().and_then(XedocAuth::get_account_id);
+        let new_account_id = new_auth.as_ref().and_then(XkodrAuth::get_account_id);
 
         if new_account_id.as_deref() != Some(expected_account_id) {
             let found_account_id = new_account_id.as_deref().unwrap_or("unknown");
@@ -2186,7 +2186,7 @@ impl AuthManager {
         }
     }
 
-    fn auths_equal_for_refresh(a: Option<&XedocAuth>, b: Option<&XedocAuth>) -> bool {
+    fn auths_equal_for_refresh(a: Option<&XkodrAuth>, b: Option<&XkodrAuth>) -> bool {
         match (a, b) {
             (None, None) => true,
             (Some(a), Some(b)) => match (a.api_auth_mode(), b.api_auth_mode()) {
@@ -2197,7 +2197,7 @@ impl AuthManager {
                 }
                 (AuthMode::Headers, AuthMode::Headers) => a == b,
                 (AuthMode::AgentIdentity, AuthMode::AgentIdentity) => match (a, b) {
-                    (XedocAuth::AgentIdentity(a), XedocAuth::AgentIdentity(b)) => {
+                    (XkodrAuth::AgentIdentity(a), XkodrAuth::AgentIdentity(b)) => {
                         a.record() == b.record()
                     }
                     _ => false,
@@ -2210,7 +2210,7 @@ impl AuthManager {
         }
     }
 
-    fn auths_equal(a: Option<&XedocAuth>, b: Option<&XedocAuth>) -> bool {
+    fn auths_equal(a: Option<&XkodrAuth>, b: Option<&XkodrAuth>) -> bool {
         match (a, b) {
             (None, None) => true,
             (Some(a), Some(b)) => a == b,
@@ -2222,7 +2222,7 @@ impl AuthManager {
     /// attempted against the auth snapshot that is still cached.
     fn record_permanent_refresh_failure_if_unchanged(
         &self,
-        attempted_auth: &XedocAuth,
+        attempted_auth: &XkodrAuth,
         error: &RefreshTokenFailedError,
     ) {
         if let Ok(mut guard) = self.inner.write() {
@@ -2237,7 +2237,7 @@ impl AuthManager {
         }
     }
 
-    async fn load_auth(&self) -> Option<XedocAuth> {
+    async fn load_auth(&self) -> Option<XkodrAuth> {
         if let Some(external_auth) = self.external_auth() {
             return match self.resolve_external_auth(&external_auth).await {
                 Ok(auth) => Some(auth),
@@ -2250,8 +2250,8 @@ impl AuthManager {
 
         let forced_chatgpt_workspace_id = self.forced_chatgpt_workspace_id();
         load_auth(
-            &self.xedoc_home,
-            self.enable_xedoc_api_key_env,
+            &self.xkodr_home,
+            self.enable_xkodr_api_key_env,
             self.auth_credentials_store_mode,
             forced_chatgpt_workspace_id.as_deref(),
             self.chatgpt_base_url.as_deref(),
@@ -2264,7 +2264,7 @@ impl AuthManager {
         .flatten()
     }
 
-    fn set_cached_auth(&self, new_auth: Option<XedocAuth>) -> bool {
+    fn set_cached_auth(&self, new_auth: Option<XkodrAuth>) -> bool {
         if let Ok(mut guard) = self.inner.write() {
             let previous = guard.auth.as_ref();
             let changed = !AuthManager::auths_equal(previous, new_auth.as_ref());
@@ -2325,17 +2325,17 @@ impl AuthManager {
     pub fn is_external_chatgpt_auth_active(&self) -> bool {
         self.auth_cached()
             .as_ref()
-            .is_some_and(XedocAuth::is_external_chatgpt_tokens)
+            .is_some_and(XkodrAuth::is_external_chatgpt_tokens)
     }
 
-    pub fn xedoc_api_key_env_enabled(&self) -> bool {
-        self.enable_xedoc_api_key_env
+    pub fn xkodr_api_key_env_enabled(&self) -> bool {
+        self.enable_xkodr_api_key_env
     }
 
     /// Convenience constructor returning an `Arc` wrapper.
     pub async fn shared(
-        xedoc_home: PathBuf,
-        enable_xedoc_api_key_env: bool,
+        xkodr_home: PathBuf,
+        enable_xkodr_api_key_env: bool,
         auth_credentials_store_mode: AuthCredentialsStoreMode,
         forced_chatgpt_workspace_id: Option<Vec<String>>,
         chatgpt_base_url: Option<String>,
@@ -2344,8 +2344,8 @@ impl AuthManager {
     ) -> Arc<Self> {
         Arc::new(
             Self::new(
-                xedoc_home,
-                enable_xedoc_api_key_env,
+                xkodr_home,
+                enable_xkodr_api_key_env,
                 auth_credentials_store_mode,
                 forced_chatgpt_workspace_id,
                 chatgpt_base_url,
@@ -2359,11 +2359,11 @@ impl AuthManager {
     /// Convenience constructor returning an `Arc` wrapper from resolved config.
     pub async fn shared_from_config(
         config: &impl AuthManagerConfig,
-        enable_xedoc_api_key_env: bool,
+        enable_xkodr_api_key_env: bool,
     ) -> Arc<Self> {
         Self::shared(
-            config.xedoc_home(),
-            enable_xedoc_api_key_env,
+            config.xkodr_home(),
+            enable_xkodr_api_key_env,
             config.cli_auth_credentials_store_mode(),
             config.forced_chatgpt_workspace_id(),
             Some(config.chatgpt_base_url()),
@@ -2389,13 +2389,13 @@ impl AuthManager {
             && self
                 .auth_cached()
                 .as_ref()
-                .is_some_and(XedocAuth::is_api_key_auth)
+                .is_some_and(XkodrAuth::is_api_key_auth)
     }
 
     async fn resolve_external_auth(
         &self,
         external_auth: &Arc<dyn ExternalAuth>,
-    ) -> Result<XedocAuth, RefreshTokenError> {
+    ) -> Result<XkodrAuth, RefreshTokenError> {
         let auth = external_auth
             .resolve()
             .await
@@ -2424,7 +2424,7 @@ impl AuthManager {
         }
         let expected_account_id = auth_before_reload
             .as_ref()
-            .and_then(XedocAuth::get_account_id);
+            .and_then(XkodrAuth::get_account_id);
 
         match self
             .reload_if_account_id_matches(expected_account_id.as_deref())
@@ -2474,7 +2474,7 @@ impl AuthManager {
                 .await
         } else {
             match auth {
-                XedocAuth::Chatgpt(chatgpt_auth) => {
+                XkodrAuth::Chatgpt(chatgpt_auth) => {
                     let token_data = chatgpt_auth.current_token_data().ok_or_else(|| {
                         RefreshTokenError::Transient(std::io::Error::other(
                             "Token data is not available.",
@@ -2483,12 +2483,12 @@ impl AuthManager {
                     self.refresh_and_persist_chatgpt_token(&chatgpt_auth, token_data.refresh_token)
                         .await
                 }
-                XedocAuth::ApiKey(_)
-                | XedocAuth::ChatgptAuthTokens(_)
-                | XedocAuth::Headers(_)
-                | XedocAuth::AgentIdentity(_)
-                | XedocAuth::PersonalAccessToken(_)
-                | XedocAuth::BedrockApiKey(_) => Ok(()),
+                XkodrAuth::ApiKey(_)
+                | XkodrAuth::ChatgptAuthTokens(_)
+                | XkodrAuth::Headers(_)
+                | XkodrAuth::AgentIdentity(_)
+                | XkodrAuth::PersonalAccessToken(_)
+                | XkodrAuth::BedrockApiKey(_) => Ok(()),
             }
         };
         if let Err(RefreshTokenError::Permanent(error)) = &result {
@@ -2503,7 +2503,7 @@ impl AuthManager {
     /// unauthenticated state.
     pub async fn logout(&self) -> std::io::Result<bool> {
         let removed = logout_all_stores(
-            &self.xedoc_home,
+            &self.xkodr_home,
             self.auth_credentials_store_mode,
             self.keyring_backend_kind,
         )?;
@@ -2523,7 +2523,7 @@ impl AuthManager {
             tracing::warn!("failed to revoke auth tokens during logout: {err}");
         }
         let result = logout_all_stores(
-            &self.xedoc_home,
+            &self.xkodr_home,
             self.auth_credentials_store_mode,
             self.keyring_backend_kind,
         )?;
@@ -2535,22 +2535,22 @@ impl AuthManager {
 
     /// Returns the precise kind of credentials backing the current authentication.
     pub fn get_api_auth_mode(&self) -> Option<AuthMode> {
-        self.auth_cached().as_ref().map(XedocAuth::api_auth_mode)
+        self.auth_cached().as_ref().map(XkodrAuth::api_auth_mode)
     }
 
     /// Returns the effective backend auth mode for the current authentication.
     pub fn auth_mode(&self) -> Option<AuthMode> {
-        self.auth_cached().as_ref().map(XedocAuth::auth_mode)
+        self.auth_cached().as_ref().map(XkodrAuth::auth_mode)
     }
 
-    pub fn current_auth_uses_xedoc_backend(&self) -> bool {
+    pub fn current_auth_uses_xkodr_backend(&self) -> bool {
         self.get_api_auth_mode()
-            .is_some_and(AuthMode::uses_xedoc_backend)
+            .is_some_and(AuthMode::uses_xkodr_backend)
     }
 
-    fn should_refresh_proactively(auth: &XedocAuth) -> bool {
+    fn should_refresh_proactively(auth: &XkodrAuth) -> bool {
         let chatgpt_auth = match auth {
-            XedocAuth::Chatgpt(chatgpt_auth) => chatgpt_auth,
+            XkodrAuth::Chatgpt(chatgpt_auth) => chatgpt_auth,
             _ => return false,
         };
 
@@ -2584,7 +2584,7 @@ impl AuthManager {
         let previous_account_id = self
             .auth_cached()
             .as_ref()
-            .and_then(XedocAuth::get_account_id);
+            .and_then(XkodrAuth::get_account_id);
         let context = ExternalAuthRefreshContext {
             reason,
             previous_account_id,
@@ -2599,7 +2599,7 @@ impl AuthManager {
         Ok(())
     }
 
-    fn commit_external_auth(&self, auth: XedocAuth) -> Result<(), RefreshTokenError> {
+    fn commit_external_auth(&self, auth: XkodrAuth) -> Result<(), RefreshTokenError> {
         if auth.is_external_chatgpt_tokens() {
             let auth_dot_json = auth.get_current_auth_json().ok_or_else(|| {
                 RefreshTokenError::Transient(std::io::Error::other(
@@ -2609,7 +2609,7 @@ impl AuthManager {
             // App/connectors paths still construct independent AuthManagers from Config. Mirror
             // external ChatGPT auth into the process-local store so those managers see it too.
             save_auth(
-                &self.xedoc_home,
+                &self.xkodr_home,
                 &auth_dot_json,
                 AuthCredentialsStoreMode::Ephemeral,
                 AuthKeyringBackendKind::default(),
@@ -2621,7 +2621,7 @@ impl AuthManager {
         Ok(())
     }
 
-    fn validate_external_auth(&self, auth: &XedocAuth) -> Result<(), RefreshTokenError> {
+    fn validate_external_auth(&self, auth: &XkodrAuth) -> Result<(), RefreshTokenError> {
         if let Some(account_id) = auth.get_account_id()
             && let Some(expected_workspace_ids) = self.forced_chatgpt_workspace_id()
             && !expected_workspace_ids.contains(&account_id)

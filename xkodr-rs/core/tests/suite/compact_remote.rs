@@ -1,4 +1,4 @@
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::fs;
 
 use anyhow::Result;
@@ -14,10 +14,10 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_websocket_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_path_buf;
-use core_test_support::test_xedoc::TestXedocBuilder;
-use core_test_support::test_xedoc::TestXedocHarness;
-use core_test_support::test_xedoc::configure_search_capable_model;
-use core_test_support::test_xedoc::test_xedoc as base_test_xedoc;
+use core_test_support::test_xkodr::TestXkodrBuilder;
+use core_test_support::test_xkodr::TestXkodrHarness;
+use core_test_support::test_xkodr::configure_search_capable_model;
+use core_test_support::test_xkodr::test_xkodr as base_test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use core_test_support::wait_for_event_with_timeout;
@@ -28,7 +28,7 @@ use tokio::time::Duration;
 use wiremock::ResponseTemplate;
 use xkodr_core::compact::SUMMARY_PREFIX;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::AgentIdentityAuth;
 use xkodr_login::auth::AgentIdentityAuthRecord;
 use xkodr_models_manager::bundled_models_response;
@@ -220,8 +220,8 @@ fn compacted_summary_only_output(summary: &str) -> Vec<ResponseItem> {
     }]
 }
 
-fn test_xedoc() -> TestXedocBuilder {
-    base_test_xedoc().with_config(|config| {
+fn test_xkodr() -> TestXkodrBuilder {
+    base_test_xkodr().with_config(|config| {
         let _ = config.features.disable(Feature::RemoteCompactionV2);
         config.base_instructions = Some("test base instructions".to_string());
         config.include_permissions_instructions = false;
@@ -230,9 +230,9 @@ fn test_xedoc() -> TestXedocBuilder {
     })
 }
 
-async fn wait_for_turn_complete(xedoc: &xkodr_core::XedocThread) {
+async fn wait_for_turn_complete(xkodr: &xkodr_core::XkodrThread) {
     wait_for_event_with_timeout(
-        xedoc,
+        xkodr,
         |ev| matches!(ev, EventMsg::TurnComplete(_)),
         REMOTE_COMPACT_TURN_COMPLETE_TIMEOUT,
     )
@@ -243,11 +243,11 @@ async fn wait_for_turn_complete(xedoc: &xkodr_core::XedocThread) {
 async fn remote_compact_replaces_history_for_followups() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let session_id = harness.test().session_configured.session_id.to_string();
     let thread_id = harness.test().session_configured.thread_id.to_string();
 
@@ -278,7 +278,7 @@ async fn remote_compact_replaces_history_for_followups() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -290,12 +290,12 @@ async fn remote_compact_replaces_history_for_followups() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after compact".into(),
@@ -307,7 +307,7 @@ async fn remote_compact_replaces_history_for_followups() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let compact_request = compact_mock.single_request();
     assert_eq!(compact_request.path(), "/v1/responses/compact");
@@ -473,8 +473,8 @@ async fn remote_compact_replaces_history_for_followups() -> Result<()> {
 async fn remote_compact_uses_agent_identity_assertion() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::AgentIdentity(
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::AgentIdentity(
             AgentIdentityAuth::from_record(
                 AgentIdentityAuthRecord {
                     agent_runtime_id: "agent-runtime-compact".to_string(),
@@ -493,7 +493,7 @@ async fn remote_compact_uses_agent_identity_assertion() -> Result<()> {
         )),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let _responses_mock = responses::mount_sse_once(
         harness.server(),
@@ -509,7 +509,7 @@ async fn remote_compact_uses_agent_identity_assertion() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -521,10 +521,10 @@ async fn remote_compact_uses_agent_identity_assertion() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     let compact_request = compact_mock.single_request();
     assert_eq!(compact_request.path(), "/v1/responses/compact");
@@ -543,21 +543,21 @@ async fn remote_compact_uses_agent_identity_assertion() -> Result<()> {
 }
 
 async fn assert_remote_manual_compact_request_parity(
-    auth: XedocAuth,
+    auth: XkodrAuth,
     configured_service_tier: Option<ServiceTier>,
     expected_service_tier: Option<&str>,
     snapshot_name: &str,
     scenario: &str,
 ) -> Result<()> {
-    let mut builder = test_xedoc().with_auth(auth);
+    let mut builder = test_xkodr().with_auth(auth);
     if let Some(service_tier) = configured_service_tier {
         builder = builder.with_config(move |config| {
             config.model = Some("gpt-5.4".to_string());
             config.service_tier = Some(service_tier.request_value().to_string());
         });
     }
-    let harness = TestXedocHarness::with_builder(builder).await?;
-    let xedoc = harness.test().xedoc.clone();
+    let harness = TestXkodrHarness::with_builder(builder).await?;
+    let xkodr = harness.test().xkodr.clone();
     let image_url =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="
             .to_string();
@@ -615,7 +615,7 @@ async fn assert_remote_manual_compact_request_parity(
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "TURN_ONE_USER".to_string(),
@@ -627,9 +627,9 @@ async fn assert_remote_manual_compact_request_parity(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Text {
@@ -647,9 +647,9 @@ async fn assert_remote_manual_compact_request_parity(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "TURN_THREE_TOOL_USER".to_string(),
@@ -661,9 +661,9 @@ async fn assert_remote_manual_compact_request_parity(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Image {
@@ -681,9 +681,9 @@ async fn assert_remote_manual_compact_request_parity(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "TURN_FIVE_USER".to_string(),
@@ -695,10 +695,10 @@ async fn assert_remote_manual_compact_request_parity(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     let response_requests = responses_mock.requests();
     assert_eq!(
@@ -784,7 +784,7 @@ async fn remote_manual_compact_api_auth_omits_service_tier_and_reuses_prompt_cac
     skip_if_no_network!(Ok(()));
 
     assert_remote_manual_compact_request_parity(
-        XedocAuth::from_api_key("dummy"),
+        XkodrAuth::from_api_key("dummy"),
         Some(ServiceTier::Fast),
         /*expected_service_tier*/ None,
         "remote_manual_compact_api_auth_prompt_cache_key_request_diff",
@@ -801,7 +801,7 @@ async fn remote_manual_compact_chatgpt_auth_reuses_service_tier_and_prompt_cache
     skip_if_no_network!(Ok(()));
 
     assert_remote_manual_compact_request_parity(
-        XedocAuth::create_dummy_chatgpt_auth_for_testing(),
+        XkodrAuth::create_dummy_chatgpt_auth_for_testing(),
         Some(ServiceTier::Fast),
         Some("priority"),
         "remote_manual_compact_chatgpt_auth_service_tier_prompt_cache_key_request_diff",
@@ -816,15 +816,15 @@ async fn remote_manual_compact_chatgpt_auth_reuses_service_tier_and_prompt_cache
 async fn remote_compact_v2_reuses_compaction_trigger_for_followups() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 let _ = config.features.enable(Feature::RemoteCompactionV2);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(
         harness.server(),
@@ -851,7 +851,7 @@ async fn remote_compact_v2_reuses_compaction_trigger_for_followups() -> Result<(
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -863,12 +863,12 @@ async fn remote_compact_v2_reuses_compaction_trigger_for_followups() -> Result<(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after compact".into(),
@@ -880,7 +880,7 @@ async fn remote_compact_v2_reuses_compaction_trigger_for_followups() -> Result<(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let response_requests = responses_mock.requests();
     let compact_request = &response_requests[1];
@@ -955,9 +955,9 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
     skip_if_no_network!(Ok(()));
 
     for overloaded in [false, true] {
-        let harness = TestXedocHarness::with_builder(
-            test_xedoc()
-                .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+        let harness = TestXkodrHarness::with_builder(
+            test_xkodr()
+                .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
                 .with_config(|config| {
                     let _ = config.features.enable(Feature::RemoteCompactionV2);
                     config.model_provider.request_max_retries = Some(0);
@@ -965,7 +965,7 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
                 }),
         )
         .await?;
-        let xedoc = harness.test().xedoc.clone();
+        let xkodr = harness.test().xkodr.clone();
 
         let responses_mock = responses::mount_response_sequence(
             harness.server(),
@@ -1015,7 +1015,7 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
         )
         .await;
 
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: "hello remote compact".into(),
@@ -1027,12 +1027,12 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
                 thread_settings: Default::default(),
             })
             .await?;
-        wait_for_turn_complete(&xedoc).await;
+        wait_for_turn_complete(&xkodr).await;
 
-        xedoc.submit(Op::Compact).await?;
-        wait_for_turn_complete(&xedoc).await;
+        xkodr.submit(Op::Compact).await?;
+        wait_for_turn_complete(&xkodr).await;
 
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: "after compact".into(),
@@ -1044,7 +1044,7 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
                 thread_settings: Default::default(),
             })
             .await?;
-        wait_for_turn_complete(&xedoc).await;
+        wait_for_turn_complete(&xkodr).await;
 
         let response_requests = responses_mock.requests();
         assert_eq!(
@@ -1083,15 +1083,15 @@ async fn remote_compact_v2_retries_failures_with_stream_retry_budget() -> Result
 async fn remote_compact_v2_accepts_additional_output_items_before_compaction() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 let _ = config.features.enable(Feature::RemoteCompactionV2);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(
         harness.server(),
@@ -1119,7 +1119,7 @@ async fn remote_compact_v2_accepts_additional_output_items_before_compaction() -
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -1131,12 +1131,12 @@ async fn remote_compact_v2_accepts_additional_output_items_before_compaction() -
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after compact".into(),
@@ -1148,7 +1148,7 @@ async fn remote_compact_v2_accepts_additional_output_items_before_compaction() -
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let response_requests = responses_mock.requests();
     let follow_up_request = response_requests.last().expect("follow-up request missing");
@@ -1174,7 +1174,7 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = responses::start_mock_server().await;
-    let mut builder = test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing());
+    let mut builder = test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing());
     let mut test = builder.build(&server).await?;
     let hidden_tool = "hidden_dynamic_tool";
     let visible_tool = "visible_dynamic_tool";
@@ -1184,8 +1184,8 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
         "additionalProperties": false,
     });
     let dynamic_tools = vec![DynamicToolSpec::Namespace(DynamicToolNamespaceSpec {
-        name: "xedoc_app".to_string(),
-        description: "Xedoc app tools.".to_string(),
+        name: "xkodr_app".to_string(),
+        description: "Xkodr app tools.".to_string(),
         tools: vec![
             DynamicToolNamespaceTool::Function(DynamicToolFunctionSpec {
                 name: hidden_tool.to_string(),
@@ -1205,9 +1205,9 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
         .thread_manager
         .start_thread_with_tools(test.config.clone(), dynamic_tools)
         .await?;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
 
     let responses_mock = mount_sse_once(
         &server,
@@ -1225,7 +1225,7 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -1237,10 +1237,10 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     let first_response_body = responses_mock.single_request().body_json();
     let compact_body = compact_mock.single_request().body_json();
@@ -1251,11 +1251,11 @@ async fn remote_compact_filters_deferred_dynamic_tools() -> Result<()> {
     assert_tools_payload_does_not_defer(&first_response_body);
     assert_tools_payload_does_not_defer(&compact_body);
     assert_eq!(
-        namespace_child_tool_names(&first_response_body, "xedoc_app"),
+        namespace_child_tool_names(&first_response_body, "xkodr_app"),
         vec![visible_tool.to_string()]
     );
     assert_eq!(
-        namespace_child_tool_names(&compact_body, "xedoc_app"),
+        namespace_child_tool_names(&compact_body, "xkodr_app"),
         vec![visible_tool.to_string()]
     );
 
@@ -1275,7 +1275,7 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
         vec![
             sse(vec![
                 responses::ev_response_created("resp-1"),
-                responses::ev_function_call_with_namespace(call_id, "xedoc_app", tool_name, "{}"),
+                responses::ev_function_call_with_namespace(call_id, "xkodr_app", tool_name, "{}"),
                 responses::ev_completed_with_tokens("resp-1", /*total_tokens*/ 100),
             ]),
             sse(vec![
@@ -1292,8 +1292,8 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model_info_override("gpt-5.5", |model_info| {
             model_info.input_modalities.push(InputModality::Audio);
         })
@@ -1302,7 +1302,7 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
         });
     let mut test = builder.build(&server).await?;
     let dynamic_tool = DynamicToolSpec::Namespace(DynamicToolNamespaceSpec {
-        name: "xedoc_app".to_string(),
+        name: "xkodr_app".to_string(),
         description: "Audio tools.".to_string(),
         tools: vec![DynamicToolNamespaceTool::Function(
             DynamicToolFunctionSpec {
@@ -1321,10 +1321,10 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
         .thread_manager
         .start_thread_with_tools(test.config.clone(), vec![dynamic_tool])
         .await?;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Return a recording".to_string(),
@@ -1336,14 +1336,14 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
             thread_settings: Default::default(),
         })
         .await?;
-    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xedoc, |event| {
+    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::DynamicToolCallRequest(_))
     })
     .await
     else {
         unreachable!("event guard guarantees DynamicToolCallRequest");
     };
-    test.xedoc
+    test.xkodr
         .submit(Op::DynamicToolResponse {
             id: request.call_id,
             response: DynamicToolResponse {
@@ -1354,10 +1354,10 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
             },
         })
         .await?;
-    wait_for_turn_complete(&test.xedoc).await;
+    wait_for_turn_complete(&test.xkodr).await;
 
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&test.xedoc).await;
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&test.xkodr).await;
 
     assert_eq!(responses_mock.requests().len(), 2);
     let output = compact_mock
@@ -1383,11 +1383,11 @@ async fn remote_compact_does_not_charge_inline_audio_payload_as_text() -> Result
 async fn remote_compact_runs_automatically() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let session_id = harness.test().session_configured.session_id.to_string();
     let thread_id = harness.test().session_configured.thread_id.to_string();
 
@@ -1414,7 +1414,7 @@ async fn remote_compact_runs_automatically() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello remote compact".into(),
@@ -1427,12 +1427,12 @@ async fn remote_compact_runs_automatically() -> Result<()> {
         })
         .await?;
 
-    let message = wait_for_event_match(&xedoc, |event| match event {
+    let message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::ContextCompacted(_) => Some(true),
         _ => None,
     })
     .await;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     assert!(message);
     assert_eq!(compact_mock.requests().len(), 1);
     assert_eq!(
@@ -1521,16 +1521,16 @@ async fn remote_compact_trims_function_call_history_to_fit_context_window() -> R
     let retained_command = "echo retained-shell-output";
     let trimmed_command = "yes x | head -n 3000";
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_context_window = Some(2_000);
                 config.model_auto_compact_token_limit = Some(200_000);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     responses::mount_sse_sequence(
         harness.server(),
@@ -1551,7 +1551,7 @@ async fn remote_compact_trims_function_call_history_to_fit_context_window() -> R
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -1563,9 +1563,9 @@ async fn remote_compact_trims_function_call_history_to_fit_context_window() -> R
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -1577,7 +1577,7 @@ async fn remote_compact_trims_function_call_history_to_fit_context_window() -> R
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let compact_mock = responses::mount_compact_user_history_with_summary_once(
         harness.server(),
@@ -1585,8 +1585,8 @@ async fn remote_compact_trims_function_call_history_to_fit_context_window() -> R
     )
     .await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let compact_request = compact_mock.single_request();
     let user_messages = compact_request.message_input_texts("user");
@@ -1648,16 +1648,16 @@ async fn remote_compact_rewrites_multiple_trailing_function_call_outputs() -> Re
     let first_trimmed_command = "yes x | head -n 3000";
     let second_trimmed_command = "yes y | head -n 3000";
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_context_window = Some(2_000);
                 config.model_auto_compact_token_limit = Some(200_000);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     responses::mount_sse_sequence(
         harness.server(),
@@ -1679,7 +1679,7 @@ async fn remote_compact_rewrites_multiple_trailing_function_call_outputs() -> Re
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -1691,9 +1691,9 @@ async fn remote_compact_rewrites_multiple_trailing_function_call_outputs() -> Re
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -1705,7 +1705,7 @@ async fn remote_compact_rewrites_multiple_trailing_function_call_outputs() -> Re
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let compact_mock = responses::mount_compact_user_history_with_summary_once(
         harness.server(),
@@ -1713,8 +1713,8 @@ async fn remote_compact_rewrites_multiple_trailing_function_call_outputs() -> Re
     )
     .await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let compact_request = compact_mock.single_request();
     assert!(
@@ -1765,16 +1765,16 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
     let trimmed_call_id = "trimmed-call";
     let retained_command = "echo retained-shell-output";
     let trimmed_command = "yes x | head -n 3000";
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_context_window = Some(2_000);
                 config.model_auto_compact_token_limit = Some(200_000);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     responses::mount_sse_sequence(
         harness.server(),
@@ -1805,7 +1805,7 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -1817,9 +1817,9 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -1831,7 +1831,7 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let compact_mock = responses::mount_compact_user_history_with_summary_once(
         harness.server(),
@@ -1839,7 +1839,7 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "turn that triggers auto compact".into(),
@@ -1851,7 +1851,7 @@ async fn auto_remote_compact_trims_function_call_history_to_fit_context_window()
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     assert_eq!(
         compact_mock.requests().len(),
         1,
@@ -1940,8 +1940,8 @@ async fn remote_compact_trims_tool_search_output_to_empty_tools_array() -> Resul
         "additionalProperties": false,
     });
     let dynamic_tool = DynamicToolSpec::Namespace(DynamicToolNamespaceSpec {
-        name: "xedoc_app".to_string(),
-        description: "Xedoc app tools.".to_string(),
+        name: "xkodr_app".to_string(),
+        description: "Xkodr app tools.".to_string(),
         tools: vec![DynamicToolNamespaceTool::Function(
             DynamicToolFunctionSpec {
                 name: tool_name.to_string(),
@@ -1952,8 +1952,8 @@ async fn remote_compact_trims_tool_search_output_to_empty_tools_array() -> Resul
         )],
     });
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             configure_search_capable_model(config);
             config.model_context_window = Some(2_000);
@@ -1963,11 +1963,11 @@ async fn remote_compact_trims_tool_search_output_to_empty_tools_array() -> Resul
         .thread_manager
         .start_thread_with_tools(test.config.clone(), vec![dynamic_tool])
         .await?;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Find the oversized deferred tool".to_string(),
@@ -1979,14 +1979,14 @@ async fn remote_compact_trims_tool_search_output_to_empty_tools_array() -> Resul
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let compact_mock =
         responses::mount_compact_user_history_with_summary_once(&server, "REMOTE_COMPACT_SUMMARY")
             .await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     let compact_request = compact_mock.single_request();
     let compact_tools = compact_request
@@ -2014,15 +2014,15 @@ async fn remote_compact_trims_tool_search_output_to_empty_tools_array() -> Resul
 async fn auto_remote_compact_failure_stops_agent_loop() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(120);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     mount_sse_once(
         harness.server(),
@@ -2047,7 +2047,7 @@ async fn auto_remote_compact_failure_stops_agent_loop() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "turn that exceeds token threshold".into(),
@@ -2059,9 +2059,9 @@ async fn auto_remote_compact_failure_stops_agent_loop() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "turn that triggers auto compact".into(),
@@ -2074,12 +2074,12 @@ async fn auto_remote_compact_failure_stops_agent_loop() -> Result<()> {
         })
         .await?;
 
-    let error_message = wait_for_event_match(&xedoc, |event| match event {
+    let error_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::Error(err) => Some(err.message.clone()),
         _ => None,
     })
     .await;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     assert!(
         error_message.contains("Error running remote compact task"),
@@ -2123,15 +2123,15 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
     let retained_command = "printf retained-shell-output";
     let trailing_command = "printf '%08000d' 0";
 
-    let baseline_harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let baseline_harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_context_window = Some(1_000_000);
             }),
     )
     .await?;
-    let baseline_xedoc = baseline_harness.test().xedoc.clone();
+    let baseline_xkodr = baseline_harness.test().xkodr.clone();
 
     responses::mount_sse_sequence(
         baseline_harness.server(),
@@ -2152,7 +2152,7 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
     )
     .await;
 
-    baseline_xedoc
+    baseline_xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -2164,12 +2164,12 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&baseline_xedoc, |event| {
+    wait_for_event(&baseline_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    baseline_xedoc
+    baseline_xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -2181,7 +2181,7 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&baseline_xedoc, |event| {
+    wait_for_event(&baseline_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2192,8 +2192,8 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
     )
     .await;
 
-    baseline_xedoc.submit(Op::Compact).await?;
-    wait_for_event(&baseline_xedoc, |event| {
+    baseline_xkodr.submit(Op::Compact).await?;
+    wait_for_event(&baseline_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2224,9 +2224,9 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
         "expected override instructions to push pre-trim estimate past the context window"
     );
 
-    let override_harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let override_harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config({
                 let override_base_instructions = override_base_instructions.clone();
                 move |config| {
@@ -2236,7 +2236,7 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
             }),
     )
     .await?;
-    let override_xedoc = override_harness.test().xedoc.clone();
+    let override_xkodr = override_harness.test().xkodr.clone();
 
     responses::mount_sse_sequence(
         override_harness.server(),
@@ -2257,7 +2257,7 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
     )
     .await;
 
-    override_xedoc
+    override_xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -2269,12 +2269,12 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&override_xedoc, |event| {
+    wait_for_event(&override_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    override_xedoc
+    override_xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -2286,7 +2286,7 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&override_xedoc, |event| {
+    wait_for_event(&override_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2297,8 +2297,8 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
     )
     .await;
 
-    override_xedoc.submit(Op::Compact).await?;
-    wait_for_event(&override_xedoc, |event| {
+    override_xkodr.submit(Op::Compact).await?;
+    wait_for_event(&override_xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2329,11 +2329,11 @@ async fn remote_compact_trim_estimate_uses_session_base_instructions() -> Result
 async fn remote_manual_compact_emits_context_compaction_items() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     mount_sse_once(
         harness.server(),
@@ -2350,7 +2350,7 @@ async fn remote_manual_compact_emits_context_compaction_items() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "manual remote compact".into(),
@@ -2362,9 +2362,9 @@ async fn remote_manual_compact_emits_context_compaction_items() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await?;
+    xkodr.submit(Op::Compact).await?;
 
     let mut started_item = None;
     let mut completed_item = None;
@@ -2373,7 +2373,7 @@ async fn remote_manual_compact_emits_context_compaction_items() -> Result<()> {
 
     while !saw_turn_complete || started_item.is_none() || completed_item.is_none() || !legacy_event
     {
-        let event = xedoc.next_event().await.unwrap();
+        let event = xkodr.next_event().await.unwrap();
         match event.msg {
             EventMsg::ItemStarted(ItemStartedEvent {
                 item: TurnItem::ContextCompaction(item),
@@ -2410,11 +2410,11 @@ async fn remote_manual_compact_emits_context_compaction_items() -> Result<()> {
 async fn remote_manual_compact_failure_emits_task_error_event() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     mount_sse_once(
         harness.server(),
@@ -2431,7 +2431,7 @@ async fn remote_manual_compact_failure_emits_task_error_event() -> Result<()> {
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "manual remote compact".into(),
@@ -2443,11 +2443,11 @@ async fn remote_manual_compact_failure_emits_task_error_event() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await?;
+    xkodr.submit(Op::Compact).await?;
 
-    let error_message = wait_for_event_match(&xedoc, |event| match event {
+    let error_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::Error(err) => Some(err.message.clone()),
         _ => None,
     })
@@ -2461,7 +2461,7 @@ async fn remote_manual_compact_failure_emits_task_error_event() -> Result<()> {
             || error_message.contains("invalid type: string"),
         "expected invalid compact payload details, got {error_message}"
     );
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
 
@@ -2475,11 +2475,11 @@ async fn remote_manual_compact_failure_emits_task_error_event() -> Result<()> {
 async fn remote_compact_persists_replacement_history_in_rollout() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let rollout_path = harness
         .test()
         .session_configured
@@ -2519,7 +2519,7 @@ async fn remote_compact_persists_replacement_history_in_rollout() -> Result<()> 
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "needs compaction".into(),
@@ -2531,13 +2531,13 @@ async fn remote_compact_persists_replacement_history_in_rollout() -> Result<()> 
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
     assert_eq!(responses_mock.requests().len(), 1);
     assert_eq!(compact_mock.requests().len(), 1);
@@ -2615,8 +2615,8 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
     let server = wiremock::MockServer::start().await;
     let stale_developer_message = "STALE_DEVELOPER_INSTRUCTIONS_SHOULD_BE_REMOVED";
 
-    let mut start_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut start_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.base_instructions = None;
             config.include_permissions_instructions = true;
@@ -2674,7 +2674,7 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
     .await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "start remote compact flow".into(),
@@ -2686,13 +2686,13 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    initial.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    initial.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after compact in same session".into(),
@@ -2704,16 +2704,16 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    initial.xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&initial.xedoc, |ev| {
+    initial.xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&initial.xkodr, |ev| {
         matches!(ev, EventMsg::ShutdownComplete)
     })
     .await;
 
-    let mut resume_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut resume_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.base_instructions = None;
             config.include_permissions_instructions = true;
@@ -2723,7 +2723,7 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
 
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after resume".into(),
@@ -2735,7 +2735,7 @@ async fn remote_compact_and_resume_refresh_stale_developer_instructions() -> Res
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&resumed.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
     let requests = responses_mock.requests();
@@ -2782,8 +2782,8 @@ async fn remote_compact_refreshes_stale_developer_instructions_without_resume() 
     let server = wiremock::MockServer::start().await;
     let stale_developer_message = "STALE_DEVELOPER_INSTRUCTIONS_SHOULD_BE_REMOVED";
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.base_instructions = None;
             config.include_permissions_instructions = true;
@@ -2830,7 +2830,7 @@ async fn remote_compact_refreshes_stale_developer_instructions_without_resume() 
     )
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "start remote compact flow".into(),
@@ -2842,12 +2842,12 @@ async fn remote_compact_refreshes_stale_developer_instructions_without_resume() 
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after compact in same session".into(),
@@ -2859,7 +2859,7 @@ async fn remote_compact_refreshes_stale_developer_instructions_without_resume() 
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
     let requests = responses_mock.requests();
@@ -2888,15 +2888,15 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_including_incoming_us
 -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(
         harness.server(),
@@ -2926,7 +2926,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_including_incoming_us
     for user in ["USER_ONE", "USER_TWO", "USER_THREE"] {
         if user == "USER_THREE" {
             core_test_support::submit_thread_settings(
-                &xedoc,
+                &xkodr,
                 xkodr_protocol::protocol::ThreadSettingsOverrides {
                     environments: Some(local_selections(
                         test_path_buf(PRETURN_CONTEXT_DIFF_CWD).abs(),
@@ -2936,7 +2936,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_including_incoming_us
             )
             .await?;
         }
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.to_string(),
@@ -2948,7 +2948,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_including_incoming_us
                 thread_settings: Default::default(),
             })
             .await?;
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     }
 
     assert_eq!(compact_mock.requests().len(), 1);
@@ -2999,9 +2999,9 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
             model.comp_hash = Some("same-hash".to_string());
         }
     }
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_model(previous_model)
             .with_config(move |config| {
                 config.model_catalog = Some(model_catalog);
@@ -3009,7 +3009,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let source_reasoning =
         responses::ev_reasoning_item("reasoning-1", &["SOURCE_REASONING_SUMMARY"], &[]);
@@ -3040,7 +3040,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "BEFORE_SWITCH_USER".to_string(),
@@ -3052,17 +3052,17 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &xedoc,
+        &xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some(next_model.to_string()),
             ..Default::default()
         },
     )
     .await?;
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "AFTER_SWITCH_USER".to_string(),
@@ -3074,7 +3074,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         compact_mock.requests().len(),
@@ -3151,15 +3151,15 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_strips_incoming_model
 async fn snapshot_request_shape_remote_pre_turn_compaction_context_window_exceeded() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(
         harness.server(),
@@ -3189,7 +3189,7 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_context_window_exceed
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -3201,9 +3201,9 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_context_window_exceed
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_TWO".to_string(),
@@ -3215,12 +3215,12 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_context_window_exceed
             thread_settings: Default::default(),
         })
         .await?;
-    let error_message = wait_for_event_match(&xedoc, |event| match event {
+    let error_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::Error(err) => Some(err.message.clone()),
         _ => None,
     })
     .await;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
     let requests = responses_mock.requests();
@@ -3257,15 +3257,15 @@ async fn snapshot_request_shape_remote_pre_turn_compaction_context_window_exceed
 async fn remote_pre_turn_compact_response_seeds_turn_state() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_response_sequence(
         harness.server(),
@@ -3295,7 +3295,7 @@ async fn remote_pre_turn_compact_response_seeds_turn_state() -> Result<()> {
     // Phase 1: the first turn raises usage above the pre-turn compact threshold.
     // Phase 2: the next turn compacts before sampling and establishes turn state.
     for text in ["BEFORE_COMPACT_USER", "AFTER_COMPACT_USER"] {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: text.to_string(),
@@ -3307,7 +3307,7 @@ async fn remote_pre_turn_compact_response_seeds_turn_state() -> Result<()> {
                 thread_settings: Default::default(),
             })
             .await?;
-        wait_for_turn_complete(&xedoc).await;
+        wait_for_turn_complete(&xkodr).await;
     }
 
     // Phase 3: compact starts empty, and its returned state is sent to the first sample.
@@ -3330,15 +3330,15 @@ async fn remote_pre_turn_compact_response_seeds_turn_state() -> Result<()> {
 async fn remote_mid_turn_compact_v1_sends_turn_state_over_http() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let responses_mock = responses::mount_response_sequence(
         harness.server(),
         vec![
@@ -3371,7 +3371,7 @@ async fn remote_mid_turn_compact_v1_sends_turn_state_over_http() -> Result<()> {
     .await;
 
     // Phase 1: sampling mints state and crosses the token limit with a pending tool follow-up.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "RUN_WITH_MID_TURN_COMPACT".to_string(),
@@ -3383,7 +3383,7 @@ async fn remote_mid_turn_compact_v1_sends_turn_state_over_http() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     // Phase 2: v1 compact receives the state established by sampling.
     let compact_request = compact_mock.single_request();
@@ -3413,16 +3413,16 @@ async fn remote_mid_turn_compact_v1_sends_turn_state_over_http() -> Result<()> {
 async fn remote_mid_turn_compact_v2_sends_turn_state_over_http() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 let _ = config.features.enable(Feature::RemoteCompactionV2);
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let responses_mock = responses::mount_response_sequence(
         harness.server(),
         vec![
@@ -3456,7 +3456,7 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_http() -> Result<()> {
     .await;
 
     // Phase 1: sampling mints state and schedules inline v2 compaction.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "RUN_WITH_MID_TURN_COMPACT_V2".to_string(),
@@ -3468,7 +3468,7 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_http() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = responses_mock.requests();
     assert_eq!(requests.len(), 4);
@@ -3549,8 +3549,8 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_websocket() -> Result<
         ],
     ]])
     .await;
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             let _ = config.features.enable(Feature::RemoteCompactionV2);
             config.model_auto_compact_token_limit = Some(200);
@@ -3559,7 +3559,7 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_websocket() -> Result<
 
     // Phase 1: startup prewarm stays empty, then WebSocket sampling mints state and schedules
     // inline v2 compaction.
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "RUN_WITH_WS_MID_TURN_COMPACT_V2".to_string(),
@@ -3571,7 +3571,7 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_websocket() -> Result<
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(&test.xedoc).await;
+    wait_for_turn_complete(&test.xkodr).await;
 
     let requests = server.single_connection();
     assert_eq!(requests.len(), 5);
@@ -3606,15 +3606,15 @@ async fn remote_mid_turn_compact_v2_sends_turn_state_over_websocket() -> Result<
 async fn snapshot_request_shape_remote_mid_turn_continuation_compaction() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(
         harness.server(),
@@ -3637,7 +3637,7 @@ async fn snapshot_request_shape_remote_mid_turn_continuation_compaction() -> Res
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -3649,7 +3649,7 @@ async fn snapshot_request_shape_remote_mid_turn_continuation_compaction() -> Res
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
     let requests = responses_mock.requests();
@@ -3679,15 +3679,15 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_summary_only_reinject
 -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let initial_turn_request_mock = responses::mount_sse_once(
         harness.server(),
@@ -3718,7 +3718,7 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_summary_only_reinject
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -3730,7 +3730,7 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_summary_only_reinject
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 1);
     assert_eq!(
@@ -3768,15 +3768,15 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_multi_summary_reinjec
 -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc()
-            .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr()
+            .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
             .with_config(|config| {
                 config.model_auto_compact_token_limit = Some(200);
             }),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let setup_turn_request_mock = responses::mount_sse_once(
         harness.server(),
@@ -3804,7 +3804,7 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_multi_summary_reinjec
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -3816,12 +3816,12 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_multi_summary_reinjec
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_TWO".to_string(),
@@ -3833,7 +3833,7 @@ async fn snapshot_request_shape_remote_mid_turn_compaction_multi_summary_reinjec
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(compact_mock.requests().len(), 2);
     assert_eq!(
@@ -3881,11 +3881,11 @@ async fn snapshot_request_shape_remote_manual_compact_without_previous_user_mess
 {
     skip_if_no_network!(Ok(()));
 
-    let harness = TestXedocHarness::with_builder(
-        test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing()),
+    let harness = TestXkodrHarness::with_builder(
+        test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing()),
     )
     .await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_once(
         harness.server(),
@@ -3900,10 +3900,10 @@ async fn snapshot_request_shape_remote_manual_compact_without_previous_user_mess
         responses::mount_compact_json_once(harness.server(), serde_json::json!({ "output": [] }))
             .await;
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -3915,7 +3915,7 @@ async fn snapshot_request_shape_remote_manual_compact_without_previous_user_mess
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         compact_mock.requests().len(),

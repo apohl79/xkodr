@@ -345,7 +345,7 @@ pub fn load_anthropic_oauth_credentials(directory: &Path) -> io::Result<Anthropi
     Ok(AnthropicCredentialLoad { accounts, failures })
 }
 
-/// Removes valid Xedoc-managed Anthropic OAuth credential files from `directory`.
+/// Removes valid Xkodr-managed Anthropic OAuth credential files from `directory`.
 ///
 /// Files for other providers are left untouched. Returns whether any credential
 /// files were removed.
@@ -353,7 +353,7 @@ pub fn clear_anthropic_oauth_credentials(directory: &Path) -> io::Result<bool> {
     take_anthropic_oauth_credentials(directory).map(|credentials| !credentials.is_empty())
 }
 
-/// Removes and returns valid Xedoc-managed Anthropic OAuth credential files.
+/// Removes and returns valid Xkodr-managed Anthropic OAuth credential files.
 ///
 /// Files for other providers and malformed files are left untouched. Credential
 /// files that cannot be read cause the operation to fail before any file is

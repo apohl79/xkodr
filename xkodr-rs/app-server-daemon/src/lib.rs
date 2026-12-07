@@ -14,15 +14,15 @@ use anyhow::Result;
 use anyhow::anyhow;
 pub use backend::BackendKind;
 use backend::BackendPaths;
-use managed_install::experimental_managed_xedoc_bin;
-use managed_install::managed_xedoc_bin;
-use managed_install::managed_xedoc_version;
-use managed_install::resolved_managed_xedoc_bin;
+use managed_install::experimental_managed_xkodr_bin;
+use managed_install::managed_xkodr_bin;
+use managed_install::managed_xkodr_version;
+use managed_install::resolved_managed_xkodr_bin;
 use serde::Serialize;
 use tokio::process::Command;
 use tokio::time::sleep;
 use xkodr_app_server_transport::app_server_control_socket_path;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 const START_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const START_TIMEOUT: Duration = Duration::from_secs(10);
@@ -37,9 +37,9 @@ const REMOTE_AGENT_BOOTSTRAP_DIRECTORY: &str = "remote-agent";
 const REMOTE_AGENT_BOOTSTRAP_FILE_NAME: &str = "bootstrap.toml";
 const REMOTE_AGENT_EXPERIMENTAL_BOOTSTRAP_FILE_NAME: &str = "bootstrap-experimental.toml";
 const REMOTE_AGENT_DAEMON_FILE_NAME: &str = if cfg!(windows) {
-    "xedoc-remote-agentd.cmd"
+    "xkodr-remote-agentd.cmd"
 } else {
-    "xedoc-remote-agentd"
+    "xkodr-remote-agentd"
 };
 const INSTALL_COMMAND: &str = if cfg!(windows) {
     "irm https://raw.githubusercontent.com/apohl79/xkodr/main/scripts/install/install.ps1 | iex"
@@ -75,8 +75,8 @@ pub struct LifecycleOutput {
     pub backend: Option<BackendKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pid: Option<u32>,
-    pub managed_xedoc_path: PathBuf,
-    pub managed_xedoc_version: Option<String>,
+    pub managed_xkodr_path: PathBuf,
+    pub managed_xkodr_version: Option<String>,
     pub socket_path: PathBuf,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cli_version: Option<String>,
@@ -102,8 +102,8 @@ pub struct BootstrapOutput {
     pub status: BootstrapStatus,
     pub backend: BackendKind,
     pub auto_update_enabled: bool,
-    pub managed_xedoc_path: PathBuf,
-    pub managed_xedoc_version: Option<String>,
+    pub managed_xkodr_path: PathBuf,
+    pub managed_xkodr_version: Option<String>,
     pub socket_path: PathBuf,
     pub cli_version: String,
     pub app_server_version: String,
@@ -182,18 +182,18 @@ fn ensure_supported_platform() -> Result<()> {
 #[cfg(not(any(unix, windows)))]
 fn ensure_supported_platform() -> Result<()> {
     Err(anyhow!(
-        "xedoc app-server daemon lifecycle is only supported on Unix and Windows"
+        "xkodr app-server daemon lifecycle is only supported on Unix and Windows"
     ))
 }
 
 struct Daemon {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     socket_path: PathBuf,
     backend_socket_path: Option<PathBuf>,
     pid_file: PathBuf,
     update_pid_file: PathBuf,
     operation_lock_file: PathBuf,
-    managed_xedoc_bin: PathBuf,
+    managed_xkodr_bin: PathBuf,
     remote_agent_bootstrap_path: PathBuf,
     auto_update_enabled: bool,
 }
@@ -212,14 +212,14 @@ enum RemoteAgentEnsureMode {
 
 impl Daemon {
     fn from_environment(target: DaemonTarget) -> Result<Self> {
-        let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
+        let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
         let socket_path = match target {
-            DaemonTarget::Current => app_server_control_socket_path(xedoc_home.as_path())?
+            DaemonTarget::Current => app_server_control_socket_path(xkodr_home.as_path())?
                 .as_path()
                 .to_path_buf(),
-            DaemonTarget::Experimental => experimental_socket_path(xedoc_home.as_path())?,
+            DaemonTarget::Experimental => experimental_socket_path(xkodr_home.as_path())?,
         };
-        let state_dir = xedoc_home.as_path().join(match target {
+        let state_dir = xkodr_home.as_path().join(match target {
             DaemonTarget::Current => STATE_DIR_NAME,
             DaemonTarget::Experimental => EXPERIMENTAL_STATE_DIR_NAME,
         });
@@ -227,11 +227,11 @@ impl Daemon {
             DaemonTarget::Current => None,
             DaemonTarget::Experimental => Some(socket_path.clone()),
         };
-        let managed_xedoc_bin = match target {
-            DaemonTarget::Current => managed_xedoc_bin(xedoc_home.as_path()),
-            DaemonTarget::Experimental => experimental_managed_xedoc_bin(xedoc_home.as_path()),
+        let managed_xkodr_bin = match target {
+            DaemonTarget::Current => managed_xkodr_bin(xkodr_home.as_path()),
+            DaemonTarget::Experimental => experimental_managed_xkodr_bin(xkodr_home.as_path()),
         };
-        let remote_agent_bootstrap_path = xedoc_home
+        let remote_agent_bootstrap_path = xkodr_home
             .as_path()
             .join(REMOTE_AGENT_BOOTSTRAP_DIRECTORY)
             .join(match target {
@@ -239,13 +239,13 @@ impl Daemon {
                 DaemonTarget::Experimental => REMOTE_AGENT_EXPERIMENTAL_BOOTSTRAP_FILE_NAME,
             });
         Ok(Self {
-            xedoc_home: xedoc_home.into_path_buf(),
+            xkodr_home: xkodr_home.into_path_buf(),
             socket_path,
             backend_socket_path,
             pid_file: state_dir.join(PID_FILE_NAME),
             update_pid_file: state_dir.join(UPDATE_PID_FILE_NAME),
             operation_lock_file: state_dir.join(OPERATION_LOCK_FILE_NAME),
-            managed_xedoc_bin,
+            managed_xkodr_bin,
             remote_agent_bootstrap_path,
             // The update loop replaces itself with exec(2) and runs install.sh, so it is
             // Unix-only; Windows installs update by rerunning install.ps1.
@@ -299,7 +299,7 @@ impl Daemon {
                 .await);
         }
 
-        self.ensure_managed_xedoc_bin()?;
+        self.ensure_managed_xkodr_bin()?;
         let pid = self.start_managed_backend().await?;
         let info = self.wait_until_ready().await?;
         self.ensure_remote_agent(RemoteAgentEnsureMode::Reconnect)
@@ -318,11 +318,11 @@ impl Daemon {
         if client::probe(&self.socket_path).await.is_ok() && self.running_backend().await?.is_none()
         {
             return Err(anyhow!(
-                "app server is running but is not managed by xedoc app-server daemon"
+                "app server is running but is not managed by xkodr app-server daemon"
             ));
         }
 
-        self.ensure_managed_xedoc_bin()?;
+        self.ensure_managed_xkodr_bin()?;
         if let Some(backend) = self.running_backend_instance().await? {
             backend.stop().await?;
         }
@@ -346,7 +346,7 @@ impl Daemon {
         &self,
         mode: RestartMode,
         updater_refresh_mode: UpdaterRefreshMode,
-        managed_xedoc_bin: &Path,
+        managed_xkodr_bin: &Path,
     ) -> Result<RestartIfRunningOutcome> {
         let operation_lock = self.open_operation_lock_file().await?;
         if !try_lock_file(&operation_lock)? {
@@ -355,7 +355,7 @@ impl Daemon {
         let outcome = if let Some(backend) = self.running_backend_instance().await? {
             let info = client::probe(&self.socket_path).await.ok();
             let managed_version = if info.is_some() {
-                Some(managed_xedoc_version(managed_xedoc_bin).await?)
+                Some(managed_xkodr_version(managed_xkodr_bin).await?)
             } else {
                 None
             };
@@ -365,7 +365,7 @@ impl Daemon {
                 RestartDecision::Restart => {
                     backend.stop().await?;
                     let _ = self
-                        .start_managed_backend_with_bin(managed_xedoc_bin)
+                        .start_managed_backend_with_bin(managed_xkodr_bin)
                         .await?;
                     self.wait_until_ready().await?;
                     RestartIfRunningOutcome::Restarted
@@ -373,14 +373,14 @@ impl Daemon {
             }
         } else if client::probe(&self.socket_path).await.is_ok() {
             return Err(anyhow!(
-                "app server is running but is not managed by xedoc app-server daemon"
+                "app server is running but is not managed by xkodr app-server daemon"
             ));
         } else {
             RestartIfRunningOutcome::NotRunning
         };
 
         if should_reexec_updater(updater_refresh_mode, outcome) {
-            crate::update_loop::reexec_managed_updater(managed_xedoc_bin)?;
+            crate::update_loop::reexec_managed_updater(managed_xkodr_bin)?;
         }
         let remote_agent_ensure_mode = match outcome {
             RestartIfRunningOutcome::AlreadyCurrent => {
@@ -413,7 +413,7 @@ impl Daemon {
 
         if client::probe(&self.socket_path).await.is_ok() {
             return Err(anyhow!(
-                "app server is running but is not managed by xedoc app-server daemon"
+                "app server is running but is not managed by xkodr app-server daemon"
             ));
         }
 
@@ -467,25 +467,25 @@ impl Daemon {
     }
 
     async fn append_daemon_app_server_context(&self, context: &mut String) {
-        let managed_xedoc_version = self
-            .managed_xedoc_version_best_effort()
+        let managed_xkodr_version = self
+            .managed_xkodr_version_best_effort()
             .await
             .unwrap_or_else(|| "unknown".to_string());
         context.push_str(&format!(
-            "\n\nDaemon used app-server:\n  path: {}\n  version: {managed_xedoc_version}",
-            self.managed_xedoc_bin.display()
+            "\n\nDaemon used app-server:\n  path: {}\n  version: {managed_xkodr_version}",
+            self.managed_xkodr_bin.display()
         ));
     }
 
     async fn bootstrap(&self) -> Result<BootstrapOutput> {
         let _operation_lock = self.acquire_operation_lock().await?;
 
-        self.ensure_managed_xedoc_bin()?;
+        self.ensure_managed_xkodr_bin()?;
 
         if client::probe(&self.socket_path).await.is_ok() && self.running_backend().await?.is_none()
         {
             return Err(anyhow!(
-                "app server is running but is not managed by xedoc app-server daemon"
+                "app server is running but is not managed by xkodr app-server daemon"
             ));
         }
 
@@ -506,13 +506,13 @@ impl Daemon {
         let info = self.wait_until_ready().await?;
         self.ensure_remote_agent(RemoteAgentEnsureMode::Reconnect)
             .await?;
-        let managed_xedoc_version = self.managed_xedoc_version_best_effort().await;
+        let managed_xkodr_version = self.managed_xkodr_version_best_effort().await;
         Ok(BootstrapOutput {
             status: BootstrapStatus::Bootstrapped,
             backend: BackendKind::Pid,
             auto_update_enabled: self.auto_update_enabled,
-            managed_xedoc_path: self.managed_xedoc_bin.clone(),
-            managed_xedoc_version,
+            managed_xkodr_path: self.managed_xkodr_bin.clone(),
+            managed_xkodr_version,
             socket_path: self.socket_path.clone(),
             cli_version: env!("CARGO_PKG_VERSION").to_string(),
             app_server_version: info.app_server_version,
@@ -535,51 +535,51 @@ impl Daemon {
     }
 
     async fn start_managed_backend(&self) -> Result<Option<u32>> {
-        self.start_managed_backend_with_bin(&self.managed_xedoc_bin)
+        self.start_managed_backend_with_bin(&self.managed_xkodr_bin)
             .await
     }
 
     async fn start_managed_backend_with_bin(
         &self,
-        managed_xedoc_bin: &Path,
+        managed_xkodr_bin: &Path,
     ) -> Result<Option<u32>> {
-        let managed_xedoc_bin = resolved_managed_xedoc_bin(managed_xedoc_bin).await?;
+        let managed_xkodr_bin = resolved_managed_xkodr_bin(managed_xkodr_bin).await?;
         let backend =
-            backend::pid_backend(self.backend_paths_with_bin(managed_xedoc_bin.as_path()));
+            backend::pid_backend(self.backend_paths_with_bin(managed_xkodr_bin.as_path()));
         backend.start().await
     }
 
-    fn ensure_managed_xedoc_bin(&self) -> Result<()> {
-        if self.managed_xedoc_bin.is_file() {
+    fn ensure_managed_xkodr_bin(&self) -> Result<()> {
+        if self.managed_xkodr_bin.is_file() {
             return Ok(());
         }
 
-        let managed_xedoc_path = self.managed_xedoc_bin.display();
+        let managed_xkodr_path = self.managed_xkodr_bin.display();
         Err(anyhow!(
-            "managed standalone Xedoc install not found at {managed_xedoc_path}\n\n\
-             This command requires the standalone install managed by the Xedoc installer, because \
+            "managed standalone Xkodr install not found at {managed_xkodr_path}\n\n\
+             This command requires the standalone install managed by the Xkodr installer, because \
              the daemon starts and updates app-server from that fixed path.\n\n\
              Install it with:\n  {INSTALL_COMMAND}\n\n\
              Then rerun the command you just tried."
         ))
     }
 
-    async fn managed_xedoc_version_best_effort(&self) -> Option<String> {
-        managed_xedoc_version(&self.managed_xedoc_bin).await.ok()
+    async fn managed_xkodr_version_best_effort(&self) -> Option<String> {
+        managed_xkodr_version(&self.managed_xkodr_bin).await.ok()
     }
 
     fn backend_paths(&self) -> BackendPaths {
-        self.backend_paths_with_bin(&self.managed_xedoc_bin)
+        self.backend_paths_with_bin(&self.managed_xkodr_bin)
     }
 
-    fn backend_paths_with_bin(&self, managed_xedoc_bin: &Path) -> BackendPaths {
+    fn backend_paths_with_bin(&self, managed_xkodr_bin: &Path) -> BackendPaths {
         BackendPaths {
-            xedoc_bin: managed_xedoc_bin.to_path_buf(),
+            xkodr_bin: managed_xkodr_bin.to_path_buf(),
             socket_path: self.backend_socket_path.clone(),
             pid_file: self.pid_file.clone(),
             update_pid_file: self.update_pid_file.clone(),
             environment: vec![(
-                OsString::from("XEDOC_REMOTE_AGENT_BOOTSTRAP"),
+                OsString::from("XKODR_REMOTE_AGENT_BOOTSTRAP"),
                 self.remote_agent_bootstrap_path.clone().into_os_string(),
             )],
         }
@@ -590,7 +590,7 @@ impl Daemon {
             return Ok(());
         }
         let launcher = self
-            .managed_xedoc_bin
+            .managed_xkodr_bin
             .parent()
             .map(|directory| {
                 if cfg!(windows) {
@@ -608,10 +608,10 @@ impl Daemon {
         command
             .arg("ensure")
             .arg("--replace")
-            .arg("--xedoc-home")
-            .arg(&self.xedoc_home)
+            .arg("--xkodr-home")
+            .arg(&self.xkodr_home)
             .env(
-                "XEDOC_REMOTE_AGENT_BOOTSTRAP",
+                "XKODR_REMOTE_AGENT_BOOTSTRAP",
                 &self.remote_agent_bootstrap_path,
             )
             .stdin(Stdio::null())
@@ -676,13 +676,13 @@ impl Daemon {
         pid: Option<u32>,
         app_server_version: Option<String>,
     ) -> LifecycleOutput {
-        let managed_xedoc_version = self.managed_xedoc_version_best_effort().await;
+        let managed_xkodr_version = self.managed_xkodr_version_best_effort().await;
         LifecycleOutput {
             status,
             backend,
             pid,
-            managed_xedoc_path: self.managed_xedoc_bin.clone(),
-            managed_xedoc_version,
+            managed_xkodr_path: self.managed_xkodr_bin.clone(),
+            managed_xkodr_version,
             socket_path: self.socket_path.clone(),
             cli_version: Some(env!("CARGO_PKG_VERSION").to_string()),
             app_server_version,
@@ -691,8 +691,8 @@ impl Daemon {
 }
 
 /// Returns the standalone experimental daemon socket path.
-pub fn experimental_socket_path(xedoc_home: &Path) -> std::io::Result<PathBuf> {
-    Ok(app_server_control_socket_path(xedoc_home)?
+pub fn experimental_socket_path(xkodr_home: &Path) -> std::io::Result<PathBuf> {
+    Ok(app_server_control_socket_path(xkodr_home)?
         .as_path()
         .with_file_name(EXPERIMENTAL_SOCKET_FILE_NAME))
 }

@@ -9,12 +9,12 @@ use std::sync::atomic::Ordering;
 use xkodr_protocol::AgentPath;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::AgentStatus;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::SubAgentSource;
 
-/// This structure is used to add some limits on the multi-agent capabilities for Xedoc. In
+/// This structure is used to add some limits on the multi-agent capabilities for Xkodr. In
 /// the current implementation, it limits:
 /// * Total number of sub-agents (i.e. threads) per user session
 ///
@@ -85,7 +85,7 @@ impl AgentRegistry {
     ) -> Result<SpawnReservation> {
         if let Some(max_threads) = max_threads {
             if !self.try_increment_spawned(max_threads) {
-                return Err(XedocErr::AgentLimitReached { max_threads });
+                return Err(XkodrErr::AgentLimitReached { max_threads });
             }
         } else {
             self.total_count.fetch_add(1, Ordering::AcqRel);
@@ -252,7 +252,7 @@ impl AgentRegistry {
                 active_agents.nickname_reset_count += 1;
                 if let Some(metrics) = xkodr_otel::global() {
                     let _ = metrics.counter(
-                        "xedoc.multi_agent.nickname_pool_reset",
+                        "xkodr.multi_agent.nickname_pool_reset",
                         /*inc*/ 1,
                         &[],
                     );
@@ -275,7 +275,7 @@ impl AgentRegistry {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         match active_agents.agent_tree.entry(agent_path.to_string()) {
-            Entry::Occupied(_) => Err(XedocErr::UnsupportedOperation(format!(
+            Entry::Occupied(_) => Err(XkodrErr::UnsupportedOperation(format!(
                 "agent path `{agent_path}` already exists"
             ))),
             Entry::Vacant(entry) => {
@@ -338,7 +338,7 @@ impl SpawnReservation {
             .state
             .reserve_agent_nickname(names, preferred)
             .ok_or_else(|| {
-                XedocErr::UnsupportedOperation("no available agent nicknames".to_string())
+                XkodrErr::UnsupportedOperation("no available agent nicknames".to_string())
             })?;
         self.reserved_agent_nickname = Some(agent_nickname.clone());
         Ok(agent_nickname)

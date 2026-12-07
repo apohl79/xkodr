@@ -69,9 +69,9 @@ fn command_hook_hash(
     xkodr_config::version_for_toml(&value)
 }
 
-fn write_user_hook_config(xedoc_home: &std::path::Path) -> Result<()> {
+fn write_user_hook_config(xkodr_home: &std::path::Path) -> Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         r#"[hooks]
 
 [[hooks.PreToolUse]]
@@ -88,8 +88,8 @@ additionalContextLimit = 4096
     Ok(())
 }
 
-fn write_plugin_hook_config(xedoc_home: &std::path::Path, hooks_json: &str) -> Result<()> {
-    let plugin_root = xedoc_home.join("plugins/cache/test/demo/local");
+fn write_plugin_hook_config(xkodr_home: &std::path::Path, hooks_json: &str) -> Result<()> {
+    let plugin_root = xkodr_home.join("plugins/cache/test/demo/local");
     std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
     std::fs::create_dir_all(plugin_root.join("hooks"))?;
     std::fs::write(
@@ -98,7 +98,7 @@ fn write_plugin_hook_config(xedoc_home: &std::path::Path, hooks_json: &str) -> R
     )?;
     std::fs::write(plugin_root.join("hooks/hooks.json"), hooks_json)?;
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         r#"[features]
 plugins = true
 hooks = true
@@ -110,10 +110,10 @@ enabled = true
     Ok(())
 }
 
-fn write_project_hook_config(dot_xedoc_folder: &std::path::Path, command: &str) -> Result<()> {
-    std::fs::create_dir_all(dot_xedoc_folder)?;
+fn write_project_hook_config(dot_xkodr_folder: &std::path::Path, command: &str) -> Result<()> {
+    std::fs::create_dir_all(dot_xkodr_folder)?;
     std::fs::write(
-        dot_xedoc_folder.join("config.toml"),
+        dot_xkodr_folder.join("config.toml"),
         format!(
             r#"[features]
 hooks = true
@@ -135,12 +135,12 @@ timeout = 5
 
 #[tokio::test]
 async fn hooks_list_shows_discovered_hook() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
-    write_user_hook_config(xedoc_home.path())?;
+    write_user_hook_config(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
@@ -157,7 +157,7 @@ async fn hooks_list_shows_discovered_hook() -> Result<()> {
     .await??;
     let HooksListResponse { data } = to_response(response)?;
     let config_path = AbsolutePathBuf::from_absolute_path(std::fs::canonicalize(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
     )?)?;
     assert_eq!(
         data,
@@ -197,10 +197,10 @@ async fn hooks_list_shows_discovered_hook() -> Result<()> {
 
 #[tokio::test]
 async fn hooks_list_shows_discovered_plugin_hook() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
     write_plugin_hook_config(
-        xedoc_home.path(),
+        xkodr_home.path(),
         r#"{
   "hooks": {
     "PreToolUse": [
@@ -221,7 +221,7 @@ async fn hooks_list_shows_discovered_plugin_hook() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -239,7 +239,7 @@ async fn hooks_list_shows_discovered_plugin_hook() -> Result<()> {
     .await??;
     let HooksListResponse { data } = to_response(response)?;
     let plugin_hooks_path = AbsolutePathBuf::from_absolute_path(std::fs::canonicalize(
-        xedoc_home
+        xkodr_home
             .path()
             .join("plugins/cache/test/demo/local/hooks/hooks.json"),
     )?)?;
@@ -281,10 +281,10 @@ async fn hooks_list_shows_discovered_plugin_hook() -> Result<()> {
 
 #[tokio::test]
 async fn hooks_list_warms_plugin_capabilities_for_thread_start() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
     write_plugin_hook_config(
-        xedoc_home.path(),
+        xkodr_home.path(),
         r#"{
   "hooks": {
     "PreToolUse": [
@@ -300,7 +300,7 @@ async fn hooks_list_warms_plugin_capabilities_for_thread_start() -> Result<()> {
   }
 }"#,
     )?;
-    let plugin_mcp_path = xedoc_home
+    let plugin_mcp_path = xkodr_home
         .path()
         .join("plugins/cache/test/demo/local/.mcp.json");
     std::fs::write(
@@ -315,7 +315,7 @@ async fn hooks_list_warms_plugin_capabilities_for_thread_start() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
@@ -362,12 +362,12 @@ async fn hooks_list_warms_plugin_capabilities_for_thread_start() -> Result<()> {
 
 #[tokio::test]
 async fn hooks_list_shows_plugin_hook_load_warnings() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
-    write_plugin_hook_config(xedoc_home.path(), "{ not-json")?;
+    write_plugin_hook_config(xkodr_home.path(), "{ not-json")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -398,10 +398,10 @@ async fn hooks_list_shows_plugin_hook_load_warnings() -> Result<()> {
 
 #[tokio::test]
 async fn hooks_list_uses_each_cwds_effective_feature_enablement() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let workspace = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 hooks = false
 "#,
@@ -424,10 +424,10 @@ command = "echo project hook"
 timeout = 5
 "#,
     )?;
-    set_project_trust_level(xedoc_home.path(), workspace.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), workspace.path(), TrustLevel::Trusted)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -436,7 +436,7 @@ timeout = 5
     let request_id = mcp
         .send_hooks_list_request(HooksListParams {
             cwds: vec![
-                xedoc_home.path().to_path_buf(),
+                xkodr_home.path().to_path_buf(),
                 workspace.path().to_path_buf(),
             ],
         })
@@ -453,7 +453,7 @@ timeout = 5
         data,
         vec![
             HooksListEntry {
-                cwd: xedoc_home.path().to_path_buf(),
+                cwd: xkodr_home.path().to_path_buf(),
                 hooks: Vec::new(),
                 warnings: Vec::new(),
                 errors: Vec::new(),
@@ -498,7 +498,7 @@ timeout = 5
 
 #[tokio::test]
 async fn hooks_list_uses_root_repo_hooks_for_linked_worktrees() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let workspace = TempDir::new()?;
     let repo_root = workspace.path().join("repo");
     let worktree_root = workspace.path().join("worktree");
@@ -512,10 +512,10 @@ async fn hooks_list_uses_root_repo_hooks_for_linked_worktrees() -> Result<()> {
     )?;
     write_project_hook_config(&repo_root.join(".xedoc"), "echo root hook")?;
     write_project_hook_config(&worktree_root.join(".xedoc"), "echo worktree hook")?;
-    set_project_trust_level(xedoc_home.path(), &repo_root, TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), &repo_root, TrustLevel::Trusted)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -584,12 +584,12 @@ async fn hooks_list_uses_root_repo_hooks_for_linked_worktrees() -> Result<()> {
 
 #[tokio::test]
 async fn config_batch_write_toggles_user_hook() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
-    write_user_hook_config(xedoc_home.path())?;
+    write_user_hook_config(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -698,9 +698,9 @@ async fn config_batch_write_updates_hook_trust_for_loaded_session() -> Result<()
         create_final_assistant_message_sse_response("Modified turn")?,
     ];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    let hook_script_path = xedoc_home.path().join("user_prompt_submit_hook.py");
-    let hook_log_path = xedoc_home.path().join("user_prompt_submit_hook_log.jsonl");
+    let xkodr_home = TempDir::new()?;
+    let hook_script_path = xkodr_home.path().join("user_prompt_submit_hook.py");
+    let hook_log_path = xkodr_home.path().join("user_prompt_submit_hook_log.jsonl");
     std::fs::write(
         &hook_script_path,
         format!(
@@ -716,7 +716,7 @@ with Path(r"{hook_log_path}").open("a", encoding="utf-8") as handle:
         ),
     )?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 model = "mock-model"
@@ -746,14 +746,14 @@ command = "python3 {hook_script_path}"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
 
     let hook_list_id = mcp
         .send_hooks_list_request(HooksListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
         })
         .await?;
     let response: JSONRPCResponse = timeout(
@@ -826,7 +826,7 @@ command = "python3 {hook_script_path}"
 
     let hook_list_id = mcp
         .send_hooks_list_request(HooksListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
         })
         .await?;
     let response: JSONRPCResponse = timeout(
@@ -896,7 +896,7 @@ command = "python3 {hook_script_path}"
 
     let hook_list_id = mcp
         .send_hooks_list_request(HooksListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
         })
         .await?;
     let response: JSONRPCResponse = timeout(
@@ -953,9 +953,9 @@ async fn config_batch_write_disables_hook_for_loaded_session() -> Result<()> {
         create_final_assistant_message_sse_response("Second turn")?,
     ];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    let hook_script_path = xedoc_home.path().join("user_prompt_submit_hook.py");
-    let hook_log_path = xedoc_home.path().join("user_prompt_submit_hook_log.jsonl");
+    let xkodr_home = TempDir::new()?;
+    let hook_script_path = xkodr_home.path().join("user_prompt_submit_hook.py");
+    let hook_log_path = xkodr_home.path().join("user_prompt_submit_hook_log.jsonl");
     std::fs::write(
         &hook_script_path,
         format!(
@@ -971,7 +971,7 @@ with Path(r"{hook_log_path}").open("a", encoding="utf-8") as handle:
         ),
     )?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 model = "mock-model"
@@ -1001,14 +1001,14 @@ command = "python3 {hook_script_path}"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
 
     let hook_list_id = mcp
         .send_hooks_list_request(HooksListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
         })
         .await?;
     let response: JSONRPCResponse = timeout(

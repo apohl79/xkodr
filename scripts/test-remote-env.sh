@@ -6,7 +6,7 @@
 #   source scripts/test-remote-env.sh
 #   cd xkodr-rs
 #   just test -p xkodr-core --test all remote_test_env_can_connect_and_use_filesystem
-#   xedoc_remote_env_cleanup
+#   xkodr_remote_env_cleanup
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -17,15 +17,15 @@ is_sourced() {
 
 setup_remote_env() {
   local container_name
-  local xedoc_binary_path
+  local xkodr_binary_path
   local container_ip
-  local remote_xedoc_path
+  local remote_xkodr_path
   local remote_exec_server_pid
   local remote_exec_server_port
   local remote_exec_server_stdout_path
 
-  container_name="${XEDOC_TEST_REMOTE_ENV_CONTAINER_NAME:-xedoc-remote-test-env-local-$(date +%s)-${RANDOM}}"
-  xedoc_binary_path="${CARGO_TARGET_DIR:-${REPO_ROOT}/xkodr-rs/target}/debug/xedoc"
+  container_name="${XKODR_TEST_REMOTE_ENV_CONTAINER_NAME:-xkodr-remote-test-env-local-$(date +%s)-${RANDOM}}"
+  xkodr_binary_path="${CARGO_TARGET_DIR:-${REPO_ROOT}/xkodr-rs/target}/debug/xkodr"
 
   if ! command -v docker >/dev/null 2>&1; then
     echo "docker is required (Colima or Docker Desktop)" >&2
@@ -38,17 +38,17 @@ setup_remote_env() {
   fi
 
   if ! command -v cargo >/dev/null 2>&1; then
-    echo "cargo is required to build xedoc" >&2
+    echo "cargo is required to build xkodr" >&2
     return 1
   fi
 
   (
     cd "${REPO_ROOT}/xkodr-rs"
-    cargo build -p xkodr-cli --bin xedoc
+    cargo build -p xkodr-cli --bin xkodr
   )
 
-  if [[ ! -f "${xedoc_binary_path}" ]]; then
-    echo "xedoc binary not found at ${xedoc_binary_path}" >&2
+  if [[ ! -f "${xkodr_binary_path}" ]]; then
+    echo "xkodr binary not found at ${xkodr_binary_path}" >&2
     return 1
   fi
 
@@ -64,16 +64,16 @@ setup_remote_env() {
     return 1
   fi
 
-  if [[ -z "${XEDOC_TEST_REMOTE_EXEC_SERVER_URL:-}" ]]; then
-    remote_xedoc_path="/tmp/xedoc-remote-env/xedoc"
+  if [[ -z "${XKODR_TEST_REMOTE_EXEC_SERVER_URL:-}" ]]; then
+    remote_xkodr_path="/tmp/xkodr-remote-env/xkodr"
     remote_exec_server_port="31987"
-    remote_exec_server_stdout_path="/tmp/xedoc-remote-env/exec-server.stdout"
-    docker exec "${container_name}" sh -lc "mkdir -p /tmp/xedoc-remote-env"
-    docker cp "${xedoc_binary_path}" "${container_name}:${remote_xedoc_path}"
-    docker exec "${container_name}" chmod +x "${remote_xedoc_path}"
+    remote_exec_server_stdout_path="/tmp/xkodr-remote-env/exec-server.stdout"
+    docker exec "${container_name}" sh -lc "mkdir -p /tmp/xkodr-remote-env"
+    docker cp "${xkodr_binary_path}" "${container_name}:${remote_xkodr_path}"
+    docker exec "${container_name}" chmod +x "${remote_xkodr_path}"
     remote_exec_server_pid="$(
       docker exec "${container_name}" sh -lc \
-        "rm -f ${remote_exec_server_stdout_path}; nohup ${remote_xedoc_path} exec-server --listen ws://0.0.0.0:${remote_exec_server_port} > ${remote_exec_server_stdout_path} 2>&1 & echo \$!"
+        "rm -f ${remote_exec_server_stdout_path}; nohup ${remote_xkodr_path} exec-server --listen ws://0.0.0.0:${remote_exec_server_port} > ${remote_exec_server_stdout_path} 2>&1 & echo \$!"
     )"
     wait_for_remote_exec_server_port "${container_name}" "${remote_exec_server_port}" "${remote_exec_server_stdout_path}"
     container_ip="$(
@@ -84,13 +84,13 @@ setup_remote_env() {
       docker rm -f "${container_name}" >/dev/null 2>&1 || true
       return 1
     fi
-    export XEDOC_TEST_REMOTE_EXEC_SERVER_PID="${remote_exec_server_pid}"
-    export XEDOC_TEST_REMOTE_EXEC_SERVER_URL="ws://${container_ip}:${remote_exec_server_port}"
+    export XKODR_TEST_REMOTE_EXEC_SERVER_PID="${remote_exec_server_pid}"
+    export XKODR_TEST_REMOTE_EXEC_SERVER_URL="ws://${container_ip}:${remote_exec_server_port}"
   fi
 
-  export XEDOC_TEST_REMOTE_ENV="${container_name}"
-  export XEDOC_TEST_REMOTE_ENV_CONTAINER_NAME="${container_name}"
-  export XEDOC_TEST_ENVIRONMENT="docker"
+  export XKODR_TEST_REMOTE_ENV="${container_name}"
+  export XKODR_TEST_REMOTE_ENV_CONTAINER_NAME="${container_name}"
+  export XKODR_TEST_ENVIRONMENT="docker"
 }
 
 wait_for_remote_exec_server_port() {
@@ -111,15 +111,15 @@ wait_for_remote_exec_server_port() {
   return 1
 }
 
-xedoc_remote_env_cleanup() {
-  if [[ -n "${XEDOC_TEST_REMOTE_ENV:-}" ]]; then
-    docker rm -f "${XEDOC_TEST_REMOTE_ENV}" >/dev/null 2>&1 || true
-    unset XEDOC_TEST_REMOTE_ENV
+xkodr_remote_env_cleanup() {
+  if [[ -n "${XKODR_TEST_REMOTE_ENV:-}" ]]; then
+    docker rm -f "${XKODR_TEST_REMOTE_ENV}" >/dev/null 2>&1 || true
+    unset XKODR_TEST_REMOTE_ENV
   fi
-  unset XEDOC_TEST_REMOTE_ENV_CONTAINER_NAME
-  unset XEDOC_TEST_REMOTE_EXEC_SERVER_PID
-  unset XEDOC_TEST_REMOTE_EXEC_SERVER_URL
-  unset XEDOC_TEST_ENVIRONMENT
+  unset XKODR_TEST_REMOTE_ENV_CONTAINER_NAME
+  unset XKODR_TEST_REMOTE_EXEC_SERVER_PID
+  unset XKODR_TEST_REMOTE_EXEC_SERVER_URL
+  unset XKODR_TEST_ENVIRONMENT
 }
 
 if ! is_sourced; then
@@ -131,10 +131,10 @@ old_shell_options="$(set +o)"
 set -euo pipefail
 if setup_remote_env; then
   status=0
-  echo "XEDOC_TEST_REMOTE_ENV=${XEDOC_TEST_REMOTE_ENV}"
-  echo "XEDOC_TEST_ENVIRONMENT=${XEDOC_TEST_ENVIRONMENT}"
-  echo "XEDOC_TEST_REMOTE_EXEC_SERVER_URL=${XEDOC_TEST_REMOTE_EXEC_SERVER_URL}"
-  echo "Remote env ready. Run your command, then call: xedoc_remote_env_cleanup"
+  echo "XKODR_TEST_REMOTE_ENV=${XKODR_TEST_REMOTE_ENV}"
+  echo "XKODR_TEST_ENVIRONMENT=${XKODR_TEST_ENVIRONMENT}"
+  echo "XKODR_TEST_REMOTE_EXEC_SERVER_URL=${XKODR_TEST_REMOTE_EXEC_SERVER_URL}"
+  echo "Remote env ready. Run your command, then call: xkodr_remote_env_cleanup"
 else
   status=$?
 fi

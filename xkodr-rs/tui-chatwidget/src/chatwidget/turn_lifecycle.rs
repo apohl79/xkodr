@@ -8,7 +8,7 @@ use xkodr_utils_sleep_inhibitor::SleepInhibitor;
 #[derive(Debug)]
 pub(super) struct TurnLifecycleState {
     pub(super) sleep_inhibitor: SleepInhibitor,
-    /// Tracks whether xedoc-core currently considers an agent turn to be in progress.
+    /// Tracks whether xkodr-core currently considers an agent turn to be in progress.
     pub(super) agent_turn_running: bool,
     pub(super) active_turn_started_at: Option<Instant>,
     pub(super) last_turn_id: Option<String>,

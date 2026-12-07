@@ -6,7 +6,7 @@ Scope: model-routing runtime policy, TUI, calibration, reporting, and orchestrat
 
 ## 1. Summary
 
-Xedoc should route each eligible task to a provider, model, and reasoning effort
+Xkodr should route each eligible task to a provider, model, and reasoning effort
 appropriate for that task. A task is either:
 
 - the new user prompt that starts a root turn; or
@@ -18,7 +18,7 @@ classifies each resulting task prompt and chooses its execution route.
 
 Classification runs locally and does not require Ollama or a hosted embedding API. The
 selected embedding backbone is `snowflake-arctic-embed-xs`, run through FastEmbed with
-a pinned ONNX artifact. An embedding model produces a vector, not a class, so Xedoc
+a pinned ONNX artifact. An embedding model produces a vector, not a class, so Xkodr
 must add a deterministic classifier: normalized prompt embedding → versioned
 classifier → confidence/margin gates → mapped route or fallback.
 
@@ -44,8 +44,8 @@ an app-server-hosted web UI opened through `/model-router report`.
 - Provider identity is explicit. A route is `(provider_id, model_slug,
   reasoning_effort)`, never just a model-looking string.
 - The tunable class/prototype/route mapping lives in
-  `~/.xedoc/model-router.toml`. General controls remain in
-  `~/.xedoc/config.toml`.
+  `~/.xkodr/model-router.toml`. General controls remain in
+  `~/.xkodr/config.toml`.
 - The default reporting baseline is configurable and initially points at
   `openai / gpt-5.6-sol / xhigh`.
 - Ordinary baseline savings are a labelled counterfactual estimate. A/B branch costs
@@ -60,10 +60,10 @@ Goals
 
 - Reduce model spend without giving up quality on tasks that need a strong model.
 - Route both root turns and subagents, under explicit user control.
-- Derive the initial task taxonomy from Xedoc's historical sessions rather than
+- Derive the initial task taxonomy from Xkodr's historical sessions rather than
   inventing an exhaustive taxonomy upfront.
 - Make every route and fallback visible, attributable, and reproducible.
-- Let users edit and regenerate the class-to-route mapping without rebuilding Xedoc.
+- Let users edit and regenerate the class-to-route mapping without rebuilding Xkodr.
 - Support one-turn paired comparisons for tuning.
 - Account for reported tokens, provider-aware cost, counterfactual baseline cost,
   savings, and experiment overhead.
@@ -96,7 +96,7 @@ Non-goals
 | Slash commands | TUI completion plus chat-widget dispatch | Add `/model-router` without growing central modules unnecessarily |
 | Browser launch | TUI `OpenUrlInBrowser` event | Reuse it after the app-server returns a report URL |
 | App-server HTTP | WebSocket transport already uses Axum for health and upgrade routes; embedded/stdio modes have no HTTP listener | Use a separate lazy report listener so the UI also works with the normal embedded TUI |
-| Durable state | `xedoc-state` SQLite and migrations | Store decisions, observed usage, and bounded daily rollups |
+| Durable state | `xkodr-state` SQLite and migrations | Store decisions, observed usage, and bounded daily rollups |
 
 A model change can lose provider prompt-cache reuse and force a full history replay.
 Reporting must include cached input tokens and route switches; a cheap output model is not necessarily a cheap turn.
@@ -134,7 +134,7 @@ new root prompt ───────────────┐
 new subagent prompt ──────────┤
                               ▼
                     ┌─────────────────────┐
-                    │ xedoc-model-router  │
+                    │ xkodr-model-router  │
                     │ normalize + bound   │
                     │ local embedding     │
                     │ classifier scoring  │
@@ -156,8 +156,8 @@ new subagent prompt ──────────┤
 
 ### 6.1 New crate
 
-Put the learned-routing logic in a new `xedoc-model-router` crate rather than adding a
-new concept to `xedoc-core`.
+Put the learned-routing logic in a new `xkodr-model-router` crate rather than adding a
+new concept to `xkodr-core`.
 
 Small public API:
 
@@ -337,12 +337,12 @@ hard-coded runtime enums; calibration may merge or split them.
 
 ### 10.1 Runtime controls
 
-`~/.xedoc/config.toml` owns stable user controls:
+`~/.xkodr/config.toml` owns stable user controls:
 
 ```toml
 [model_router]
 mode = "full"
-policy_path = "~/.xedoc/model-router.toml"
+policy_path = "~/.xkodr/model-router.toml"
 fallback = "orchestrator"
 max_prompt_bytes = 16384
 
@@ -358,7 +358,7 @@ effect on the next eligible task; it never rewrites an in-flight turn.
 
 ### 10.2 Tunable policy
 
-`~/.xedoc/model-router.toml` owns generated and hand-tunable calibration data:
+`~/.xkodr/model-router.toml` owns generated and hand-tunable calibration data:
 
 ```toml
 schema_version = 1
@@ -403,12 +403,12 @@ dimension change invalidates all existing prototypes until recalibration succeed
 
 Use [`snowflake-arctic-embed-xs`](https://huggingface.co/Snowflake/snowflake-arctic-embed-xs)
 through [`fastembed-rs`](https://github.com/Anush008/fastembed-rs). It won the
-predeclared selection rule on the held-out historical Xedoc corpus, including a
+predeclared selection rule on the held-out historical Xkodr corpus, including a
 cue-masked robustness view. Its roughly 1.9 ms single-prompt median on the benchmark
 host is small relative to a model turn.
 
-Package a pinned model artifact with Xedoc release assets under
-`~/.xedoc/model-router/models/<revision>/`. Verify its hash and disable remote
+Package a pinned model artifact with Xkodr release assets under
+`~/.xkodr/model-router/models/<revision>/`. Verify its hash and disable remote
 downloads in release builds.
 
 ### 11.2 Options
@@ -420,7 +420,7 @@ downloads in release builds.
 | Arctic Embed XS via FastEmbed | Best raw and cue-masked macro-F1; 1.9 ms median | ONNX/native packaging and roughly 190 MiB loaded RSS | Selected |
 | `all-MiniLM-L6-v2` via FastEmbed | Mature, compact transformer baseline | Still pays ONNX/native packaging cost; generic baseline rather than task-specialized | Benchmark control |
 | [`jina-embeddings-v2-base-code`](https://huggingface.co/jinaai/jina-embeddings-v2-base-code) | English plus 30 programming languages, 8,192-token support, Apache-2.0 | 161M parameters and code-retrieval orientation are excessive for short intent classification | Do not use as default |
-| [`candle`](https://github.com/huggingface/candle) plus a transformer | Rust-native ML framework and control over model execution | More model/pooling/tokenizer code owned by Xedoc; much larger implementation surface | Revisit only if ONNX packaging blocks the stronger fallback |
+| [`candle`](https://github.com/huggingface/candle) plus a transformer | Rust-native ML framework and control over model execution | More model/pooling/tokenizer code owned by Xkodr; much larger implementation surface | Revisit only if ONNX packaging blocks the stronger fallback |
 | Hosted embeddings API | No local artifact packaging | Network latency, recurring cost, credentials, privacy, and offline failure | Exclude from v1 |
 
 FastEmbed's `ort` dependency adds a native ONNX Runtime binary for each OS/CPU
@@ -468,7 +468,7 @@ improve that coverage. Cross-platform determinism and packaging remain gates.
 
 ### 12.1 Historical bootstrap
 
-An offline `xedoc model-router calibrate` workflow should:
+An offline `xkodr model-router calibrate` workflow should:
 
 1. enumerate completed root and subagent sessions;
 2. extract only initial task prompts and bounded metadata;
@@ -582,7 +582,7 @@ embedding inference records latency and CPU time but has no provider-token cost.
 
 ### 14.2 Baseline and savings
 
-For an ordinary routed invocation, Xedoc cannot know the exact tokens the baseline
+For an ordinary routed invocation, Xkodr cannot know the exact tokens the baseline
 model would have produced. The initial counterfactual therefore reprices the observed
 token buckets using the configured baseline route:
 
@@ -669,7 +669,7 @@ Proposed experimental app-server v2 methods:
 - `modelRouterReport/read`: return the same versioned, bounded aggregate DTO for
   non-browser clients.
 
-The content-neutral web application is shipped with Xedoc and served without a CDN or
+The content-neutral web application is shipped with Xkodr and served without a CDN or
 runtime package manager. Report content changes belong in the router script, not in
 the app-server assets.
 
@@ -726,7 +726,7 @@ Exit: a reviewable calibration report and proposed `model-router.toml`.
 
 ### Stage 2 — Router core and subagents
 
-- Add `xedoc-model-router`, policy parsing/validation, local artifact loading, and
+- Add `xkodr-model-router`, policy parsing/validation, local artifact loading, and
   deterministic decisions.
 - Integrate subagent direct and shadow modes.
 - Emit TUI decisions and raw accounting rows.

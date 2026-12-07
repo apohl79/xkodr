@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import zipfile
-from xedoc_release_retry import run_with_retry
+from xkodr_release_retry import run_with_retry
 
 
 def generate_cask(*, archive: Path, version: str, repo: str) -> str:

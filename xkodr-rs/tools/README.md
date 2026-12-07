@@ -1,7 +1,7 @@
-# xedoc-tools
+# xkodr-tools
 
-`xedoc-tools` is the shared support crate for building, adapting, and executing
-model-visible tools outside `xedoc-core`.
+`xkodr-tools` is the shared support crate for building, adapting, and executing
+model-visible tools outside `xkodr-core`.
 
 Today this crate owns the host-facing tool models and helpers that no longer
 need to live in `core/src/tools/spec.rs` or `core/src/client_common.rs`:
@@ -19,7 +19,7 @@ need to live in `core/src/tools/spec.rs` or `core/src/client_common.rs`:
 That extraction is the first step in a longer migration. The goal is not to
 move all of `core/src/tools` into this crate in one shot. Instead, the plan is
 to peel off reusable pieces in reviewable increments while keeping
-compatibility-sensitive orchestration in `xedoc-core` until the surrounding
+compatibility-sensitive orchestration in `xkodr-core` until the surrounding
 boundaries are ready.
 
 ## Vision
@@ -34,7 +34,7 @@ multiple consumers, for example:
 
 The corresponding non-goals are just as important:
 
-- do not move `xedoc-core` orchestration here prematurely
+- do not move `xkodr-core` orchestration here prematurely
 - do not pull `Session` / `TurnContext` / approval flow / runtime execution
   logic into this crate unless those dependencies have first been split into
   stable shared interfaces
@@ -44,10 +44,10 @@ The corresponding non-goals are just as important:
 
 The expected migration shape is:
 
-1. Keep extension-owned executable-tool authoring in `xedoc-extension-api`.
+1. Keep extension-owned executable-tool authoring in `xkodr-extension-api`.
 2. Move host-side planning/adaptation helpers here when they no longer need to
-   stay coupled to `xedoc-core`.
-3. Leave compatibility-sensitive adapters in `xedoc-core` while downstream
+   stay coupled to `xkodr-core`.
+3. Leave compatibility-sensitive adapters in `xkodr-core` while downstream
    call sites are updated.
 4. Only extract higher-level host infrastructure after the crate boundaries are
    clear and independently testable.
@@ -69,5 +69,5 @@ mod tests;
 ```
 
 If this crate starts accumulating code that needs runtime state from
-`xedoc-core`, that is a sign to revisit the extraction boundary before adding
+`xkodr-core`, that is a sign to revisit the extraction boundary before adding
 more here.

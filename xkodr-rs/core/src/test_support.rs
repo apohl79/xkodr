@@ -15,7 +15,7 @@ use xkodr_extension_api::UserInstructionsProvider;
 use xkodr_http_client::HttpClientFactory;
 use xkodr_http_client::OutboundProxyPolicy;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider::create_model_provider;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_models_manager::bundled_models_response;
@@ -31,8 +31,8 @@ use xkodr_protocol::protocol::SessionSource;
 
 use crate::ThreadManager;
 use crate::config::Config;
-use crate::responses_metadata::XedocResponsesMetadata;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::responses_metadata::subagent_header_value;
 use crate::responses_metadata::subagent_metadata_kind;
 use crate::thread_manager;
@@ -65,31 +65,31 @@ pub fn set_deterministic_process_ids(enabled: bool) {
     unified_exec::set_deterministic_process_ids_for_tests(enabled);
 }
 
-pub fn auth_manager_from_auth(auth: XedocAuth) -> Arc<AuthManager> {
+pub fn auth_manager_from_auth(auth: XkodrAuth) -> Arc<AuthManager> {
     AuthManager::from_auth_for_testing(auth)
 }
 
-pub fn auth_manager_from_auth_with_home(auth: XedocAuth, xedoc_home: PathBuf) -> Arc<AuthManager> {
-    AuthManager::from_auth_for_testing_with_home(auth, xedoc_home)
+pub fn auth_manager_from_auth_with_home(auth: XkodrAuth, xkodr_home: PathBuf) -> Arc<AuthManager> {
+    AuthManager::from_auth_for_testing_with_home(auth, xkodr_home)
 }
 
 pub fn thread_manager_with_models_provider(
-    auth: XedocAuth,
+    auth: XkodrAuth,
     provider: ModelProviderInfo,
 ) -> ThreadManager {
     ThreadManager::with_models_provider_for_tests(auth, provider)
 }
 
 pub fn thread_manager_with_models_provider_and_home(
-    auth: XedocAuth,
+    auth: XkodrAuth,
     provider: ModelProviderInfo,
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     environment_manager: Arc<EnvironmentManager>,
 ) -> ThreadManager {
     ThreadManager::with_models_provider_and_home_for_tests(
         auth,
         provider,
-        xedoc_home,
+        xkodr_home,
         environment_manager,
     )
 }
@@ -129,12 +129,12 @@ pub async fn resume_thread_from_rollout_with_user_shell_override(
 }
 
 pub fn models_manager_with_provider(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     auth_manager: Arc<AuthManager>,
     provider: ModelProviderInfo,
 ) -> SharedModelsManager {
     let provider = create_model_provider(provider, Some(auth_manager));
-    provider.models_manager(xedoc_home, /*config_model_catalog*/ None)
+    provider.models_manager(xkodr_home, /*config_model_catalog*/ None)
 }
 
 pub fn default_http_client_factory() -> HttpClientFactory {
@@ -150,7 +150,7 @@ pub fn construct_model_info_offline(model: &str, config: &Config) -> ModelInfo {
 }
 
 #[derive(Clone, Copy)]
-pub enum TestXedocResponsesRequestKind {
+pub enum TestXkodrResponsesRequestKind {
     Turn,
     Prewarm,
     WebsocketConnection,
@@ -165,20 +165,20 @@ pub fn responses_metadata(
     window_id: String,
     session_source: &SessionSource,
     parent_thread_id: Option<ThreadId>,
-    request_kind: TestXedocResponsesRequestKind,
-) -> XedocResponsesMetadata {
+    request_kind: TestXkodrResponsesRequestKind,
+) -> XkodrResponsesMetadata {
     let request_kind = match request_kind {
-        TestXedocResponsesRequestKind::Turn => Some(XedocResponsesRequestKind::Turn),
-        TestXedocResponsesRequestKind::Prewarm => Some(XedocResponsesRequestKind::Prewarm),
-        TestXedocResponsesRequestKind::WebsocketConnection => None,
+        TestXkodrResponsesRequestKind::Turn => Some(XkodrResponsesRequestKind::Turn),
+        TestXkodrResponsesRequestKind::Prewarm => Some(XkodrResponsesRequestKind::Prewarm),
+        TestXkodrResponsesRequestKind::WebsocketConnection => None,
     };
-    XedocResponsesMetadata {
+    XkodrResponsesMetadata {
         turn_id: request_kind.and(turn_id.map(ToString::to_string)),
         request_kind,
         parent_thread_id,
         subagent_header: subagent_header_value(session_source),
         subagent_kind: request_kind.and_then(|_| subagent_metadata_kind(session_source)),
-        ..XedocResponsesMetadata::new(
+        ..XkodrResponsesMetadata::new(
             installation_id.to_string(),
             session_id.to_string(),
             thread_id.to_string(),

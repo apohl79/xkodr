@@ -31,11 +31,11 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn thread_rollback_rejects_paginated_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -74,16 +74,16 @@ async fn thread_rollback_rejects_paginated_thread() -> Result<()> {
 }
 
 #[tokio::test]
-async fn thread_rollback_does_not_emit_deprecation_notice_to_xedoc_tui() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+async fn thread_rollback_does_not_emit_deprecation_notice_to_xkodr_tui() -> Result<()> {
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     let initialized = timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
-            name: "xedoc-tui".to_string(),
+            name: "xkodr-tui".to_string(),
             title: None,
             version: "0.1.0".to_string(),
         }),
@@ -120,7 +120,7 @@ async fn thread_rollback_does_not_emit_deprecation_notice_to_xedoc_tui() -> Resu
 
 #[tokio::test]
 async fn thread_rollback_drops_last_turns_and_persists_to_rollout() -> Result<()> {
-    // Three Xedoc turns hit the mock model (session start + two turn/start calls).
+    // Three Xkodr turns hit the mock model (session start + two turn/start calls).
     let responses = vec![
         create_final_assistant_message_sse_response("Done")?,
         create_final_assistant_message_sse_response("Done")?,
@@ -128,11 +128,11 @@ async fn thread_rollback_drops_last_turns_and_persists_to_rollout() -> Result<()
     ];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -298,8 +298,8 @@ async fn thread_rollback_drops_last_turns_and_persists_to_rollout() -> Result<()
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

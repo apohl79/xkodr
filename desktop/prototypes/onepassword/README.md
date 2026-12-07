@@ -1,6 +1,6 @@
 # 1Password compatibility probe
 
-An explicitly opt-in macOS experiment, not normal Xedoc Chrome-extension support.
+An explicitly opt-in macOS experiment, not normal Xkodr Chrome-extension support.
 It runs as a separate app with separate browser storage. Do not use a real vault
 until you have reviewed the risks: trusting a browser can grant full vault access.
 There is no trust bypass.
@@ -8,9 +8,9 @@ There is no trust bypass.
 From the repository root, after `pnpm install`:
 
 ```sh
-pnpm --filter @xedoc/onepassword-probe download:extension
-pnpm --filter @xedoc/onepassword-probe start
-pnpm --filter @xedoc/onepassword-probe dist:mac
+pnpm --filter @xkodr/onepassword-probe download:extension
+pnpm --filter @xkodr/onepassword-probe start
+pnpm --filter @xkodr/onepassword-probe dist:mac
 ```
 
 Preparation downloads only the official stable 1Password CRX, pins reviewed
@@ -48,7 +48,7 @@ loopback URL shown on the dummy page. Return to the dummy window, open the
 extension, and choose **Autofill** for that matching login. Approve 1Password's
 HTTP confirmation if prompted. Searching an existing login for a real website
 does not make it match the dummy page. **Open & Fill** to unrelated sites is
-blocked, including extension-initiated tab updates. Normal Xedoc browser panels
+blocked, including extension-initiated tab updates. Normal Xkodr browser panels
 are not connected to this probe.
 
 The extension's own inline controls provide field suggestions and alternate

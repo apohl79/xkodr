@@ -86,9 +86,9 @@ const LATE_ENVIRONMENT_ID: &str = "late-environment";
 async fn mcp_server_tool_call_returns_tool_result() -> Result<()> {
     let responses_server = responses::start_mock_server().await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server().await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -97,7 +97,7 @@ async fn mcp_server_tool_call_returns_tool_result() -> Result<()> {
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -108,7 +108,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -176,9 +176,9 @@ url = "{mcp_server_url}/mcp"
 
 #[tokio::test]
 async fn mcp_server_tool_call_returns_error_for_unknown_thread() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -211,9 +211,9 @@ async fn mcp_server_tool_call_returns_error_for_unknown_thread() -> Result<()> {
 async fn mcp_server_tool_call_round_trips_elicitation() -> Result<()> {
     let responses_server = responses::start_mock_server().await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server().await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -222,7 +222,7 @@ async fn mcp_server_tool_call_round_trips_elicitation() -> Result<()> {
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -233,7 +233,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -326,9 +326,9 @@ async fn mcp_server_elicitation_survives_environment_runtime_refresh() -> Result
     let (mcp_server_url, mcp_server_handle) = start_mcp_server().await?;
     let exec_listener = TcpListener::bind("127.0.0.1:0").await?;
     let exec_server_url = format!("ws://{}", exec_listener.local_addr()?);
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::from([(Feature::DeferredExecutor, true)]),
         /*auto_compact_limit*/ 1024,
@@ -336,7 +336,7 @@ async fn mcp_server_elicitation_survives_environment_runtime_refresh() -> Result
         "mock_provider",
         "compact",
     )?;
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -347,7 +347,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         // This test adds and refreshes an explicitly selected runtime environment.
         .without_auto_env()
         .build()
@@ -469,9 +469,9 @@ url = "{mcp_server_url}/mcp"
 async fn mcp_server_tool_call_forwards_url_elicitation() -> Result<()> {
     let responses_server = responses::start_mock_server().await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server().await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -480,7 +480,7 @@ async fn mcp_server_tool_call_forwards_url_elicitation() -> Result<()> {
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -491,7 +491,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -592,9 +592,9 @@ async fn mcp_tool_call_completion_notification_contains_truncated_large_result()
     ];
     let responses_server = create_mock_responses_server_sequence(responses).await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server().await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1_000_000,
@@ -603,7 +603,7 @@ async fn mcp_tool_call_completion_notification_contains_truncated_large_result()
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -614,7 +614,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;

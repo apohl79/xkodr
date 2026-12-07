@@ -1,17 +1,17 @@
 use std::sync::OnceLock;
 
-static XEDOC_CLI_VERSION: OnceLock<&'static str> = OnceLock::new();
+static XKODR_CLI_VERSION: OnceLock<&'static str> = OnceLock::new();
 
-pub(crate) fn set_xedoc_cli_version(version: &'static str) {
-    let configured_version = XEDOC_CLI_VERSION.get_or_init(|| version);
+pub(crate) fn set_xkodr_cli_version(version: &'static str) {
+    let configured_version = XKODR_CLI_VERSION.get_or_init(|| version);
     assert_eq!(
         *configured_version, version,
-        "Xedoc CLI version must not change while the process is running"
+        "Xkodr CLI version must not change while the process is running"
     );
 }
 
-pub(crate) fn xedoc_cli_version() -> &'static str {
-    XEDOC_CLI_VERSION
+pub(crate) fn xkodr_cli_version() -> &'static str {
+    XKODR_CLI_VERSION
         .get()
         .copied()
         .unwrap_or(env!("CARGO_PKG_VERSION"))

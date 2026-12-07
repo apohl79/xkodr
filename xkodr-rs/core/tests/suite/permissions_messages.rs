@@ -6,7 +6,7 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use std::collections::HashSet;
@@ -76,10 +76,10 @@ fn model_with_permission_messages(
 }
 
 async fn submit_text_turn(
-    test: &core_test_support::test_xedoc::TestXedoc,
+    test: &core_test_support::test_xkodr::TestXkodr,
     text: &str,
 ) -> Result<()> {
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: text.to_string(),
@@ -91,7 +91,7 @@ async fn submit_text_turn(
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     Ok(())
 }
 
@@ -111,7 +111,7 @@ async fn catalog_approval_message_is_sent_in_initial_permissions() -> Result<()>
         "catalog user approval instructions",
         "catalog auto-review approval instructions",
     );
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
@@ -174,7 +174,7 @@ async fn catalog_non_on_request_approval_messages_are_sent_in_initial_permission
             auto_review: None,
             permissions: None,
         });
-        let mut builder = test_xedoc()
+        let mut builder = test_xkodr()
             .with_model(model_slug)
             .with_config(move |config| {
                 config.permissions.approval_policy = Constrained::allow_any(approval_policy);
@@ -227,7 +227,7 @@ async fn catalog_permission_message_is_sent_initially_and_after_model_change() -
             read_only: Some("model B permissions: {{ network_access }}".to_string()),
         },
     );
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(first_slug)
         .with_config(move |config| {
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::Never);
@@ -243,7 +243,7 @@ async fn catalog_permission_message_is_sent_initially_and_after_model_change() -
     submit_text_turn(&test, "first").await?;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some(second_slug.to_string()),
             ..Default::default()
@@ -292,7 +292,7 @@ async fn empty_catalog_permission_message_preserves_approval_instructions() -> R
             read_only: Some(String::new()),
         },
     );
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::Never);
@@ -327,12 +327,12 @@ async fn permissions_message_sent_once_on_start() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".into(),
@@ -344,7 +344,7 @@ async fn permissions_message_sent_once_on_start() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(permissions_texts(&req.single_request()).len(), 1);
 
@@ -367,12 +367,12 @@ async fn permissions_message_added_on_override_change() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -384,10 +384,10 @@ async fn permissions_message_added_on_override_change() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             ..Default::default()
@@ -395,7 +395,7 @@ async fn permissions_message_added_on_override_change() -> Result<()> {
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -407,7 +407,7 @@ async fn permissions_message_added_on_override_change() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions_1 = permissions_texts(&req1.single_request());
     let permissions_2 = permissions_texts(&req2.single_request());
@@ -436,12 +436,12 @@ async fn permissions_message_not_added_when_no_change() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -453,9 +453,9 @@ async fn permissions_message_not_added_when_no_change() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -467,7 +467,7 @@ async fn permissions_message_not_added_when_no_change() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions_1 = permissions_texts(&req1.single_request());
     let permissions_2 = permissions_texts(&req2.single_request());
@@ -495,13 +495,13 @@ async fn permissions_message_omitted_when_disabled() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.include_permissions_instructions = false;
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -513,10 +513,10 @@ async fn permissions_message_omitted_when_disabled() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             ..Default::default()
@@ -524,7 +524,7 @@ async fn permissions_message_omitted_when_disabled() -> Result<()> {
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -536,7 +536,7 @@ async fn permissions_message_omitted_when_disabled() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         permissions_texts(&req1.single_request()),
@@ -571,7 +571,7 @@ async fn resume_replays_permissions_messages() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let initial = builder.build(&server).await?;
@@ -583,7 +583,7 @@ async fn resume_replays_permissions_messages() -> Result<()> {
     let home = initial.home.clone();
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -595,10 +595,10 @@ async fn resume_replays_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &initial.xedoc,
+        &initial.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             ..Default::default()
@@ -607,7 +607,7 @@ async fn resume_replays_permissions_messages() -> Result<()> {
     .await?;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -619,11 +619,11 @@ async fn resume_replays_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let resumed = builder.resume(&server, home, rollout_path).await?;
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after resume".into(),
@@ -635,7 +635,7 @@ async fn resume_replays_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&resumed.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions = permissions_texts(&req3.single_request());
     assert_eq!(permissions.len(), 3);
@@ -671,7 +671,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let initial = builder.build(&server).await?;
@@ -683,7 +683,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
     let home = initial.home.clone();
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -695,10 +695,10 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &initial.xedoc,
+        &initial.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             ..Default::default()
@@ -707,7 +707,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
     .await?;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -719,7 +719,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&initial.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&initial.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions_base = permissions_texts(&req2.single_request());
     assert_eq!(permissions_base.len(), 2);
@@ -729,7 +729,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
     });
     let resumed = builder.resume(&server, home, rollout_path.clone()).await?;
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "after resume".into(),
@@ -741,7 +741,7 @@ async fn resume_and_fork_append_permissions_messages() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&resumed.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions_resume = permissions_texts(&req3.single_request());
     assert_eq!(permissions_resume.len(), permissions_base.len() + 1);
@@ -812,7 +812,7 @@ async fn permissions_message_includes_writable_roots() -> Result<()> {
         /*exclude_slash_tmp*/ false,
     );
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
         config
             .permissions
@@ -825,7 +825,7 @@ async fn permissions_message_includes_writable_roots() -> Result<()> {
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".into(),
@@ -837,7 +837,7 @@ async fn permissions_message_includes_writable_roots() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let permissions = permissions_texts(&req.single_request());
     let normalize_line_endings = |s: &str| s.replace("\r\n", "\n");

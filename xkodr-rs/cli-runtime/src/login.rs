@@ -1,10 +1,10 @@
 //! CLI login commands and their direct-user observability surfaces.
 //!
 //! The TUI path already installs a broader tracing stack with feedback, OpenTelemetry, and other
-//! interactive-session layers. Direct `xedoc login` intentionally does less: it preserves the
+//! interactive-session layers. Direct `xkodr login` intentionally does less: it preserves the
 //! existing stderr/browser UX and adds only a small file-backed tracing layer for login-specific
 //! targets. Keeping that setup local avoids pulling the TUI's session-oriented logging machinery
-//! into a one-shot CLI command while still producing a durable `xedoc-login.log` artifact that
+//! into a one-shot CLI command while still producing a durable `xkodr-login.log` artifact that
 //! support can request from users.
 
 use std::fs::OpenOptions;
@@ -27,7 +27,7 @@ use xkodr_login::AuthRouteConfig;
 use xkodr_login::CLIENT_ID;
 use xkodr_login::ProviderCredentialStore;
 use xkodr_login::ServerOptions;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::login_with_access_token;
 use xkodr_login::login_with_api_key;
 use xkodr_login::logout_with_revoke;
@@ -62,12 +62,12 @@ pub enum AnthropicOAuthLoginMode {
     Manual,
 }
 
-/// Installs a small file-backed tracing layer for direct `xedoc login` flows.
+/// Installs a small file-backed tracing layer for direct `xkodr login` flows.
 ///
 /// This deliberately duplicates a narrow slice of the TUI logging setup instead of reusing it
 /// wholesale. The TUI stack includes session-oriented layers that are valuable for interactive
 /// runs but unnecessary for a one-shot login command. Keeping the direct CLI path local lets this
-/// command produce a durable `xedoc-login.log` artifact without coupling it to the TUI's broader
+/// command produce a durable `xkodr-login.log` artifact without coupling it to the TUI's broader
 /// telemetry and feedback initialization.
 fn init_login_file_logging(config: &Config) -> Option<WorkerGuard> {
     let log_dir = match xkodr_core::config::log_dir(config) {
@@ -95,7 +95,7 @@ fn init_login_file_logging(config: &Config) -> Option<WorkerGuard> {
         log_file_opts.mode(0o600);
     }
 
-    let log_path = log_dir.join("xedoc-login.log");
+    let log_path = log_dir.join("xkodr-login.log");
     let log_file = match log_file_opts.open(&log_path) {
         Ok(log_file) => log_file,
         Err(err) => {
@@ -109,14 +109,14 @@ fn init_login_file_logging(config: &Config) -> Option<WorkerGuard> {
 
     let (non_blocking, guard) = non_blocking(log_file);
     let env_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("xedoc_cli=info,xedoc_core=info,xedoc_login=info"));
+        .unwrap_or_else(|_| EnvFilter::new("xkodr_cli=info,xkodr_core=info,xkodr_login=info"));
     let file_layer = tracing_subscriber::fmt::layer()
         .with_writer(non_blocking)
         .with_target(true)
         .with_ansi(false)
         .with_filter(env_filter);
 
-    // Direct `xedoc login` otherwise relies on ephemeral stderr and browser output.
+    // Direct `xkodr login` otherwise relies on ephemeral stderr and browser output.
     // Persist the same login targets to a file so support can inspect auth failures
     // without reproducing them through TUI or app-server.
     if let Err(err) = tracing_subscriber::registry().with(file_layer).try_init() {
@@ -132,18 +132,18 @@ fn init_login_file_logging(config: &Config) -> Option<WorkerGuard> {
 
 fn print_login_server_start(actual_port: u16, auth_url: &str) {
     eprintln!(
-        "Starting local login server on http://localhost:{actual_port}.\nIf your browser did not open, navigate to this URL to authenticate:\n\n{auth_url}\n\nOn a remote or headless machine? Use `xedoc login --device-auth` instead."
+        "Starting local login server on http://localhost:{actual_port}.\nIf your browser did not open, navigate to this URL to authenticate:\n\n{auth_url}\n\nOn a remote or headless machine? Use `xkodr login --device-auth` instead."
     );
 }
 
 async fn clear_existing_auth_before_login(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     auth_keyring_backend_kind: AuthKeyringBackendKind,
     auth_route_config: Option<&AuthRouteConfig>,
 ) {
     if let Err(err) = logout_with_revoke(
-        xedoc_home,
+        xkodr_home,
         auth_credentials_store_mode,
         auth_keyring_backend_kind,
         auth_route_config,
@@ -155,14 +155,14 @@ async fn clear_existing_auth_before_login(
 }
 
 pub async fn login_with_chatgpt(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     forced_chatgpt_workspace_id: Option<Vec<String>>,
     cli_auth_credentials_store_mode: AuthCredentialsStoreMode,
     auth_keyring_backend_kind: AuthKeyringBackendKind,
     auth_route_config: Option<AuthRouteConfig>,
 ) -> std::io::Result<()> {
     clear_existing_auth_before_login(
-        &xedoc_home,
+        &xkodr_home,
         cli_auth_credentials_store_mode,
         auth_keyring_backend_kind,
         auth_route_config.as_ref(),
@@ -170,7 +170,7 @@ pub async fn login_with_chatgpt(
     .await;
 
     let opts = ServerOptions::new(
-        xedoc_home,
+        xkodr_home,
         CLIENT_ID.to_string(),
         forced_chatgpt_workspace_id,
         cli_auth_credentials_store_mode,
@@ -196,7 +196,7 @@ pub async fn run_login_with_chatgpt(cli_config_overrides: CliConfigOverrides) ->
 
     let forced_chatgpt_workspace_id = config.forced_chatgpt_workspace_id.clone();
     match login_with_chatgpt(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
         forced_chatgpt_workspace_id,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
@@ -229,7 +229,7 @@ pub async fn run_login_with_api_key(
     }
 
     match login_with_api_key(
-        &config.xedoc_home,
+        &config.xkodr_home,
         &api_key,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
@@ -260,7 +260,7 @@ pub async fn run_login_with_access_token(
 
     let auth_route_config = config.auth_route_config();
     match login_with_access_token(
-        &config.xedoc_home,
+        &config.xkodr_home,
         &access_token,
         config.cli_auth_credentials_store_mode,
         config.forced_chatgpt_workspace_id.as_deref(),
@@ -286,8 +286,8 @@ pub async fn run_login_anthropic_import(
     source: PathBuf,
 ) -> ! {
     let config = load_config_or_exit(cli_config_overrides).await;
-    let destination = anthropic_accounts_directory(&config.xedoc_home);
-    let credentials = ProviderCredentialStore::new(config.xedoc_home.to_path_buf());
+    let destination = anthropic_accounts_directory(&config.xkodr_home);
+    let credentials = ProviderCredentialStore::new(config.xkodr_home.to_path_buf());
     match replace_anthropic_api_key_with_oauth_import(&credentials, || {
         import_anthropic_oauth_credentials_with_rollback_status(&source, &destination)
     }) {
@@ -317,8 +317,8 @@ pub async fn run_login_anthropic_oauth(
             std::process::exit(1);
         }
     };
-    let destination = anthropic_accounts_directory(&config.xedoc_home);
-    let credentials = ProviderCredentialStore::new(config.xedoc_home.to_path_buf());
+    let destination = anthropic_accounts_directory(&config.xkodr_home);
+    let credentials = ProviderCredentialStore::new(config.xkodr_home.to_path_buf());
     match replace_anthropic_api_key_with_oauth(&credentials, || {
         store_anthropic_oauth_credential_with_status(&destination, &credential)
     }) {
@@ -425,17 +425,17 @@ fn read_manual_oauth_callback() -> std::io::Result<String> {
     Ok(input)
 }
 
-fn anthropic_accounts_directory(xedoc_home: &Path) -> PathBuf {
+fn anthropic_accounts_directory(xkodr_home: &Path) -> PathBuf {
     ANTHROPIC_ACCOUNTS_PATH
         .into_iter()
-        .fold(xedoc_home.to_path_buf(), |path, component| {
+        .fold(xkodr_home.to_path_buf(), |path, component| {
             path.join(component)
         })
 }
 
 pub fn read_api_key_from_stdin() -> String {
     read_stdin_secret(
-        "--with-api-key expects the API key on stdin. Try piping it, e.g. `printenv OPENAI_API_KEY | xedoc login --with-api-key`.",
+        "--with-api-key expects the API key on stdin. Try piping it, e.g. `printenv OPENAI_API_KEY | xkodr login --with-api-key`.",
         "Reading API key from stdin...",
         "No API key provided via stdin.",
     )
@@ -443,7 +443,7 @@ pub fn read_api_key_from_stdin() -> String {
 
 pub fn read_access_token_from_stdin() -> String {
     read_stdin_secret(
-        "--with-access-token expects the access token on stdin. Try piping it, e.g. `printenv XEDOC_ACCESS_TOKEN | xedoc login --with-access-token`.",
+        "--with-access-token expects the access token on stdin. Try piping it, e.g. `printenv XKODR_ACCESS_TOKEN | xkodr login --with-access-token`.",
         "Reading access token from stdin...",
         "No access token provided via stdin.",
     )
@@ -489,7 +489,7 @@ pub async fn run_login_with_device_code(
     }
     let auth_route_config = config.auth_route_config();
     clear_existing_auth_before_login(
-        &config.xedoc_home,
+        &config.xkodr_home,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
         auth_route_config.as_ref(),
@@ -497,7 +497,7 @@ pub async fn run_login_with_device_code(
     .await;
     let forced_chatgpt_workspace_id = config.forced_chatgpt_workspace_id.clone();
     let mut opts = ServerOptions::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
         client_id.unwrap_or(CLIENT_ID.to_string()),
         forced_chatgpt_workspace_id,
         config.cli_auth_credentials_store_mode,
@@ -520,7 +520,7 @@ pub async fn run_login_with_device_code(
 }
 
 /// Prefers device-code login (with `open_browser = false`) when headless environment is detected, but keeps
-/// `xedoc login` working in environments where device-code may be disabled/feature-gated.
+/// `xkodr login` working in environments where device-code may be disabled/feature-gated.
 /// If `run_device_code_login` returns `ErrorKind::NotFound` ("device-code unsupported"), this
 /// falls back to starting the local browser login server.
 pub async fn run_login_with_device_code_fallback_to_browser(
@@ -537,7 +537,7 @@ pub async fn run_login_with_device_code_fallback_to_browser(
     }
     let auth_route_config = config.auth_route_config();
     clear_existing_auth_before_login(
-        &config.xedoc_home,
+        &config.xkodr_home,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
         auth_route_config.as_ref(),
@@ -546,7 +546,7 @@ pub async fn run_login_with_device_code_fallback_to_browser(
 
     let forced_chatgpt_workspace_id = config.forced_chatgpt_workspace_id.clone();
     let mut opts = ServerOptions::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
         client_id.unwrap_or(CLIENT_ID.to_string()),
         forced_chatgpt_workspace_id,
         config.cli_auth_credentials_store_mode,
@@ -597,8 +597,8 @@ pub async fn run_login_status(cli_config_overrides: CliConfigOverrides) -> ! {
     let config = load_config_or_exit(cli_config_overrides).await;
     let auth_route_config = config.auth_route_config();
 
-    match XedocAuth::from_auth_storage(
-        &config.xedoc_home,
+    match XkodrAuth::from_auth_storage(
+        &config.xkodr_home,
         config.cli_auth_credentials_store_mode,
         Some(&config.chatgpt_base_url),
         config.auth_keyring_backend_kind(),
@@ -653,7 +653,7 @@ pub async fn run_logout(cli_config_overrides: CliConfigOverrides) -> ! {
     let auth_route_config = config.auth_route_config();
 
     match logout_with_revoke(
-        &config.xedoc_home,
+        &config.xkodr_home,
         config.cli_auth_credentials_store_mode,
         config.auth_keyring_backend_kind(),
         auth_route_config.as_ref(),

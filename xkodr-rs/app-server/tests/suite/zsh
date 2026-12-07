@@ -10,7 +10,7 @@
 // assets plus a generated `xkodr-zsh` DotSlash release asset, so this file can
 // be retargeted when a newer fork build needs to be exercised in tests.
 {
-  "name": "xedoc-zsh",
+  "name": "xkodr-zsh",
   "platforms": {
     // macOS 13 builds (and therefore x86_64) were dropped in
     // https://github.com/openai/codex/pull/7295, so we only provide an
@@ -29,7 +29,7 @@
           "type": "github-release",
           "repo": "openai/codex",
           "tag": "rust-v0.104.0",
-          "name": "xedoc-shell-tool-mcp-npm-0.104.0.tgz"
+          "name": "xkodr-shell-tool-mcp-npm-0.104.0.tgz"
         }
       ]
     },
@@ -47,7 +47,7 @@
           "type": "github-release",
           "repo": "openai/codex",
           "tag": "rust-v0.104.0",
-          "name": "xedoc-shell-tool-mcp-npm-0.104.0.tgz"
+          "name": "xkodr-shell-tool-mcp-npm-0.104.0.tgz"
         }
       ]
     },
@@ -65,7 +65,7 @@
           "type": "github-release",
           "repo": "openai/codex",
           "tag": "rust-v0.104.0",
-          "name": "xedoc-shell-tool-mcp-npm-0.104.0.tgz"
+          "name": "xkodr-shell-tool-mcp-npm-0.104.0.tgz"
         }
       ]
     },

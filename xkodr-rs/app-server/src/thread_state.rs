@@ -17,7 +17,7 @@ use xkodr_app_server_protocol::ThreadSettings;
 use xkodr_app_server_protocol::Turn;
 use xkodr_app_server_protocol::TurnError;
 use xkodr_core::ThreadConfigSnapshot;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_file_watcher::WatchRegistration;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::AgentMessageContentDeltaEvent;
@@ -110,12 +110,12 @@ pub(crate) struct ThreadState {
     listener_command_tx: Option<mpsc::UnboundedSender<ThreadListenerCommand>>,
     current_turn_history: ThreadHistoryBuilder,
     mid_turn_auto_session_name: MidTurnAutoSessionNameState,
-    listener_thread: Option<Weak<XedocThread>>,
+    listener_thread: Option<Weak<XkodrThread>>,
     watch_registration: WatchRegistration,
 }
 
 impl ThreadState {
-    pub(crate) fn listener_matches(&self, conversation: &Arc<XedocThread>) -> bool {
+    pub(crate) fn listener_matches(&self, conversation: &Arc<XkodrThread>) -> bool {
         self.listener_thread
             .as_ref()
             .and_then(Weak::upgrade)
@@ -125,7 +125,7 @@ impl ThreadState {
     pub(crate) fn set_listener(
         &mut self,
         cancel_tx: oneshot::Sender<()>,
-        conversation: &Arc<XedocThread>,
+        conversation: &Arc<XkodrThread>,
         watch_registration: WatchRegistration,
         thread_settings_baseline: ThreadSettings,
     ) -> (mpsc::UnboundedReceiver<ThreadListenerCommand>, u64) {

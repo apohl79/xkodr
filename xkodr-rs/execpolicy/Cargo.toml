@@ -3,7 +3,7 @@ name = "xkodr-execpolicy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Xedoc exec policy: prefix-based Starlark rules for command decisions."
+description = "Xkodr exec policy: prefix-based Starlark rules for command decisions."
 
 [lib]
 name = "xkodr_execpolicy"
@@ -12,7 +12,7 @@ doctest = false
 test = false
 
 [[bin]]
-name = "xedoc-execpolicy"
+name = "xkodr-execpolicy"
 path = "src/main.rs"
 test = false
 

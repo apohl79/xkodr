@@ -23,17 +23,17 @@ const SYSTEM_SKILLS_DIR: Dir = include_dir::include_dir!("$CARGO_MANIFEST_DIR/sr
 
 const SYSTEM_SKILLS_DIR_NAME: &str = ".system";
 const SKILLS_DIR_NAME: &str = "skills";
-const SYSTEM_SKILLS_MARKER_FILENAME: &str = ".xedoc-system-skills.marker";
+const SYSTEM_SKILLS_MARKER_FILENAME: &str = ".xkodr-system-skills.marker";
 const SYSTEM_SKILLS_MARKER_SALT: &str = "v1";
 
-/// Returns the on-disk cache location for embedded system skills from an absolute XEDOC_HOME.
-pub fn system_cache_root_dir(xedoc_home: &AbsolutePathBuf) -> AbsolutePathBuf {
-    xedoc_home
+/// Returns the on-disk cache location for embedded system skills from an absolute XKODR_HOME.
+pub fn system_cache_root_dir(xkodr_home: &AbsolutePathBuf) -> AbsolutePathBuf {
+    xkodr_home
         .join(SKILLS_DIR_NAME)
         .join(SYSTEM_SKILLS_DIR_NAME)
 }
 
-/// Installs embedded system skills into `XEDOC_HOME/skills/.system`.
+/// Installs embedded system skills into `XKODR_HOME/skills/.system`.
 ///
 /// Clears any existing system skills directory first and then writes the embedded
 /// skills directory into place.
@@ -41,12 +41,12 @@ pub fn system_cache_root_dir(xedoc_home: &AbsolutePathBuf) -> AbsolutePathBuf {
 /// To avoid doing unnecessary work on every startup, a marker file is written
 /// with a fingerprint of the embedded directory. When the marker matches, the
 /// install is skipped.
-pub fn install_system_skills(xedoc_home: &AbsolutePathBuf) -> Result<(), SystemSkillsError> {
-    let skills_root_dir = xedoc_home.join(SKILLS_DIR_NAME);
+pub fn install_system_skills(xkodr_home: &AbsolutePathBuf) -> Result<(), SystemSkillsError> {
+    let skills_root_dir = xkodr_home.join(SKILLS_DIR_NAME);
     fs::create_dir_all(skills_root_dir.as_path())
         .map_err(|source| SystemSkillsError::io("create skills root dir", source))?;
 
-    let dest_system = system_cache_root_dir(xedoc_home);
+    let dest_system = system_cache_root_dir(xkodr_home);
 
     let marker_path = dest_system.join(SYSTEM_SKILLS_MARKER_FILENAME);
     let expected_fingerprint = embedded_system_skills_fingerprint();

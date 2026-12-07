@@ -15,7 +15,7 @@ pub(super) async fn archive_thread(
     let thread_id = params.thread_id;
     let state_db_ctx = store.state_db().await;
     let rollout_path = find_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         &thread_id.to_string(),
         state_db_ctx.as_deref(),
     )
@@ -28,7 +28,7 @@ pub(super) async fn archive_thread(
     })?;
 
     let canonical_rollout_path = scoped_rollout_path(
-        store.config.xedoc_home.join(xkodr_rollout::SESSIONS_SUBDIR),
+        store.config.xkodr_home.join(xkodr_rollout::SESSIONS_SUBDIR),
         rollout_path.as_path(),
         "sessions",
     )?;
@@ -40,7 +40,7 @@ pub(super) async fn archive_thread(
 
     let archive_folder = store
         .config
-        .xedoc_home
+        .xkodr_home
         .join(xkodr_rollout::ARCHIVED_SESSIONS_SUBDIR);
     std::fs::create_dir_all(&archive_folder).map_err(|err| ThreadStoreError::Internal {
         message: format!("failed to archive thread: {err}"),

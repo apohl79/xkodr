@@ -74,7 +74,7 @@ use xkodr_exec::TurnFailedEvent;
 use xkodr_exec::TurnStartedEvent;
 use xkodr_exec::Usage;
 use xkodr_exec::WebSearchItem;
-use xkodr_exec::XedocStatus;
+use xkodr_exec::XkodrStatus;
 
 #[test]
 fn map_todo_items_preserves_text_and_completion_state() {
@@ -159,7 +159,7 @@ fn turn_started_emits_turn_started_event() {
         collected,
         CollectedThreadEvents {
             events: vec![ThreadEvent::TurnStarted(TurnStartedEvent {})],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -201,7 +201,7 @@ fn command_execution_started_and_completed_translate_to_thread_events() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -238,7 +238,7 @@ fn command_execution_started_and_completed_translate_to_thread_events() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -264,7 +264,7 @@ fn empty_reasoning_items_are_ignored() {
         collected,
         CollectedThreadEvents {
             events: Vec::new(),
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -289,7 +289,7 @@ fn unsupported_items_do_not_consume_synthetic_ids() {
         ignored,
         CollectedThreadEvents {
             events: Vec::new(),
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -317,7 +317,7 @@ fn unsupported_items_do_not_consume_synthetic_ids() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -350,7 +350,7 @@ fn reasoning_items_emit_summary_not_raw_content() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -392,7 +392,7 @@ fn web_search_completion_preserves_query_and_action() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -444,7 +444,7 @@ fn web_search_start_and_completion_reuse_item_id() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
     assert_eq!(
@@ -463,7 +463,7 @@ fn web_search_start_and_completion_reuse_item_id() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -532,7 +532,7 @@ fn mcp_tool_call_begin_and_end_emit_item_events() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
     assert_eq!(
@@ -555,7 +555,7 @@ fn mcp_tool_call_begin_and_end_emit_item_events() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -605,7 +605,7 @@ fn mcp_tool_call_failure_sets_failed_status() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -677,7 +677,7 @@ fn mcp_tool_call_defaults_arguments_and_preserves_structured_content() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
     assert_eq!(
@@ -703,7 +703,7 @@ fn mcp_tool_call_defaults_arguments_and_preserves_structured_content() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -770,7 +770,7 @@ fn collab_spawn_begin_and_end_emit_item_events() {
                     },),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
     assert_eq!(
@@ -795,7 +795,7 @@ fn collab_spawn_begin_and_end_emit_item_events() {
                     },),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -858,7 +858,7 @@ fn file_change_completion_maps_change_kinds() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -899,7 +899,7 @@ fn file_change_declined_maps_to_failed_status() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -932,7 +932,7 @@ fn agent_message_item_updates_final_message() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
     assert_eq!(processor.final_message(), Some("hello"));
@@ -958,7 +958,7 @@ fn agent_message_item_started_is_ignored() {
         collected,
         CollectedThreadEvents {
             events: Vec::new(),
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -991,7 +991,7 @@ fn reasoning_item_completed_uses_synthetic_id() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -1013,7 +1013,7 @@ fn warning_event_produces_error_item() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -1059,7 +1059,7 @@ fn plan_update_emits_started_then_updated_then_completed() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -1100,7 +1100,7 @@ fn plan_update_emits_started_then_updated_then_completed() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -1144,7 +1144,7 @@ fn plan_update_emits_started_then_updated_then_completed() {
                     usage: Usage::default(),
                 }),
             ],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
 }
@@ -1206,7 +1206,7 @@ fn plan_update_after_completion_starts_new_todo_list_with_new_id() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 }
@@ -1247,7 +1247,7 @@ fn token_usage_update_is_emitted_on_turn_completion() {
         usage_update,
         CollectedThreadEvents {
             events: Vec::new(),
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -1278,7 +1278,7 @@ fn token_usage_update_is_emitted_on_turn_completion() {
                     reasoning_output_tokens: 7,
                 },
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
 }
@@ -1313,7 +1313,7 @@ fn turn_completion_recovers_final_message_from_turn_items() {
             events: vec![ThreadEvent::TurnCompleted(TurnCompletedEvent {
                 usage: Usage::default(),
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
     assert_eq!(processor.final_message(), Some("final answer"));
@@ -1355,7 +1355,7 @@ fn turn_completion_reconciles_started_items_from_turn_items() {
                     }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -1405,7 +1405,7 @@ fn turn_completion_reconciles_started_items_from_turn_items() {
                     usage: Usage::default(),
                 }),
             ],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
 }
@@ -1452,7 +1452,7 @@ fn turn_completion_overwrites_stale_final_message_from_turn_items() {
             events: vec![ThreadEvent::TurnCompleted(TurnCompletedEvent {
                 usage: Usage::default(),
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
     assert_eq!(processor.final_message(), Some("final answer"));
@@ -1496,7 +1496,7 @@ fn turn_completion_preserves_streamed_final_message_when_turn_items_are_empty() 
             events: vec![ThreadEvent::TurnCompleted(TurnCompletedEvent {
                 usage: Usage::default(),
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
     assert_eq!(processor.final_message(), Some("streamed answer"));
@@ -1519,7 +1519,7 @@ fn failed_turn_clears_stale_final_message() {
         },
     ));
 
-    assert_eq!(collected.status, XedocStatus::Running);
+    assert_eq!(collected.status, XkodrStatus::Running);
     assert_eq!(processor.final_message(), Some("partial answer"));
 
     let collected = processor.collect_thread_events(ServerNotification::TurnCompleted(
@@ -1533,7 +1533,7 @@ fn failed_turn_clears_stale_final_message() {
                 error: Some(TurnError {
                     message: "turn failed".to_string(),
                     additional_details: None,
-                    xedoc_error_info: None,
+                    xkodr_error_info: None,
                 }),
                 started_at: None,
                 completed_at: None,
@@ -1542,7 +1542,7 @@ fn failed_turn_clears_stale_final_message() {
         },
     ));
 
-    assert_eq!(collected.status, XedocStatus::InitiateShutdown);
+    assert_eq!(collected.status, XkodrStatus::InitiateShutdown);
     assert_eq!(processor.final_message(), None);
 }
 
@@ -1575,7 +1575,7 @@ fn turn_completion_falls_back_to_final_plan_text() {
             events: vec![ThreadEvent::TurnCompleted(TurnCompletedEvent {
                 usage: Usage::default(),
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
     assert_eq!(processor.final_message(), Some("ship the typed adapter"));
@@ -1588,7 +1588,7 @@ fn turn_failure_prefers_structured_error_message() {
     let error = processor.collect_thread_events(ServerNotification::Error(ErrorNotification {
         error: TurnError {
             message: "backend failed".to_string(),
-            xedoc_error_info: None,
+            xkodr_error_info: None,
             additional_details: Some("request id abc".to_string()),
         },
         will_retry: false,
@@ -1601,7 +1601,7 @@ fn turn_failure_prefers_structured_error_message() {
             events: vec![ThreadEvent::Error(ThreadErrorEvent {
                 message: "backend failed (request id abc)".to_string(),
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     );
 
@@ -1628,7 +1628,7 @@ fn turn_failure_prefers_structured_error_message() {
                     message: "backend failed (request id abc)".to_string(),
                 },
             })],
-            status: XedocStatus::InitiateShutdown,
+            status: XkodrStatus::InitiateShutdown,
         }
     );
 }
@@ -1647,7 +1647,7 @@ fn model_reroute_surfaces_as_error_item() {
         },
     ));
 
-    assert_eq!(collected.status, XedocStatus::Running);
+    assert_eq!(collected.status, XkodrStatus::Running);
     assert_eq!(collected.events.len(), 1);
     let ThreadEvent::ItemCompleted(ItemCompletedEvent { item }) = &collected.events[0] else {
         panic!("expected ItemCompleted");

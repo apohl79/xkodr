@@ -1,6 +1,6 @@
 # Windows remote-environment test
 
-This Bazel-only `test_xedoc` integration test runs a Windows exec-server fixture
+This Bazel-only `test_xkodr` integration test runs a Windows exec-server fixture
 under pinned Wine and exercises the normal model tool-call and remote-execution
 path.
 

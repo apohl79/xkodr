@@ -14,7 +14,7 @@ use tempfile::tempdir;
 use wiremock::MockServer;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires tmux and a locally built xedoc binary; run with --ignored for manual resize smoke"]
+#[ignore = "requires tmux and a locally built xkodr binary; run with --ignored for manual resize smoke"]
 async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -> Result<()> {
     if cfg!(windows) {
         return Ok(());
@@ -26,15 +26,15 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
     }
 
     let repo_root = xkodr_utils_cargo_bin::repo_root()?;
-    let xedoc = xedoc_binary(&repo_root)?;
-    let xedoc_home = tempdir()?;
+    let xkodr = xkodr_binary(&repo_root)?;
+    let xkodr_home = tempdir()?;
     let server = MockServer::start().await;
     let _response_mock = responses::mount_sse_once(&server, resize_reflow_sse()).await;
     let openai_base_url_config = format!("openai_base_url=\"{}/v1\"", server.uri());
-    write_config(xedoc_home.path(), &repo_root)?;
-    write_auth(xedoc_home.path())?;
+    write_config(xkodr_home.path(), &repo_root)?;
+    write_auth(xkodr_home.path())?;
 
-    let session_name = format!("xedoc-resize-reflow-smoke-{}", std::process::id());
+    let session_name = format!("xkodr-resize-reflow-smoke-{}", std::process::id());
     let _session = TmuxSession {
         name: session_name.clone(),
     };
@@ -55,9 +55,9 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
             .arg(&session_name)
             .arg("--")
             .arg("env")
-            .arg(format!("XEDOC_HOME={}", xedoc_home.path().display()))
+            .arg(format!("XKODR_HOME={}", xkodr_home.path().display()))
             .arg("OPENAI_API_KEY=dummy")
-            .arg(xedoc)
+            .arg(xkodr)
             .arg("-c")
             .arg(&openai_base_url_config)
             .arg("--no-alt-screen")
@@ -65,16 +65,16 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
             .arg(&repo_root)
             .arg(prompt),
     )?;
-    let xedoc_pane = stdout_text(&start_output).trim().to_string();
-    anyhow::ensure!(!xedoc_pane.is_empty(), "tmux did not report a pane id");
+    let xkodr_pane = stdout_text(&start_output).trim().to_string();
+    anyhow::ensure!(!xkodr_pane.is_empty(), "tmux did not report a pane id");
 
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "resize reflow sentinel",
         Duration::from_secs(/*secs*/ 15),
     )?;
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "gpt-5.4 default",
         Duration::from_secs(/*secs*/ 15),
     )?;
@@ -83,12 +83,12 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
         Command::new("tmux")
             .arg("send-keys")
             .arg("-t")
-            .arg(&xedoc_pane)
+            .arg(&xkodr_pane)
             .arg("-l")
             .arg(draft),
     )?;
     let baseline_capture =
-        wait_for_capture_contains(&xedoc_pane, draft, Duration::from_secs(/*secs*/ 15))?;
+        wait_for_capture_contains(&xkodr_pane, draft, Duration::from_secs(/*secs*/ 15))?;
     let baseline_row = last_composer_row(&baseline_capture).context("composer row before split")?;
     let baseline_history_row = first_row_containing(&baseline_capture, "resize reflow sentinel")
         .context("history row before split")?;
@@ -104,18 +104,18 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
             .arg("-l")
             .arg("12")
             .arg("-t")
-            .arg(&xedoc_pane)
+            .arg(&xkodr_pane)
             .arg("sleep")
             .arg("30"),
     )?;
     let split_pane = stdout_text(&split_output).trim().to_string();
 
     sleep(Duration::from_millis(/*millis*/ 250));
-    let first_capture = capture_pane(&xedoc_pane)?;
+    let first_capture = capture_pane(&xkodr_pane)?;
     let first_row = last_composer_row(&first_capture).context("composer row after split")?;
 
     sleep(Duration::from_millis(/*millis*/ 1_000));
-    let second_capture = capture_pane(&xedoc_pane)?;
+    let second_capture = capture_pane(&xkodr_pane)?;
     let second_row =
         last_composer_row(&second_capture).context("composer row after reflow wait")?;
 
@@ -140,7 +140,7 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
     )?;
 
     sleep(Duration::from_millis(/*millis*/ 500));
-    let final_capture = capture_pane(&xedoc_pane)?;
+    let final_capture = capture_pane(&xkodr_pane)?;
     let final_row =
         last_composer_row(&final_capture).context("composer row after closing split")?;
     anyhow::ensure!(
@@ -162,7 +162,7 @@ async fn tmux_split_preserves_fresh_session_composer_row_after_resize_reflow() -
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires tmux and a locally built xedoc binary; run with --ignored for manual resize smoke"]
+#[ignore = "requires tmux and a locally built xkodr binary; run with --ignored for manual resize smoke"]
 async fn tmux_repeated_resizes_do_not_push_composer_down() -> Result<()> {
     if cfg!(windows) {
         return Ok(());
@@ -179,7 +179,7 @@ async fn tmux_repeated_resizes_do_not_push_composer_down() -> Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "requires tmux and a locally built xedoc binary; run with --ignored for manual resize smoke"]
+#[ignore = "requires tmux and a locally built xkodr binary; run with --ignored for manual resize smoke"]
 async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()> {
     if cfg!(windows) {
         return Ok(());
@@ -191,15 +191,15 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
     }
 
     let repo_root = xkodr_utils_cargo_bin::repo_root()?;
-    let xedoc = xedoc_binary(&repo_root)?;
-    let xedoc_home = tempdir()?;
+    let xkodr = xkodr_binary(&repo_root)?;
+    let xkodr_home = tempdir()?;
     let server = MockServer::start().await;
     let _response_mock = responses::mount_sse_once(&server, resize_reflow_sse()).await;
     let openai_base_url_config = format!("openai_base_url=\"{}/v1\"", server.uri());
-    write_config(xedoc_home.path(), &repo_root)?;
-    write_auth(xedoc_home.path())?;
+    write_config(xkodr_home.path(), &repo_root)?;
+    write_auth(xkodr_home.path())?;
 
-    let session_name = format!("xedoc-resize-width-{}", std::process::id());
+    let session_name = format!("xkodr-resize-width-{}", std::process::id());
     let _session = TmuxSession {
         name: session_name.clone(),
     };
@@ -220,9 +220,9 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
             .arg(&session_name)
             .arg("--")
             .arg("env")
-            .arg(format!("XEDOC_HOME={}", xedoc_home.path().display()))
+            .arg(format!("XKODR_HOME={}", xkodr_home.path().display()))
             .arg("OPENAI_API_KEY=dummy")
-            .arg(xedoc)
+            .arg(xkodr)
             .arg("-c")
             .arg(&openai_base_url_config)
             .arg("--no-alt-screen")
@@ -230,16 +230,16 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
             .arg(&repo_root)
             .arg(prompt),
     )?;
-    let xedoc_pane = stdout_text(&start_output).trim().to_string();
-    anyhow::ensure!(!xedoc_pane.is_empty(), "tmux did not report a pane id");
+    let xkodr_pane = stdout_text(&start_output).trim().to_string();
+    anyhow::ensure!(!xkodr_pane.is_empty(), "tmux did not report a pane id");
 
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "resize reflow sentinel",
         Duration::from_secs(/*secs*/ 15),
     )?;
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "gpt-5.4 default",
         Duration::from_secs(/*secs*/ 15),
     )?;
@@ -248,12 +248,12 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
         Command::new("tmux")
             .arg("send-keys")
             .arg("-t")
-            .arg(&xedoc_pane)
+            .arg(&xkodr_pane)
             .arg("-l")
             .arg(draft),
     )?;
     let baseline_capture =
-        wait_for_capture_contains(&xedoc_pane, draft, Duration::from_secs(/*secs*/ 15))?;
+        wait_for_capture_contains(&xkodr_pane, draft, Duration::from_secs(/*secs*/ 15))?;
     let baseline_row = last_composer_row(&baseline_capture).context("composer row before split")?;
     let baseline_history_row = first_row_containing(&baseline_capture, "resize reflow sentinel")
         .context("history row before split")?;
@@ -269,7 +269,7 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
             .arg("-l")
             .arg("40")
             .arg("-t")
-            .arg(&xedoc_pane)
+            .arg(&xkodr_pane)
             .arg("sleep")
             .arg("30"),
     )?;
@@ -284,7 +284,7 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
     )?;
 
     sleep(Duration::from_millis(/*millis*/ 1_000));
-    let restored_capture = capture_pane(&xedoc_pane)?;
+    let restored_capture = capture_pane(&xkodr_pane)?;
     let restored_row =
         last_composer_row(&restored_capture).context("composer row after width restore")?;
     let restored_history_row = first_row_containing(&restored_capture, "resize reflow sentinel")
@@ -309,15 +309,15 @@ async fn tmux_width_resize_restore_keeps_visible_content_anchored() -> Result<()
 
 async fn run_repeated_resize_smoke() -> Result<()> {
     let repo_root = xkodr_utils_cargo_bin::repo_root()?;
-    let xedoc = xedoc_binary(&repo_root)?;
-    let xedoc_home = tempdir()?;
+    let xkodr = xkodr_binary(&repo_root)?;
+    let xkodr_home = tempdir()?;
     let server = MockServer::start().await;
     let _response_mock = responses::mount_sse_once(&server, resize_reflow_sse()).await;
     let openai_base_url_config = format!("openai_base_url=\"{}/v1\"", server.uri());
-    write_config(xedoc_home.path(), &repo_root)?;
-    write_auth(xedoc_home.path())?;
+    write_config(xkodr_home.path(), &repo_root)?;
+    write_auth(xkodr_home.path())?;
 
-    let session_name = format!("xedoc-resize-repeat-{}", std::process::id());
+    let session_name = format!("xkodr-resize-repeat-{}", std::process::id());
     let _session = TmuxSession {
         name: session_name.clone(),
     };
@@ -338,9 +338,9 @@ async fn run_repeated_resize_smoke() -> Result<()> {
             .arg(&session_name)
             .arg("--")
             .arg("env")
-            .arg(format!("XEDOC_HOME={}", xedoc_home.path().display()))
+            .arg(format!("XKODR_HOME={}", xkodr_home.path().display()))
             .arg("OPENAI_API_KEY=dummy")
-            .arg(xedoc)
+            .arg(xkodr)
             .arg("-c")
             .arg(&openai_base_url_config)
             .arg("--no-alt-screen")
@@ -348,16 +348,16 @@ async fn run_repeated_resize_smoke() -> Result<()> {
             .arg(&repo_root)
             .arg(prompt),
     )?;
-    let xedoc_pane = stdout_text(&start_output).trim().to_string();
-    anyhow::ensure!(!xedoc_pane.is_empty(), "tmux did not report a pane id");
+    let xkodr_pane = stdout_text(&start_output).trim().to_string();
+    anyhow::ensure!(!xkodr_pane.is_empty(), "tmux did not report a pane id");
 
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "resize reflow sentinel",
         Duration::from_secs(/*secs*/ 15),
     )?;
     wait_for_capture_contains(
-        &xedoc_pane,
+        &xkodr_pane,
         "gpt-5.4 default",
         Duration::from_secs(/*secs*/ 15),
     )?;
@@ -366,12 +366,12 @@ async fn run_repeated_resize_smoke() -> Result<()> {
         Command::new("tmux")
             .arg("send-keys")
             .arg("-t")
-            .arg(&xedoc_pane)
+            .arg(&xkodr_pane)
             .arg("-l")
             .arg(draft),
     )?;
     let baseline_capture =
-        wait_for_capture_contains(&xedoc_pane, draft, Duration::from_secs(/*secs*/ 15))?;
+        wait_for_capture_contains(&xkodr_pane, draft, Duration::from_secs(/*secs*/ 15))?;
     let baseline_row = last_composer_row(&baseline_capture).context("composer row before split")?;
     let baseline_history_row = first_row_containing(&baseline_capture, "resize reflow sentinel")
         .context("history row before split")?;
@@ -388,7 +388,7 @@ async fn run_repeated_resize_smoke() -> Result<()> {
                 .arg("-l")
                 .arg("12")
                 .arg("-t")
-                .arg(&xedoc_pane)
+                .arg(&xkodr_pane)
                 .arg("sleep")
                 .arg("30"),
         )?;
@@ -403,7 +403,7 @@ async fn run_repeated_resize_smoke() -> Result<()> {
         )?;
 
         sleep(Duration::from_millis(/*millis*/ 500));
-        let restored_capture = capture_pane(&xedoc_pane)?;
+        let restored_capture = capture_pane(&xkodr_pane)?;
         let restored_row = last_composer_row(&restored_capture)
             .with_context(|| format!("composer row after resize cycle {cycle}"))?;
         let restored_history_row =
@@ -442,20 +442,20 @@ impl Drop for TmuxSession {
     }
 }
 
-fn xedoc_binary(repo_root: &Path) -> Result<PathBuf> {
-    if let Ok(path) = xkodr_utils_cargo_bin::cargo_bin("xedoc") {
+fn xkodr_binary(repo_root: &Path) -> Result<PathBuf> {
+    if let Ok(path) = xkodr_utils_cargo_bin::cargo_bin("xkodr") {
         return Ok(path);
     }
 
-    let fallback = repo_root.join("xkodr-rs/target/debug/xedoc");
+    let fallback = repo_root.join("xkodr-rs/target/debug/xkodr");
     anyhow::ensure!(
         fallback.is_file(),
-        "xedoc binary is unavailable; run `cargo build -p xkodr-cli` first"
+        "xkodr binary is unavailable; run `cargo build -p xkodr-cli` first"
     );
     Ok(fallback)
 }
 
-fn write_config(xedoc_home: &Path, repo_root: &Path) -> Result<()> {
+fn write_config(xkodr_home: &Path, repo_root: &Path) -> Result<()> {
     let repo_root_display = repo_root.display();
     let config = format!(
         r#"model = "gpt-5.4"
@@ -466,13 +466,13 @@ suppress_unstable_features_warning = true
 trust_level = "trusted"
 "#
     );
-    std::fs::write(xedoc_home.join("config.toml"), config)?;
+    std::fs::write(xkodr_home.join("config.toml"), config)?;
     Ok(())
 }
 
-fn write_auth(xedoc_home: &Path) -> Result<()> {
+fn write_auth(xkodr_home: &Path) -> Result<()> {
     std::fs::write(
-        xedoc_home.join("auth.json"),
+        xkodr_home.join("auth.json"),
         r#"{"OPENAI_API_KEY":"dummy","tokens":null,"last_refresh":null}"#,
     )?;
     Ok(())

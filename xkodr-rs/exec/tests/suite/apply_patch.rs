@@ -10,10 +10,10 @@ use core_test_support::responses::start_mock_server;
 use std::fs;
 use std::process::Command;
 use tempfile::tempdir;
-use xkodr_apply_patch::XEDOC_CORE_APPLY_PATCH_ARG1;
+use xkodr_apply_patch::XKODR_CORE_APPLY_PATCH_ARG1;
 
-/// While we may add an `apply-patch` subcommand to the `xedoc` CLI multitool
-/// at some point, we must ensure that the smaller `xedoc-exec` CLI can still
+/// While we may add an `apply-patch` subcommand to the `xkodr` CLI multitool
+/// at some point, we must ensure that the smaller `xkodr-exec` CLI can still
 /// emulate the `apply_patch` CLI.
 #[test]
 fn test_standalone_exec_cli_can_use_apply_patch() -> anyhow::Result<()> {
@@ -22,8 +22,8 @@ fn test_standalone_exec_cli_can_use_apply_patch() -> anyhow::Result<()> {
     let absolute_path = tmp.path().join(relative_path);
     fs::write(&absolute_path, "original content\n")?;
 
-    Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc-exec")?)
-        .arg(XEDOC_CORE_APPLY_PATCH_ARG1)
+    Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr-exec")?)
+        .arg(XKODR_CORE_APPLY_PATCH_ARG1)
         .arg(
             r#"*** Begin Patch
 *** Update File: source.txt
@@ -48,11 +48,11 @@ fn test_standalone_exec_cli_can_use_apply_patch() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn test_apply_patch_tool() -> anyhow::Result<()> {
     use core_test_support::skip_if_no_network;
-    use core_test_support::test_xedoc_exec::test_xedoc_exec;
+    use core_test_support::test_xkodr_exec::test_xkodr_exec;
 
     skip_if_no_network!(Ok(()));
 
-    let test = test_xedoc_exec();
+    let test = test_xkodr_exec();
     let tmp_path = test.cwd_path().to_path_buf();
     let add_patch = r#"*** Begin Patch
 *** Add File: test.md
@@ -96,11 +96,11 @@ async fn test_apply_patch_tool() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn test_apply_patch_freeform_tool() -> anyhow::Result<()> {
     use core_test_support::skip_if_no_network;
-    use core_test_support::test_xedoc_exec::test_xedoc_exec;
+    use core_test_support::test_xkodr_exec::test_xkodr_exec;
 
     skip_if_no_network!(Ok(()));
 
-    let test = test_xedoc_exec();
+    let test = test_xkodr_exec();
     let freeform_add_patch = r#"*** Begin Patch
 *** Add File: app.py
 +class BaseClass:

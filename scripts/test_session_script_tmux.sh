@@ -12,16 +12,16 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly script_dir
 repo_root="$(cd -- "$script_dir/.." && pwd)"
 readonly repo_root
-readonly binary="${XEDOC_SESSION_SCRIPT_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xedoc}"
+readonly binary="${XKODR_SESSION_SCRIPT_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xkodr}"
 readonly extension="$script_dir/session_script_test_extension.py"
 readonly session_extension="$script_dir/session_extension_test_entrypoint.py"
 readonly mcp_server="$script_dir/test_session_script_mcp_server.py"
 readonly mock="$script_dir/test_session_script_responses_mock.py"
 readonly source_router="$script_dir/model-router/reference-router"
 readonly source_router_policy="$script_dir/model-router/reference-router.policy.json"
-readonly keep_tmp_dir="${XEDOC_SESSION_SCRIPT_TEST_KEEP_DIR:-0}"
-readonly install_plugin_after_thread_start="${XEDOC_SESSION_SCRIPT_TEST_PLUGIN_INSTALL_AFTER_THREAD_START:-0}"
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xedoc-session-script.XXXXXX")"
+readonly keep_tmp_dir="${XKODR_SESSION_SCRIPT_TEST_KEEP_DIR:-0}"
+readonly install_plugin_after_thread_start="${XKODR_SESSION_SCRIPT_TEST_PLUGIN_INSTALL_AFTER_THREAD_START:-0}"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xkodr-session-script.XXXXXX")"
 readonly tmp_dir
 readonly runtime_home="$tmp_dir/home"
 readonly artifacts="$tmp_dir/artifacts"
@@ -44,7 +44,7 @@ readonly plugin_root="$runtime_home/plugins/cache/local-test/session-script-e2e/
 readonly plugin_entrypoint="$plugin_root/extensions/signal-bridge"
 readonly deferred_plugin_root="$tmp_dir/deferred-plugin"
 readonly extension_id="session-script-e2e:signal"
-python_bin="${XEDOC_SESSION_SCRIPT_TEST_PYTHON:-python3}"
+python_bin="${XKODR_SESSION_SCRIPT_TEST_PYTHON:-python3}"
 if ! command -v "$python_bin" >/dev/null 2>&1 ||
   ! "$python_bin" -c 'import sys; raise SystemExit(sys.version_info < (3, 10))'
 then
@@ -729,7 +729,7 @@ PY
 main() {
   command -v tmux >/dev/null || fail "tmux is required"
   [[ -x "$python_bin" ]] || fail "Python 3.10+ is required"
-  [[ -x "$binary" ]] || fail "XEDOC_SESSION_SCRIPT_TEST_BIN is not executable: $binary"
+  [[ -x "$binary" ]] || fail "XKODR_SESSION_SCRIPT_TEST_BIN is not executable: $binary"
   mkdir -p "$artifacts"
   "$python_bin" "$mock" --port-file "$mock_port_file" --request-log "$mock_requests" \
     >"$artifacts/mock.stdout.log" 2>"$artifacts/mock.stderr.log" &
@@ -740,9 +740,9 @@ main() {
     mv "$plugin_root" "$deferred_plugin_root"
   fi
 
-  tmux_session="xedoc-session-script-$RANDOM-$$"
+  tmux_session="xkodr-session-script-$RANDOM-$$"
   tmux new-session -d -x 220 -y 50 -s "$tmux_session" \
-    "exec env RUST_LOG=xedoc_app_server=info XKODR_HOME=$(printf %q "$runtime_home") XEDOC_HOME=$(printf %q "$runtime_home") OPENAI_API_KEY=session-script-e2e-key $(printf %q "$binary") app-server --listen $(printf %q "$endpoint")"
+    "exec env RUST_LOG=xkodr_app_server=info XKODR_HOME=$(printf %q "$runtime_home") XEDOC_HOME=$(printf %q "$runtime_home") OPENAI_API_KEY=session-script-e2e-key $(printf %q "$binary") app-server --listen $(printf %q "$endpoint")"
   tmux set-option -t "$tmux_session":0 remain-on-exit on
   wait_for_app_server
   "$python_bin" "$extension" --endpoint "$endpoint" --log "$controller_log" start-thread \

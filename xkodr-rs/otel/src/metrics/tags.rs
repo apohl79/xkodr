@@ -12,17 +12,17 @@ pub const SESSION_SOURCE_TAG: &str = "session_source";
 
 const OTHER_ORIGINATOR_TAG_VALUE: &str = "other";
 const KNOWN_ORIGINATOR_TAG_VALUES: &[&str] = &[
-    "xedoc_desktop",
-    "xedoc-app-server",
-    "xedoc_mcp_server",
+    "xkodr_desktop",
+    "xkodr-app-server",
+    "xkodr_mcp_server",
     "codex_cli_rs",
-    "xedoc-tui",
+    "xkodr-tui",
     "codex_vscode",
     "none",
     "codex_exec",
-    "xedoc-cli",
-    "xedoc_sdk_ts",
-    "xedoc-app-server-sdk",
+    "xkodr-cli",
+    "xkodr_sdk_ts",
+    "xkodr-app-server-sdk",
 ];
 
 /// Return a known low-cardinality originator tag value, or `other`.

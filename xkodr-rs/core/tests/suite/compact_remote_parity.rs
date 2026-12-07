@@ -7,14 +7,14 @@ use core_test_support::hooks::trust_discovered_hooks;
 use core_test_support::responses;
 use core_test_support::responses::ResponseMock;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedocHarness;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodrHarness;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::config_types::ServiceTier;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
@@ -22,7 +22,7 @@ use xkodr_protocol::protocol::RolloutItem;
 use xkodr_protocol::protocol::RolloutLine;
 use xkodr_protocol::user_input::UserInput;
 
-const FIXED_CWD: &str = "/tmp/xedoc_remote_compaction_parity_workspace";
+const FIXED_CWD: &str = "/tmp/xkodr_remote_compaction_parity_workspace";
 const IMAGE_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
 const SUMMARY: &str = "REMOTE_COMPACTION_PARITY_ENCRYPTED_SUMMARY";
 const DUMMY_FUNCTION_NAME: &str = "test_tool";
@@ -41,10 +41,10 @@ enum AuthCase {
 }
 
 impl AuthCase {
-    fn build(self) -> XedocAuth {
+    fn build(self) -> XkodrAuth {
         match self {
-            AuthCase::ChatGpt => XedocAuth::create_dummy_chatgpt_auth_for_testing(),
-            AuthCase::ApiKey => XedocAuth::from_api_key("dummy"),
+            AuthCase::ChatGpt => XkodrAuth::create_dummy_chatgpt_auth_for_testing(),
+            AuthCase::ApiKey => XkodrAuth::from_api_key("dummy"),
         }
     }
 }
@@ -303,20 +303,20 @@ async fn run_manual_session(
 
     let harness = build_harness(mode, settings, /*hooks*/ false).await?;
     let rollout_path = rollout_path(&harness);
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
 
     let responses_mock = responses::mount_sse_sequence(harness.server(), response_bodies).await;
     let compact_mock = mount_legacy_compact_if_needed(&harness, mode).await;
 
     for (idx, step) in scenario.steps.iter().enumerate() {
-        submit_user_input(&xedoc, user_input_for_step(scenario.name, idx, *step)).await?;
+        submit_user_input(&xkodr, user_input_for_step(scenario.name, idx, *step)).await?;
     }
 
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     submit_user_input(
-        &xedoc,
+        &xkodr,
         vec![UserInput::Text {
             text: format!("{}_AFTER_COMPACT_USER", scenario.name),
             text_elements: Vec::new(),
@@ -326,7 +326,7 @@ async fn run_manual_session(
 
     capture_from_requests(
         mode,
-        &xedoc,
+        &xkodr,
         &rollout_path,
         &responses_mock,
         compact_mock.as_ref(),
@@ -361,12 +361,12 @@ async fn run_pre_turn_auto_session(mode: Mode) -> Result<Capture> {
     };
     let harness = build_auto_harness(mode).await?;
     let rollout_path = rollout_path(&harness);
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let responses_mock = responses::mount_sse_sequence(harness.server(), response_bodies).await;
     let compact_mock = mount_legacy_compact_if_needed(&harness, mode).await;
 
     submit_user_input(
-        &xedoc,
+        &xkodr,
         vec![UserInput::Text {
             text: "pre_turn_auto_before".to_string(),
             text_elements: Vec::new(),
@@ -374,7 +374,7 @@ async fn run_pre_turn_auto_session(mode: Mode) -> Result<Capture> {
     )
     .await?;
     submit_user_input(
-        &xedoc,
+        &xkodr,
         vec![UserInput::Text {
             text: "pre_turn_auto_after".to_string(),
             text_elements: Vec::new(),
@@ -384,7 +384,7 @@ async fn run_pre_turn_auto_session(mode: Mode) -> Result<Capture> {
 
     capture_from_requests(
         mode,
-        &xedoc,
+        &xkodr,
         &rollout_path,
         &responses_mock,
         compact_mock.as_ref(),
@@ -419,12 +419,12 @@ async fn run_mid_turn_auto_session(mode: Mode) -> Result<Capture> {
     };
     let harness = build_auto_harness(mode).await?;
     let rollout_path = rollout_path(&harness);
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     let responses_mock = responses::mount_sse_sequence(harness.server(), response_bodies).await;
     let compact_mock = mount_legacy_compact_if_needed(&harness, mode).await;
 
     submit_user_input(
-        &xedoc,
+        &xkodr,
         vec![UserInput::Text {
             text: "mid_turn_auto_user".to_string(),
             text_elements: Vec::new(),
@@ -434,7 +434,7 @@ async fn run_mid_turn_auto_session(mode: Mode) -> Result<Capture> {
 
     capture_from_requests(
         mode,
-        &xedoc,
+        &xkodr,
         &rollout_path,
         &responses_mock,
         compact_mock.as_ref(),
@@ -458,26 +458,26 @@ async fn run_manual_hook_session(mode: Mode) -> Result<Value> {
         ],
     };
     let harness = build_harness(mode, RunSettings::default(), /*hooks*/ true).await?;
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr = harness.test().xkodr.clone();
     responses::mount_sse_sequence(harness.server(), response_bodies).await;
     let compact_mock = mount_legacy_compact_if_needed(&harness, mode).await;
 
     submit_user_input(
-        &xedoc,
+        &xkodr,
         vec![UserInput::Text {
             text: "manual_hooks_before".to_string(),
             text_elements: Vec::new(),
         }],
     )
     .await?;
-    xedoc.submit(Op::Compact).await?;
-    wait_for_turn_complete(&xedoc).await;
+    xkodr.submit(Op::Compact).await?;
+    wait_for_turn_complete(&xkodr).await;
 
     if let Some(compact_mock) = compact_mock {
         assert_eq!(compact_mock.requests().len(), 1);
     }
 
-    let home = harness.test().xedoc_home_path();
+    let home = harness.test().xkodr_home_path();
     let pre = hook_log_view(&home.join("pre_compact_manual_log.jsonl"))?;
     let post = hook_log_view(&home.join("post_compact_manual_log.jsonl"))?;
     Ok(json!({
@@ -486,7 +486,7 @@ async fn run_manual_hook_session(mode: Mode) -> Result<Value> {
     }))
 }
 
-async fn build_auto_harness(mode: Mode) -> Result<TestXedocHarness> {
+async fn build_auto_harness(mode: Mode) -> Result<TestXkodrHarness> {
     build_harness_inner(
         mode,
         RunSettings::default(),
@@ -496,7 +496,7 @@ async fn build_auto_harness(mode: Mode) -> Result<TestXedocHarness> {
     .await
 }
 
-async fn build_harness(mode: Mode, settings: RunSettings, hooks: bool) -> Result<TestXedocHarness> {
+async fn build_harness(mode: Mode, settings: RunSettings, hooks: bool) -> Result<TestXkodrHarness> {
     build_harness_inner(mode, settings, hooks, /*auto_compact_limit*/ None).await
 }
 
@@ -505,9 +505,9 @@ async fn build_harness_inner(
     settings: RunSettings,
     hooks: bool,
     auto_compact_limit: Option<i64>,
-) -> Result<TestXedocHarness> {
+) -> Result<TestXkodrHarness> {
     fs::create_dir_all(FIXED_CWD)?;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_auth(settings.auth.build())
         .with_pre_build_hook(|home| {
             fs::write(home.join("AGENTS.md"), USER_INSTRUCTIONS)
@@ -516,7 +516,7 @@ async fn build_harness_inner(
     if hooks {
         builder = builder.with_pre_build_hook(write_manual_compact_hooks);
     }
-    TestXedocHarness::with_builder(builder.with_config(move |config| {
+    TestXkodrHarness::with_builder(builder.with_config(move |config| {
         config.cwd = xkodr_utils_absolute_path::AbsolutePathBuf::from_absolute_path(PathBuf::from(
             FIXED_CWD,
         ))
@@ -537,7 +537,7 @@ async fn build_harness_inner(
     .await
 }
 
-fn rollout_path(harness: &TestXedocHarness) -> PathBuf {
+fn rollout_path(harness: &TestXkodrHarness) -> PathBuf {
     harness
         .test()
         .session_configured
@@ -547,7 +547,7 @@ fn rollout_path(harness: &TestXedocHarness) -> PathBuf {
 }
 
 async fn mount_legacy_compact_if_needed(
-    harness: &TestXedocHarness,
+    harness: &TestXkodrHarness,
     mode: Mode,
 ) -> Option<ResponseMock> {
     match mode {
@@ -565,7 +565,7 @@ fn follow_up_index(request_count: usize) -> usize {
 
 async fn capture_from_requests(
     mode: Mode,
-    xedoc: &xkodr_core::XedocThread,
+    xkodr: &xkodr_core::XkodrThread,
     rollout_path: &Path,
     responses_mock: &ResponseMock,
     compact_mock: Option<&ResponseMock>,
@@ -591,8 +591,8 @@ async fn capture_from_requests(
         (Mode::Legacy, None) | (Mode::V2, Some(_)) => panic!("unexpected compact mock state"),
     };
 
-    xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
     Ok(Capture {
         compact_body,
@@ -603,8 +603,8 @@ async fn capture_from_requests(
     })
 }
 
-async fn submit_user_input(xedoc: &xkodr_core::XedocThread, items: Vec<UserInput>) -> Result<()> {
-    xedoc
+async fn submit_user_input(xkodr: &xkodr_core::XkodrThread, items: Vec<UserInput>) -> Result<()> {
+    xkodr
         .submit(Op::UserInput {
             items,
             final_output_json_schema: None,
@@ -613,12 +613,12 @@ async fn submit_user_input(xedoc: &xkodr_core::XedocThread, items: Vec<UserInput
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_turn_complete(xedoc).await;
+    wait_for_turn_complete(xkodr).await;
     Ok(())
 }
 
-async fn wait_for_turn_complete(xedoc: &xkodr_core::XedocThread) {
-    wait_for_event(xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+async fn wait_for_turn_complete(xkodr: &xkodr_core::XkodrThread) {
+    wait_for_event(xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }
 
 fn user_input_for_step(scenario_name: &str, idx: usize, step: Step) -> Vec<UserInput> {
@@ -1023,8 +1023,8 @@ fn normalize_tmp_prefix_before_marker(text: &mut String, marker: &str) {
             .or_else(|| prefix.rfind("/tmp/.tmp"))
             .or(windows_appdata_temp_start);
         if let Some(start_index) = start {
-            text.replace_range(start_index..marker_index, "<XEDOC_HOME>");
-            search_start = start_index + "<XEDOC_HOME>".len() + marker.len();
+            text.replace_range(start_index..marker_index, "<XKODR_HOME>");
+            search_start = start_index + "<XKODR_HOME>".len() + marker.len();
         } else {
             search_start = marker_index + marker.len();
         }
@@ -1040,8 +1040,8 @@ fn normalize_string_rewrites_linux_temp_skill_paths() {
 
     assert_eq!(
         text,
-        "file: <XEDOC_HOME>/skills/.system/imagegen/SKILL.md and \
-         <XEDOC_HOME>/skills/custom/SKILL.md"
+        "file: <XKODR_HOME>/skills/.system/imagegen/SKILL.md and \
+         <XKODR_HOME>/skills/custom/SKILL.md"
     );
 }
 
@@ -1054,8 +1054,8 @@ fn normalize_string_rewrites_windows_temp_skill_paths() {
 
     assert_eq!(
         text,
-        "file: <XEDOC_HOME>/skills/.system/imagegen/SKILL.md and \
-         <XEDOC_HOME>\\skills\\custom\\SKILL.md"
+        "file: <XKODR_HOME>/skills/.system/imagegen/SKILL.md and \
+         <XKODR_HOME>\\skills\\custom\\SKILL.md"
     );
 }
 

@@ -1,4 +1,4 @@
-//! Path normalization, symlink resolution, and atomic writes shared across Xedoc crates.
+//! Path normalization, symlink resolution, and atomic writes shared across Xkodr crates.
 
 pub(crate) mod env;
 pub use env::is_wsl;
@@ -15,7 +15,7 @@ pub fn normalize_for_path_comparison(path: impl AsRef<Path>) -> std::io::Result<
     Ok(normalize_for_wsl(canonical))
 }
 
-/// Compare paths after applying Xedoc's filesystem normalization.
+/// Compare paths after applying Xkodr's filesystem normalization.
 ///
 /// If either path cannot be normalized, this falls back to direct path equality.
 pub fn paths_match_after_normalization(left: impl AsRef<Path>, right: impl AsRef<Path>) -> bool {

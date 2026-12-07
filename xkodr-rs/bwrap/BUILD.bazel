@@ -1,8 +1,8 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 load("//bazel/platforms:release_binaries.bzl", "multiplatform_binaries")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "bwrap",
     # Bazel wires vendored bubblewrap + libcap via :bwrap-ffi below and sets
     # bwrap_available explicitly, so we skip Cargo's build.rs in Bazel builds.

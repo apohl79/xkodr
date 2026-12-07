@@ -5,8 +5,8 @@ use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use xkodr_model_provider_info::ModelProviderInfo;
@@ -116,7 +116,7 @@ async fn retries_on_early_close() {
         model_prices: None,
     };
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
         })
@@ -124,7 +124,7 @@ async fn retries_on_early_close() {
         .await
         .unwrap();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".into(),
@@ -139,7 +139,7 @@ async fn retries_on_early_close() {
         .unwrap();
 
     // Wait until TurnComplete (should succeed after retry).
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let requests = server.requests().await;
     assert_eq!(
@@ -157,9 +157,9 @@ async fn preserves_streamed_text_when_completed_message_content_is_empty() {
 
     let server = responses::start_mock_server().await;
     responses::mount_sse_once(&server, sse_empty_completed_message_with_streamed_text()).await;
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await.unwrap();
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await.unwrap();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "whats 2+2".into(),
@@ -173,7 +173,7 @@ async fn preserves_streamed_text_when_completed_message_content_is_empty() {
         .await
         .unwrap();
 
-    let last_agent_message = wait_for_event_match(&xedoc, |event| match event {
+    let last_agent_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::TurnComplete(event) => event.last_agent_message.clone(),
         _ => None,
     })

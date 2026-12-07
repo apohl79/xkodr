@@ -144,7 +144,7 @@ pub fn encode_id_token(claims: &ChatGptIdTokenClaims) -> Result<String> {
 }
 
 pub fn write_chatgpt_auth(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     fixture: ChatGptAuthFixture,
     cli_auth_credentials_store_mode: AuthCredentialsStoreMode,
 ) -> Result<()> {
@@ -170,7 +170,7 @@ pub fn write_chatgpt_auth(
     };
 
     save_auth(
-        xedoc_home,
+        xkodr_home,
         &auth,
         cli_auth_credentials_store_mode,
         AuthKeyringBackendKind::default(),

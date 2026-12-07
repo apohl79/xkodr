@@ -2,8 +2,8 @@ use anyhow::Result;
 use core_test_support::TempDirExt;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use tempfile::TempDir;
 use xkodr_core::config::Constrained;
@@ -31,13 +31,13 @@ async fn thread_settings_update_without_user_turn_does_not_record_permissions_up
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build(&server).await?;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             ..Default::default()
@@ -45,10 +45,10 @@ async fn thread_settings_update_without_user_turn_does_not_record_permissions_up
     )
     .await?;
 
-    test.xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    test.xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = test.xedoc.rollout_path().expect("rollout path");
+    let rollout_path = test.xkodr.rollout_path().expect("rollout path");
     assert!(
         !rollout_path.exists(),
         "did not expect a rollout before a new user turn"
@@ -63,11 +63,11 @@ async fn thread_settings_update_without_user_turn_does_not_record_environment_up
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let test = test_xedoc().build(&server).await?;
+    let test = test_xkodr().build(&server).await?;
     let new_cwd = TempDir::new()?;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             environments: Some(local_selections(new_cwd.abs())),
             ..Default::default()
@@ -75,10 +75,10 @@ async fn thread_settings_update_without_user_turn_does_not_record_environment_up
     )
     .await?;
 
-    test.xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    test.xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = test.xedoc.rollout_path().expect("rollout path");
+    let rollout_path = test.xkodr.rollout_path().expect("rollout path");
     assert!(
         !rollout_path.exists(),
         "did not expect a rollout before a new user turn"
@@ -93,12 +93,12 @@ async fn thread_settings_update_without_user_turn_does_not_record_collaboration_
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let test = test_xedoc().build(&server).await?;
+    let test = test_xkodr().build(&server).await?;
     let collab_text = "override collaboration instructions";
     let collaboration_mode = collab_mode_with_instructions(Some(collab_text));
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             collaboration_mode: Some(collaboration_mode),
             ..Default::default()
@@ -106,10 +106,10 @@ async fn thread_settings_update_without_user_turn_does_not_record_collaboration_
     )
     .await?;
 
-    test.xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    test.xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = test.xedoc.rollout_path().expect("rollout path");
+    let rollout_path = test.xkodr.rollout_path().expect("rollout path");
     assert!(
         !rollout_path.exists(),
         "did not expect a rollout before a new user turn"

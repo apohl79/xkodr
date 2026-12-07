@@ -1,4 +1,4 @@
-name: Xedoc
+name: Xkodr
 options:
   bundleIdPrefix: org.e47.xedoc
   deploymentTarget:
@@ -11,22 +11,22 @@ settings:
     DEVELOPMENT_TEAM: 62QZB3NCZR
     CODE_SIGN_STYLE: Automatic
 targets:
-  Xedoc:
+  Xkodr:
     type: application
     platform: iOS
-    sources: [Xedoc]
+    sources: [Xkodr]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.e47.xedoc.mobile
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
-        CODE_SIGN_ENTITLEMENTS: Xedoc/Xedoc.entitlements
+        CODE_SIGN_ENTITLEMENTS: Xkodr/Xkodr.entitlements
     attributes:
       SystemCapabilities:
         com.apple.Push:
           enabled: 1
     info:
-      path: Xedoc/Info.plist
+      path: Xkodr/Info.plist
       properties:
         CFBundleDisplayName: Xkodr
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -53,7 +53,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
 schemes:
-  Xedoc:
+  Xkodr:
     build:
       targets:
-        Xedoc: all
+        Xkodr: all

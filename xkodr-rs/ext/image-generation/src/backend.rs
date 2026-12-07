@@ -9,12 +9,12 @@ use xkodr_login::default_client::build_reqwest_client;
 use xkodr_model_provider::SharedModelProvider;
 
 #[derive(Clone)]
-pub(crate) struct XedocImagesBackend {
+pub(crate) struct XkodrImagesBackend {
     provider: SharedModelProvider,
     originator: Option<String>,
 }
 
-impl XedocImagesBackend {
+impl XkodrImagesBackend {
     /// Creates a backend that sends image requests through the active model provider.
     pub(crate) fn new(provider: SharedModelProvider, originator: Option<String>) -> Self {
         Self {

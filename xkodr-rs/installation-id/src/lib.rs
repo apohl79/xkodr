@@ -16,9 +16,9 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 pub const INSTALLATION_ID_FILENAME: &str = "installation_id";
 
-pub async fn resolve_installation_id(xedoc_home: &AbsolutePathBuf) -> Result<String> {
-    let path = xedoc_home.join(INSTALLATION_ID_FILENAME);
-    fs::create_dir_all(xedoc_home).await?;
+pub async fn resolve_installation_id(xkodr_home: &AbsolutePathBuf) -> Result<String> {
+    let path = xkodr_home.join(INSTALLATION_ID_FILENAME);
+    fs::create_dir_all(xkodr_home).await?;
     tokio::task::spawn_blocking(move || {
         let mut options = OpenOptions::new();
         options.read(true).write(true).create(true);

@@ -1,4 +1,4 @@
-//! Completion, slash-command, and mention popup primitives for the Xedoc TUI.
+//! Completion, slash-command, and mention popup primitives for the Xkodr TUI.
 
 pub use xkodr_tui_input::key_hint;
 pub use xkodr_tui_input::keymap;

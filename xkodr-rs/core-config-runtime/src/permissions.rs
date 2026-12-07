@@ -452,14 +452,14 @@ pub(crate) fn reject_unknown_builtin_permission_profile(profile_name: &str) -> i
 }
 
 /// Returns a list of paths that must be readable by shell tools in order
-/// for Xedoc to function. These should always be added to the
+/// for Xkodr to function. These should always be added to the
 /// `FileSystemSandboxPolicy` for a thread.
-pub fn get_readable_roots_required_for_xedoc_runtime(
-    xedoc_home: &Path,
+pub fn get_readable_roots_required_for_xkodr_runtime(
+    xkodr_home: &Path,
     zsh_path: Option<&PathBuf>,
     main_execve_wrapper_exe: Option<&PathBuf>,
 ) -> Vec<AbsolutePathBuf> {
-    let arg0_root = AbsolutePathBuf::from_absolute_path(xedoc_home.join("tmp").join("arg0")).ok();
+    let arg0_root = AbsolutePathBuf::from_absolute_path(xkodr_home.join("tmp").join("arg0")).ok();
     let zsh_path = zsh_path.and_then(|path| AbsolutePathBuf::from_absolute_path(path).ok());
     let execve_wrapper_root = main_execve_wrapper_exe.and_then(|path| {
         let path = AbsolutePathBuf::from_absolute_path(path).ok()?;
@@ -746,7 +746,7 @@ fn remove_trailing_glob_suffix(path: &str) -> &str {
 }
 
 // WARNING: keep this parser forward-compatible.
-// Adding a new `:special_path` must not make older Xedoc versions reject the
+// Adding a new `:special_path` must not make older Xkodr versions reject the
 // config. Unknown values intentionally round-trip through
 // `FileSystemSpecialPath::Unknown` so they can be surfaced as warnings and
 // ignored, rather than aborting config load.
@@ -860,7 +860,7 @@ fn push_warning(startup_warnings: &mut Vec<String>, message: String) {
 
 fn missing_filesystem_entries_warning(profile_name: &str) -> String {
     format!(
-        "Permissions profile `{profile_name}` does not define any recognized filesystem entries for this version of Xedoc. Filesystem access will remain restricted. Upgrade Xedoc if this profile expects filesystem permissions."
+        "Permissions profile `{profile_name}` does not define any recognized filesystem entries for this version of Xkodr. Filesystem access will remain restricted. Upgrade Xkodr if this profile expects filesystem permissions."
     )
 }
 
@@ -875,10 +875,10 @@ fn maybe_push_unknown_special_path_warning(
         startup_warnings,
         match subpath.as_deref() {
             Some(subpath) => format!(
-                "Configured filesystem path `{path}` with nested entry `{subpath}` is not recognized by this version of Xedoc and will be ignored. Upgrade Xedoc if this path is required."
+                "Configured filesystem path `{path}` with nested entry `{subpath}` is not recognized by this version of Xkodr and will be ignored. Upgrade Xkodr if this path is required."
             ),
             None => format!(
-                "Configured filesystem path `{path}` is not recognized by this version of Xedoc and will be ignored. Upgrade Xedoc if this path is required."
+                "Configured filesystem path `{path}` is not recognized by this version of Xkodr and will be ignored. Upgrade Xkodr if this path is required."
             ),
         },
     );

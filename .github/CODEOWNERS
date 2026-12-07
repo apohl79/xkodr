@@ -1,6 +1,6 @@
 # Core crate ownership.
 /xkodr-rs/arg0/ @openai/codex-core-agent-team
-/xkodr-rs/xedoc-mcp/ @openai/codex-core-agent-team
+/xkodr-rs/xkodr-mcp/ @openai/codex-core-agent-team
 /xkodr-rs/core/ @openai/codex-core-agent-team
 /xkodr-rs/exec-server/ @openai/codex-core-agent-team
 /xkodr-rs/exec-server-protocol/ @openai/codex-core-agent-team
@@ -8,7 +8,7 @@
 /xkodr-rs/prompts/ @openai/codex-core-agent-team
 /xkodr-rs/utils/path-uri/ @openai/codex-core-agent-team
 
-# Keep macOS AKV signing changes reviewed by Xedoc maintainers.
+# Keep macOS AKV signing changes reviewed by Xkodr maintainers.
 /.github/actions/setup-akv-pkcs11-codesigning/ @openai/codex-core-agent-team
 /.github/scripts/macos-signing/ @openai/codex-core-agent-team
 /.github/workflows/rust-release.yml @openai/codex-core-agent-team

@@ -12,13 +12,13 @@ use xkodr_secrets::SecretsBackendKind;
 use xkodr_secrets::SecretsManager;
 
 const PROVIDER_CREDENTIALS_SCHEMA_VERSION: u32 = 1;
-const PROVIDER_CREDENTIALS_SECRET: &str = "XEDOC_MODEL_PROVIDER_CREDENTIALS";
+const PROVIDER_CREDENTIALS_SECRET: &str = "XKODR_MODEL_PROVIDER_CREDENTIALS";
 
 static CREDENTIAL_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Clone)]
 pub struct ProviderCredentialStore {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     secrets: SecretsManager,
     cached_credentials: Arc<Mutex<Option<ProviderCredentials>>>,
 }
@@ -27,7 +27,7 @@ impl fmt::Debug for ProviderCredentialStore {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ProviderCredentialStore")
-            .field("xedoc_home", &self.xedoc_home)
+            .field("xkodr_home", &self.xkodr_home)
             .finish_non_exhaustive()
     }
 }
@@ -39,26 +39,26 @@ struct ProviderCredentials {
 }
 
 impl ProviderCredentialStore {
-    pub fn new(xedoc_home: PathBuf) -> Self {
+    pub fn new(xkodr_home: PathBuf) -> Self {
         Self {
-            secrets: SecretsManager::new(xedoc_home.clone(), SecretsBackendKind::Local),
-            xedoc_home,
+            secrets: SecretsManager::new(xkodr_home.clone(), SecretsBackendKind::Local),
+            xkodr_home,
             cached_credentials: Arc::new(Mutex::new(None)),
         }
     }
 
     #[doc(hidden)]
     pub fn new_with_keyring_store(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         keyring_store: std::sync::Arc<dyn xkodr_keyring_store::KeyringStore>,
     ) -> Self {
         Self {
             secrets: SecretsManager::new_with_keyring_store(
-                xedoc_home.clone(),
+                xkodr_home.clone(),
                 SecretsBackendKind::Local,
                 keyring_store,
             ),
-            xedoc_home,
+            xkodr_home,
             cached_credentials: Arc::new(Mutex::new(None)),
         }
     }

@@ -26,12 +26,12 @@ pub type RolloutSearchMatches = HashMap<PathBuf, Option<String>>;
 
 pub async fn search_rollout_paths(
     rg_command: &Path,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     archived: bool,
     search_term: &str,
 ) -> io::Result<HashSet<PathBuf>> {
     Ok(
-        search_rollout_matches(rg_command, xedoc_home, archived, search_term)
+        search_rollout_matches(rg_command, xkodr_home, archived, search_term)
             .await?
             .into_keys()
             .collect(),
@@ -40,11 +40,11 @@ pub async fn search_rollout_paths(
 
 pub async fn search_rollout_matches(
     rg_command: &Path,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     archived: bool,
     search_term: &str,
 ) -> io::Result<RolloutSearchMatches> {
-    let root = xedoc_home.join(if archived {
+    let root = xkodr_home.join(if archived {
         ARCHIVED_SESSIONS_SUBDIR
     } else {
         SESSIONS_SUBDIR

@@ -3,13 +3,13 @@ use xkodr_otel::AuthEnvTelemetryMetadata;
 
 use crate::OPENAI_API_KEY_ENV_VAR;
 use crate::REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR;
-use crate::XEDOC_API_KEY_ENV_VAR;
+use crate::XKODR_API_KEY_ENV_VAR;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AuthEnvTelemetry {
     pub openai_api_key_env_present: bool,
-    pub xedoc_api_key_env_present: bool,
-    pub xedoc_api_key_env_enabled: bool,
+    pub xkodr_api_key_env_present: bool,
+    pub xkodr_api_key_env_enabled: bool,
     pub provider_env_key_name: Option<String>,
     pub provider_env_key_present: Option<bool>,
     pub refresh_token_url_override_present: bool,
@@ -19,8 +19,8 @@ impl AuthEnvTelemetry {
     pub fn to_otel_metadata(&self) -> AuthEnvTelemetryMetadata {
         AuthEnvTelemetryMetadata {
             openai_api_key_env_present: self.openai_api_key_env_present,
-            xedoc_api_key_env_present: self.xedoc_api_key_env_present,
-            xedoc_api_key_env_enabled: self.xedoc_api_key_env_enabled,
+            xkodr_api_key_env_present: self.xkodr_api_key_env_present,
+            xkodr_api_key_env_enabled: self.xkodr_api_key_env_enabled,
             provider_env_key_name: self.provider_env_key_name.clone(),
             provider_env_key_present: self.provider_env_key_present,
             refresh_token_url_override_present: self.refresh_token_url_override_present,
@@ -30,12 +30,12 @@ impl AuthEnvTelemetry {
 
 pub fn collect_auth_env_telemetry(
     provider: &ModelProviderInfo,
-    xedoc_api_key_env_enabled: bool,
+    xkodr_api_key_env_enabled: bool,
 ) -> AuthEnvTelemetry {
     AuthEnvTelemetry {
         openai_api_key_env_present: env_var_present(OPENAI_API_KEY_ENV_VAR),
-        xedoc_api_key_env_present: env_var_present(XEDOC_API_KEY_ENV_VAR),
-        xedoc_api_key_env_enabled,
+        xkodr_api_key_env_present: env_var_present(XKODR_API_KEY_ENV_VAR),
+        xkodr_api_key_env_enabled,
         provider_env_key_name: provider.env_key.as_ref().map(|_| "configured".to_string()),
         provider_env_key_present: provider.env_key.as_deref().map(env_var_present),
         refresh_token_url_override_present: env_var_present(REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR),

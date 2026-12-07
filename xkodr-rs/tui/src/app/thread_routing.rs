@@ -17,7 +17,7 @@ use xkodr_protocol::protocol::SubAgentSource;
 fn pending_steer_client_user_message_id(turn_id: &str, pending_steer_id: &str) -> String {
     // Retrying a rejected steer against another turn changes its delivery payload.
     let key = Sha256::digest(format!("{pending_steer_id}:{turn_id}").as_bytes());
-    format!("xedoc-tui:pending-steer:{key:x}")
+    format!("xkodr-tui:pending-steer:{key:x}")
 }
 
 impl App {
@@ -491,7 +491,7 @@ impl App {
     /// Persist prompt text in the local cross-session message history.
     pub(super) fn append_message_history_entry(&self, thread_id: ThreadId, text: String) {
         let history_config = xkodr_message_history::HistoryConfig::new(
-            self.chat_widget.config_ref().xedoc_home.clone(),
+            self.chat_widget.config_ref().xkodr_home.clone(),
             &self.chat_widget.config_ref().history,
         );
         tokio::spawn(async move {
@@ -515,7 +515,7 @@ impl App {
         log_id: u64,
     ) -> Result<()> {
         let history_config = xkodr_message_history::HistoryConfig::new(
-            self.chat_widget.config_ref().xedoc_home.clone(),
+            self.chat_widget.config_ref().xkodr_home.clone(),
             &self.chat_widget.config_ref().history,
         );
         let app_event_tx = self.app_event_tx.clone();
@@ -549,7 +549,7 @@ impl App {
         log_id: u64,
     ) -> Result<()> {
         let history_config = xkodr_message_history::HistoryConfig::new(
-            self.chat_widget.config_ref().xedoc_home.clone(),
+            self.chat_widget.config_ref().xkodr_home.clone(),
             &self.chat_widget.config_ref().history,
         );
         let app_event_tx = self.app_event_tx.clone();

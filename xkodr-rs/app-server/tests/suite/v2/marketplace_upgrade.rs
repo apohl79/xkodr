@@ -48,8 +48,8 @@ fn write_marketplace_files(root: &Path, marketplace_name: &str, marker: &str) ->
 
 fn init_marketplace_repo(root: &Path, marketplace_name: &str, marker: &str) -> Result<String> {
     run_git(root, &["init"])?;
-    run_git(root, &["config", "user.email", "xedoc@example.com"])?;
-    run_git(root, &["config", "user.name", "Xedoc Tests"])?;
+    run_git(root, &["config", "user.email", "xkodr@example.com"])?;
+    run_git(root, &["config", "user.name", "Xkodr Tests"])?;
     write_marketplace_files(root, marketplace_name, marker)?;
     run_git(root, &["add", "."])?;
     run_git(root, &["commit", "-m", "initial marketplace"])?;
@@ -90,7 +90,7 @@ fn configured_local_marketplace_update(source: &str) -> MarketplaceConfigUpdate<
 }
 
 fn record_git_marketplace(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace_name: &str,
     source: &Path,
     last_revision: &str,
@@ -98,15 +98,15 @@ fn record_git_marketplace(
 ) -> Result<()> {
     let source = source.display().to_string();
     record_user_marketplace(
-        xedoc_home,
+        xkodr_home,
         marketplace_name,
         &configured_git_marketplace_update(&source, Some(last_revision), ref_name),
     )?;
     Ok(())
 }
 
-fn disable_plugin_startup_tasks(xedoc_home: &Path) -> Result<()> {
-    let config_path = xedoc_home.join("config.toml");
+fn disable_plugin_startup_tasks(xkodr_home: &Path) -> Result<()> {
+    let config_path = xkodr_home.join("config.toml");
     let config = std::fs::read_to_string(&config_path)?;
     std::fs::write(
         config_path,
@@ -115,13 +115,13 @@ fn disable_plugin_startup_tasks(xedoc_home: &Path) -> Result<()> {
     Ok(())
 }
 
-fn marketplace_install_root(xedoc_home: &Path) -> std::path::PathBuf {
-    xedoc_home.join(INSTALLED_MARKETPLACES_DIR)
+fn marketplace_install_root(xkodr_home: &Path) -> std::path::PathBuf {
+    xkodr_home.join(INSTALLED_MARKETPLACES_DIR)
 }
 
-fn expected_installed_root(xedoc_home: &Path, marketplace_name: &str) -> Result<AbsolutePathBuf> {
+fn expected_installed_root(xkodr_home: &Path, marketplace_name: &str) -> Result<AbsolutePathBuf> {
     AbsolutePathBuf::try_from(
-        marketplace_install_root(&xedoc_home.canonicalize()?).join(marketplace_name),
+        marketplace_install_root(&xkodr_home.canonicalize()?).join(marketplace_name),
     )
     .context("expected installed root should be absolute")
 }
@@ -146,7 +146,7 @@ async fn send_marketplace_upgrade(
 
 #[tokio::test]
 async fn marketplace_upgrade_all_configured_git_marketplaces() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let debug_source = TempDir::new()?;
     let tools_source = TempDir::new()?;
     let debug_old_revision = init_marketplace_repo(debug_source.path(), "debug", "debug old")?;
@@ -154,30 +154,30 @@ async fn marketplace_upgrade_all_configured_git_marketplaces() -> Result<()> {
     let debug_new_revision = commit_marketplace_marker(debug_source.path(), "debug new")?;
     let tools_new_revision = commit_marketplace_marker(tools_source.path(), "tools new")?;
     record_git_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "debug",
         debug_source.path(),
         &debug_old_revision,
         Some(&debug_new_revision),
     )?;
     record_git_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "tools",
         tools_source.path(),
         &tools_old_revision,
         Some(&tools_new_revision),
     )?;
-    disable_plugin_startup_tasks(xedoc_home.path())?;
+    disable_plugin_startup_tasks(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
 
-    let debug_root = expected_installed_root(xedoc_home.path(), "debug")?;
-    let tools_root = expected_installed_root(xedoc_home.path(), "tools")?;
+    let debug_root = expected_installed_root(xkodr_home.path(), "debug")?;
+    let tools_root = expected_installed_root(xkodr_home.path(), "tools")?;
     let response = send_marketplace_upgrade(&mut mcp, /*marketplace_name*/ None).await?;
 
     assert_eq!(
@@ -196,7 +196,7 @@ async fn marketplace_upgrade_all_configured_git_marketplaces() -> Result<()> {
         std::fs::read_to_string(tools_root.as_path().join("marker.txt"))?,
         "tools new"
     );
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(config.contains(&debug_new_revision));
     assert!(config.contains(&tools_new_revision));
     Ok(())
@@ -204,7 +204,7 @@ async fn marketplace_upgrade_all_configured_git_marketplaces() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_upgrade_named_marketplace_only() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let debug_source = TempDir::new()?;
     let tools_source = TempDir::new()?;
     let debug_old_revision = init_marketplace_repo(debug_source.path(), "debug", "debug old")?;
@@ -212,29 +212,29 @@ async fn marketplace_upgrade_named_marketplace_only() -> Result<()> {
     commit_marketplace_marker(debug_source.path(), "debug new")?;
     commit_marketplace_marker(tools_source.path(), "tools new")?;
     record_git_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "debug",
         debug_source.path(),
         &debug_old_revision,
         /*ref_name*/ None,
     )?;
     record_git_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "tools",
         tools_source.path(),
         &tools_old_revision,
         /*ref_name*/ None,
     )?;
-    disable_plugin_startup_tasks(xedoc_home.path())?;
+    disable_plugin_startup_tasks(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
 
-    let tools_root = expected_installed_root(xedoc_home.path(), "tools")?;
+    let tools_root = expected_installed_root(xkodr_home.path(), "tools")?;
     let response = send_marketplace_upgrade(&mut mcp, Some("tools")).await?;
 
     assert_eq!(
@@ -250,7 +250,7 @@ async fn marketplace_upgrade_named_marketplace_only() -> Result<()> {
         "tools new"
     );
     assert!(
-        !marketplace_install_root(xedoc_home.path())
+        !marketplace_install_root(xkodr_home.path())
             .join("debug")
             .exists()
     );
@@ -259,21 +259,21 @@ async fn marketplace_upgrade_named_marketplace_only() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_upgrade_returns_empty_roots_when_already_up_to_date() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     let old_revision = init_marketplace_repo(source.path(), "debug", "debug old")?;
     commit_marketplace_marker(source.path(), "debug new")?;
     record_git_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "debug",
         source.path(),
         &old_revision,
         /*ref_name*/ None,
     )?;
-    disable_plugin_startup_tasks(xedoc_home.path())?;
+    disable_plugin_startup_tasks(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -296,16 +296,16 @@ async fn marketplace_upgrade_returns_empty_roots_when_already_up_to_date() -> Re
 
 #[tokio::test]
 async fn marketplace_upgrade_rejects_unknown_or_non_git_marketplace() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let local_source = TempDir::new()?;
     record_user_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "local-only",
         &configured_local_marketplace_update(&local_source.path().display().to_string()),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

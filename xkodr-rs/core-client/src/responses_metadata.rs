@@ -13,10 +13,10 @@ use xkodr_protocol::protocol::ThreadSource;
 use xkodr_utils_string::to_ascii_json_string;
 
 use crate::client::X_OPENAI_SUBAGENT_HEADER;
-use crate::client::X_XEDOC_INSTALLATION_ID_HEADER;
-use crate::client::X_XEDOC_PARENT_THREAD_ID_HEADER;
-use crate::client::X_XEDOC_TURN_METADATA_HEADER;
-use crate::client::X_XEDOC_WINDOW_ID_HEADER;
+use crate::client::X_XKODR_INSTALLATION_ID_HEADER;
+use crate::client::X_XKODR_PARENT_THREAD_ID_HEADER;
+use crate::client::X_XKODR_TURN_METADATA_HEADER;
+use crate::client::X_XKODR_WINDOW_ID_HEADER;
 
 pub const INSTALLATION_ID_KEY: &str = "installation_id";
 pub const SESSION_ID_KEY: &str = "session_id";
@@ -38,14 +38,14 @@ pub const WORKSPACES_KEY: &str = "workspaces";
 // when submitting a turn, but they must not override fields owned by core.
 const RESERVED_METADATA_KEYS: &[&str] = &[
     INSTALLATION_ID_KEY,
-    X_XEDOC_INSTALLATION_ID_HEADER,
+    X_XKODR_INSTALLATION_ID_HEADER,
     SESSION_ID_KEY,
     THREAD_ID_KEY,
     TURN_ID_KEY,
     WINDOW_ID_KEY,
-    X_XEDOC_WINDOW_ID_HEADER,
-    X_XEDOC_TURN_METADATA_HEADER,
-    X_XEDOC_PARENT_THREAD_ID_HEADER,
+    X_XKODR_WINDOW_ID_HEADER,
+    X_XKODR_TURN_METADATA_HEADER,
+    X_XKODR_PARENT_THREAD_ID_HEADER,
     X_OPENAI_SUBAGENT_HEADER,
     REQUEST_KIND_KEY,
     COMPACTION_KEY,
@@ -145,7 +145,7 @@ impl CompactionTurnMetadata {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum XedocResponsesRequestKind {
+pub enum XkodrResponsesRequestKind {
     Turn,
     Prewarm,
     Compaction(CompactionTurnMetadata),
@@ -153,19 +153,19 @@ pub enum XedocResponsesRequestKind {
     ModelRouterClassifier,
 }
 
-impl XedocResponsesRequestKind {
+impl XkodrResponsesRequestKind {
     fn metadata(self) -> (&'static str, Option<CompactionTurnMetadata>) {
         match self {
-            XedocResponsesRequestKind::Turn => ("turn", None),
-            XedocResponsesRequestKind::Prewarm => ("prewarm", None),
-            XedocResponsesRequestKind::Compaction(metadata) => ("compaction", Some(metadata)),
-            XedocResponsesRequestKind::SessionName => ("session_name", None),
-            XedocResponsesRequestKind::ModelRouterClassifier => ("model_router_classifier", None),
+            XkodrResponsesRequestKind::Turn => ("turn", None),
+            XkodrResponsesRequestKind::Prewarm => ("prewarm", None),
+            XkodrResponsesRequestKind::Compaction(metadata) => ("compaction", Some(metadata)),
+            XkodrResponsesRequestKind::SessionName => ("session_name", None),
+            XkodrResponsesRequestKind::ModelRouterClassifier => ("model_router_classifier", None),
         }
     }
 
     fn has_turn_identity(self) -> bool {
-        !matches!(self, XedocResponsesRequestKind::SessionName)
+        !matches!(self, XkodrResponsesRequestKind::SessionName)
     }
 }
 
@@ -179,20 +179,20 @@ pub struct TurnMetadataWorkspace {
     pub has_changes: Option<bool>,
 }
 
-/// Caller-owned snapshot of Xedoc metadata sent to ResponsesAPI.
+/// Caller-owned snapshot of Xkodr metadata sent to ResponsesAPI.
 ///
-/// The full Xedoc turn metadata blob is transported canonically as
+/// The full Xkodr turn metadata blob is transported canonically as
 /// `client_metadata["x-codex-turn-metadata"]`. Flat `client_metadata` keys and direct HTTP/ws
 /// headers are generated compatibility projections of this snapshot, not separate sources of
 /// truth.
 #[derive(Clone, Debug)]
-pub struct XedocResponsesMetadata {
+pub struct XkodrResponsesMetadata {
     pub installation_id: String,
     pub session_id: String,
     pub thread_id: String,
     pub turn_id: Option<String>,
     pub window_id: String,
-    pub request_kind: Option<XedocResponsesRequestKind>,
+    pub request_kind: Option<XkodrResponsesRequestKind>,
     pub forked_from_thread_id: Option<ThreadId>,
     pub parent_thread_id: Option<ThreadId>,
     pub subagent_header: Option<String>,
@@ -204,7 +204,7 @@ pub struct XedocResponsesMetadata {
     pub extra: BTreeMap<String, String>,
 }
 
-impl XedocResponsesMetadata {
+impl XkodrResponsesMetadata {
     pub fn new(
         installation_id: String,
         session_id: String,
@@ -245,12 +245,12 @@ impl XedocResponsesMetadata {
     pub fn client_metadata(&self) -> HashMap<String, String> {
         let mut client_metadata = HashMap::from([
             (
-                X_XEDOC_INSTALLATION_ID_HEADER.to_string(),
+                X_XKODR_INSTALLATION_ID_HEADER.to_string(),
                 self.installation_id.clone(),
             ),
             (SESSION_ID_KEY.to_string(), self.session_id.clone()),
             (THREAD_ID_KEY.to_string(), self.thread_id.clone()),
-            (X_XEDOC_WINDOW_ID_HEADER.to_string(), self.window_id.clone()),
+            (X_XKODR_WINDOW_ID_HEADER.to_string(), self.window_id.clone()),
         ]);
         if let Some(turn_id) = &self.turn_id {
             client_metadata.insert(TURN_ID_KEY.to_string(), turn_id.clone());
@@ -263,21 +263,21 @@ impl XedocResponsesMetadata {
         }
         if let Some(parent_thread_id) = self.parent_thread_id {
             client_metadata.insert(
-                X_XEDOC_PARENT_THREAD_ID_HEADER.to_string(),
+                X_XKODR_PARENT_THREAD_ID_HEADER.to_string(),
                 parent_thread_id.to_string(),
             );
         }
         if self.has_turn_metadata()
             && let Some(turn_metadata_json) = self.turn_metadata_json()
         {
-            client_metadata.insert(X_XEDOC_TURN_METADATA_HEADER.to_string(), turn_metadata_json);
+            client_metadata.insert(X_XKODR_TURN_METADATA_HEADER.to_string(), turn_metadata_json);
         }
         client_metadata
     }
 
     pub fn compatibility_headers(&self) -> ApiHeaderMap {
         let mut headers = ApiHeaderMap::new();
-        insert_header(&mut headers, X_XEDOC_WINDOW_ID_HEADER, &self.window_id);
+        insert_header(&mut headers, X_XKODR_WINDOW_ID_HEADER, &self.window_id);
         // Direct x-codex-turn-metadata is compatibility output. New per-request consumers should
         // prefer client_metadata["x-codex-turn-metadata"], which is rendered from this same object.
         if self.has_turn_metadata()
@@ -285,14 +285,14 @@ impl XedocResponsesMetadata {
         {
             insert_header(
                 &mut headers,
-                X_XEDOC_TURN_METADATA_HEADER,
+                X_XKODR_TURN_METADATA_HEADER,
                 &turn_metadata_json,
             );
         }
         if let Some(parent_thread_id) = self.parent_thread_id {
             insert_header(
                 &mut headers,
-                X_XEDOC_PARENT_THREAD_ID_HEADER,
+                X_XKODR_PARENT_THREAD_ID_HEADER,
                 &parent_thread_id.to_string(),
             );
         }
@@ -302,17 +302,17 @@ impl XedocResponsesMetadata {
         headers
     }
 
-    fn turn_metadata_payload(&self) -> XedocTurnMetadataPayload<'_> {
+    fn turn_metadata_payload(&self) -> XkodrTurnMetadataPayload<'_> {
         let request_kind = self.request_kind;
         let (request_kind_value, compaction) = request_kind.map_or((None, None), |request_kind| {
             let (request_kind, compaction) = request_kind.metadata();
             (Some(request_kind), compaction)
         });
         let has_turn_identity =
-            request_kind.is_none_or(XedocResponsesRequestKind::has_turn_identity);
+            request_kind.is_none_or(XkodrResponsesRequestKind::has_turn_identity);
         let has_request_identity =
-            request_kind.is_some_and(XedocResponsesRequestKind::has_turn_identity);
-        XedocTurnMetadataPayload {
+            request_kind.is_some_and(XkodrResponsesRequestKind::has_turn_identity);
+        XkodrTurnMetadataPayload {
             installation_id: has_request_identity.then_some(self.installation_id.as_str()),
             session_id: has_turn_identity.then_some(self.session_id.as_str()),
             thread_id: has_turn_identity.then_some(self.thread_id.as_str()),
@@ -329,8 +329,8 @@ impl XedocResponsesMetadata {
             workspaces: non_empty_workspaces(&self.workspaces),
             turn_started_at_unix_ms: self.turn_started_at_unix_ms,
             compaction,
-            // responsesapi_client_metadata enriches the Xedoc turn metadata blob, not literal
-            // top-level Responses client_metadata. Reserved Xedoc-owned keys are filtered when
+            // responsesapi_client_metadata enriches the Xkodr turn metadata blob, not literal
+            // top-level Responses client_metadata. Reserved Xkodr-owned keys are filtered when
             // these extras enter turn state.
             extra: &self.extra,
         }
@@ -391,7 +391,7 @@ fn non_empty_workspaces(
 }
 
 #[derive(Serialize)]
-struct XedocTurnMetadataPayload<'a> {
+struct XkodrTurnMetadataPayload<'a> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     installation_id: Option<&'a str>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

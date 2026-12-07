@@ -1,6 +1,6 @@
-pub const APPROVAL_KIND_KEY: &str = "xedoc_approval_kind";
+pub const APPROVAL_KIND_KEY: &str = "xkodr_approval_kind";
 pub const APPROVAL_KIND_MCP_TOOL_CALL: &str = "mcp_tool_call";
-pub const REQUEST_TYPE_KEY: &str = "xedoc_request_type";
+pub const REQUEST_TYPE_KEY: &str = "xkodr_request_type";
 pub const REQUEST_TYPE_APPROVAL_REQUEST: &str = "approval_request";
 pub const PERSIST_KEY: &str = "persist";
 pub const PERSIST_SESSION: &str = "session";

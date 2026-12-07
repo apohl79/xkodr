@@ -1,10 +1,10 @@
-load("//:defs.bzl", "MACOS_WEBRTC_RUSTC_LINK_FLAGS", "xedoc_rust_crate")
+load("//:defs.bzl", "MACOS_WEBRTC_RUSTC_LINK_FLAGS", "xkodr_rust_crate")
 load("//bazel/platforms:release_binaries.bzl", "multiplatform_binaries")
-load("//bazel/rules:e2e_benchmark.bzl", "xedoc_e2e_benchmark")
+load("//bazel/rules:e2e_benchmark.bzl", "xkodr_e2e_benchmark")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "cli",
-    binary_rustc_env_files = ["@xedoc_version//:xedoc_release.env"],
+    binary_rustc_env_files = ["@xkodr_version//:xkodr_release.env"],
     crate_name = "xkodr_cli",
     extra_binaries = [
         "//xkodr-rs/bwrap:bwrap",
@@ -16,7 +16,7 @@ multiplatform_binaries(
     name = "xkodr",
 )
 
-xedoc_e2e_benchmark(
-    name = "xedoc-help",
+xkodr_e2e_benchmark(
+    name = "xkodr-help",
     binaries = [":xkodr"],
 )

@@ -18,7 +18,7 @@ pub(super) async fn create_thread(
             message: "local thread store requires a cwd".to_string(),
         })?;
     let config = RolloutConfig {
-        xedoc_home: store.config.xedoc_home.clone(),
+        xkodr_home: store.config.xkodr_home.clone(),
         sqlite_home: store.config.sqlite_home.clone(),
         cwd,
         model_provider_id: params.metadata.model_provider.clone(),

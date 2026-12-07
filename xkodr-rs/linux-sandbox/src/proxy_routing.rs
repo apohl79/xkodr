@@ -43,7 +43,7 @@ const PROXY_ENV_KEYS: &[&str] = &[
     "DOCKER_HTTPS_PROXY",
 ];
 
-const PROXY_SOCKET_DIR_PREFIX: &str = "xedoc-linux-sandbox-proxy-";
+const PROXY_SOCKET_DIR_PREFIX: &str = "xkodr-linux-sandbox-proxy-";
 const HOST_BRIDGE_READY: u8 = 1;
 const LOOPBACK_INTERFACE_NAME: &[u8] = b"lo";
 // Linux sockaddr_un.sun_path allows 108 bytes, including the trailing NUL.
@@ -322,11 +322,11 @@ fn create_proxy_socket_dir() -> io::Result<PathBuf> {
 }
 
 fn proxy_socket_parent_dir() -> PathBuf {
-    if let Some(xedoc_home) = std::env::var_os("XKODR_HOME")
+    if let Some(xkodr_home) = std::env::var_os("XKODR_HOME")
         .filter(|value| !value.is_empty())
         .or_else(|| std::env::var_os("XEDOC_HOME").filter(|value| !value.is_empty()))
     {
-        let candidate = PathBuf::from(xedoc_home).join("tmp");
+        let candidate = PathBuf::from(xkodr_home).join("tmp");
         if proxy_socket_paths_fit(candidate.as_path())
             && ensure_private_proxy_socket_parent_dir(candidate.as_path()).is_ok()
         {

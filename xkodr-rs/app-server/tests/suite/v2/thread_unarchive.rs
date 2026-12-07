@@ -54,11 +54,11 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn thread_unarchive_moves_rollout_back_into_sessions_directory() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -102,7 +102,7 @@ async fn thread_unarchive_moves_rollout_back_into_sessions_directory() -> Result
     .await??;
 
     let found_rollout_path =
-        find_thread_path_by_id_str(xedoc_home.path(), &thread.id, /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(xkodr_home.path(), &thread.id, /*state_db_ctx*/ None)
             .await?
             .expect("expected rollout path for thread id to exist");
     assert_paths_match_on_disk(&found_rollout_path, &rollout_path)?;
@@ -120,7 +120,7 @@ async fn thread_unarchive_moves_rollout_back_into_sessions_directory() -> Result
     let _: ThreadArchiveResponse = to_response::<ThreadArchiveResponse>(archive_resp)?;
 
     let archived_path = find_archived_thread_path_by_id_str(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &thread.id,
         /*state_db_ctx*/ None,
     )
@@ -200,9 +200,9 @@ async fn thread_unarchive_moves_rollout_back_into_sessions_directory() -> Result
 
 #[tokio::test]
 async fn thread_unarchive_preserves_pathless_store_metadata() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let store_id = Uuid::new_v4().to_string();
-    create_config_toml_with_in_memory_thread_store(xedoc_home.path(), &store_id)?;
+    create_config_toml_with_in_memory_thread_store(xkodr_home.path(), &store_id)?;
     let store = InMemoryThreadStore::for_id(store_id.clone());
     let _in_memory_store = InMemoryThreadStoreId { store_id };
     let thread_id = ThreadId::from_string("00000000-0000-4000-8000-000000000126")?;
@@ -243,8 +243,8 @@ async fn thread_unarchive_preserves_pathless_store_metadata() -> Result<()> {
 
     let loader_overrides = LoaderOverrides::without_managed_config_for_tests();
     let config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .loader_overrides(loader_overrides.clone())
         .build()
         .await?;
@@ -261,10 +261,10 @@ async fn thread_unarchive_preserves_pathless_store_metadata() -> Result<()> {
         environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
         config_warnings: Vec::new(),
         session_source: SessionSource::Cli,
-        enable_xedoc_api_key_env: false,
+        enable_xkodr_api_key_env: false,
         initialize: InitializeParams {
             client_info: ClientInfo {
-                name: "xedoc-app-server-tests".to_string(),
+                name: "xkodr-app-server-tests".to_string(),
                 title: None,
                 version: "0.1.0".to_string(),
             },
@@ -297,8 +297,8 @@ async fn thread_unarchive_preserves_pathless_store_metadata() -> Result<()> {
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(config_toml, config_contents(server_uri))
 }
 
@@ -313,11 +313,11 @@ impl Drop for InMemoryThreadStoreId {
 }
 
 fn create_config_toml_with_in_memory_thread_store(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     store_id: &str,
 ) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

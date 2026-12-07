@@ -45,4 +45,4 @@ pub use custom_terminal::Terminal;
 pub use insert_history::insert_history_lines;
 pub use live_wrap::RowBuilder;
 pub use update_action::UpdateAction;
-pub use version::set_xedoc_cli_version;
+pub use version::set_xkodr_cli_version;

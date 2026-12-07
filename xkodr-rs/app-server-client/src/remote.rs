@@ -152,7 +152,7 @@ pub struct RemoteAppServerClient {
     event_rx: mpsc::UnboundedReceiver<AppServerEvent>,
     pending_events: VecDeque<AppServerEvent>,
     server_version: Option<String>,
-    xedoc_home: Option<String>,
+    xkodr_home: Option<String>,
     worker_handle: tokio::task::JoinHandle<()>,
 }
 
@@ -187,8 +187,8 @@ impl RemoteAppServerClient {
         self.server_version.as_deref()
     }
 
-    pub fn xedoc_home(&self) -> Option<&str> {
-        self.xedoc_home.as_deref()
+    pub fn xkodr_home(&self) -> Option<&str> {
+        self.xkodr_home.as_deref()
     }
 
     async fn connect_with_stream<S>(
@@ -201,7 +201,7 @@ impl RemoteAppServerClient {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         let mut stream = stream;
-        let (pending_events, server_version, xedoc_home) = initialize_remote_connection(
+        let (pending_events, server_version, xkodr_home) = initialize_remote_connection(
             &mut stream,
             &endpoint,
             initialize_params,
@@ -478,7 +478,7 @@ impl RemoteAppServerClient {
             event_rx,
             pending_events: pending_events.into(),
             server_version,
-            xedoc_home,
+            xkodr_home,
             worker_handle,
         })
     }
@@ -602,7 +602,7 @@ impl RemoteAppServerClient {
             event_rx,
             pending_events: _pending_events,
             server_version: _server_version,
-            xedoc_home: _xedoc_home,
+            xkodr_home: _xkodr_home,
             worker_handle,
         } = self;
         let mut worker_handle = worker_handle;
@@ -802,7 +802,7 @@ where
     let initialize_request_id = RequestId::String("initialize".to_string());
     let mut pending_events = Vec::new();
     let mut server_version = None;
-    let mut xedoc_home = None;
+    let mut xkodr_home = None;
     write_jsonrpc_message(
         stream,
         JSONRPCMessage::Request(jsonrpc_request_from_client_request(
@@ -834,11 +834,11 @@ where
                                     let (_, rest) = user_agent.split_once('/')?;
                                     rest.split_whitespace().next().map(str::to_string)
                                 });
-                            xedoc_home = response
+                            xkodr_home = response
                                 .result
                                 .get("codexHome")
                                 .and_then(serde_json::Value::as_str)
-                                .filter(|xedoc_home| !xedoc_home.is_empty())
+                                .filter(|xkodr_home| !xkodr_home.is_empty())
                                 .map(str::to_string);
                             break Ok(());
                         }
@@ -931,7 +931,7 @@ where
     )
     .await?;
 
-    Ok((pending_events, server_version, xedoc_home))
+    Ok((pending_events, server_version, xkodr_home))
 }
 
 fn app_server_event_from_notification(notification: JSONRPCNotification) -> Option<AppServerEvent> {

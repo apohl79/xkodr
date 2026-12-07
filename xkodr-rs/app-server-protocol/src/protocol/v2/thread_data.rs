@@ -1,7 +1,7 @@
 use super::ThreadItem;
 use super::ThreadStatus;
 use super::TurnStatus;
-use super::XedocErrorInfo;
+use super::XkodrErrorInfo;
 use schemars::JsonSchema;
 use schemars::r#gen::SchemaGenerator;
 use schemars::schema::Schema;
@@ -168,7 +168,7 @@ pub struct GitInfo {
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub struct Thread {
-    /// Identifier for this thread. Xedoc-generated thread IDs are UUIDv7.
+    /// Identifier for this thread. Xkodr-generated thread IDs are UUIDv7.
     pub id: String,
     /// Optional implementation-specific thread data.
     #[experimental("thread.extra")]
@@ -206,7 +206,7 @@ pub struct Thread {
     pub cwd: AbsolutePathBuf,
     /// Version of the CLI that created the thread.
     pub cli_version: String,
-    /// Origin of the thread (CLI, VSCode, xedoc exec, xedoc app-server, etc.).
+    /// Origin of the thread (CLI, VSCode, xkodr exec, xkodr app-server, etc.).
     pub source: SessionSource,
     /// Whether the app server accepts direct turn input for this loaded thread.
     /// `None` means the capability is unavailable, such as for an unloaded stored thread.
@@ -233,7 +233,7 @@ pub struct Thread {
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub struct Turn {
-    /// Identifier for this turn. Xedoc-generated turn IDs are UUIDv7.
+    /// Identifier for this turn. Xkodr-generated turn IDs are UUIDv7.
     pub id: String,
     /// Thread items currently included in this turn payload.
     pub items: Vec<ThreadItem>,
@@ -275,7 +275,7 @@ pub struct TurnError {
     pub message: String,
     #[serde(rename = "codexErrorInfo")]
     #[ts(rename = "codexErrorInfo")]
-    pub xedoc_error_info: Option<XedocErrorInfo>,
+    pub xkodr_error_info: Option<XkodrErrorInfo>,
     #[serde(default)]
     pub additional_details: Option<String>,
 }

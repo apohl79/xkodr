@@ -22,7 +22,7 @@ use xkodr_http_client::HttpClientFactory;
 use xkodr_http_client::OutboundProxyPolicy;
 use xkodr_login::AuthEnvTelemetry;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::collect_auth_env_telemetry;
 use xkodr_login::default_client::build_default_reqwest_client_for_route_async;
 use xkodr_model_provider_info::ModelProviderInfo;
@@ -31,7 +31,7 @@ use xkodr_models_manager::manager::ModelsEndpointFuture;
 use xkodr_models_manager::model_info::model_info_from_provider_catalog_slug;
 use xkodr_otel::TelemetryAuthMode;
 use xkodr_protocol::error::Result as CoreResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelInfo;
 use xkodr_response_debug_context::extract_response_debug_context;
 use xkodr_response_debug_context::telemetry_transport_error_message;
@@ -73,18 +73,18 @@ impl OpenAiModelsEndpoint {
         }
     }
 
-    async fn auth(&self) -> Option<XedocAuth> {
+    async fn auth(&self) -> Option<XkodrAuth> {
         match self.auth_manager.as_ref() {
             Some(auth_manager) => auth_manager.auth().await,
             None => None,
         }
     }
 
-    async fn uses_xedoc_backend(&self) -> bool {
+    async fn uses_xkodr_backend(&self) -> bool {
         self.auth()
             .await
             .as_ref()
-            .is_some_and(XedocAuth::uses_xedoc_backend)
+            .is_some_and(XkodrAuth::uses_xkodr_backend)
     }
 
     async fn list_models(
@@ -93,9 +93,9 @@ impl OpenAiModelsEndpoint {
         http_client_factory: HttpClientFactory,
     ) -> CoreResult<(Vec<ModelInfo>, Option<String>)> {
         let _timer =
-            xkodr_otel::start_global_timer("xedoc.remote_models.fetch_update.duration_ms", &[]);
+            xkodr_otel::start_global_timer("xkodr.remote_models.fetch_update.duration_ms", &[]);
         let auth = self.auth().await;
-        let auth_mode = auth.as_ref().map(XedocAuth::auth_mode);
+        let auth_mode = auth.as_ref().map(XkodrAuth::auth_mode);
         let api_provider = self.provider_info.to_api_provider(auth_mode)?;
         let api_auth = if let Some(auth) = &self.api_auth_override {
             auth.clone()
@@ -147,7 +147,7 @@ impl OpenAiModelsEndpoint {
                 .await
                 .map_err(map_api_error)?;
             let models = match catalog {
-                ModelCatalog::Xedoc(models) => models,
+                ModelCatalog::Xkodr(models) => models,
                 ModelCatalog::OpenAiCompatible(models) => models
                     .into_iter()
                     .filter(|model| {
@@ -177,7 +177,7 @@ impl OpenAiModelsEndpoint {
             Ok((models, etag))
         })
         .await
-        .map_err(|_| XedocErr::Timeout)?
+        .map_err(|_| XkodrErr::Timeout)?
     }
 }
 
@@ -187,7 +187,7 @@ impl ModelsEndpointClient for OpenAiModelsEndpoint {
             let auth = self.auth().await;
             let provider = self
                 .provider_info
-                .to_api_provider(auth.as_ref().map(XedocAuth::auth_mode))?;
+                .to_api_provider(auth.as_ref().map(XkodrAuth::auth_mode))?;
             let api_auth = if let Some(auth) = &self.api_auth_override {
                 auth.clone()
             } else {
@@ -219,8 +219,8 @@ impl ModelsEndpointClient for OpenAiModelsEndpoint {
         !self.provider_info.requires_openai_auth
     }
 
-    fn uses_xedoc_backend(&self) -> ModelsEndpointFuture<'_, bool> {
-        Box::pin(OpenAiModelsEndpoint::uses_xedoc_backend(self))
+    fn uses_xkodr_backend(&self) -> ModelsEndpointFuture<'_, bool> {
+        Box::pin(OpenAiModelsEndpoint::uses_xkodr_backend(self))
     }
 
     fn list_models<'a>(
@@ -320,26 +320,26 @@ pub(crate) async fn build_models_transport(
 pub(crate) fn models_request_telemetry(
     provider_info: &ModelProviderInfo,
     auth_manager: Option<&Arc<AuthManager>>,
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
     api_auth: &dyn xkodr_api::AuthProvider,
 ) -> Arc<dyn RequestTelemetry> {
     let auth_telemetry = auth_header_telemetry(api_auth);
-    let agent_identity_telemetry = if let Some(XedocAuth::AgentIdentity(auth)) = auth {
+    let agent_identity_telemetry = if let Some(XkodrAuth::AgentIdentity(auth)) = auth {
         Some(agent_identity_telemetry(auth))
     } else {
         None
     };
-    let xedoc_api_key_env_enabled =
-        auth_manager.is_some_and(|auth_manager| auth_manager.xedoc_api_key_env_enabled());
+    let xkodr_api_key_env_enabled =
+        auth_manager.is_some_and(|auth_manager| auth_manager.xkodr_api_key_env_enabled());
 
     Arc::new(ModelsRequestTelemetry {
         auth_mode: auth
-            .map(XedocAuth::auth_mode)
+            .map(XkodrAuth::auth_mode)
             .map(|mode| TelemetryAuthMode::from(mode).to_string()),
         auth_header_attached: auth_telemetry.attached,
         auth_header_name: auth_telemetry.name,
         agent_identity_telemetry,
-        auth_env: collect_auth_env_telemetry(provider_info, xedoc_api_key_env_enabled),
+        auth_env: collect_auth_env_telemetry(provider_info, xkodr_api_key_env_enabled),
     })
 }
 
@@ -367,9 +367,9 @@ impl RequestTelemetry for ModelsRequestTelemetry {
             .unwrap_or_default();
         let status = status.map(|status| status.as_u16());
         tracing::event!(
-            target: "xedoc_otel.log_only",
+            target: "xkodr_otel.log_only",
             tracing::Level::INFO,
-            event.name = "xedoc.api_request",
+            event.name = "xkodr.api_request",
             duration_ms = %duration.as_millis(),
             http.response.status_code = status,
             success = success,
@@ -379,8 +379,8 @@ impl RequestTelemetry for ModelsRequestTelemetry {
             auth.header_attached = self.auth_header_attached,
             auth.header_name = self.auth_header_name,
             auth.env_openai_api_key_present = self.auth_env.openai_api_key_env_present,
-            auth.env_xedoc_api_key_present = self.auth_env.xedoc_api_key_env_present,
-            auth.env_xedoc_api_key_enabled = self.auth_env.xedoc_api_key_env_enabled,
+            auth.env_xkodr_api_key_present = self.auth_env.xkodr_api_key_env_present,
+            auth.env_xkodr_api_key_enabled = self.auth_env.xkodr_api_key_env_enabled,
             auth.env_provider_key_name = self.auth_env.provider_env_key_name.as_deref(),
             auth.env_provider_key_present = self.auth_env.provider_env_key_present,
             auth.env_refresh_token_url_override_present = self.auth_env.refresh_token_url_override_present,
@@ -393,9 +393,9 @@ impl RequestTelemetry for ModelsRequestTelemetry {
             auth.task_id = self.agent_identity_telemetry.as_ref().map(|metadata| metadata.task_id.as_str()),
         );
         tracing::event!(
-            target: "xedoc_otel.trace_safe",
+            target: "xkodr_otel.trace_safe",
             tracing::Level::INFO,
-            event.name = "xedoc.api_request",
+            event.name = "xkodr.api_request",
             duration_ms = %duration.as_millis(),
             http.response.status_code = status,
             success = success,
@@ -405,8 +405,8 @@ impl RequestTelemetry for ModelsRequestTelemetry {
             auth.header_attached = self.auth_header_attached,
             auth.header_name = self.auth_header_name,
             auth.env_openai_api_key_present = self.auth_env.openai_api_key_env_present,
-            auth.env_xedoc_api_key_present = self.auth_env.xedoc_api_key_env_present,
-            auth.env_xedoc_api_key_enabled = self.auth_env.xedoc_api_key_env_enabled,
+            auth.env_xkodr_api_key_present = self.auth_env.xkodr_api_key_env_present,
+            auth.env_xkodr_api_key_enabled = self.auth_env.xkodr_api_key_env_enabled,
             auth.env_provider_key_name = self.auth_env.provider_env_key_name.as_deref(),
             auth.env_provider_key_present = self.auth_env.provider_env_key_present,
             auth.env_refresh_token_url_override_present = self.auth_env.refresh_token_url_override_present,

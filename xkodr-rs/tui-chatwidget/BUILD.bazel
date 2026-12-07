@@ -1,6 +1,6 @@
-load("//:defs.bzl", "MACOS_WEBRTC_RUSTC_LINK_FLAGS", "xedoc_rust_crate")
+load("//:defs.bzl", "MACOS_WEBRTC_RUSTC_LINK_FLAGS", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "tui-chatwidget",
     compile_data = ["prompt_for_init_command.md"],
     crate_features = ["test-support"],

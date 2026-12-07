@@ -18,11 +18,11 @@ use xkodr_protocol::protocol::TokenCountEvent;
 use xkodr_protocol::protocol::TokenUsage;
 use xkodr_protocol::protocol::TokenUsageInfo;
 
-pub fn rollout_path(xedoc_home: &Path, filename_ts: &str, thread_id: &str) -> PathBuf {
+pub fn rollout_path(xkodr_home: &Path, filename_ts: &str, thread_id: &str) -> PathBuf {
     let year = &filename_ts[0..4];
     let month = &filename_ts[5..7];
     let day = &filename_ts[8..10];
-    xedoc_home
+    xkodr_home
         .join("sessions")
         .join(year)
         .join(month)
@@ -30,7 +30,7 @@ pub fn rollout_path(xedoc_home: &Path, filename_ts: &str, thread_id: &str) -> Pa
         .join(format!("rollout-{filename_ts}-{thread_id}.jsonl"))
 }
 
-/// Create a minimal rollout file under `XEDOC_HOME/sessions/YYYY/MM/DD/`.
+/// Create a minimal rollout file under `XKODR_HOME/sessions/YYYY/MM/DD/`.
 ///
 /// - `filename_ts` is the filename timestamp component in `YYYY-MM-DDThh-mm-ss` format.
 /// - `meta_rfc3339` is the envelope timestamp used in JSON lines.
@@ -39,7 +39,7 @@ pub fn rollout_path(xedoc_home: &Path, filename_ts: &str, thread_id: &str) -> Pa
 ///
 /// Returns the generated conversation/session UUID as a string.
 pub fn create_fake_rollout(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -47,7 +47,7 @@ pub fn create_fake_rollout(
     git_info: Option<GitInfo>,
 ) -> Result<String> {
     create_fake_rollout_with_source(
-        xedoc_home,
+        xkodr_home,
         filename_ts,
         meta_rfc3339,
         preview,
@@ -59,7 +59,7 @@ pub fn create_fake_rollout(
 
 /// Creates a minimal paginated rollout with ordinalized JSONL records.
 pub fn create_fake_paginated_rollout(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -67,14 +67,14 @@ pub fn create_fake_paginated_rollout(
     git_info: Option<GitInfo>,
 ) -> Result<String> {
     let thread_id = create_fake_rollout(
-        xedoc_home,
+        xkodr_home,
         filename_ts,
         meta_rfc3339,
         preview,
         model_provider,
         git_info,
     )?;
-    let path = rollout_path(xedoc_home, filename_ts, &thread_id);
+    let path = rollout_path(xkodr_home, filename_ts, &thread_id);
     let mut lines = fs::read_to_string(path.as_path())?
         .lines()
         .map(serde_json::from_str::<serde_json::Value>)
@@ -99,14 +99,14 @@ pub fn create_fake_paginated_rollout(
 /// non-zero and asymmetric so assertions catch swapped total/last fields and
 /// dropped cached or reasoning counters.
 pub fn create_fake_rollout_with_token_usage(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
     model_provider: Option<&str>,
 ) -> Result<String> {
     let thread_id = create_fake_rollout(
-        xedoc_home,
+        xkodr_home,
         filename_ts,
         meta_rfc3339,
         preview,
@@ -137,7 +137,7 @@ pub fn create_fake_rollout_with_token_usage(
         session_cost_usd: Some(0.42),
         token_optimizer: None,
     }))?;
-    let file_path = rollout_path(xedoc_home, filename_ts, &thread_id);
+    let file_path = rollout_path(xkodr_home, filename_ts, &thread_id);
     let line = json!({
         "timestamp": meta_rfc3339,
         "type": "event_msg",
@@ -153,7 +153,7 @@ pub fn create_fake_rollout_with_token_usage(
 
 /// Create a minimal rollout file with an explicit session source.
 pub fn create_fake_rollout_with_source(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -162,7 +162,7 @@ pub fn create_fake_rollout_with_source(
     source: SessionSource,
 ) -> Result<String> {
     create_fake_rollout_with_source_and_parent_thread_id(
-        xedoc_home,
+        xkodr_home,
         filename_ts,
         meta_rfc3339,
         preview,
@@ -177,7 +177,7 @@ pub fn create_fake_rollout_with_source(
 /// Create a minimal rollout file with an explicit root session and control parent.
 #[allow(clippy::too_many_arguments)]
 pub fn create_fake_parented_rollout_with_source(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -188,7 +188,7 @@ pub fn create_fake_parented_rollout_with_source(
     parent_thread_id: ThreadId,
 ) -> Result<String> {
     create_fake_rollout_with_source_and_parent_thread_id(
-        xedoc_home,
+        xkodr_home,
         filename_ts,
         meta_rfc3339,
         preview,
@@ -202,7 +202,7 @@ pub fn create_fake_parented_rollout_with_source(
 
 #[allow(clippy::too_many_arguments)]
 fn create_fake_rollout_with_source_and_parent_thread_id(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -217,7 +217,7 @@ fn create_fake_rollout_with_source_and_parent_thread_id(
     let conversation_id = ThreadId::from_string(&uuid_str)?;
     let session_id = session_id.unwrap_or_else(|| conversation_id.into());
 
-    let file_path = rollout_path(xedoc_home, filename_ts, &uuid_str);
+    let file_path = rollout_path(xkodr_home, filename_ts, &uuid_str);
     let dir = file_path
         .parent()
         .ok_or_else(|| anyhow::anyhow!("missing rollout parent directory"))?;
@@ -231,7 +231,7 @@ fn create_fake_rollout_with_source_and_parent_thread_id(
         parent_thread_id,
         timestamp: meta_rfc3339.to_string(),
         cwd: test_path_buf("/"),
-        originator: "xedoc".to_string(),
+        originator: "xkodr".to_string(),
         cli_version: "0.0.0".to_string(),
         source,
         thread_source: None,
@@ -293,7 +293,7 @@ fn create_fake_rollout_with_source_and_parent_thread_id(
 }
 
 pub fn create_fake_rollout_with_text_elements(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     filename_ts: &str,
     meta_rfc3339: &str,
     preview: &str,
@@ -309,7 +309,7 @@ pub fn create_fake_rollout_with_text_elements(
     let year = &filename_ts[0..4];
     let month = &filename_ts[5..7];
     let day = &filename_ts[8..10];
-    let dir = xedoc_home.join("sessions").join(year).join(month).join(day);
+    let dir = xkodr_home.join("sessions").join(year).join(month).join(day);
     fs::create_dir_all(&dir)?;
 
     let file_path = dir.join(format!("rollout-{filename_ts}-{uuid}.jsonl"));
@@ -322,7 +322,7 @@ pub fn create_fake_rollout_with_text_elements(
         parent_thread_id: None,
         timestamp: meta_rfc3339.to_string(),
         cwd: test_path_buf("/"),
-        originator: "xedoc".to_string(),
+        originator: "xkodr".to_string(),
         cli_version: "0.0.0".to_string(),
         source: SessionSource::Cli,
         thread_source: None,

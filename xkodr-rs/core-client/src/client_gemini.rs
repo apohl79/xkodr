@@ -12,7 +12,7 @@ use super::ModelClientSession;
 use super::PendingUnauthorizedRetry;
 use super::Prompt;
 use super::RequestRouteTelemetry;
-use super::XedocResponsesMetadata;
+use super::XkodrResponsesMetadata;
 use super::map_response_stream;
 use super::session_telemetry_for_request;
 use xkodr_otel::SessionTelemetry;
@@ -41,7 +41,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<super::ResponseStream> {
         let client_setup = self.client.current_client_setup().await?;
         let transport = self

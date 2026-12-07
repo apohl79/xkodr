@@ -1,4 +1,4 @@
-//! Bounded one-shot invocation for Xedoc extension scripts.
+//! Bounded one-shot invocation for Xkodr extension scripts.
 
 use std::ffi::OsString;
 use std::time::Duration;

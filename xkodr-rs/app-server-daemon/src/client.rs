@@ -23,7 +23,7 @@ use xkodr_app_server_protocol::RequestId;
 use xkodr_uds::UnixStream;
 
 pub(crate) const CONTROL_SOCKET_RESPONSE_TIMEOUT: Duration = Duration::from_secs(2);
-const CLIENT_NAME: &str = "xedoc_app_server_daemon";
+const CLIENT_NAME: &str = "xkodr_app_server_daemon";
 const INITIALIZE_REQUEST_ID: RequestId = RequestId::Integer(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,7 +83,7 @@ where
         params: Some(serde_json::to_value(InitializeParams {
             client_info: ClientInfo {
                 name: CLIENT_NAME.to_string(),
-                title: Some("Xedoc App Server Daemon".to_string()),
+                title: Some("Xkodr App Server Daemon".to_string()),
                 version: env!("CARGO_PKG_VERSION").to_string(),
             },
             capabilities: if experimental_api {

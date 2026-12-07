@@ -24,9 +24,9 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::test]
 async fn mock_experimental_method_requires_experimental_api_capability() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -59,9 +59,9 @@ async fn mock_experimental_method_requires_experimental_api_capability() -> Resu
 
 #[tokio::test]
 async fn thread_settings_update_requires_experimental_api_capability() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -98,11 +98,11 @@ async fn thread_settings_update_requires_experimental_api_capability() -> Result
 #[tokio::test]
 async fn thread_start_mock_field_requires_experimental_api_capability() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     let init = mcp
@@ -139,11 +139,11 @@ async fn thread_start_mock_field_requires_experimental_api_capability() -> Resul
 async fn thread_start_without_dynamic_tools_allows_without_experimental_api_capability()
 -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     let init = mcp
@@ -179,11 +179,11 @@ async fn thread_start_without_dynamic_tools_allows_without_experimental_api_capa
 async fn thread_start_granular_approval_policy_requires_experimental_api_capability() -> Result<()>
 {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     let init = mcp
@@ -239,8 +239,8 @@ fn assert_experimental_capability_error(error: JSONRPCError, reason: &str) {
     assert_eq!(error.error.data, None);
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

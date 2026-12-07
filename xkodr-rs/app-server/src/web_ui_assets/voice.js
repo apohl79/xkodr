@@ -42,37 +42,37 @@
   let selectedLanguage = "auto";
   const selectedVoices = { local: "", live: "" };
   for (const provider of Object.keys(selectedVoices)) {
-    try { selectedVoices[provider] = localStorage.getItem(`xedoc-voice-${provider}-voice`) || ""; } catch {}
+    try { selectedVoices[provider] = localStorage.getItem(`xkodr-voice-${provider}-voice`) || ""; } catch {}
   }
   voiceSelection.addEventListener("change", () => {
     const provider = resolvedProvider();
     selectedVoices[provider] = voiceSelection.value;
-    try { localStorage.setItem(`xedoc-voice-${provider}-voice`, voiceSelection.value); } catch {}
+    try { localStorage.setItem(`xkodr-voice-${provider}-voice`, voiceSelection.value); } catch {}
   });
   try {
-    const saved = Number(localStorage.getItem("xedoc-voice-segmentation-timeout"));
+    const saved = Number(localStorage.getItem("xkodr-voice-segmentation-timeout"));
     if (saved >= 0.1 && saved <= 10) segmentationTimeout.value = String(saved);
   } catch {}
   segmentationTimeout.addEventListener("change", () => {
     segmentationTimeout.value = String(Math.max(0.1, Math.min(10,
       Math.round((Number(segmentationTimeout.value) || 1) * 10) / 10)));
-    try { localStorage.setItem("xedoc-voice-segmentation-timeout", segmentationTimeout.value); } catch {}
+    try { localStorage.setItem("xkodr-voice-segmentation-timeout", segmentationTimeout.value); } catch {}
   });
   try {
-    const saved = localStorage.getItem("xedoc-voice-language");
+    const saved = localStorage.getItem("xkodr-voice-language");
     if (Object.hasOwn(languageButtons, saved)) selectedLanguage = saved;
   } catch {}
   try {
-    const saved = localStorage.getItem("xedoc-voice-provider");
+    const saved = localStorage.getItem("xkodr-voice-provider");
     if (Object.hasOwn(providerButtons, saved)) selectedProvider = saved;
   } catch {}
   try {
-    const saved = Number(localStorage.getItem("xedoc-voice-confidence"));
+    const saved = Number(localStorage.getItem("xkodr-voice-confidence"));
     if (saved >= 1 && saved <= 100) confidence.value = String(saved);
   } catch {}
   confidence.addEventListener("change", () => {
     confidence.value = String(Math.max(1, Math.min(100, Math.round(Number(confidence.value) || 95))));
-    try { localStorage.setItem("xedoc-voice-confidence", confidence.value); } catch {}
+    try { localStorage.setItem("xkodr-voice-confidence", confidence.value); } catch {}
   });
 
   function confidenceThreshold() {
@@ -191,7 +191,7 @@
     }
     session.dataChannel.send(JSON.stringify({
       type,
-      event_id: liveEventId("xedoc"),
+      event_id: liveEventId("xkodr"),
       ...fields,
     }));
   }
@@ -407,7 +407,7 @@
     const locale = session.language === "auto"
       ? session.detectedLanguage || (navigator.language?.toLowerCase().startsWith("de") ? "de" : "en")
       : session.language;
-    return window.XedocVoiceResponse.speechQueue({
+    return window.XkodrVoiceResponse.speechQueue({
       active: () => canWork(session),
       split: splitSynthesisText,
       synthesize: async (text) => {
@@ -423,7 +423,7 @@
     if (!text.trim()) return true;
     const prefix = session.draftBase;
     const draft = `${prefix}${prefix && !/\s$/.test(prefix) ? " " : ""}${text.trim()}`;
-    if (!window.XedocVoiceComposer.replace(session.draftText, draft, session.threadId)) {
+    if (!window.XkodrVoiceComposer.replace(session.draftText, draft, session.threadId)) {
       finishVoice(session, "Voice stopped because the composer changed. Your draft was kept.");
       return false;
     }
@@ -491,14 +491,14 @@
         throw new Error("No speech was recognized. Try again.");
       }
       submittedText = session.draftText;
-      if (!window.XedocVoiceComposer.replace(submittedText, "", session.threadId)) {
+      if (!window.XkodrVoiceComposer.replace(submittedText, "", session.threadId)) {
         finishVoice(session, "Voice stopped because the composer changed. Your draft was kept.");
         return;
       }
       setStatus("Xkodr is responding…");
       session.responseAbort = new AbortController();
       const speech = responseSpeech(session);
-      await window.XedocVoiceResponse.stream({
+      await window.XkodrVoiceResponse.stream({
         guiToken, transcript: submittedText, signal: session.responseAbort.signal,
         onAccepted: () => { submittedText = null; },
         onText: (text) => {
@@ -511,7 +511,7 @@
       if (canWork(session)) setStatus("Listening…");
     } catch (error) {
       if (!canWork(session)) return;
-      if (submittedText) window.XedocVoiceComposer.replace("", submittedText, session.threadId);
+      if (submittedText) window.XkodrVoiceComposer.replace("", submittedText, session.threadId);
       finishVoice(session, error instanceof Error ? error.message : "Voice request failed.");
     } finally {
       session.samples = [];
@@ -544,7 +544,7 @@
         session.preRollMs -= (removed.length / targetSampleRate) * 1000;
       }
       if (loudness < silenceThreshold) return;
-      const draft = window.XedocVoiceComposer.read();
+      const draft = window.XkodrVoiceComposer.read();
       if (!draft) {
         finishVoice(session, "Voice stopped because the composer is unavailable.");
         return;
@@ -669,7 +669,7 @@
   function updateLiveTranscript(session, delta) {
     if (typeof delta !== "string" || !delta) return;
     if (!session.liveDraftStarted) {
-      const draft = window.XedocVoiceComposer.read();
+      const draft = window.XkodrVoiceComposer.read();
       if (!draft || draft.threadId !== session.threadId) {
         finishVoice(session, "Voice stopped because the composer is unavailable.");
         return;
@@ -681,7 +681,7 @@
     session.liveTranscript += delta;
     const prefix = session.draftBase;
     const text = `${prefix}${prefix && !/\s$/.test(prefix) ? " " : ""}${session.liveTranscript}`;
-    if (!window.XedocVoiceComposer.replace(session.draftText, text, session.threadId)) {
+    if (!window.XkodrVoiceComposer.replace(session.draftText, text, session.threadId)) {
       finishVoice(session, "Voice stopped because the composer changed. Your draft was kept.");
       return;
     }
@@ -697,7 +697,7 @@
       try {
         setStatus("Xkodr is responding…");
         session.responseAbort = new AbortController();
-        await window.XedocVoiceResponse.stream({
+        await window.XkodrVoiceResponse.stream({
           guiToken, transcript: delegation.transcript, signal: session.responseAbort.signal,
           onAccepted: () => { delegation.accepted = true; },
           onText: (text) => {
@@ -715,10 +715,10 @@
         setStatus("Listening with GPT-Live…");
       } catch (error) {
         if (!canWork(session)) return;
-        const currentDraft = window.XedocVoiceComposer.read();
+        const currentDraft = window.XkodrVoiceComposer.read();
         if (!delegation.accepted && currentDraft?.threadId === session.threadId && !currentDraft.text
             && !session.liveTranscript) {
-          window.XedocVoiceComposer.replace("", delegation.transcript, session.threadId);
+          window.XkodrVoiceComposer.replace("", delegation.transcript, session.threadId);
         }
         try {
           sendLiveEvent(session, "session.commentary.append", {
@@ -753,7 +753,7 @@
           content: "",
         });
       } catch {}
-      if (!window.XedocVoiceComposer.replace(session.draftText, "", session.threadId)) {
+      if (!window.XkodrVoiceComposer.replace(session.draftText, "", session.threadId)) {
         finishVoice(session, "Voice stopped because the composer changed. Your draft was kept.");
         return;
       }
@@ -783,7 +783,7 @@
       setStatus("WebRTC is unavailable in this browser.");
       return;
     }
-    const draft = window.XedocVoiceComposer.read();
+    const draft = window.XkodrVoiceComposer.read();
     if (!draft) {
       setStatus("Connect to the session before starting voice.");
       return;
@@ -937,7 +937,7 @@
   }
 
   async function startLocalVoice(initialStream = null) {
-    if (!window.XedocVoiceComposer?.read()) {
+    if (!window.XkodrVoiceComposer?.read()) {
       stopMicrophone(initialStream);
       setStatus("Connect to the session before starting voice.");
       return;
@@ -1007,7 +1007,7 @@
   }
 
   async function startVoice() {
-    if (!window.XedocVoiceComposer?.read()) {
+    if (!window.XkodrVoiceComposer?.read()) {
       setStatus("Connect to the session before starting voice.");
       return;
     }
@@ -1042,7 +1042,7 @@
     providerButton.addEventListener("click", () => {
       if (activeSession) return;
       selectedProvider = provider;
-      try { localStorage.setItem("xedoc-voice-provider", provider); } catch {}
+      try { localStorage.setItem("xkodr-voice-provider", provider); } catch {}
       updateProviderMenu();
       button.title = canStartVoice() ? "Start voice conversation" : "Voice unavailable — show details";
       button.setAttribute("aria-label", button.title);
@@ -1053,7 +1053,7 @@
     languageButton.addEventListener("click", () => {
       if (activeSession) return;
       selectedLanguage = language;
-      try { localStorage.setItem("xedoc-voice-language", language); } catch {}
+      try { localStorage.setItem("xkodr-voice-language", language); } catch {}
       updateProviderMenu();
       closeMenu();
     });
@@ -1064,12 +1064,12 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeMenu();
   });
-  window.addEventListener("xedoc-composer-submit", () => {
+  window.addEventListener("xkodr-composer-submit", () => {
     if (activeSession) stopVoice(activeSession);
   });
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== location.origin
-        || event.data?.type !== "xedoc-session-hidden") return;
+        || event.data?.type !== "xkodr-session-hidden") return;
     if (activeSession) stopVoice(activeSession, "Voice stopped when this session was hidden.");
   });
   window.addEventListener("pagehide", () => {

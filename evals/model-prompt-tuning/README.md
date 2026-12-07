@@ -1,7 +1,7 @@
 # Model prompt tuning evaluation
 
 This standard-library Python harness compares prompt variants through
-`xedoc exec --json`. It copies each fixture into an isolated temporary
+`xkodr exec --json`. It copies each fixture into an isolated temporary
 workspace, records raw JSONL and stderr, runs deterministic checks without a
 shell, and reports aggregate and paired-baseline metrics.
 
@@ -15,7 +15,7 @@ Use a Python 3.9+ executable for `<python>` (`python3` on Unix-like systems or
 
 The example does not run by itself. Before a real run, replace its provider and
 model placeholders with exact IDs from the configured catalog (available from
-`xedoc debug models`). A manifest may list any mix of configured OpenAI,
+`xkodr debug models`). A manifest may list any mix of configured OpenAI,
 Anthropic, Gemini, DeepSeek, or other providers.
 
 `schema_version` is currently `1`. The manifest contains:
@@ -34,9 +34,9 @@ Anthropic, Gemini, DeepSeek, or other providers.
 - `scenarios[].judge.files`: the explicit, non-sensitive workspace files the
   judge may inspect after the candidate run.
 
-Real runs require working Xedoc credentials and network access. The output
+Real runs require working Xkodr credentials and network access. The output
 directory receives one raw JSONL and stderr file per run plus `results.json`.
-Set `XEDOC_EVAL_BINARY` to the exact rebuilt Xedoc executable before a real
+Set `XKODR_EVAL_BINARY` to the exact rebuilt Xkodr executable before a real
 run; the harness rejects a PATH fallback and records the resolved binary path.
 The result records completion and check success; input, cached-input,
 cache-write, output, and reasoning tokens; duration; completed item and tool
@@ -45,7 +45,7 @@ group runs by model and variant, while paired deltas compare matching
 model/scenario/repetition runs with the baseline.
 
 When a scenario defines `judge` metadata, the harness runs a second, isolated
-`xedoc exec --json` session using the manifest's required `judge_model`. It
+`xkodr exec --json` session using the manifest's required `judge_model`. It
 copies a bounded snapshot of only the scenario-declared `judge.files`,
 deterministic-check outcomes, reference facts, and rubric into a fresh judge
 workspace. It deliberately excludes candidate final messages and raw check
@@ -55,8 +55,8 @@ artifacts. The snapshot omits sensitive paths and credential-shaped content.
 The aggregate
 reports judge-run success, pass rate, and average overall score. Candidate
 prompts do not include reference facts or judge criteria. Both turns inherit
-`XEDOC_INTER_AGENT_TRACE_FULL=1`, so sampling logs contain the exact backend
-requests Xedoc issued for both the candidate and the judge.
+`XKODR_INTER_AGENT_TRACE_FULL=1`, so sampling logs contain the exact backend
+requests Xkodr issued for both the candidate and the judge.
 
 Results are noisy and statistical. Use several repetitions, compare identical
 model/provider/effort settings, and treat lower token or response length as an
@@ -89,7 +89,7 @@ including simple language, without teaching that rubric to the candidate model.
 ## Exact backend replay
 
 For prompt-only backend experiments, use `replay_request.py` with a full
-`XEDOC_INTER_AGENT_TRACE_FULL=1` JSONL trace:
+`XKODR_INTER_AGENT_TRACE_FULL=1` JSONL trace:
 
 ```sh
 python3 replay_request.py /path/to/sampling-trace.jsonl \
@@ -107,7 +107,7 @@ single-text developer message when `--prompt-file` is supplied. It preserves
 the model, tools, reasoning settings, input history, and all other JSON fields.
 Without `--send`, it is an offline fixture generator. The script rejects
 unknown transports and supports both the HTTP and WebSocket envelopes emitted
-by Xedoc.
+by Xkodr.
 
 The sent JSON uses compact UTF-8 serialization and preserves the captured
 request structure. This guarantees byte-equivalent JSON semantics for the
@@ -115,5 +115,5 @@ captured request body, not equivalent authentication headers, TLS, or
 provider-side session state. It replays one sampling request; a multi-turn
 behavioral evaluator must implement the provider's response/tool loop and
 derive each subsequent request from the captured envelope.
-Keep the Xedoc E2E trace assertion as the source-of-truth check that the fixture
-was produced from the request Xedoc actually sent.
+Keep the Xkodr E2E trace assertion as the source-of-truth check that the fixture
+was produced from the request Xkodr actually sent.

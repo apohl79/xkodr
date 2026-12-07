@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::server::DEFAULT_ISSUER;
 
-pub const XEDOC_OPEN_APP_URL: &str = "https://chatgpt.com/codex/open-app";
+pub const XKODR_OPEN_APP_URL: &str = "https://chatgpt.com/codex/open-app";
 
 #[derive(Debug, Clone, Default, Eq, PartialEq)]
 pub enum LoginSuccessPage {
@@ -18,14 +18,14 @@ pub enum LoginSuccessPage {
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum LoginSuccessPageBrand {
-    Xedoc,
+    Xkodr,
     Chatgpt,
 }
 
 impl LoginSuccessPageBrand {
     fn as_str(self) -> &'static str {
         match self {
-            Self::Xedoc => "codex",
+            Self::Xkodr => "codex",
             Self::Chatgpt => "chatgpt",
         }
     }

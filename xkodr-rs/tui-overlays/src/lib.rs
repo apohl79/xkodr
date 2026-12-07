@@ -1,4 +1,4 @@
-//! Interactive modal and selection overlays for the Xedoc TUI.
+//! Interactive modal and selection overlays for the Xkodr TUI.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![deny(clippy::disallowed_methods)]

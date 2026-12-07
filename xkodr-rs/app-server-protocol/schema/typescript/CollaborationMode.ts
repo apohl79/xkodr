@@ -5,6 +5,6 @@ import type { ModeKind } from "./ModeKind";
 import type { Settings } from "./Settings";
 
 /**
- * Collaboration mode for a Xedoc session.
+ * Collaboration mode for a Xkodr session.
  */
 export type CollaborationMode = { mode: ModeKind, settings: Settings, };

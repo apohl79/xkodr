@@ -83,7 +83,7 @@ use xkodr_hooks::Hooks;
 use xkodr_hooks::HooksConfig;
 use xkodr_hooks::PermissionRequestDecision;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth_env_telemetry::collect_auth_env_telemetry;
 use xkodr_mcp::McpConnectionManager;
 use xkodr_mcp::McpResourceClient;
@@ -177,14 +177,14 @@ use crate::context_manager::ContextManager;
 use crate::hook_runtime::run_permission_request_hooks;
 use crate::tools::hook_names::HookToolName;
 use crate::tools::sandboxing::PermissionRequestPayload;
-use crate::xedoc_thread::ThreadConfigSnapshot;
+use crate::xkodr_thread::ThreadConfigSnapshot;
 use xkodr_config::CONFIG_TOML_FILE;
 use xkodr_config::ConfigLayerSource;
 use xkodr_config::ConfigLayerStackOrdering;
 use xkodr_config::types::McpServerConfig;
 use xkodr_model_provider_info::ModelProviderInfo;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 
 pub(crate) mod ab_pairs;
 mod config_lock;
@@ -243,11 +243,11 @@ impl SteerInputError {
         match self {
             Self::NoActiveTurn(_) => ErrorEvent {
                 message: "no active turn to steer".to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
             },
             Self::ExpectedTurnMismatch { expected, actual } => ErrorEvent {
                 message: format!("expected active turn id `{expected}` but found `{actual}`"),
-                xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
             },
             Self::ActiveTurnNotSteerable { turn_kind } => {
                 let turn_kind_label = match turn_kind {
@@ -256,14 +256,14 @@ impl SteerInputError {
                 };
                 ErrorEvent {
                     message: format!("cannot steer a {turn_kind_label} turn"),
-                    xedoc_error_info: Some(XedocErrorInfo::ActiveTurnNotSteerable {
+                    xkodr_error_info: Some(XkodrErrorInfo::ActiveTurnNotSteerable {
                         turn_kind: *turn_kind,
                     }),
                 }
             }
             Self::EmptyInput => ErrorEvent {
                 message: "input must not be empty".to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
             },
         }
     }
@@ -351,7 +351,7 @@ use xkodr_protocol::protocol::TokenUsage;
 use xkodr_protocol::protocol::TokenUsageInfo;
 use xkodr_protocol::protocol::TurnModerationMetadataEvent;
 use xkodr_protocol::protocol::WarningEvent;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 use xkodr_tools::UnifiedExecShellMode;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
@@ -581,7 +581,7 @@ impl Session {
     }
 
     /// Spawn and initialize a new session.
-    pub(crate) async fn spawn(args: SessionSpawnArgs) -> XedocResult<(Arc<Self>, SessionIo)> {
+    pub(crate) async fn spawn(args: SessionSpawnArgs) -> XkodrResult<(Arc<Self>, SessionIo)> {
         let parent_trace = match args.parent_trace {
             Some(trace) => {
                 if xkodr_otel::context_from_w3c_trace_context(&trace).is_some() {
@@ -605,7 +605,7 @@ impl Session {
         .await
     }
 
-    async fn spawn_internal(args: SessionSpawnArgs) -> XedocResult<(Arc<Self>, SessionIo)> {
+    async fn spawn_internal(args: SessionSpawnArgs) -> XkodrResult<(Arc<Self>, SessionIo)> {
         let SessionSpawnArgs {
             mut config,
             allow_provider_model_fallback,
@@ -658,10 +658,10 @@ impl Session {
                 .config_layer_stack
                 .ignore_user_and_project_exec_policy_rules()
             {
-                let xedoc_home = config.xedoc_home.clone();
-                let policy_path = default_policy_path(xedoc_home.as_path());
+                let xkodr_home = config.xkodr_home.clone();
+                let policy_path = default_policy_path(xkodr_home.as_path());
                 if let Err(err) = prefix_rule_migration(
-                    xedoc_home.as_path(),
+                    xkodr_home.as_path(),
                     policy_path.as_path(),
                     BANNED_PREFIX_SUGGESTIONS,
                 )
@@ -673,7 +673,7 @@ impl Session {
             Arc::new(
                 ExecPolicyManager::load(&config.config_layer_stack)
                     .await
-                    .map_err(|err| XedocErr::Fatal(format!("failed to load rules: {err}")))?,
+                    .map_err(|err| XkodrErr::Fatal(format!("failed to load rules: {err}")))?,
             )
         };
 
@@ -803,7 +803,7 @@ impl Session {
             ),
             environment_variables: None,
             hook_environment_attached: false,
-            xedoc_home: config.xedoc_home.clone(),
+            xkodr_home: config.xkodr_home.clone(),
             thread_name: None,
             original_config_do_not_use: Arc::clone(&config),
             model_was_explicitly_selected: config.model_was_explicitly_selected,
@@ -855,7 +855,7 @@ impl Session {
         .await
         .map_err(|e| {
             error!("Failed to create session: {e:#}");
-            map_session_init_error(&e, &config.xedoc_home)
+            map_session_init_error(&e, &config.xkodr_home)
         })?;
         if let Some(message) = initial_service_tier_warning {
             session
@@ -891,7 +891,7 @@ impl Session {
 
 impl SessionIo {
     /// Submit the `op` wrapped in a `Submission` with a unique ID.
-    pub(crate) async fn submit(&self, op: Op) -> XedocResult<String> {
+    pub(crate) async fn submit(&self, op: Op) -> XkodrResult<String> {
         self.submit_with_trace(op, /*trace*/ None).await
     }
 
@@ -899,7 +899,7 @@ impl SessionIo {
         &self,
         op: Op,
         trace: Option<W3cTraceContext>,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         let id = new_submission_id();
         let sub = Submission {
             id: id.clone(),
@@ -916,7 +916,7 @@ impl SessionIo {
         op: Op,
         trace: Option<W3cTraceContext>,
         client_user_message_id: Option<String>,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         debug_assert!(matches!(op, Op::UserInput { .. }));
         let id = new_submission_id();
         let sub = Submission {
@@ -930,7 +930,7 @@ impl SessionIo {
     }
 
     /// Use sparingly: prefer `submit()` so submission IDs are generated consistently.
-    pub(crate) async fn submit_with_id(&self, mut sub: Submission) -> XedocResult<()> {
+    pub(crate) async fn submit_with_id(&self, mut sub: Submission) -> XkodrResult<()> {
         if sub.trace.is_none() {
             sub.trace = current_span_w3c_trace_context();
         }
@@ -939,7 +939,7 @@ impl SessionIo {
             .as_ref()
             .map(|submissions| submissions.admit(&sub));
         if self.tx_sub.send(sub).await.is_err() {
-            return Err(XedocErr::InternalAgentDied);
+            return Err(XkodrErr::InternalAgentDied);
         }
         if let Some(admission) = admission {
             admission.commit();
@@ -947,23 +947,23 @@ impl SessionIo {
         Ok(())
     }
 
-    pub(crate) async fn shutdown_and_wait(&self) -> XedocResult<()> {
+    pub(crate) async fn shutdown_and_wait(&self) -> XkodrResult<()> {
         let session_loop_termination = self.session_loop_termination.clone();
         match self.submit(Op::Shutdown).await {
             Ok(_) => {}
-            Err(XedocErr::InternalAgentDied) => {}
+            Err(XkodrErr::InternalAgentDied) => {}
             Err(err) => return Err(err),
         }
         session_loop_termination.await;
         Ok(())
     }
 
-    pub(crate) async fn next_event(&self) -> XedocResult<Event> {
+    pub(crate) async fn next_event(&self) -> XkodrResult<Event> {
         let event = self
             .rx_event
             .recv()
             .await
-            .map_err(|_| XedocErr::InternalAgentDied)?;
+            .map_err(|_| XkodrErr::InternalAgentDied)?;
         Ok(event)
     }
 
@@ -1013,7 +1013,7 @@ fn unsupported_service_tier_warning(
 
 fn session_permission_profile_state_from_config(
     config: &Config,
-) -> XedocResult<PermissionProfileState> {
+) -> XkodrResult<PermissionProfileState> {
     Ok(config.permissions.permission_profile_state().clone())
 }
 
@@ -1439,7 +1439,7 @@ impl Session {
                         EventMsg::Warning(WarningEvent {
                             message: format!(
                                 "This session was recorded with model `{prev}` but is resuming with `{curr}`. \
-                         Consider switching back to `{prev}` as it may affect Xedoc performance."
+                         Consider switching back to `{prev}` as it may affect Xkodr performance."
                             ),
                         }),
                     )
@@ -1876,7 +1876,7 @@ impl Session {
                 vec![
                     state
                         .session_configuration
-                        .xedoc_home
+                        .xkodr_home
                         .join(CONFIG_TOML_FILE),
                 ]
             } else {
@@ -1946,9 +1946,9 @@ impl Session {
         let legacy_source = msg.clone();
         if let EventMsg::Error(error) = &legacy_source
             && error
-                .xedoc_error_info
+                .xkodr_error_info
                 .as_ref()
-                .is_some_and(XedocErrorInfo::affects_turn_status)
+                .is_some_and(XkodrErrorInfo::affects_turn_status)
         {
             turn_context
                 .terminal_error
@@ -2214,17 +2214,17 @@ impl Session {
         &self,
         amendment: &ExecPolicyAmendment,
     ) -> Result<(), ExecPolicyUpdateError> {
-        let xedoc_home = self
+        let xkodr_home = self
             .state
             .lock()
             .await
             .session_configuration
-            .xedoc_home()
+            .xkodr_home()
             .clone();
 
         self.services
             .exec_policy
-            .append_amendment_and_update(&xedoc_home, amendment)
+            .append_amendment_and_update(&xkodr_home, amendment)
             .await?;
 
         Ok(())
@@ -2291,12 +2291,12 @@ impl Session {
             .map_err(|_| anyhow::anyhow!("managed network proxy refresh semaphore closed"))?;
         let host =
             Self::validated_network_policy_amendment_host(amendment, network_approval_context)?;
-        let xedoc_home = self
+        let xkodr_home = self
             .state
             .lock()
             .await
             .session_configuration
-            .xedoc_home()
+            .xkodr_home()
             .clone();
         let execpolicy_amendment =
             execpolicy_network_rule_amendment(amendment, network_approval_context, &host);
@@ -2318,7 +2318,7 @@ impl Session {
         self.services
             .exec_policy
             .append_network_rule_and_update(
-                &xedoc_home,
+                &xkodr_home,
                 &host,
                 execpolicy_amendment.protocol,
                 execpolicy_amendment.decision,
@@ -2662,7 +2662,7 @@ impl Session {
         let Ok(native_environment_cwd) = environment.cwd.to_abs_path() else {
             warn!(
                 cwd = %environment.cwd,
-                "request_permissions requires a cwd native to the Xedoc host"
+                "request_permissions requires a cwd native to the Xkodr host"
             );
             return Some(RequestPermissionsResponse {
                 permissions: RequestPermissionProfile::default(),
@@ -2854,7 +2854,7 @@ impl Session {
                         warn!(
                             cwd = %entry.environment.cwd,
                             %err,
-                            "request_permissions requires a cwd native to the Xedoc host"
+                            "request_permissions requires a cwd native to the Xkodr host"
                         );
                         RequestPermissionsResponse {
                             permissions: RequestPermissionProfile::default(),
@@ -3882,7 +3882,7 @@ impl Session {
         turn_context: &TurnContext,
         response_id: Option<&str>,
         token_usage: Option<&TokenUsage>,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         if let Some(token_usage) = token_usage {
             let token_info = {
                 let mut state = self.state.lock().await;
@@ -4099,7 +4099,7 @@ impl Session {
             Self::assign_missing_response_item_id(&mut response_item);
             if let Some(item_id) = input_delivery::input_identity(&response_item) {
                 let association = async {
-                    xkodr_state::PromptDeliveryStore::open(&turn_context.config.xedoc_home)
+                    xkodr_state::PromptDeliveryStore::open(&turn_context.config.xkodr_home)
                         .await?
                         .associate(
                             &self.thread_id.to_string(),
@@ -4129,15 +4129,15 @@ impl Session {
         &self,
         turn_context: &TurnContext,
         message: impl Into<String>,
-        xedoc_error: XedocErr,
+        xkodr_error: XkodrErr,
     ) {
-        let additional_details = xedoc_error.to_string();
-        let xedoc_error_info = XedocErrorInfo::ResponseStreamDisconnected {
-            http_status_code: xedoc_error.http_status_code_value(),
+        let additional_details = xkodr_error.to_string();
+        let xkodr_error_info = XkodrErrorInfo::ResponseStreamDisconnected {
+            http_status_code: xkodr_error.http_status_code_value(),
         };
         let event = EventMsg::StreamError(StreamErrorEvent {
             message: message.into(),
-            xedoc_error_info: Some(xedoc_error_info),
+            xkodr_error_info: Some(xkodr_error_info),
             additional_details: Some(additional_details),
         });
         self.send_event(turn_context, event).await;
@@ -4385,7 +4385,7 @@ async fn build_hooks_for_config(
     let plugin_hook_load_warnings = plugin_outcome.effective_plugin_hook_warnings();
     Hooks::new(HooksConfig {
         legacy_notify_argv: config.notify.clone(),
-        feature_enabled: config.features.enabled(Feature::XedocHooks),
+        feature_enabled: config.features.enabled(Feature::XkodrHooks),
         bypass_hook_trust: config.bypass_hook_trust,
         config_layer_stack: Some(config.config_layer_stack.clone()),
         plugin_hook_sources,

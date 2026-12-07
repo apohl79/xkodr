@@ -21,9 +21,9 @@ def main():
     binary = (
         args.package_dir.resolve()
         / "bin"
-        / ("xedoc.exe" if os.name == "nt" else "xedoc")
+        / ("xkodr.exe" if os.name == "nt" else "xkodr")
     )
-    with tempfile.TemporaryDirectory(prefix="xedoc-voice-acceptance-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="xkodr-voice-acceptance-") as temporary:
         home = Path(temporary)
         (home / "config.toml").write_text(
             'cli_auth_credentials_store = "file"\n', encoding="utf-8"
@@ -69,10 +69,10 @@ def main():
         environment = {
             key: value
             for key, value in os.environ.items()
-            if key not in ("OPENAI_API_KEY", "XEDOC_API_KEY")
+            if key not in ("OPENAI_API_KEY", "XKODR_API_KEY")
         }
         environment["XKODR_HOME"] = str(home)
-        environment["XEDOC_HOME"] = str(home)
+        environment["XKODR_HOME"] = str(home)
         messages = queue.Queue()
         with (
             (home / "stderr.log").open("w", encoding="utf-8") as stderr,

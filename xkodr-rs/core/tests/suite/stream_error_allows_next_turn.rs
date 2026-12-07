@@ -2,8 +2,8 @@ use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use wiremock::Mock;
 use wiremock::MockServer;
@@ -85,7 +85,7 @@ async fn continue_after_stream_error() {
         model_prices: None,
     };
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_config(move |config| {
             config.base_instructions = Some("You are a helpful assistant".to_string());
             config.model_provider = provider;
@@ -94,7 +94,7 @@ async fn continue_after_stream_error() {
         .await
         .unwrap();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first message".into(),
@@ -110,13 +110,13 @@ async fn continue_after_stream_error() {
 
     // Expect an Error followed by TurnComplete so the session is released.
     let EventMsg::Error(error) =
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::Error(_))).await
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::Error(_))).await
     else {
         unreachable!("predicate guarantees an error event");
     };
 
     let EventMsg::TurnComplete(completed) =
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await
     else {
         unreachable!("predicate guarantees a turn complete event");
     };
@@ -125,7 +125,7 @@ async fn continue_after_stream_error() {
     // 2) Second turn: now send another prompt that should succeed using the
     // mock server SSE stream. If the agent failed to clear the running task on
     // error above, this submission would be rejected/queued indefinitely.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "follow up".into(),
@@ -139,5 +139,5 @@ async fn continue_after_stream_error() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }

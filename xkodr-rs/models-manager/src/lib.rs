@@ -15,7 +15,7 @@ pub mod test_support;
 pub use config::ModelsManagerConfig;
 pub use xkodr_protocol::auth::AuthMode;
 
-/// Load the bundled model catalog shipped with `xedoc-models-manager`.
+/// Load the bundled model catalog shipped with `xkodr-models-manager`.
 pub fn bundled_models_response()
 -> std::result::Result<xkodr_protocol::openai_models::ModelsResponse, serde_json::Error> {
     serde_json::from_str(include_str!("../models.json"))
@@ -23,6 +23,6 @@ pub fn bundled_models_response()
 
 /// Convert the client version string to a whole version string (e.g. "1.2.3-alpha.4" -> "1.2.3").
 pub fn client_version_to_whole() -> String {
-    let version = xkodr_login::default_client::xedoc_version();
+    let version = xkodr_login::default_client::xkodr_version();
     version.split('-').next().unwrap_or(version).to_string()
 }

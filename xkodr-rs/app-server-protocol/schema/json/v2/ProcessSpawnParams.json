@@ -28,7 +28,7 @@
       "type": "object"
     }
   },
-  "description": "Spawn a standalone process (argv vector) without a Xedoc sandbox on the host where the app server is running.\n\n`process/spawn` returns after the process has started and the connection-scoped `processHandle` has been registered. Process output and exit are reported via `process/outputDelta` and `process/exited` notifications.",
+  "description": "Spawn a standalone process (argv vector) without a Xkodr sandbox on the host where the app server is running.\n\n`process/spawn` returns after the process has started and the connection-scoped `processHandle` has been registered. Process output and exit are reported via `process/outputDelta` and `process/exited` notifications.",
   "properties": {
     "command": {
       "description": "Command argv vector. Empty arrays are rejected.",

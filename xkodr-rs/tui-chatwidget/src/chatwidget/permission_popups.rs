@@ -84,7 +84,7 @@ impl ChatWidget {
         label: String,
     ) -> Vec<SelectionAction> {
         vec![Box::new(move |tx| {
-            tx.send(AppEvent::XedocOp(AppCommand::override_turn_context(
+            tx.send(AppEvent::XkodrOp(AppCommand::override_turn_context(
                 /*cwd*/ None,
                 Some(approval),
                 Some(permission_profile.clone()),

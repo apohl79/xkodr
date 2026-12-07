@@ -17,7 +17,7 @@ use crate::hook_runtime::PreCompactHookOutcome;
 use crate::hook_runtime::run_post_compact_hooks;
 use crate::hook_runtime::run_pre_compact_hooks;
 use crate::responses_metadata::CompactionTurnMetadata;
-use crate::responses_metadata::XedocResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesMetadata;
 use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::handle_retryable_response_stream_error;
 use crate::responses_retry::wait_for_network_retry;
@@ -29,8 +29,8 @@ use xkodr_core_client::responses_metadata::CompactionImplementation;
 use xkodr_core_client::responses_metadata::CompactionPhase;
 use xkodr_core_client::responses_metadata::CompactionReason;
 use xkodr_core_client::responses_metadata::CompactionTrigger;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::items::ContextCompactionItem;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::models::ContentItem;
@@ -64,7 +64,7 @@ pub(crate) async fn run_inline_remote_auto_compact_task(
     history_encryption: RemoteCompactionHistoryEncryption,
     reason: CompactionReason,
     phase: CompactionPhase,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let compaction_metadata = CompactionTurnMetadata::new(
         CompactionTrigger::Auto,
         reason,
@@ -86,7 +86,7 @@ pub(crate) async fn run_inline_remote_auto_compact_task(
 pub(crate) async fn run_remote_compact_task(
     sess: Arc<Session>,
     turn_context: Arc<TurnContext>,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     // Standalone compaction is its own request boundary, so it captures a fresh step.
     let step_context = sess.capture_step_context(Arc::clone(&turn_context)).await;
     let start_event = EventMsg::TurnStarted(TurnStartedEvent {
@@ -124,7 +124,7 @@ async fn run_remote_compact_task_inner(
     initial_context_injection: InitialContextInjection,
     history_encryption: RemoteCompactionHistoryEncryption,
     compaction_metadata: CompactionTurnMetadata,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let turn_context = &step_context.turn;
     let trigger = compaction_metadata.trigger();
     send_progress(sess, turn_context, CompactionStage::Preparing).await;
@@ -132,7 +132,7 @@ async fn run_remote_compact_task_inner(
     match pre_compact_outcome {
         PreCompactHookOutcome::Continue => {}
         PreCompactHookOutcome::Stopped => {
-            return Err(XedocErr::TurnAborted);
+            return Err(XkodrErr::TurnAborted);
         }
     }
     let result = run_remote_compact_task_inner_impl(
@@ -152,13 +152,13 @@ async fn run_remote_compact_task_inner(
         let post_compact_outcome = run_post_compact_hooks(sess, turn_context, trigger).await;
         if let PostCompactHookOutcome::Stopped = post_compact_outcome {
             send_progress(sess, turn_context, CompactionStage::Failed).await;
-            return Err(XedocErr::TurnAborted);
+            return Err(XkodrErr::TurnAborted);
         }
         send_progress(sess, turn_context, CompactionStage::Complete).await;
     }
     match result {
         Ok(()) => Ok(()),
-        Err(err @ XedocErr::TurnAborted) => Err(err),
+        Err(err @ XkodrErr::TurnAborted) => Err(err),
         Err(err) => {
             let event = EventMsg::Error(
                 err.to_error_event(Some("Error running remote compact task".to_string())),
@@ -177,7 +177,7 @@ async fn run_remote_compact_task_inner_impl(
     initial_context_injection: InitialContextInjection,
     history_encryption: RemoteCompactionHistoryEncryption,
     compaction_metadata: CompactionTurnMetadata,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let turn_context = &step_context.turn;
     let context_compaction_item = ContextCompactionItem::new();
     let compaction_item = TurnItem::ContextCompaction(context_compaction_item);
@@ -293,8 +293,8 @@ async fn run_remote_compaction_request_v2(
     turn_context: &TurnContext,
     client_session: &mut ModelClientSession,
     prompt: &Prompt,
-    responses_metadata: &XedocResponsesMetadata,
-) -> XedocResult<RemoteCompactionV2Output> {
+    responses_metadata: &XkodrResponsesMetadata,
+) -> XkodrResult<RemoteCompactionV2Output> {
     let max_retries = turn_context
         .provider
         .info()
@@ -320,10 +320,10 @@ async fn run_remote_compaction_request_v2(
 
         match result {
             Ok(compaction_output) => return Ok(compaction_output),
-            Err(err @ XedocErr::NetworkDisconnected(_)) => {
+            Err(err @ XkodrErr::NetworkDisconnected(_)) => {
                 wait_for_network_retry(sess, turn_context, err).await;
             }
-            Err(err) if !err.is_retryable() && !matches!(err, XedocErr::ServerOverloaded) => {
+            Err(err) if !err.is_retryable() && !matches!(err, XkodrErr::ServerOverloaded) => {
                 return Err(err);
             }
             Err(err) => {
@@ -344,7 +344,7 @@ async fn run_remote_compaction_request_v2(
 
 async fn collect_compaction_output(
     mut stream: ResponseStream,
-) -> XedocResult<RemoteCompactionV2Output> {
+) -> XkodrResult<RemoteCompactionV2Output> {
     let mut output_item_count = 0usize;
     let mut compaction_count = 0usize;
     let mut compaction_output = None;
@@ -377,14 +377,14 @@ async fn collect_compaction_output(
     }
 
     if !saw_completed {
-        return Err(XedocErr::Stream(
+        return Err(XkodrErr::Stream(
             "remote compaction v2 stream closed before response.completed".to_string(),
             None,
         ));
     }
 
     if compaction_count != 1 {
-        return Err(XedocErr::Fatal(format!(
+        return Err(XkodrErr::Fatal(format!(
             "remote compaction v2 expected exactly one compaction output item, got {compaction_count} from {output_item_count} output items"
         )));
     }

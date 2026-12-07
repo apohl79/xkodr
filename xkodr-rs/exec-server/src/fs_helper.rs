@@ -42,7 +42,7 @@ use crate::rpc::internal_error;
 use crate::rpc::invalid_request;
 use crate::rpc::not_found;
 
-pub const XEDOC_FS_HELPER_ARG1: &str = "--xedoc-run-as-fs-helper";
+pub const XKODR_FS_HELPER_ARG1: &str = "--xkodr-run-as-fs-helper";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "operation", content = "params")]

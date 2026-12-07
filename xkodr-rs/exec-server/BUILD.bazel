@@ -1,6 +1,6 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "exec-server",
     crate_name = "xkodr_exec_server",
     deps_extra = [
@@ -14,7 +14,7 @@ xedoc_rust_crate(
     functional_test_args = ["--test-threads=1"],
     functional_tests = True,
     integration_compile_data_extra = [
-        "src/proto/xedoc.exec_server.relay.v1.rs",
+        "src/proto/xkodr.exec_server.relay.v1.rs",
     ],
     # Keep the crate's tests single-threaded under Bazel because they install
     # process-global test-binary dispatch state, and the remote exec-server

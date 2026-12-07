@@ -50,12 +50,12 @@ pub enum MarketplaceAddError {
 }
 
 pub async fn add_marketplace(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     requirements: ConfigRequirements,
     request: MarketplaceAddRequest,
 ) -> Result<MarketplaceAddOutcome, MarketplaceAddError> {
     tokio::task::spawn_blocking(move || {
-        add_marketplace_sync(xedoc_home.as_path(), &requirements, request)
+        add_marketplace_sync(xkodr_home.as_path(), &requirements, request)
     })
     .await
     .map_err(|err| MarketplaceAddError::Internal(format!("failed to add marketplace: {err}")))?
@@ -72,15 +72,15 @@ pub fn is_local_marketplace_source(
 }
 
 fn add_marketplace_sync(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     requirements: &ConfigRequirements,
     request: MarketplaceAddRequest,
 ) -> Result<MarketplaceAddOutcome, MarketplaceAddError> {
-    add_marketplace_sync_with_cloner(xedoc_home, requirements, request, clone_git_source)
+    add_marketplace_sync_with_cloner(xkodr_home, requirements, request, clone_git_source)
 }
 
 fn add_marketplace_sync_with_cloner<F>(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     requirements: &ConfigRequirements,
     request: MarketplaceAddRequest,
     clone_source: F,
@@ -95,7 +95,7 @@ where
     } = request;
     let source = parse_marketplace_source(&source, ref_name)?;
     let managed_marketplace_name =
-        validate_marketplace_source_for_add(xedoc_home, requirements, &source)
+        validate_marketplace_source_for_add(xkodr_home, requirements, &source)
             .map_err(MarketplaceAddError::InvalidRequest)?;
     if !sparse_paths.is_empty() && !matches!(source, MarketplaceSource::Git { .. }) {
         return Err(MarketplaceAddError::InvalidRequest(
@@ -103,7 +103,7 @@ where
         ));
     }
 
-    let install_root = marketplace_install_root(xedoc_home);
+    let install_root = marketplace_install_root(xkodr_home);
     fs::create_dir_all(&install_root).map_err(|err| {
         MarketplaceAddError::Internal(format!(
             "failed to create marketplace install directory {}: {err}",
@@ -113,12 +113,12 @@ where
 
     let install_metadata = MarketplaceInstallMetadata::from_source(&source, &sparse_paths);
     if let Some(existing_root) =
-        installed_marketplace_root_for_source(xedoc_home, &install_root, &install_metadata)?
+        installed_marketplace_root_for_source(xkodr_home, &install_root, &install_metadata)?
     {
         let marketplace_name = validate_marketplace_source_root(&existing_root)?;
         validate_marketplace_name_for_add(managed_marketplace_name, &marketplace_name)
             .map_err(MarketplaceAddError::InvalidRequest)?;
-        record_added_marketplace_entry(xedoc_home, &marketplace_name, &install_metadata)?;
+        record_added_marketplace_entry(xkodr_home, &marketplace_name, &install_metadata)?;
         return Ok(MarketplaceAddOutcome {
             marketplace_name,
             source_display: source.display(),
@@ -135,12 +135,12 @@ where
         let marketplace_name = validate_marketplace_source_root(path)?;
         validate_marketplace_name_for_add(managed_marketplace_name, &marketplace_name)
             .map_err(MarketplaceAddError::InvalidRequest)?;
-        if find_marketplace_root_by_name(xedoc_home, &install_root, &marketplace_name)?.is_some() {
+        if find_marketplace_root_by_name(xkodr_home, &install_root, &marketplace_name)?.is_some() {
             return Err(MarketplaceAddError::InvalidRequest(format!(
                 "marketplace '{marketplace_name}' is already added from a different source; remove it before adding this source"
             )));
         }
-        record_added_marketplace_entry(xedoc_home, &marketplace_name, &install_metadata)?;
+        record_added_marketplace_entry(xkodr_home, &marketplace_name, &install_metadata)?;
         return Ok(MarketplaceAddOutcome {
             marketplace_name,
             source_display: source.display(),
@@ -191,7 +191,7 @@ where
         ))
     })?;
     if let Err(err) =
-        record_added_marketplace_entry(xedoc_home, &marketplace_name, &install_metadata)
+        record_added_marketplace_entry(xkodr_home, &marketplace_name, &install_metadata)
     {
         if let Err(rollback_err) = fs::rename(&destination, &staged_root) {
             return Err(MarketplaceAddError::Internal(format!(

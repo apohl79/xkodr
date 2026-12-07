@@ -48,8 +48,8 @@ async fn turn_interrupt_aborts_running_turn() -> Result<()> {
     let shell_command = vec!["sleep".to_string(), "10".to_string()];
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let working_directory = tmp.path().join("workdir");
     std::fs::create_dir(&working_directory)?;
 
@@ -62,10 +62,10 @@ async fn turn_interrupt_aborts_running_turn() -> Result<()> {
             "call_sleep",
         )?])
         .await;
-    create_config_toml(&xedoc_home, &server.uri(), "never", "workspace-write")?;
+    create_config_toml(&xkodr_home, &server.uri(), "never", "workspace-write")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -142,17 +142,17 @@ async fn turn_interrupt_aborts_running_turn() -> Result<()> {
 #[tokio::test]
 async fn turn_interrupt_rejects_completed_turn() -> Result<()> {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
 
     let server = create_mock_responses_server_sequence_unchecked(vec![
         create_final_assistant_message_sse_response("done")?,
     ])
     .await;
-    create_config_toml(&xedoc_home, &server.uri(), "never", "workspace-write")?;
+    create_config_toml(&xkodr_home, &server.uri(), "never", "workspace-write")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -241,8 +241,8 @@ async fn turn_interrupt_resolves_pending_command_approval_request() -> Result<()
     ];
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let working_directory = tmp.path().join("workdir");
     std::fs::create_dir(&working_directory)?;
 
@@ -253,10 +253,10 @@ async fn turn_interrupt_resolves_pending_command_approval_request() -> Result<()
         "call_sleep_approval",
     )?])
     .await;
-    create_config_toml(&xedoc_home, &server.uri(), "untrusted", "read-only")?;
+    create_config_toml(&xkodr_home, &server.uri(), "untrusted", "read-only")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -351,12 +351,12 @@ async fn turn_interrupt_resolves_pending_command_approval_request() -> Result<()
 
 // Helper to create a config.toml pointing at the mock model server.
 fn create_config_toml(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     server_uri: &str,
     approval_policy: &str,
     sandbox_mode: &str,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

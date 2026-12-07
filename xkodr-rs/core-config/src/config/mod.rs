@@ -132,7 +132,7 @@ use crate::config::permissions::builtin_permission_profile;
 use crate::config::permissions::compile_permission_profile_selection;
 use crate::config::permissions::compile_permission_profile_workspace_roots;
 use crate::config::permissions::default_builtin_permission_profile_name;
-use crate::config::permissions::get_readable_roots_required_for_xedoc_runtime;
+use crate::config::permissions::get_readable_roots_required_for_xkodr_runtime;
 use crate::config::permissions::network_proxy_config_for_profile_selection;
 use crate::config::permissions::validate_user_permission_profile_names;
 use crate::config_lock::config_without_lock_controls;
@@ -432,7 +432,7 @@ impl Permissions {
     }
 
     /// Workspace roots that came from user-visible configuration or runtime
-    /// selection. Internal Xedoc-only writable roots are intentionally excluded.
+    /// selection. Internal Xkodr-only writable roots are intentionally excluded.
     pub fn user_visible_workspace_roots(&self) -> &[AbsolutePathBuf] {
         &self.workspace_roots
     }
@@ -547,7 +547,7 @@ impl Permissions {
 }
 
 // A profile override only inherits the selected profile's proxy/allowlist config
-// when Xedoc is still responsible for the network policy. `Disabled` means no
+// when Xkodr is still responsible for the network policy. `Disabled` means no
 // outer sandbox, so starting the managed proxy would narrow the override.
 fn profile_allows_configured_network_proxy(permission_profile: &PermissionProfile) -> bool {
     match permission_profile {
@@ -665,7 +665,7 @@ pub struct Config {
     /// Info needed to make an API request to the model.
     pub model_provider: ModelProviderInfo,
 
-    /// User-managed provider and model settings from `$XEDOC_HOME/models.json`.
+    /// User-managed provider and model settings from `$XKODR_HOME/models.json`.
     pub model_registry: SharedModelRegistry,
 
     /// Optionally specify the personality of the model
@@ -729,10 +729,10 @@ pub struct Config {
     /// Compact prompt override.
     pub compact_prompt: Option<String>,
 
-    /// Optional external notifier command. When set, Xedoc will spawn this
+    /// Optional external notifier command. When set, Xkodr will spawn this
     /// program after each completed *turn* (i.e. when the agent finishes
     /// processing a user submission). The value must be the full command
-    /// broken into argv tokens **without** the trailing JSON argument - Xedoc
+    /// broken into argv tokens **without** the trailing JSON argument - Xkodr
     /// appends one extra argument containing a JSON payload describing the
     /// event.
     ///
@@ -745,7 +745,7 @@ pub struct Config {
     /// which will be invoked as:
     ///
     /// ```shell
-    /// notify-send Xedoc '{"type":"agent-turn-complete","turn-id":"12345"}'
+    /// notify-send Xkodr '{"type":"agent-turn-complete","turn-id":"12345"}'
     /// ```
     ///
     /// If unset the feature is disabled.
@@ -841,21 +841,21 @@ pub struct Config {
     /// auto: Use the OS-specific keyring service if available, otherwise use a file.
     pub cli_auth_credentials_store_mode: AuthCredentialsStoreMode,
 
-    /// Definition for MCP servers that Xedoc can reach out to for tool calls.
+    /// Definition for MCP servers that Xkodr can reach out to for tool calls.
     pub mcp_servers: Constrained<HashMap<String, McpServerConfig>>,
 
     /// Preferred store for MCP OAuth credentials.
     /// keyring: Use an OS-specific keyring service.
-    ///          Credentials stored in the keyring will only be readable by Xedoc unless the user explicitly grants access via OS-level keyring access.
+    ///          Credentials stored in the keyring will only be readable by Xkodr unless the user explicitly grants access via OS-level keyring access.
     ///          https://github.com/openai/codex/blob/main/codex-rs/rmcp-client/src/oauth.rs#L2
-    /// file: XEDOC_HOME/.credentials.json
-    ///       This file will be readable to Xedoc and other applications running as the same user.
+    /// file: XKODR_HOME/.credentials.json
+    ///       This file will be readable to Xkodr and other applications running as the same user.
     /// auto (default): keyring if available, otherwise file.
     pub mcp_oauth_credentials_store_mode: OAuthCredentialsStoreMode,
 
     /// Optional fixed port to use for the local HTTP callback server used during MCP OAuth login.
     ///
-    /// When unset, Xedoc will bind to an ephemeral port chosen by the OS.
+    /// When unset, Xkodr will bind to an ephemeral port chosen by the OS.
     pub mcp_oauth_callback_port: Option<u16>,
 
     /// Optional redirect URI to use during MCP OAuth login.
@@ -900,7 +900,7 @@ pub struct Config {
 
     /// Directory containing all Xkodr state (defaults to `~/.xkodr` but can be
     /// overridden by `XKODR_HOME` or the legacy `XEDOC_HOME` environment variable).
-    pub xedoc_home: AbsolutePathBuf,
+    pub xkodr_home: AbsolutePathBuf,
 
     /// Directory where Xkodr stores the SQLite state DB.
     pub sqlite_home: PathBuf,
@@ -909,12 +909,12 @@ pub struct Config {
     /// `$XEDOC_HOME/log` when using the legacy override).
     pub log_dir: PathBuf,
 
-    /// Directory where Xedoc writes effective session config lock files.
+    /// Directory where Xkodr writes effective session config lock files.
     pub config_lock_export_dir: Option<AbsolutePathBuf>,
 
-    /// Whether config lock replay ignores Xedoc version drift between the
+    /// Whether config lock replay ignores Xkodr version drift between the
     /// lock metadata and the regenerated lock.
-    pub config_lock_allow_xedoc_version_mismatch: bool,
+    pub config_lock_allow_xkodr_version_mismatch: bool,
 
     /// Whether config lock creation saves values resolved from the model
     /// catalog/session configuration.
@@ -941,19 +941,19 @@ pub struct Config {
     /// output will be hyperlinked using the specified URI scheme.
     pub file_opener: UriBasedFileOpener,
 
-    /// Path to the current Xedoc executable. This cannot be set in the config
+    /// Path to the current Xkodr executable. This cannot be set in the config
     /// file: it must be set in code via [`ConfigOverrides`].
-    pub xedoc_self_exe: Option<PathBuf>,
+    pub xkodr_self_exe: Option<PathBuf>,
 
-    /// Path to the `xedoc-linux-sandbox` executable. This must be set if
+    /// Path to the `xkodr-linux-sandbox` executable. This must be set if
     /// [`xkodr_sandboxing::SandboxType::LinuxSeccomp`] is used. Note that this
     /// cannot be set in the config file: it must be set in code via
     /// [`ConfigOverrides`].
     ///
-    /// When this program is invoked, arg0 will be set to `xedoc-linux-sandbox`.
-    pub xedoc_linux_sandbox_exe: Option<PathBuf>,
+    /// When this program is invoked, arg0 will be set to `xkodr-linux-sandbox`.
+    pub xkodr_linux_sandbox_exe: Option<PathBuf>,
 
-    /// Path to the `xedoc-execve-wrapper` executable used for shell
+    /// Path to the `xkodr-execve-wrapper` executable used for shell
     /// escalation. This cannot be set in the config file: it must be set in
     /// code via [`ConfigOverrides`].
     pub main_execve_wrapper_exe: Option<PathBuf>,
@@ -986,7 +986,7 @@ pub struct Config {
     /// Base URL for requests to ChatGPT (as opposed to the OpenAI API).
     pub chatgpt_base_url: String,
 
-    /// Whether Xedoc-owned clients should respect host system proxy settings.
+    /// Whether Xkodr-owned clients should respect host system proxy settings.
     pub respect_system_proxy: bool,
 
     /// Experimental / do not use. When set, app-server fetches thread-scoped
@@ -1046,8 +1046,8 @@ pub struct Config {
     /// Collection of various notices we show the user
     pub notices: Notice,
 
-    /// When `true`, checks for Xedoc updates on startup and surfaces update prompts.
-    /// Set to `false` only if your Xedoc updates are centrally managed.
+    /// When `true`, checks for Xkodr updates on startup and surfaces update prompts.
+    /// Set to `false` only if your Xkodr updates are centrally managed.
     /// Defaults to `true`.
     pub check_for_update_on_startup: bool,
 
@@ -1056,7 +1056,7 @@ pub struct Config {
     /// or placeholder replacement will occur for fast keypress bursts.
     pub disable_paste_burst: bool,
 
-    /// Whether Xedoc should generate short session names automatically.
+    /// Whether Xkodr should generate short session names automatically.
     pub auto_session_name: bool,
 
     /// OTEL configuration (exporter type, endpoint, headers, etc.).
@@ -1197,8 +1197,8 @@ pub struct TerminalResizeReflowConfig {
 }
 
 impl AuthManagerConfig for Config {
-    fn xedoc_home(&self) -> PathBuf {
-        self.xedoc_home.to_path_buf()
+    fn xkodr_home(&self) -> PathBuf {
+        self.xkodr_home.to_path_buf()
     }
 
     fn cli_auth_credentials_store_mode(&self) -> AuthCredentialsStoreMode {
@@ -1224,7 +1224,7 @@ impl AuthManagerConfig for Config {
 
 #[derive(Clone, Default)]
 pub struct ConfigBuilder {
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
     cli_overrides: Option<Vec<(String, TomlValue)>>,
     harness_overrides: Option<ConfigOverrides>,
     loader_overrides: Option<LoaderOverrides>,
@@ -1235,8 +1235,8 @@ pub struct ConfigBuilder {
 }
 
 impl ConfigBuilder {
-    pub fn xedoc_home(mut self, xedoc_home: PathBuf) -> Self {
-        self.xedoc_home = Some(xedoc_home);
+    pub fn xkodr_home(mut self, xkodr_home: PathBuf) -> Self {
+        self.xkodr_home = Some(xkodr_home);
         self
     }
 
@@ -1285,7 +1285,7 @@ impl ConfigBuilder {
 
     async fn build_inner(self) -> std::io::Result<Config> {
         let Self {
-            xedoc_home,
+            xkodr_home,
             cli_overrides,
             harness_overrides,
             loader_overrides,
@@ -1294,9 +1294,9 @@ impl ConfigBuilder {
             thread_config_loader,
             fallback_cwd,
         } = self;
-        let xedoc_home = match xedoc_home {
-            Some(xedoc_home) => AbsolutePathBuf::from_absolute_path(xedoc_home)?,
-            None => find_xedoc_home()?,
+        let xkodr_home = match xkodr_home {
+            Some(xkodr_home) => AbsolutePathBuf::from_absolute_path(xkodr_home)?,
+            None => find_xkodr_home()?,
         };
         let cli_overrides = cli_overrides.unwrap_or_default();
         let mut harness_overrides = harness_overrides.unwrap_or_default();
@@ -1309,7 +1309,7 @@ impl ConfigBuilder {
         harness_overrides.cwd = Some(cwd.to_path_buf());
         let config_layer_stack = load_config_layers_state(
             LOCAL_FS.as_ref(),
-            &xedoc_home,
+            &xkodr_home,
             Some(cwd),
             &cli_overrides,
             ConfigLoadOptions {
@@ -1353,8 +1353,8 @@ impl ConfigBuilder {
         if let Some(config_lock_load_path) =
             config_lock_settings.and_then(|config_lock| config_lock.load_path.as_ref())
         {
-            let allow_xedoc_version_mismatch = config_lock_settings
-                .and_then(|config_lock| config_lock.allow_xedoc_version_mismatch)
+            let allow_xkodr_version_mismatch = config_lock_settings
+                .and_then(|config_lock| config_lock.allow_xkodr_version_mismatch)
                 .unwrap_or(false);
             let save_fields_resolved_from_model_catalog = config_lock_settings
                 .and_then(|config_lock| config_lock.save_fields_resolved_from_model_catalog)
@@ -1372,12 +1372,12 @@ impl ConfigBuilder {
                 LOCAL_FS.as_ref(),
                 lock_config_toml,
                 harness_overrides,
-                xedoc_home,
+                xkodr_home,
                 lock_config_layer_stack,
             )
             .await?;
             config.config_lock_toml = Some(Arc::new(expected_lock_config));
-            config.config_lock_allow_xedoc_version_mismatch = allow_xedoc_version_mismatch;
+            config.config_lock_allow_xkodr_version_mismatch = allow_xkodr_version_mismatch;
             config.config_lock_save_fields_resolved_from_model_catalog =
                 save_fields_resolved_from_model_catalog;
             return Ok(config);
@@ -1386,7 +1386,7 @@ impl ConfigBuilder {
             LOCAL_FS.as_ref(),
             config_toml,
             harness_overrides,
-            xedoc_home,
+            xkodr_home,
             config_layer_stack,
         )
         .await
@@ -1584,7 +1584,7 @@ impl Config {
         }
 
         McpConfig {
-            xedoc_home: self.xedoc_home.to_path_buf(),
+            xkodr_home: self.xkodr_home.to_path_buf(),
             mcp_oauth_credentials_store_mode: self.mcp_oauth_credentials_store_mode,
             auth_keyring_backend_kind: self.auth_keyring_backend_kind(),
             mcp_oauth_callback_port: self.mcp_oauth_callback_port,
@@ -1593,7 +1593,7 @@ impl Config {
                 .features
                 .enabled(Feature::SkillMcpDependencyInstall),
             approval_policy: self.permissions.approval_policy.clone(),
-            xedoc_linux_sandbox_exe: self.xedoc_linux_sandbox_exe.clone(),
+            xkodr_linux_sandbox_exe: self.xkodr_linux_sandbox_exe.clone(),
             use_legacy_landlock: self.features.use_legacy_landlock(),
             openai_developer_docs_enabled: self.features.enabled(Feature::OpenaiDeveloperDocs),
             prefix_mcp_tool_names: self.prefix_mcp_tool_names(),
@@ -1673,7 +1673,7 @@ impl Config {
                 default_zsh_path,
                 ..Default::default()
             },
-            refreshed_config.xedoc_home.clone(),
+            refreshed_config.xkodr_home.clone(),
             config_layer_stack,
         )
         .await
@@ -1693,9 +1693,9 @@ impl Config {
     pub async fn load_default_with_cli_overrides(
         cli_overrides: Vec<(String, TomlValue)>,
     ) -> std::io::Result<Self> {
-        let xedoc_home = find_xedoc_home()?;
-        Self::load_default_with_cli_overrides_for_xedoc_home(
-            xedoc_home.to_path_buf(),
+        let xkodr_home = find_xkodr_home()?;
+        Self::load_default_with_cli_overrides_for_xkodr_home(
+            xkodr_home.to_path_buf(),
             cli_overrides,
         )
         .await
@@ -1703,8 +1703,8 @@ impl Config {
 
     /// Load a default configuration for a specific Xkodr home without reading
     /// user, project, or system config layers.
-    pub async fn load_default_with_cli_overrides_for_xedoc_home(
-        xedoc_home: PathBuf,
+    pub async fn load_default_with_cli_overrides_for_xkodr_home(
+        xkodr_home: PathBuf,
         cli_overrides: Vec<(String, TomlValue)>,
     ) -> std::io::Result<Self> {
         let mut merged = toml::Value::try_from(ConfigToml::default()).map_err(|e| {
@@ -1715,24 +1715,24 @@ impl Config {
         })?;
         let cli_layer = xkodr_config::build_cli_overrides_layer(&cli_overrides);
         xkodr_config::merge_toml_values(&mut merged, &cli_layer);
-        let xedoc_home = AbsolutePathBuf::from_absolute_path_checked(xedoc_home)?;
-        let config_toml = deserialize_config_toml_with_base(merged, &xedoc_home)?;
+        let xkodr_home = AbsolutePathBuf::from_absolute_path_checked(xkodr_home)?;
+        let config_toml = deserialize_config_toml_with_base(merged, &xkodr_home)?;
         Self::load_config_with_layer_stack(
             LOCAL_FS.as_ref(),
             config_toml,
             ConfigOverrides::default(),
-            xedoc_home,
+            xkodr_home,
             ConfigLayerStack::default(),
         )
         .await
     }
     /// This is a secondary way of creating [Config], which is appropriate when
     /// the harness is meant to be used with a specific configuration that
-    /// ignores user settings. For example, the `xedoc exec` subcommand is
+    /// ignores user settings. For example, the `xkodr exec` subcommand is
     /// designed to use [AskForApproval::Never] exclusively.
     ///
     /// Further, [ConfigOverrides] contains some options that are not supported
-    /// in [ConfigToml], such as `cwd`, `xedoc_self_exe`, `xedoc_linux_sandbox_exe`, and
+    /// in [ConfigToml], such as `cwd`, `xkodr_self_exe`, `xkodr_linux_sandbox_exe`, and
     /// `main_execve_wrapper_exe`.
     pub async fn load_with_cli_overrides_and_harness_overrides(
         cli_overrides: Vec<(String, TomlValue)>,
@@ -1747,12 +1747,12 @@ impl Config {
 }
 
 pub fn resolve_profile_v2_config_path(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     profile_name: &ProfileV2Name,
 ) -> AbsolutePathBuf {
     AbsolutePathBuf::resolve_path_against_base(
         format!("{profile_name}{CONFIG_PROFILE_V2_SUFFIX}"),
-        xedoc_home,
+        xkodr_home,
     )
 }
 
@@ -1760,13 +1760,13 @@ pub fn resolve_profile_v2_config_path(
 /// with [ConfigToml] directly means that [ConfigRequirements] have not been
 /// applied yet, which risks failing to enforce required constraints.
 pub async fn load_config_as_toml_with_cli_overrides(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_overrides: Vec<(String, TomlValue)>,
     loader_overrides: LoaderOverrides,
 ) -> std::io::Result<ConfigToml> {
     load_config_as_toml_with_cli_and_loader_overrides(
-        xedoc_home,
+        xkodr_home,
         cwd,
         cli_overrides,
         loader_overrides,
@@ -1779,12 +1779,12 @@ pub async fn load_config_as_toml_with_cli_overrides(
 /// [ConfigRequirements] have not been applied yet, which risks skipping
 /// required constraints.
 pub async fn load_config_as_toml_with_cli_and_loader_overrides(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_overrides: Vec<(String, TomlValue)>,
     loader_overrides: LoaderOverrides,
 ) -> std::io::Result<ConfigToml> {
-    load_config_as_toml_with_cli_and_load_options(xedoc_home, cwd, cli_overrides, loader_overrides)
+    load_config_as_toml_with_cli_and_load_options(xkodr_home, cwd, cli_overrides, loader_overrides)
         .await
 }
 
@@ -1793,12 +1793,12 @@ pub async fn load_config_as_toml_with_cli_and_loader_overrides(
 /// [ConfigRequirements] have not been applied yet, which risks skipping
 /// required constraints.
 pub async fn load_config_as_toml_with_cli_and_load_options(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_overrides: Vec<(String, TomlValue)>,
     options: impl Into<ConfigLoadOptions>,
 ) -> std::io::Result<ConfigToml> {
-    load_config_toml_with_layer_stack(xedoc_home, cwd, cli_overrides, options)
+    load_config_toml_with_layer_stack(xkodr_home, cwd, cli_overrides, options)
         .await
         .map(|result| result.config_toml)
 }
@@ -1816,14 +1816,14 @@ pub struct ConfigTomlLoadResult {
 /// Loads the partially merged config together with the layer stack used to
 /// derive it, before constructing a full [`Config`].
 pub async fn load_config_toml_with_layer_stack(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_overrides: Vec<(String, TomlValue)>,
     options: impl Into<ConfigLoadOptions>,
 ) -> std::io::Result<ConfigTomlLoadResult> {
     let config_layer_stack = load_config_layers_state(
         LOCAL_FS.as_ref(),
-        xedoc_home,
+        xkodr_home,
         cwd.cloned(),
         &cli_overrides,
         options,
@@ -1832,7 +1832,7 @@ pub async fn load_config_toml_with_layer_stack(
     .await?;
 
     let merged_toml = config_layer_stack.effective_config();
-    let cfg = deserialize_config_toml_with_base(merged_toml, xedoc_home).map_err(|e| {
+    let cfg = deserialize_config_toml_with_base(merged_toml, xkodr_home).map_err(|e| {
         tracing::error!("Failed to deserialize overridden config: {e}");
         e
     })?;
@@ -1911,7 +1911,7 @@ pub fn model_catalogs_for_config(config: &Config) -> HashMap<String, ModelsRespo
         .get("profiles")
         .and_then(TomlValue::as_table)
     {
-        let _guard = AbsolutePathBufGuard::new(config.xedoc_home.as_path());
+        let _guard = AbsolutePathBufGuard::new(config.xkodr_home.as_path());
         for profile in profiles.values() {
             let Ok(profile) = profile.clone().try_into::<ConfigProfile>() else {
                 continue;
@@ -1920,7 +1920,7 @@ pub fn model_catalogs_for_config(config: &Config) -> HashMap<String, ModelsRespo
         }
     }
 
-    let mut profile_paths = std::fs::read_dir(config.xedoc_home.as_path())
+    let mut profile_paths = std::fs::read_dir(config.xkodr_home.as_path())
         .ok()
         .into_iter()
         .flatten()
@@ -1947,7 +1947,7 @@ pub fn model_catalogs_for_config(config: &Config) -> HashMap<String, ModelsRespo
                 continue;
             }
         };
-        let _guard = AbsolutePathBufGuard::new(config.xedoc_home.as_path());
+        let _guard = AbsolutePathBufGuard::new(config.xkodr_home.as_path());
         let profile = match toml::from_str::<ConfigProfile>(&contents) {
             Ok(profile) => profile,
             Err(err) => {
@@ -2108,7 +2108,7 @@ where
 }
 
 pub async fn load_global_mcp_servers(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> std::io::Result<BTreeMap<String, McpServerConfig>> {
     // In general, Config::load_with_cli_overrides() should be used to load the
     // full config with requirements.toml applied, but in this case, we need
@@ -2123,7 +2123,7 @@ pub async fn load_global_mcp_servers(
     let cwd: Option<AbsolutePathBuf> = None;
     let config_layer_stack = load_config_layers_state(
         LOCAL_FS.as_ref(),
-        xedoc_home,
+        xkodr_home,
         cwd,
         &cli_overrides,
         LoaderOverrides::default(),
@@ -2233,22 +2233,22 @@ pub(crate) fn set_project_trust_level_inner(
     Ok(())
 }
 
-/// Patch `XEDOC_HOME/config.toml` project state to set trust level.
+/// Patch `XKODR_HOME/config.toml` project state to set trust level.
 /// Use with caution.
 pub fn set_project_trust_level(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     project_path: &Path,
     trust_level: TrustLevel,
 ) -> anyhow::Result<()> {
     use crate::config::edit::ConfigEditsBuilder;
 
-    ConfigEditsBuilder::new(xedoc_home)
+    ConfigEditsBuilder::new(xkodr_home)
         .set_project_trust_level(project_path, trust_level)
         .apply_blocking()
 }
 
 /// Save the default OSS provider preference to config.toml
-pub fn set_default_oss_provider(xedoc_home: &Path, provider: &str) -> std::io::Result<()> {
+pub fn set_default_oss_provider(xkodr_home: &Path, provider: &str) -> std::io::Result<()> {
     xkodr_config::config_toml::validate_oss_provider(provider)?;
     use toml_edit::value;
 
@@ -2257,7 +2257,7 @@ pub fn set_default_oss_provider(xedoc_home: &Path, provider: &str) -> std::io::R
         value: value(provider),
     }];
 
-    ConfigEditsBuilder::new(xedoc_home)
+    ConfigEditsBuilder::new(xkodr_home)
         .with_edits(edits)
         .apply_blocking()
         .map_err(|err| std::io::Error::other(format!("failed to persist config.toml: {err}")))
@@ -2431,8 +2431,8 @@ pub struct ConfigOverrides {
     pub default_permissions: Option<String>,
     pub model_provider: Option<String>,
     pub service_tier: Option<Option<String>>,
-    pub xedoc_self_exe: Option<PathBuf>,
-    pub xedoc_linux_sandbox_exe: Option<PathBuf>,
+    pub xkodr_self_exe: Option<PathBuf>,
+    pub xkodr_linux_sandbox_exe: Option<PathBuf>,
     pub main_execve_wrapper_exe: Option<PathBuf>,
     pub default_zsh_path: Option<AbsolutePathBuf>,
     pub base_instructions: Option<String>,
@@ -3015,7 +3015,7 @@ impl Config {
         fs: &dyn ExecutorFileSystem,
         cfg: ConfigToml,
         overrides: ConfigOverrides,
-        xedoc_home: AbsolutePathBuf,
+        xkodr_home: AbsolutePathBuf,
         config_layer_stack: ConfigLayerStack,
     ) -> std::io::Result<Self> {
         // Keep the large config-construction future off small test thread stacks.
@@ -3084,8 +3084,8 @@ impl Config {
             default_permissions: default_permissions_override,
             model_provider,
             service_tier: service_tier_override,
-            xedoc_self_exe,
-            xedoc_linux_sandbox_exe,
+            xkodr_self_exe,
+            xkodr_linux_sandbox_exe,
             main_execve_wrapper_exe,
             default_zsh_path,
             base_instructions,
@@ -3469,7 +3469,7 @@ impl Config {
             .clone()
             .filter(|value| !value.is_empty());
 
-        let model_registry = SharedModelRegistry::load_or_create(xedoc_home.as_path())?;
+        let model_registry = SharedModelRegistry::load_or_create(xkodr_home.as_path())?;
         let registry_snapshot = model_registry.snapshot();
         let mut model_providers =
             merge_configured_model_providers(built_in_model_providers(openai_base_url), cfg.model_providers)
@@ -3721,20 +3721,20 @@ impl Config {
             .log_dir
             .as_ref()
             .map(AbsolutePathBuf::to_path_buf)
-            .unwrap_or_else(|| xedoc_home.join("log").to_path_buf());
+            .unwrap_or_else(|| xkodr_home.join("log").to_path_buf());
         let mut sqlite_home = cfg
             .sqlite_home
             .as_ref()
             .map(AbsolutePathBuf::to_path_buf)
             .or_else(|| resolve_sqlite_home_env(&resolved_cwd))
-            .unwrap_or_else(|| xedoc_home.to_path_buf());
+            .unwrap_or_else(|| xkodr_home.to_path_buf());
         if let Some(legacy_home) =
-            xkodr_utils_home_dir::legacy_home_for_migrated_xkodr(xedoc_home.as_path())
+            xkodr_utils_home_dir::legacy_home_for_migrated_xkodr(xkodr_home.as_path())
             && let Some(rebased_sqlite_home) =
                 xkodr_utils_home_dir::rebase_home_migration_path(
                     &sqlite_home,
                     &legacy_home,
-                    xedoc_home.as_path(),
+                    xkodr_home.as_path(),
                 )
         {
             sqlite_home = rebased_sqlite_home;
@@ -3802,8 +3802,8 @@ impl Config {
             network_requirements,
             &network_permission_profile,
         )?;
-        let helper_readable_roots = get_readable_roots_required_for_xedoc_runtime(
-            &xedoc_home,
+        let helper_readable_roots = get_readable_roots_required_for_xkodr_runtime(
+            &xkodr_home,
             zsh_path.as_ref(),
             main_execve_wrapper_exe.as_ref(),
         );
@@ -3945,7 +3945,7 @@ impl Config {
             agent_max_depth,
             agent_roles,
             agent_interrupt_message_enabled,
-            xedoc_home: xedoc_home.clone(),
+            xkodr_home: xkodr_home.clone(),
             sqlite_home,
             log_dir,
             config_lock_export_dir: cfg
@@ -3953,11 +3953,11 @@ impl Config {
                 .as_ref()
                 .and_then(|debug| debug.config_lockfile.as_ref())
                 .and_then(|config_lock| config_lock.export_dir.clone()),
-            config_lock_allow_xedoc_version_mismatch: cfg
+            config_lock_allow_xkodr_version_mismatch: cfg
                 .debug
                 .as_ref()
                 .and_then(|debug| debug.config_lockfile.as_ref())
-                .and_then(|config_lock| config_lock.allow_xedoc_version_mismatch)
+                .and_then(|config_lock| config_lock.allow_xkodr_version_mismatch)
                 .unwrap_or(false),
             config_lock_save_fields_resolved_from_model_catalog: cfg
                 .debug
@@ -3972,8 +3972,8 @@ impl Config {
             extra_config: None,
             bypass_hook_trust,
             file_opener: cfg.file_opener.unwrap_or(UriBasedFileOpener::VsCode),
-            xedoc_self_exe,
-            xedoc_linux_sandbox_exe,
+            xkodr_self_exe,
+            xkodr_linux_sandbox_exe,
             main_execve_wrapper_exe,
             zsh_path,
 
@@ -4058,7 +4058,7 @@ impl Config {
                 .tui
                 .as_ref()
                 .and_then(|t| t.status_line_command.clone())
-                .or_else(|| default_xedoc_statusline(xedoc_home.as_path())),
+                .or_else(|| default_xkodr_statusline(xkodr_home.as_path())),
             tui_terminal_title: cfg.tui.as_ref().and_then(|t| t.terminal_title.clone()),
             tui_theme: cfg.tui.as_ref().and_then(|t| t.theme.clone()),
             tui_session_picker_view: cfg
@@ -4362,23 +4362,23 @@ fn is_permission_allowed(
 /// specified by `XKODR_HOME` or the legacy `XEDOC_HOME` environment variable.
 /// If neither is set, defaults to `~/.xkodr` after migrating an existing `~/.xedoc`.
 ///
-/// - If `XEDOC_HOME` is set, the value must exist and be a directory. The
+/// - If `XKODR_HOME` is set, the value must exist and be a directory. The
 ///   value will be canonicalized and this function will Err otherwise.
-/// - If `XEDOC_HOME` is not set, this function does not verify that the
+/// - If `XKODR_HOME` is not set, this function does not verify that the
 ///   directory exists.
-pub fn find_xedoc_home() -> std::io::Result<AbsolutePathBuf> {
-    xkodr_utils_home_dir::find_xedoc_home()
+pub fn find_xkodr_home() -> std::io::Result<AbsolutePathBuf> {
+    xkodr_utils_home_dir::find_xkodr_home()
 }
 
-/// Returns a default statusline command pointing at `$XEDOC_HOME/statusline.sh`
+/// Returns a default statusline command pointing at `$XKODR_HOME/statusline.sh`
 /// when that file exists and the user has not configured an explicit command.
-fn default_xedoc_statusline(xedoc_home: &Path) -> Option<StatusLineCommand> {
-    let path = xedoc_home.join("statusline.sh");
+fn default_xkodr_statusline(xkodr_home: &Path) -> Option<StatusLineCommand> {
+    let path = xkodr_home.join("statusline.sh");
     path.is_file()
         .then(|| StatusLineCommand::Args(vec![path.to_string_lossy().to_string()]))
 }
 
-/// Returns the path to the folder where Xedoc logs are stored. Does not verify
+/// Returns the path to the folder where Xkodr logs are stored. Does not verify
 /// that the directory exists.
 pub fn log_dir(cfg: &Config) -> std::io::Result<PathBuf> {
     Ok(cfg.log_dir.clone())

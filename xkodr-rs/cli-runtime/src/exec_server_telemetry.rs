@@ -4,7 +4,7 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
 const DEFAULT_LOG_FILTER: &str = "error,opentelemetry_sdk=off,opentelemetry_otlp=off";
-const OTEL_SERVICE_NAME: &str = "xedoc-exec-server";
+const OTEL_SERVICE_NAME: &str = "xkodr-exec-server";
 
 pub(crate) fn init(
     config: Option<&xkodr_core::config::Config>,

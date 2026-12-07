@@ -39,7 +39,7 @@ pub enum ProviderAccount {
         plan_type: PlanType,
     },
     AmazonBedrock {
-        uses_xedoc_managed_credentials: bool,
+        uses_xkodr_managed_credentials: bool,
     },
 }
 

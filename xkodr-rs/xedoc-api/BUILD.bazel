@@ -1,6 +1,0 @@
-load("//:defs.bzl", "xedoc_rust_crate")
-
-xedoc_rust_crate(
-    name = "xedoc-api",
-    crate_name = "xkodr_api",
-)

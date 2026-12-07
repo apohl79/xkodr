@@ -22,4 +22,4 @@ mod stream_no_completed;
 mod unstable_features_warning;
 mod user_notification;
 mod websocket_fallback;
-mod xedoc_delegate;
+mod xkodr_delegate;

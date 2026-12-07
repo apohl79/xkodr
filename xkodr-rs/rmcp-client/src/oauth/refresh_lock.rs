@@ -16,7 +16,7 @@ use std::path::Path;
 use std::time::Duration;
 use tokio::time::sleep;
 use tokio::time::timeout;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 const REFRESH_LOCK_DIR: &str = "mcp-oauth-locks";
 const REFRESH_LOCK_ACQUIRE_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 60);
@@ -32,23 +32,23 @@ pub(super) struct RefreshCredentialLock {
 impl RefreshCredentialLock {
     pub(super) async fn acquire_for_server(server_name: &str, url: &str) -> Result<Self> {
         let store_key = super::compute_store_key(server_name, url)?;
-        let xedoc_home = find_xedoc_home()?;
-        Self::acquire_in(&xedoc_home, &store_key, REFRESH_LOCK_ACQUIRE_TIMEOUT)
+        let xkodr_home = find_xkodr_home()?;
+        Self::acquire_in(&xkodr_home, &store_key, REFRESH_LOCK_ACQUIRE_TIMEOUT)
             .await
             .with_context(|| format!("failed to acquire OAuth credential lock for {server_name}"))
     }
 
     async fn acquire_in(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         store_key: &str,
         acquire_timeout: Duration,
     ) -> Result<Self> {
-        // Scope coordination to XEDOC_HOME alongside File and Secrets state. Direct keyring
+        // Scope coordination to XKODR_HOME alongside File and Secrets state. Direct keyring
         // coordination across homes needs a separate cross-platform rendezvous.
         // TODO(stevenlee): define that rendezvous before expanding this lock's scope.
         let mut hasher = Sha256::new();
         hasher.update(store_key.as_bytes());
-        let path = xedoc_home
+        let path = xkodr_home
             .join(REFRESH_LOCK_DIR)
             .join(format!("{:x}.lock", hasher.finalize()));
         if let Some(parent) = path.parent() {

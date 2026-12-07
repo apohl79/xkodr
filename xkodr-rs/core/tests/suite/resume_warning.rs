@@ -7,7 +7,7 @@ use core_test_support::load_default_config_for_test;
 use core_test_support::wait_for_event;
 use tempfile::TempDir;
 use xkodr_core::NewThread;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::ModeKind;
 use xkodr_protocol::config_types::ReasoningSummary;
@@ -99,11 +99,11 @@ async fn emits_warning_when_resumed_model_differs() {
     let initial_history = resume_history(&config, "previous-model", &rollout_path);
 
     let thread_manager = xkodr_core::test_support::thread_manager_with_models_provider(
-        XedocAuth::from_api_key("test"),
+        XkodrAuth::from_api_key("test"),
         config.model_provider.clone(),
     );
     let auth_manager =
-        xkodr_core::test_support::auth_manager_from_auth(XedocAuth::from_api_key("test"));
+        xkodr_core::test_support::auth_manager_from_auth(XkodrAuth::from_api_key("test"));
 
     // Act: resume the conversation.
     let NewThread {

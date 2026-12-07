@@ -136,10 +136,10 @@ fn expected_visible_models() -> Vec<Model> {
 
 #[tokio::test]
 async fn list_models_returns_all_models_with_large_limit() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_models_cache(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_models_cache(xkodr_home.path())?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -175,10 +175,10 @@ async fn list_models_returns_all_models_with_large_limit() -> Result<()> {
 
 #[tokio::test]
 async fn list_models_includes_hidden_models() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_models_cache(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_models_cache(xkodr_home.path())?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -263,8 +263,8 @@ async fn list_models_refreshes_chatgpt_catalog_before_returning_picker_options()
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
-    let mut registry = ModelRegistry::load_or_create(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    let mut registry = ModelRegistry::load_or_create(xkodr_home.path())?;
     registry
         .provider_mut("openai")
         .ok_or_else(|| Error::msg("registry is missing openai"))?
@@ -273,10 +273,10 @@ async fn list_models_refreshes_chatgpt_catalog_before_returning_picker_options()
         .ok_or_else(|| Error::msg("registry is missing gpt-6.1-sol"))?
         .info
         .visibility = ModelVisibility::Hide;
-    registry.save(xedoc_home.path())?;
+    registry.save(xkodr_home.path())?;
     let server_uri = server.uri();
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 approval_policy = "never"
@@ -286,13 +286,13 @@ openai_base_url = "{server_uri}/v1"
         ),
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("chatgpt-access-token").plan_type("pro"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -406,10 +406,10 @@ openai_base_url = "{server_uri}/v1"
 
 #[tokio::test]
 async fn list_models_pagination_works() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_models_cache(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_models_cache(xkodr_home.path())?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -460,10 +460,10 @@ async fn list_models_pagination_works() -> Result<()> {
 
 #[tokio::test]
 async fn list_models_rejects_invalid_cursor() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_models_cache(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_models_cache(xkodr_home.path())?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

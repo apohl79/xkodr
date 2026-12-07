@@ -108,7 +108,7 @@ pub(crate) async fn execute_user_shell_command(
     session
         .services
         .session_telemetry
-        .counter("xedoc.task.user_shell", /*inc*/ 1, &[]);
+        .counter("xkodr.task.user_shell", /*inc*/ 1, &[]);
 
     if mode == UserShellCommandMode::StandaloneTurn {
         // Auxiliary mode runs within an existing active turn. That turn already
@@ -148,12 +148,12 @@ pub(crate) async fn execute_user_shell_command(
     let use_login_shell = true;
     let display_command = environment_shell.derive_exec_args(&command, use_login_shell);
     // TODO(anp): Migrate user-shell events and execution plumbing to PathUri so this local-only
-    // feature does not need to project the selected environment cwd onto the Xedoc host.
+    // feature does not need to project the selected environment cwd onto the Xkodr host.
     let Ok(cwd) = turn_environment.cwd().to_abs_path() else {
         send_user_shell_error(
             &session,
             turn_context.as_ref(),
-            "shell working directory is not native to the Xedoc host",
+            "shell working directory is not native to the Xkodr host",
         )
         .await;
         return;
@@ -380,7 +380,7 @@ async fn send_user_shell_error(session: &Session, turn_context: &TurnContext, me
             turn_context,
             EventMsg::Error(ErrorEvent {
                 message: message.to_string(),
-                xedoc_error_info: None,
+                xkodr_error_info: None,
             }),
         )
         .await;

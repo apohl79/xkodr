@@ -77,7 +77,7 @@ impl RegistryModelsManager {
                             })
                     });
                 let prompt_override = load_prompt_override(
-                    self.registry.xedoc_home(),
+                    self.registry.xkodr_home(),
                     &self.provider_id,
                     &model.slug,
                 );
@@ -97,7 +97,7 @@ impl RegistryModelsManager {
                 .filter(|model| seen.insert(model.slug.clone()))
                 .map(|model| {
                     let prompt_override = load_prompt_override(
-                        self.registry.xedoc_home(),
+                        self.registry.xkodr_home(),
                         &self.provider_id,
                         &model.slug,
                     );
@@ -122,7 +122,7 @@ impl fmt::Debug for RegistryModelsManager {
             .field("provider_id", &self.provider_id)
             .field(
                 "registry_path",
-                &ModelRegistry::path(self.registry.xedoc_home()),
+                &ModelRegistry::path(self.registry.xkodr_home()),
             )
             .field("inner", &self.inner)
             .finish()
@@ -271,7 +271,7 @@ impl ModelsManager for RegistryModelsManager {
                         .unwrap_or(catalog_model.clone())
                 });
             let prompt_override =
-                load_prompt_override(self.registry.xedoc_home(), &self.provider_id, model);
+                load_prompt_override(self.registry.xkodr_home(), &self.provider_id, model);
             resolve_instructions(
                 configured,
                 Some(&catalog_model),

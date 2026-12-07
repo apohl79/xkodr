@@ -54,6 +54,6 @@ use xkodr_app_server_protocol::JSONRPCResponse;
 
 pub fn to_response<T: DeserializeOwned>(response: JSONRPCResponse) -> anyhow::Result<T> {
     let value = serde_json::to_value(response.result)?;
-    let xedoc_response = serde_json::from_value(value)?;
-    Ok(xedoc_response)
+    let xkodr_response = serde_json::from_value(value)?;
+    Ok(xkodr_response)
 }

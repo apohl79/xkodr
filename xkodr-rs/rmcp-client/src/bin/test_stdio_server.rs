@@ -47,9 +47,9 @@ struct TestToolServer {
     supports_openai_form_elicitation: Arc<AtomicBool>,
 }
 
-const MEMO_URI: &str = "memo://xedoc/example-note";
+const MEMO_URI: &str = "memo://xkodr/example-note";
 const MEMO_CONTENT: &str = "This is a sample MCP resource served by the rmcp test server.";
-const SANDBOX_STATE_META_CAPABILITY: &str = "xedoc/sandbox-state-meta";
+const SANDBOX_STATE_META_CAPABILITY: &str = "xkodr/sandbox-state-meta";
 const SMALL_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 const APP_ONLY_CWD_MARKER_FILE_ENV: &str = "MCP_TEST_APP_ONLY_CWD_MARKER_FILE";
 const DYNAMIC_SERVER_METADATA_ENV: &str = "MCP_TEST_DYNAMIC_SERVER_METADATA";
@@ -308,16 +308,16 @@ impl TestToolServer {
         tool
     }
 
-    /// Tool intended for manual testing of Xedoc TUI rendering for MCP image tool results.
+    /// Tool intended for manual testing of Xkodr TUI rendering for MCP image tool results.
     ///
     /// This exists to exercise edge cases where a `CallToolResult.content` includes image blocks
     /// that aren't the first item (or includes invalid image blocks before a valid image).
     ///
-    /// Manual testing approach (Xedoc TUI):
+    /// Manual testing approach (Xkodr TUI):
     /// - Build this binary: `cargo build -p xkodr-rmcp-client --bin test_stdio_server`
     /// - Register it:
-    ///   - `xedoc mcp add mcpimg -- /abs/path/to/test_stdio_server`
-    /// - Then in Xedoc TUI, ask it to call:
+    ///   - `xkodr mcp add mcpimg -- /abs/path/to/test_stdio_server`
+    /// - Then in Xkodr TUI, ask it to call:
     ///   - `mcpimg.image_scenario({"scenario":"image_only"})`
     ///   - `mcpimg.image_scenario({"scenario":"image_only_original_detail"})`
     ///   - `mcpimg.image_scenario({"scenario":"text_then_image","caption":"Here is the image:"})`
@@ -383,11 +383,11 @@ impl TestToolServer {
 
     fn memo_template() -> ResourceTemplate {
         let raw = RawResourceTemplate {
-            uri_template: "memo://xedoc/{slug}".to_string(),
-            name: "xedoc-memo".to_string(),
-            title: Some("Xedoc Memo".to_string()),
+            uri_template: "memo://xkodr/{slug}".to_string(),
+            name: "xkodr-memo".to_string(),
+            title: Some("Xkodr Memo".to_string()),
             description: Some(
-                "Template for memo://xedoc/{slug} resources used in tests.".to_string(),
+                "Template for memo://xkodr/{slug} resources used in tests.".to_string(),
             ),
             mime_type: Some("text/plain".to_string()),
             icons: None,
@@ -444,7 +444,7 @@ fn sync_barrier_map() -> &'static tokio::sync::Mutex<HashMap<String, SyncBarrier
 
 #[derive(Deserialize, Debug)]
 #[serde(rename_all = "snake_case")]
-/// Scenarios for `image_scenario`, intended to exercise Xedoc TUI handling of MCP image outputs.
+/// Scenarios for `image_scenario`, intended to exercise Xkodr TUI handling of MCP image outputs.
 ///
 /// The key behavior under test is that the TUI should render an image output cell if *any*
 /// decodable image block exists in the tool result content, even if the first block is text or an
@@ -507,7 +507,7 @@ impl ServerHandler for TestToolServer {
         match dynamic_server_process_label() {
             Some(process_label) => server_info
                 .with_server_info(
-                    Implementation::new("xedoc-rmcp-test-server", env!("CARGO_PKG_VERSION"))
+                    Implementation::new("xkodr-rmcp-test-server", env!("CARGO_PKG_VERSION"))
                         .with_title(process_label.clone()),
                 )
                 .with_instructions(format!("Use the tools from {process_label}.")),
@@ -653,7 +653,7 @@ impl ServerHandler for TestToolServer {
             }
             "encrypted_output" => {
                 let mut meta = Meta::new();
-                meta.insert("xedoc/encryptedContent".to_string(), json!(true));
+                meta.insert("xkodr/encryptedContent".to_string(), json!(true));
                 let mut result = CallToolResult::success(vec![
                     rmcp::model::Content::text("Lookup completed"),
                     rmcp::model::Annotated::new(
@@ -749,7 +749,7 @@ impl TestToolServer {
             ImageScenario::ImageOnlyOriginalDetail => {
                 let mut meta = rmcp::model::Meta::new();
                 meta.insert(
-                    "xedoc/imageDetail".to_string(),
+                    "xkodr/imageDetail".to_string(),
                     serde_json::json!("original"),
                 );
                 content.push(rmcp::model::Annotated::new(

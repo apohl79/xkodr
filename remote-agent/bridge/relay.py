@@ -35,7 +35,7 @@ class Relay:
         peer = request.transport.get_extra_info("socket")
         if not tls and peer is not None and peer.family == socket.AF_UNIX:
             # Only filesystem-authorized nginx may assert its verified TLS identity.
-            pem = request.headers.get("X-Xedoc-Bridge-Client-Cert", "")
+            pem = request.headers.get("X-Xkodr-Bridge-Client-Cert", "")
             if not pem or len(pem) > 16384:
                 raise web.HTTPForbidden()
             try:
@@ -210,8 +210,8 @@ def main():
     else:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        tls.load_cert_chain("/etc/xedoc-bridge/server.crt", "/etc/xedoc-bridge/server.key")
-        tls.load_verify_locations("/etc/xedoc-bridge/bridge-ca.crt")
+        tls.load_cert_chain("/etc/xkodr-bridge/server.crt", "/etc/xkodr-bridge/server.key")
+        tls.load_verify_locations("/etc/xkodr-bridge/bridge-ca.crt")
         tls.verify_mode = ssl.CERT_REQUIRED
         web.run_app(app, host="0.0.0.0", port=8443, ssl_context=tls, access_log=None)
 

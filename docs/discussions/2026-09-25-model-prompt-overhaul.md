@@ -1,6 +1,6 @@
 # Model prompt overhaul
 
-This document specifies a single, shared base prompt for every model Xedoc
+This document specifies a single, shared base prompt for every model Xkodr
 runs, a single place that builds it, and storage that stops freezing prompt
 copies into user state. The goal is shorter, sharper instructions that are true
 for every provider, tool set, and permission mode, and that change in one place.
@@ -40,7 +40,7 @@ for every provider, tool set, and permission mode, and that change in one place.
 | Anthropic, Google, DeepSeek, unknown slugs, registry `*` templates | `xkodr-rs/models-manager/prompt.md` plus a generated `# Model Identity` footer (`models-manager/src/model_info.rs:182`) | 20.7 KB, ~5.2k tokens |
 | `gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-*` | inline in `xkodr-rs/models-manager/models.json` | 17.7 KB, ~4.4k tokens |
 | `gpt-5.5` | inline in `models.json` | 19.7 KB, ~4.9k tokens |
-| `gpt-5.4`, `xedoc-auto-review` | inline in `models.json` | 12.9 KB, ~3.2k tokens |
+| `gpt-5.4`, `xkodr-auto-review` | inline in `models.json` | 12.9 KB, ~3.2k tokens |
 | `gpt-5.4-mini` | inline in `models.json` | 11.1 KB, ~2.8k tokens |
 | `gpt-5.2` | inline in `models.json` | 21.5 KB, ~5.4k tokens |
 
@@ -70,16 +70,16 @@ carries its own, newer versions of these prompts; see step 5 below.
      `gpt-5.5` has 21,459 bytes starting "You are Codex…"), but they are
      fetched, cached, and ignored.
    - **Providers without a registry entry:** the model list replaces each entry
-     with the Xedoc fallback (`registry_manager.rs:190`), while the session
+     with the Xkodr fallback (`registry_manager.rs:190`), while the session
      lookup keeps the catalog entry as-is (`registry_manager.rs:154`,
-     `.unwrap_or(discovered)`). Catalogs in Xedoc's own format, remote
+     `.unwrap_or(discovered)`). Catalogs in Xkodr's own format, remote
      (`model-provider/src/models_endpoint.rs:150`) or from config
      (`StaticModelsManager`, `model-provider/src/provider.rs:413`), are used
      whole when they match (`models-manager/src/manager.rs:909`), including
      `base_instructions` and `model_messages`. Nothing requires that text to be
      non-empty (`protocol/src/openai_models.rs:396`).
    - **Plain id lists** (OpenAI-compatible `/models`, Gemini) are turned into
-     the Xedoc fallback prompt with the identity footer
+     the Xkodr fallback prompt with the identity footer
      (`models_endpoint.rs:168`, `model-provider/src/gemini_models_endpoint.rs:89`).
    - **Unknown slugs** get `BASE_INSTRUCTIONS` without the footer
      (`manager.rs:917`, `model_info.rs:127`).
@@ -136,7 +136,7 @@ without the footer, or a bundled `base_instructions`/`instructions_template`.
   OpenAI models have no effect because the template wins
   (`openai_models.rs:486`).
 - **Catalog text can replace or blank the prompt.** For providers without a
-  registry entry, Xedoc-format catalogs (remote or config) replace the Xedoc
+  registry entry, Xkodr-format catalogs (remote or config) replace the Xkodr
   prompt with their own text, which may be empty, and the model list and the
   session lookup return different prompts (`registry_manager.rs:154`, `:190`).
 - **Wrong tool guidance.** `prompt.md:132` tells every non-OpenAI model to
@@ -154,7 +154,7 @@ without the footer, or a bundled `base_instructions`/`instructions_template`.
   (`core-tool-specs/src/plan_spec.rs:44`); the planning rules live only in
   `prompt.md`.
 - **Rebrand artifacts.** `prompt.md:1` ("led by OpenAI"), `prompt.md:9`
-  ("the old Xedoc language model built by OpenAI"), and
+  ("the old Xkodr language model built by OpenAI"), and
   `DEFAULT_PERSONALITY_HEADER` ("a coding agent based on GPT-5",
   `model_info.rs:20`).
 - **Vendor artifacts.** `prompt.md:147` forbids OpenAI-internal citation
@@ -287,7 +287,7 @@ Order:
 4. Provider-supplied catalog instructions, only when the new config key
    `model_remote_instructions = true` is set (default `false`) and the matching
    catalog entry has non-empty `base_instructions`. This covers OpenAI's Codex
-   `/models`, Xedoc-format remote catalogs, and config `model_catalog`. The
+   `/models`, Xkodr-format remote catalogs, and config `model_catalog`. The
    text is used verbatim, including OpenAI's "You are Codex" branding.
 5. Built-in composition.
 
@@ -350,7 +350,7 @@ Prompt text is never stored in either `models.json`.
     description. OpenAI models keep only the Lark grammar
     (`core-tool-specs/src/apply_patch_spec.rs:5`), so they never get the format
     twice. The text is today's `prompts/templates/apply_patch_tool_instructions.md`
-    (3,084 bytes), moved into `xedoc-protocol`, which both adapters already
+    (3,084 bytes), moved into `xkodr-protocol`, which both adapters already
     depend on, with a hard cap of 3,584 bytes. Adapters do not go through
     `ContextualUserFragment`, so the cap is the only bound.
   - `exec_command` interception (`core/src/tools/handlers/unified_exec/exec_command.rs:313`)
@@ -402,7 +402,7 @@ Prompt text is never stored in either `models.json`.
 This is the proposed `base.md` (3.4 KB, ~840 tokens, under the 4,096-byte cap).
 
 ```markdown
-You are Xedoc, a coding agent working in the user's terminal and workspace. You collaborate with the user to complete software tasks precisely, safely, and efficiently.
+You are Xkodr, a coding agent working in the user's terminal and workspace. You collaborate with the user to complete software tasks precisely, safely, and efficiently.
 
 {{ personality }}
 
@@ -507,7 +507,7 @@ otherwise existing installs keep their frozen copies.
 
 1. **Editing tool.** Set `apply_patch_tool_type = Freeform` in the fallback
    builder and registry defaults, migrate `null` registry entries, move the
-   patch-format text into `xedoc-protocol` with its cap, and append it in the
+   patch-format text into `xkodr-protocol` with its cap, and append it in the
    Anthropic and Gemini adapters. The tool and its format land together, so no
    model is ever without the patch format. `fix` patch bump. About 150 lines.
 2. **Resolution and storage.** Add `instructions.rs` with the current
@@ -525,7 +525,7 @@ otherwise existing installs keep their frozen copies.
    personality-stripping code. The plan-tool change lands here so planning
    guidance is never missing. `feat` minor bump. About 200 lines.
 4. **Cleanup.** Delete the unused `core/*_prompt.md` files, the unused
-   template, `core/prompt_with_apply_patch_instructions.md`, the `xedoc-prompts`
+   template, `core/prompt_with_apply_patch_instructions.md`, the `xkodr-prompts`
    patch-format copy and its `APPLY_PATCH_TOOL_INSTRUCTIONS` export
    (`prompts/src/lib.rs:8`), `protocol/src/prompts/base_instructions/default.md`
    (with `BaseInstructions::default()` returning empty text), and the
@@ -541,7 +541,7 @@ None.
 - **OpenAI-authored prompts** are dropped for OpenAI models. Model-specific
   overrides stay possible through `~/.xedoc/prompts/` and the opt-in
   `model_remote_instructions`.
-- **Provider-supplied instructions** are optional and off by default; Xedoc
+- **Provider-supplied instructions** are optional and off by default; Xkodr
   relies on its built-in instructions.
 - **Built-in floor.** Every provider and model, including providers without
   registry entries and config `model_catalog` catalogs, gets the built-in

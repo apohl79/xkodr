@@ -11,10 +11,10 @@ document.addEventListener("keydown", (event) => {
     && document.body.classList.contains("dialog-page")) document.getElementById("close")?.click();
 });
 
-contextBridge.exposeInMainWorld("xedoc", {
+contextBridge.exposeInMainWorld("xkodr", {
   platform: process.platform,
-  invoke: (name, ...args) => ipcRenderer.invoke("xedoc:ui", name, ...args),
-  on: (name, callback) => ipcRenderer.on("xedoc:ui-event", (_event, eventName, payload) => {
+  invoke: (name, ...args) => ipcRenderer.invoke("xkodr:ui", name, ...args),
+  on: (name, callback) => ipcRenderer.on("xkodr:ui-event", (_event, eventName, payload) => {
     if (eventName === name) callback(payload);
   }),
 });

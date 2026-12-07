@@ -19,12 +19,12 @@ pub enum PluginConfigEdit {
 }
 
 pub async fn set_user_plugin_enabled(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     plugin_key: String,
     enabled: bool,
 ) -> std::io::Result<()> {
     apply_user_plugin_config_edits(
-        xedoc_home,
+        xkodr_home,
         vec![PluginConfigEdit::SetEnabled {
             plugin_key,
             enabled,
@@ -33,29 +33,29 @@ pub async fn set_user_plugin_enabled(
     .await
 }
 
-pub async fn clear_user_plugin(xedoc_home: &Path, plugin_key: String) -> std::io::Result<()> {
-    apply_user_plugin_config_edits(xedoc_home, vec![PluginConfigEdit::Clear { plugin_key }]).await
+pub async fn clear_user_plugin(xkodr_home: &Path, plugin_key: String) -> std::io::Result<()> {
+    apply_user_plugin_config_edits(xkodr_home, vec![PluginConfigEdit::Clear { plugin_key }]).await
 }
 
 pub async fn apply_user_plugin_config_edits(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     edits: Vec<PluginConfigEdit>,
 ) -> std::io::Result<()> {
-    let xedoc_home = xedoc_home.to_path_buf();
-    task::spawn_blocking(move || apply_user_plugin_config_edits_blocking(&xedoc_home, edits))
+    let xkodr_home = xkodr_home.to_path_buf();
+    task::spawn_blocking(move || apply_user_plugin_config_edits_blocking(&xkodr_home, edits))
         .await
         .map_err(|err| std::io::Error::other(format!("config persistence task panicked: {err}")))?
 }
 
 fn apply_user_plugin_config_edits_blocking(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     edits: Vec<PluginConfigEdit>,
 ) -> std::io::Result<()> {
     if edits.is_empty() {
         return Ok(());
     }
 
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let write_paths = resolve_symlink_write_paths(&config_path)?;
     let mut doc = read_or_create_document(write_paths.read_path.as_deref())?;
     let mut mutated = false;

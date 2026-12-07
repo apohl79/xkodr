@@ -2,7 +2,7 @@ services:
   bridge:
     build: .
     user: "65532:101"
-    command: ["python", "-B", "relay.py", "--unix-socket", "/run/xedoc-bridge/relay.sock"]
+    command: ["python", "-B", "relay.py", "--unix-socket", "/run/xkodr-bridge/relay.sock"]
     read_only: true
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
@@ -10,4 +10,4 @@ services:
     ports:
       - "50001-50010:50001-50010/tcp"
     volumes:
-      - /etc/nginx/vhost.d/xedoc-bridge-run:/run/xedoc-bridge
+      - /etc/nginx/vhost.d/xkodr-bridge-run:/run/xkodr-bridge

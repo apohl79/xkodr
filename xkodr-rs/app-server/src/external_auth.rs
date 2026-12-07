@@ -8,7 +8,7 @@ use xkodr_app_server_protocol::ChatgptAuthTokensRefreshReason;
 use xkodr_app_server_protocol::ChatgptAuthTokensRefreshResponse;
 use xkodr_app_server_protocol::ServerRequestPayload;
 use xkodr_login::ExternalAuthFuture;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::ExternalAuth;
 use xkodr_login::auth::ExternalAuthRefreshContext;
 use xkodr_login::auth::ExternalAuthRefreshReason;
@@ -19,18 +19,18 @@ const EXTERNAL_AUTH_REFRESH_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub(crate) struct ExternalAuthBridge {
     outgoing: Arc<OutgoingMessageSender>,
-    auth: RwLock<XedocAuth>,
+    auth: RwLock<XkodrAuth>,
 }
 
 impl ExternalAuthBridge {
-    pub(crate) fn new(outgoing: Arc<OutgoingMessageSender>, auth: XedocAuth) -> Self {
+    pub(crate) fn new(outgoing: Arc<OutgoingMessageSender>, auth: XkodrAuth) -> Self {
         Self {
             outgoing,
             auth: RwLock::new(auth),
         }
     }
 
-    async fn refresh(&self, context: ExternalAuthRefreshContext) -> std::io::Result<XedocAuth> {
+    async fn refresh(&self, context: ExternalAuthRefreshContext) -> std::io::Result<XkodrAuth> {
         let reason = match context.reason {
             ExternalAuthRefreshReason::Unauthorized => ChatgptAuthTokensRefreshReason::Unauthorized,
         };
@@ -66,7 +66,7 @@ impl ExternalAuthBridge {
 
         let response: ChatgptAuthTokensRefreshResponse =
             serde_json::from_value(result).map_err(std::io::Error::other)?;
-        let auth = XedocAuth::from_external_chatgpt_tokens(
+        let auth = XkodrAuth::from_external_chatgpt_tokens(
             response.access_token.as_str(),
             response.chatgpt_account_id.as_str(),
             response.chatgpt_plan_type.as_deref(),
@@ -80,7 +80,7 @@ impl ExternalAuthBridge {
 }
 
 impl ExternalAuth for ExternalAuthBridge {
-    fn resolve(&self) -> ExternalAuthFuture<'_, XedocAuth> {
+    fn resolve(&self) -> ExternalAuthFuture<'_, XkodrAuth> {
         Box::pin(async {
             self.auth
                 .read()
@@ -89,7 +89,7 @@ impl ExternalAuth for ExternalAuthBridge {
         })
     }
 
-    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XedocAuth> {
+    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XkodrAuth> {
         Box::pin(ExternalAuthBridge::refresh(self, context))
     }
 }

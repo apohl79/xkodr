@@ -35,7 +35,7 @@ use super::keyring_service;
 
 const SECRETS_VERSION: u8 = 1;
 const LOCAL_SECRETS_FILENAME: &str = "local.age";
-const XEDOC_AUTH_SECRETS_FILENAME: &str = "xedoc_auth.age";
+const XKODR_AUTH_SECRETS_FILENAME: &str = "xkodr_auth.age";
 const MCP_OAUTH_SECRETS_FILENAME: &str = "mcp_oauth.age";
 
 /// Selects the local encrypted file used by a `LocalSecretsBackend`.
@@ -44,8 +44,8 @@ pub enum LocalSecretsNamespace {
     /// General managed secrets stored in `local.age`.
     #[default]
     ManagedSecrets,
-    /// Xedoc authentication credentials used by the CLI, TUI, app server, and other clients.
-    XedocAuth,
+    /// Xkodr authentication credentials used by the CLI, TUI, app server, and other clients.
+    XkodrAuth,
     /// OAuth credentials for external MCP servers.
     McpOAuth,
 }
@@ -67,27 +67,27 @@ impl SecretsFile {
 
 #[derive(Debug, Clone)]
 pub struct LocalSecretsBackend {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     keyring_store: Arc<dyn KeyringStore>,
     namespace: LocalSecretsNamespace,
 }
 
 impl LocalSecretsBackend {
-    pub fn new(xedoc_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
+    pub fn new(xkodr_home: PathBuf, keyring_store: Arc<dyn KeyringStore>) -> Self {
         Self::new_with_namespace(
-            xedoc_home,
+            xkodr_home,
             keyring_store,
             LocalSecretsNamespace::ManagedSecrets,
         )
     }
 
     pub fn new_with_namespace(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         keyring_store: Arc<dyn KeyringStore>,
         namespace: LocalSecretsNamespace,
     ) -> Self {
         Self {
-            xedoc_home,
+            xkodr_home,
             keyring_store,
             namespace,
         }
@@ -136,13 +136,13 @@ impl LocalSecretsBackend {
     }
 
     fn secrets_dir(&self) -> PathBuf {
-        self.xedoc_home.join("secrets")
+        self.xkodr_home.join("secrets")
     }
 
     fn secrets_path(&self) -> PathBuf {
         let filename = match self.namespace {
             LocalSecretsNamespace::ManagedSecrets => LOCAL_SECRETS_FILENAME,
-            LocalSecretsNamespace::XedocAuth => XEDOC_AUTH_SECRETS_FILENAME,
+            LocalSecretsNamespace::XkodrAuth => XKODR_AUTH_SECRETS_FILENAME,
             LocalSecretsNamespace::McpOAuth => MCP_OAUTH_SECRETS_FILENAME,
         };
         self.secrets_dir().join(filename)
@@ -192,14 +192,14 @@ impl LocalSecretsBackend {
     fn load_or_create_passphrase(&self) -> Result<SecretString> {
         // Isolated tmux acceptance runs disable OS keychain access and supply a
         // process-scoped passphrase so they can still exercise encrypted storage.
-        if std::env::var_os("XEDOC_DISABLE_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"))
-            && let Some(passphrase) = std::env::var_os("XEDOC_TEST_SECRETS_PASSPHRASE")
+        if std::env::var_os("XKODR_DISABLE_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"))
+            && let Some(passphrase) = std::env::var_os("XKODR_TEST_SECRETS_PASSPHRASE")
         {
             return Ok(SecretString::from(
                 passphrase.to_string_lossy().into_owned(),
             ));
         }
-        let account = compute_keyring_account(&self.xedoc_home);
+        let account = compute_keyring_account(&self.xkodr_home);
         let loaded = self
             .keyring_store
             .load(keyring_service(), &account)

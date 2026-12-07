@@ -106,15 +106,15 @@ async fn refreshes_expired_persisted_token_before_initialize() -> anyhow::Result
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let server_url = format!("{}/mcp", server.uri());
 
-    // Credential storage resolves XEDOC_HOME from the process environment.
+    // Credential storage resolves XKODR_HOME from the process environment.
     // Run the client half of the test in an ignored helper test so it can use
     // an isolated home without mutating the parent test runner's environment.
     let status = Command::new(std::env::current_exe()?)
         .args(["oauth_startup_child", "--exact", "--ignored", "--nocapture"])
-        .env("XEDOC_HOME", xedoc_home.path())
+        .env("XKODR_HOME", xkodr_home.path())
         .env(CHILD_SERVER_URL_ENV, server_url)
         .status()
         .await?;
@@ -125,7 +125,7 @@ async fn refreshes_expired_persisted_token_before_initialize() -> anyhow::Result
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn reports_auth_status_for_persisted_credentials() -> anyhow::Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
     let status = Command::new(std::env::current_exe()?)
         .args([
@@ -134,7 +134,7 @@ async fn reports_auth_status_for_persisted_credentials() -> anyhow::Result<()> {
             "--ignored",
             "--nocapture",
         ])
-        .env("XEDOC_HOME", xedoc_home.path())
+        .env("XKODR_HOME", xkodr_home.path())
         .status()
         .await?;
 
@@ -158,7 +158,7 @@ async fn identifies_expired_unrefreshable_token_startup_error() -> anyhow::Resul
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let status = Command::new(std::env::current_exe()?)
         .args([
             "expired_unrefreshable_startup_child",
@@ -166,7 +166,7 @@ async fn identifies_expired_unrefreshable_token_startup_error() -> anyhow::Resul
             "--ignored",
             "--nocapture",
         ])
-        .env("XEDOC_HOME", xedoc_home.path())
+        .env("XKODR_HOME", xkodr_home.path())
         .env(CHILD_SERVER_URL_ENV, format!("{}/mcp", server.uri()))
         .status()
         .await?;

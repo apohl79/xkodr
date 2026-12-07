@@ -1155,7 +1155,7 @@ impl ThreadHistoryBuilder {
             turn.status = TurnStatus::Failed;
             turn.error = Some(V2TurnError {
                 message: payload.message.clone(),
-                xedoc_error_info: payload.xedoc_error_info.clone().map(Into::into),
+                xkodr_error_info: payload.xkodr_error_info.clone().map(Into::into),
                 additional_details: None,
             });
             tracking_changes.then(|| ThreadHistoryTurnChange::from_pending_turn(turn))

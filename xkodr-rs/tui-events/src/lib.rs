@@ -1,4 +1,4 @@
-//! Typed messages exchanged by Xedoc TUI components.
+//! Typed messages exchanged by Xkodr TUI components.
 
 mod app_command;
 mod app_event;

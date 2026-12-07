@@ -93,7 +93,7 @@ impl RateLimitWindowDisplay {
 
 #[derive(Debug, Clone)]
 pub struct RateLimitSnapshotDisplay {
-    /// Canonical limit identifier (for example: `xedoc` or `codex_other`).
+    /// Canonical limit identifier (for example: `xkodr` or `codex_other`).
     pub limit_name: String,
     /// Local timestamp representing when this display snapshot was captured.
     pub captured_at: DateTime<Local>,
@@ -229,7 +229,7 @@ pub fn compose_rate_limit_data_many(
             .unwrap_or(false);
 
         let limit_bucket_label = snapshot.limit_name.clone();
-        let show_limit_prefix = !limit_bucket_label.eq_ignore_ascii_case("xedoc")
+        let show_limit_prefix = !limit_bucket_label.eq_ignore_ascii_case("xkodr")
             && !limit_bucket_label.eq_ignore_ascii_case("codex");
         let primary_label = snapshot
             .primary
@@ -245,9 +245,9 @@ pub fn compose_rate_limit_data_many(
             .map(|label| capitalize_first(&label));
         let window_count =
             usize::from(snapshot.primary.is_some()) + usize::from(snapshot.secondary.is_some());
-        let combine_non_xedoc_single_limit = show_limit_prefix && window_count == 1;
+        let combine_non_xkodr_single_limit = show_limit_prefix && window_count == 1;
 
-        if show_limit_prefix && !combine_non_xedoc_single_limit {
+        if show_limit_prefix && !combine_non_xkodr_single_limit {
             rows.push(StatusRateLimitRow {
                 label: format!("{limit_bucket_label} limit"),
                 value: StatusRateLimitValue::Text(String::new()),
@@ -255,7 +255,7 @@ pub fn compose_rate_limit_data_many(
         }
 
         if let Some(primary) = snapshot.primary.as_ref() {
-            let label = if combine_non_xedoc_single_limit {
+            let label = if combine_non_xkodr_single_limit {
                 format!(
                     "{} {} limit",
                     limit_bucket_label,
@@ -282,7 +282,7 @@ pub fn compose_rate_limit_data_many(
         }
 
         if let Some(secondary) = snapshot.secondary.as_ref() {
-            let label = if combine_non_xedoc_single_limit {
+            let label = if combine_non_xkodr_single_limit {
                 format!(
                     "{} {} limit",
                     limit_bucket_label,

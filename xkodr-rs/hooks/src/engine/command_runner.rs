@@ -32,7 +32,7 @@ pub(crate) struct CommandRunResult {
 }
 
 #[tracing::instrument(
-    name = "xedoc.hooks.command",
+    name = "xkodr.hooks.command",
     level = "trace",
     skip_all,
     fields(

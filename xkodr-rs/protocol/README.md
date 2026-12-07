@@ -1,6 +1,6 @@
-# xedoc-protocol
+# xkodr-protocol
 
-This crate defines the "types" for the protocol used by Xedoc CLI, which includes both "internal types" for communication between `xedoc-core` and `xedoc-tui`, as well as "external types" used with `xedoc app-server`.
+This crate defines the "types" for the protocol used by Xkodr CLI, which includes both "internal types" for communication between `xkodr-core` and `xkodr-tui`, as well as "external types" used with `xkodr app-server`.
 
 This crate should have minimal dependencies.
 

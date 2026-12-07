@@ -26,7 +26,7 @@ use crate::tools::registry::ToolArgumentDiffConsumer;
 use crate::tools::router::ToolCall;
 use crate::tools::router::ToolCallSource;
 use crate::tools::router::ToolRouter;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::ResponseInputItem;
 
 struct ToolCallTimingGuard {
@@ -76,14 +76,14 @@ impl ToolCallRuntime {
         self,
         call: ToolCall,
         cancellation_token: CancellationToken,
-    ) -> impl std::future::Future<Output = Result<ResponseInputItem, XedocErr>> {
+    ) -> impl std::future::Future<Output = Result<ResponseInputItem, XkodrErr>> {
         let error_call = call.clone();
         let future =
             self.handle_tool_call_with_source(call, ToolCallSource::Direct, cancellation_token);
         async move {
             match future.await {
                 Ok(response) => Ok(response.into_response()),
-                Err(FunctionCallError::Fatal(message)) => Err(XedocErr::Fatal(message)),
+                Err(FunctionCallError::Fatal(message)) => Err(XkodrErr::Fatal(message)),
                 Err(other) => Ok(Self::failure_response(error_call, other)),
             }
         }
@@ -314,7 +314,7 @@ impl Drop for ToolCallTimingGuard {
         macro_rules! log_tool_call {
             ($dispatch_duration_ms:expr, $handler_duration_ms:expr, $total_duration_ms:expr) => {
                 info!(
-                    event.name = "xedoc.tool_call",
+                    event.name = "xkodr.tool_call",
                     trace_id = %xkodr_otel::current_span_trace_id().unwrap_or_default(),
                     conversation.id = %self.conversation_id,
                     turn_id = %self.turn_id,

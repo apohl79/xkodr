@@ -33,7 +33,7 @@ use crate::session::turn_context::TurnContext;
 use crate::state::ActiveTurn;
 use crate::state::RunningTask;
 use crate::state::TaskKind;
-use crate::xedoc_thread::BackgroundTerminalInfo;
+use crate::xkodr_thread::BackgroundTerminalInfo;
 use xkodr_login::AuthManager;
 use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_otel::SessionTelemetry;
@@ -57,14 +57,14 @@ pub(crate) use review::ReviewTask;
 pub(crate) use user_shell::UserShellCommandMode;
 pub(crate) use user_shell::UserShellCommandTask;
 pub(crate) use user_shell::execute_user_shell_command;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::ContentItem;
 
 const GRACEFULL_INTERRUPTION_TIMEOUT_MS: u64 = 100;
-const TASK_COMPACT_METRIC: &str = "xedoc.task.compact";
+const TASK_COMPACT_METRIC: &str = "xkodr.task.compact";
 
-pub(crate) type SessionTaskResult = XedocResult<Option<String>>;
+pub(crate) type SessionTaskResult = XkodrResult<Option<String>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum InterruptedTurnHistoryMarker {
@@ -182,7 +182,7 @@ impl SessionTaskContext {
 
 /// Async task that drives a [`Session`] turn.
 ///
-/// Implementations encapsulate a specific Xedoc workflow (regular chat,
+/// Implementations encapsulate a specific Xkodr workflow (regular chat,
 /// reviews, ghost snapshots, etc.). Each task instance is owned by a
 /// [`Session`] and executed on a background Tokio task. The trait is
 /// intentionally small: implementers identify themselves via
@@ -204,7 +204,7 @@ pub(crate) trait SessionTask: Send + Sync + 'static {
     /// abort; implementers should watch for it and terminate quickly once it
     /// fires. Returning [`Some`] yields a final message that
     /// [`Session::on_task_finished`] will emit to the client. Returning
-    /// [`XedocErr::TurnAborted`] completes the task through the aborted-turn
+    /// [`XkodrErr::TurnAborted`] completes the task through the aborted-turn
     /// lifecycle instead.
     fn run(
         self: Arc<Self>,
@@ -358,14 +358,14 @@ impl Session {
             thread.id = %self.thread_id,
             turn.id = %turn_context.sub_id,
             model = %turn_context.model_info.slug,
-            xedoc.turn.reasoning_effort = %reasoning_effort,
-            xedoc.turn.token_usage.input_tokens = field::Empty,
-            xedoc.turn.token_usage.cached_input_tokens = field::Empty,
-            xedoc.turn.token_usage.cache_write_input_tokens = field::Empty,
-            xedoc.turn.token_usage.non_cached_input_tokens = field::Empty,
-            xedoc.turn.token_usage.output_tokens = field::Empty,
-            xedoc.turn.token_usage.reasoning_output_tokens = field::Empty,
-            xedoc.turn.token_usage.total_tokens = field::Empty,
+            xkodr.turn.reasoning_effort = %reasoning_effort,
+            xkodr.turn.token_usage.input_tokens = field::Empty,
+            xkodr.turn.token_usage.cached_input_tokens = field::Empty,
+            xkodr.turn.token_usage.cache_write_input_tokens = field::Empty,
+            xkodr.turn.token_usage.non_cached_input_tokens = field::Empty,
+            xkodr.turn.token_usage.output_tokens = field::Empty,
+            xkodr.turn.token_usage.reasoning_output_tokens = field::Empty,
+            xkodr.turn.token_usage.total_tokens = field::Empty,
         );
         let handle = tokio::spawn(
             async move {
@@ -406,7 +406,7 @@ impl Session {
                             .instrument(trace_span!("session_task.run"))
                             .await
                     } else {
-                        Err(XedocErr::TurnAborted)
+                        Err(XkodrErr::TurnAborted)
                     };
                 if let Err(err) = sess.flush_rollout().await {
                     warn!("failed to flush rollout before completing turn: {err}");
@@ -414,7 +414,7 @@ impl Session {
                         ctx_for_finish.as_ref(),
                         EventMsg::Warning(WarningEvent {
                             message: format!(
-                                "Failed to save the conversation transcript; Xedoc will continue retrying. Error: {err}"
+                                "Failed to save the conversation transcript; Xkodr will continue retrying. Error: {err}"
                             ),
                         }),
                     )
@@ -532,7 +532,7 @@ impl Session {
     ) {
         let (last_agent_message, abort_reason) = match task_result {
             Ok(last_agent_message) => (last_agent_message, None),
-            Err(XedocErr::TurnAborted) => (None, Some(TurnAbortReason::Interrupted)),
+            Err(XkodrErr::TurnAborted) => (None, Some(TurnAbortReason::Interrupted)),
             Err(err) => {
                 warn!(%err, "session task returned an unexpected error");
                 (None, None)
@@ -629,31 +629,31 @@ impl Session {
             };
             let current_span = Span::current();
             current_span.record(
-                "xedoc.turn.token_usage.input_tokens",
+                "xkodr.turn.token_usage.input_tokens",
                 turn_token_usage.input_tokens,
             );
             current_span.record(
-                "xedoc.turn.token_usage.cached_input_tokens",
+                "xkodr.turn.token_usage.cached_input_tokens",
                 turn_token_usage.cached_input(),
             );
             current_span.record(
-                "xedoc.turn.token_usage.cache_write_input_tokens",
+                "xkodr.turn.token_usage.cache_write_input_tokens",
                 turn_token_usage.cache_write_input_tokens,
             );
             current_span.record(
-                "xedoc.turn.token_usage.non_cached_input_tokens",
+                "xkodr.turn.token_usage.non_cached_input_tokens",
                 turn_token_usage.non_cached_input(),
             );
             current_span.record(
-                "xedoc.turn.token_usage.output_tokens",
+                "xkodr.turn.token_usage.output_tokens",
                 turn_token_usage.output_tokens,
             );
             current_span.record(
-                "xedoc.turn.token_usage.reasoning_output_tokens",
+                "xkodr.turn.token_usage.reasoning_output_tokens",
                 turn_token_usage.reasoning_output_tokens,
             );
             current_span.record(
-                "xedoc.turn.token_usage.total_tokens",
+                "xkodr.turn.token_usage.total_tokens",
                 turn_token_usage.total_tokens,
             );
             self.services.session_telemetry.histogram(

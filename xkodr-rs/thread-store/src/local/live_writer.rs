@@ -19,7 +19,7 @@ use crate::ThreadStoreError;
 use crate::ThreadStoreResult;
 use crate::types::canonical_history_mode_from_rollout_items;
 
-const ROLLOUT_SIZE_BYTES_METRIC: &str = "xedoc.rollout.size_bytes";
+const ROLLOUT_SIZE_BYTES_METRIC: &str = "xkodr.rollout.size_bytes";
 
 pub(super) async fn create_thread(
     store: &LocalThreadStore,
@@ -104,7 +104,7 @@ pub(super) async fn resume_thread(
             message: "local thread store requires a cwd".to_string(),
         })?;
     let config = RolloutConfig {
-        xedoc_home: store.config.xedoc_home.clone(),
+        xkodr_home: store.config.xkodr_home.clone(),
         sqlite_home: store.config.sqlite_home.clone(),
         cwd,
         model_provider_id: params.metadata.model_provider.clone(),

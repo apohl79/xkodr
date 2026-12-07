@@ -37,11 +37,11 @@ async fn current_time_read_round_trip_adds_reminder_to_model_input() -> Result<(
         create_final_assistant_message_sse_response("Done")?,
     )
     .await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;
@@ -106,9 +106,9 @@ async fn current_time_read_round_trip_adds_reminder_to_model_input() -> Result<(
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

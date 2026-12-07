@@ -41,18 +41,18 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 // processing config RPCs under load.
 const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
-fn write_config(xedoc_home: &TempDir, contents: &str) -> Result<()> {
+fn write_config(xkodr_home: &TempDir, contents: &str) -> Result<()> {
     Ok(std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         contents,
     )?)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_requirements_read_includes_managed_hooks() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("requirements.toml"),
+        xkodr_home.path().join("requirements.toml"),
         r#"[hooks]
 
 [[hooks.SessionStart]]
@@ -64,7 +64,7 @@ additionalContextLimit = 4096
 "#,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -100,9 +100,9 @@ additionalContextLimit = 4096
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_requirements_read_includes_new_thread_model_defaults() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("requirements.toml"),
+        xkodr_home.path().join("requirements.toml"),
         r#"
 [models.new_thread]
 model = "gpt-managed"
@@ -111,7 +111,7 @@ service_tier = "fast"
 "#,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -141,19 +141,19 @@ service_tier = "fast"
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_returns_effective_and_layers() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 model = "gpt-user"
 sandbox_mode = "workspace-write"
 "#,
     )?;
-    let xedoc_home_path = xedoc_home.path().canonicalize()?;
-    let user_file = AbsolutePathBuf::try_from(xedoc_home_path.join("config.toml"))?;
+    let xkodr_home_path = xkodr_home.path().canonicalize()?;
+    let user_file = AbsolutePathBuf::try_from(xkodr_home_path.join("config.toml"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -192,9 +192,9 @@ sandbox_mode = "workspace-write"
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_tools() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 model = "gpt-user"
 
@@ -203,11 +203,11 @@ context_size = "low"
 allowed_domains = ["example.com"]
 "#,
     )?;
-    let xedoc_home_path = xedoc_home.path().canonicalize()?;
-    let user_file = AbsolutePathBuf::try_from(xedoc_home_path.join("config.toml"))?;
+    let xkodr_home_path = xkodr_home.path().canonicalize()?;
+    let user_file = AbsolutePathBuf::try_from(xkodr_home_path.join("config.toml"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -271,9 +271,9 @@ allowed_domains = ["example.com"]
 async fn config_read_accepts_legacy_forced_chatgpt_workspace_id() -> Result<()> {
     const WORKSPACE_ID: &str = "123e4567-e89b-42d3-a456-426614174000";
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         &format!(
             r#"
 forced_chatgpt_workspace_id = "{WORKSPACE_ID}"
@@ -282,7 +282,7 @@ forced_chatgpt_workspace_id = "{WORKSPACE_ID}"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -314,9 +314,9 @@ async fn config_read_accepts_forced_chatgpt_workspace_id_list() -> Result<()> {
     const WORKSPACE_ID_A: &str = "123e4567-e89b-42d3-a456-426614174000";
     const WORKSPACE_ID_B: &str = "123e4567-e89b-42d3-a456-426614174001";
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         &format!(
             r#"
 forced_chatgpt_workspace_id = ["{WORKSPACE_ID_A}", "{WORKSPACE_ID_B}"]
@@ -325,7 +325,7 @@ forced_chatgpt_workspace_id = ["{WORKSPACE_ID_A}", "{WORKSPACE_ID_B}"]
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -357,9 +357,9 @@ forced_chatgpt_workspace_id = ["{WORKSPACE_ID_A}", "{WORKSPACE_ID_B}"]
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_nested_web_search_tool_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 web_search = "live"
 
@@ -371,7 +371,7 @@ location = { country = "US", city = "New York", timezone = "America/New_York" }
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -409,9 +409,9 @@ location = { country = "US", city = "New York", timezone = "America/New_York" }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_ignores_bool_web_search_tool_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 [tools]
 web_search = true
@@ -419,7 +419,7 @@ web_search = true
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -445,9 +445,9 @@ web_search = true
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_apps() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 [apps._default]
 default_tools_approval_mode = "writes"
@@ -458,11 +458,11 @@ destructive_enabled = false
 default_tools_approval_mode = "prompt"
 "#,
     )?;
-    let xedoc_home_path = xedoc_home.path().canonicalize()?;
-    let user_file = AbsolutePathBuf::try_from(xedoc_home_path.join("config.toml"))?;
+    let xkodr_home_path = xkodr_home.path().canonicalize()?;
+    let user_file = AbsolutePathBuf::try_from(xkodr_home_path.join("config.toml"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -553,13 +553,13 @@ default_tools_approval_mode = "prompt"
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_desktop_settings() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 [desktop]
 appearanceTheme = "dark"
-selected-avatar-id = "xedoc"
+selected-avatar-id = "xkodr"
 
 [desktop.workspace]
 collapsed = true
@@ -568,7 +568,7 @@ width = 320
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -589,7 +589,7 @@ width = 320
 
     let desktop = config.desktop.expect("desktop settings present");
     assert_eq!(desktop.get("appearanceTheme"), Some(&json!("dark")));
-    assert_eq!(desktop.get("selected-avatar-id"), Some(&json!("xedoc")));
+    assert_eq!(desktop.get("selected-avatar-id"), Some(&json!("xkodr")));
     assert_eq!(
         desktop.get("workspace"),
         Some(&json!({
@@ -603,8 +603,8 @@ width = 320
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_project_layers_for_cwd() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_config(&xedoc_home, r#"model = "gpt-user""#)?;
+    let xkodr_home = TempDir::new()?;
+    write_config(&xkodr_home, r#"model = "gpt-user""#)?;
 
     let workspace = TempDir::new()?;
     let project_config_dir = workspace.path().join(".xedoc");
@@ -615,11 +615,11 @@ async fn config_read_includes_project_layers_for_cwd() -> Result<()> {
 model_reasoning_effort = "high"
 "#,
     )?;
-    set_project_trust_level(xedoc_home.path(), workspace.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), workspace.path(), TrustLevel::Trusted)?;
     let project_config = AbsolutePathBuf::try_from(project_config_dir)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -644,7 +644,7 @@ model_reasoning_effort = "high"
     assert_eq!(
         origins.get("model_reasoning_effort").expect("origin").name,
         ConfigLayerSource::Project {
-            dot_xedoc_folder: project_config
+            dot_xkodr_folder: project_config
         }
     );
 
@@ -653,11 +653,11 @@ model_reasoning_effort = "high"
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_includes_system_layer_and_overrides() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let user_dir = test_path_buf_with_windows("/user", Some(r"C:\Users\user"));
     let system_dir = test_path_buf_with_windows("/system", Some(r"C:\System"));
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         &format!(
             r#"
 model = "gpt-user"
@@ -671,10 +671,10 @@ network_access = true
             serde_json::json!(user_dir)
         ),
     )?;
-    let xedoc_home_path = xedoc_home.path().canonicalize()?;
-    let user_file = AbsolutePathBuf::try_from(xedoc_home_path.join("config.toml"))?;
+    let xkodr_home_path = xkodr_home.path().canonicalize()?;
+    let user_file = AbsolutePathBuf::try_from(xkodr_home_path.join("config.toml"))?;
 
-    let managed_path = xedoc_home.path().join("managed_config.toml");
+    let managed_path = xkodr_home.path().join("managed_config.toml");
     let managed_file = AbsolutePathBuf::try_from(managed_path.clone())?;
     std::fs::write(
         &managed_path,
@@ -693,10 +693,10 @@ writable_roots = [{}]
     let managed_path_str = managed_path.display().to_string();
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[(
-            "XEDOC_APP_SERVER_MANAGED_CONFIG_PATH",
+            "XKODR_APP_SERVER_MANAGED_CONFIG_PATH",
             Some(&managed_path_str),
         )])
         .build()
@@ -781,7 +781,7 @@ writable_roots = [{}]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_value_write_replaces_value() -> Result<()> {
     let temp_dir = TempDir::new()?;
-    let xedoc_home = temp_dir.path().canonicalize()?;
+    let xkodr_home = temp_dir.path().canonicalize()?;
     write_config(
         &temp_dir,
         r#"
@@ -790,7 +790,7 @@ model = "gpt-old"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -825,7 +825,7 @@ model = "gpt-old"
     )
     .await??;
     let write: ConfigWriteResponse = to_response(write_resp)?;
-    let expected_file_path = AbsolutePathBuf::resolve_path_against_base("config.toml", xedoc_home);
+    let expected_file_path = AbsolutePathBuf::resolve_path_against_base("config.toml", xkodr_home);
 
     assert_eq!(write.status, WriteStatus::Ok);
     assert_eq!(write.file_path, expected_file_path);
@@ -851,11 +851,11 @@ model = "gpt-old"
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_value_write_updates_desktop_settings() -> Result<()> {
     let temp_dir = TempDir::new()?;
-    let xedoc_home = temp_dir.path().canonicalize()?;
+    let xkodr_home = temp_dir.path().canonicalize()?;
     write_config(&temp_dir, "")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -899,7 +899,7 @@ async fn config_value_write_updates_desktop_settings() -> Result<()> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_read_after_pipelined_write_sees_written_value() -> Result<()> {
     let temp_dir = TempDir::new()?;
-    let xedoc_home = temp_dir.path().canonicalize()?;
+    let xkodr_home = temp_dir.path().canonicalize()?;
     write_config(
         &temp_dir,
         r#"
@@ -908,7 +908,7 @@ model = "gpt-old"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -951,16 +951,16 @@ model = "gpt-old"
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_value_write_rejects_version_conflict() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_config(
-        &xedoc_home,
+        &xkodr_home,
         r#"
 model = "gpt-old"
 "#,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -968,7 +968,7 @@ model = "gpt-old"
 
     let write_id = mcp
         .send_config_value_write_request(ConfigValueWriteParams {
-            file_path: Some(xedoc_home.path().join("config.toml").display().to_string()),
+            file_path: Some(xkodr_home.path().join("config.toml").display().to_string()),
             key_path: "model".to_string(),
             value: json!("gpt-new"),
             merge_strategy: MergeStrategy::Replace,
@@ -995,11 +995,11 @@ model = "gpt-old"
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_batch_write_applies_multiple_edits() -> Result<()> {
     let tmp_dir = TempDir::new()?;
-    let xedoc_home = tmp_dir.path().canonicalize()?;
+    let xkodr_home = tmp_dir.path().canonicalize()?;
     write_config(&tmp_dir, "")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -1008,7 +1008,7 @@ async fn config_batch_write_applies_multiple_edits() -> Result<()> {
     let writable_root = test_tmp_path_buf();
     let batch_id = mcp
         .send_config_batch_write_request(ConfigBatchWriteParams {
-            file_path: Some(xedoc_home.join("config.toml").display().to_string()),
+            file_path: Some(xkodr_home.join("config.toml").display().to_string()),
             edits: vec![
                 ConfigEdit {
                     key_path: "sandbox_mode".to_string(),
@@ -1035,7 +1035,7 @@ async fn config_batch_write_applies_multiple_edits() -> Result<()> {
     .await??;
     let batch_write: ConfigWriteResponse = to_response(batch_resp)?;
     assert_eq!(batch_write.status, WriteStatus::Ok);
-    let expected_file_path = AbsolutePathBuf::resolve_path_against_base("config.toml", xedoc_home);
+    let expected_file_path = AbsolutePathBuf::resolve_path_against_base("config.toml", xkodr_home);
     assert_eq!(batch_write.file_path, expected_file_path);
 
     let read_id = mcp
@@ -1065,7 +1065,7 @@ async fn config_batch_write_applies_multiple_edits() -> Result<()> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_batch_write_rejects_legacy_profile_tables() -> Result<()> {
     let tmp_dir = TempDir::new()?;
-    let xedoc_home = tmp_dir.path().canonicalize()?;
+    let xkodr_home = tmp_dir.path().canonicalize()?;
     write_config(
         &tmp_dir,
         r#"
@@ -1075,7 +1075,7 @@ model = "gpt-5.3-spark"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -1083,7 +1083,7 @@ model = "gpt-5.3-spark"
 
     let batch_id = mcp
         .send_config_batch_write_request(ConfigBatchWriteParams {
-            file_path: Some(xedoc_home.join("config.toml").display().to_string()),
+            file_path: Some(xkodr_home.join("config.toml").display().to_string()),
             edits: vec![
                 ConfigEdit {
                     key_path: "profiles.\"team.prod\".model".to_string(),
@@ -1118,7 +1118,7 @@ model = "gpt-5.3-spark"
     );
 
     let config: toml::Value =
-        toml::from_str(&std::fs::read_to_string(xedoc_home.join("config.toml"))?)?;
+        toml::from_str(&std::fs::read_to_string(xkodr_home.join("config.toml"))?)?;
     assert_eq!(
         config["profiles"]["team.prod"]["model"].as_str(),
         Some("gpt-5.3-spark")
@@ -1131,11 +1131,11 @@ model = "gpt-5.3-spark"
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn config_batch_write_updates_multiple_desktop_settings() -> Result<()> {
     let tmp_dir = TempDir::new()?;
-    let xedoc_home = tmp_dir.path().canonicalize()?;
+    let xkodr_home = tmp_dir.path().canonicalize()?;
     write_config(&tmp_dir, "")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_auto_env()
         .build()
         .await?;
@@ -1143,11 +1143,11 @@ async fn config_batch_write_updates_multiple_desktop_settings() -> Result<()> {
 
     let batch_id = mcp
         .send_config_batch_write_request(ConfigBatchWriteParams {
-            file_path: Some(xedoc_home.join("config.toml").display().to_string()),
+            file_path: Some(xkodr_home.join("config.toml").display().to_string()),
             edits: vec![
                 ConfigEdit {
                     key_path: "desktop.selected-avatar-id".to_string(),
-                    value: json!("xedoc"),
+                    value: json!("xkodr"),
                     merge_strategy: MergeStrategy::Replace,
                 },
                 ConfigEdit {
@@ -1184,7 +1184,7 @@ async fn config_batch_write_updates_multiple_desktop_settings() -> Result<()> {
     .await??;
     let read: ConfigReadResponse = to_response(read_resp)?;
     let desktop = read.config.desktop.expect("desktop settings present");
-    assert_eq!(desktop.get("selected-avatar-id"), Some(&json!("xedoc")));
+    assert_eq!(desktop.get("selected-avatar-id"), Some(&json!("xkodr")));
     assert_eq!(
         desktop.get("workspace"),
         Some(&json!({

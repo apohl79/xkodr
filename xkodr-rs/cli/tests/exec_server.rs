@@ -30,23 +30,23 @@ use wiremock::ResponseTemplate;
 use wiremock::matchers::method;
 use wiremock::matchers::path;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
 #[test]
 fn strict_config_rejects_unknown_config_fields_for_exec_server() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 foo = "bar"
 "#,
     )?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args([
         "exec-server",
         "--strict-config",
@@ -62,10 +62,10 @@ foo = "bar"
 
 #[test]
 fn local_exec_server_ignores_invalid_config_without_strict_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    std::fs::write(xedoc_home.path().join("config.toml"), "not valid toml = [")?;
+    let xkodr_home = TempDir::new()?;
+    std::fs::write(xkodr_home.path().join("config.toml"), "not valid toml = [")?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["exec-server", "--listen", "stdio"])
         .assert()
         .success()
@@ -82,10 +82,10 @@ async fn local_exec_server_flushes_telemetry_on_stdio_disconnect() -> Result<()>
         .respond_with(ResponseTemplate::new(202))
         .mount(&collector)
         .await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let base_url = collector.uri();
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 [otel]
@@ -101,12 +101,12 @@ metrics_exporter = {{ otlp-http = {{ endpoint = "{base_url}/v1/metrics", protoco
     let argv = vec!["ping.exe", "-n", "61", "127.0.0.1"];
     #[cfg(not(windows))]
     let argv = vec!["/bin/sleep", "60"];
-    let xedoc_bin = xkodr_utils_cargo_bin::cargo_bin("xedoc")?;
-    let xedoc_home = xedoc_home.path().to_path_buf();
+    let xkodr_bin = xkodr_utils_cargo_bin::cargo_bin("xkodr")?;
+    let xkodr_home = xkodr_home.path().to_path_buf();
     let subprocess = async move {
-        let mut command = tokio::process::Command::new(xedoc_bin);
+        let mut command = tokio::process::Command::new(xkodr_bin);
         command
-            .env("XEDOC_HOME", xedoc_home)
+            .env("XKODR_HOME", xkodr_home)
             .env("NO_PROXY", "127.0.0.1,localhost")
             .env("no_proxy", "127.0.0.1,localhost")
             .args(["exec-server", "--listen", "stdio"])
@@ -234,9 +234,9 @@ async fn send_json_line(
 #[cfg(unix)]
 #[test]
 fn local_exec_server_exits_successfully_on_sigterm() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let mut child = std::process::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?)
-        .env("XEDOC_HOME", xedoc_home.path())
+    let xkodr_home = TempDir::new()?;
+    let mut child = std::process::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?)
+        .env("XKODR_HOME", xkodr_home.path())
         .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
         .stdout(Stdio::piped())
         .spawn()?;

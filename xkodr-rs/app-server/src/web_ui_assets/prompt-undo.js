@@ -1,6 +1,6 @@
 "use strict";
 
-window.XedocPromptUndo = class {
+window.XkodrPromptUndo = class {
   constructor(root, editor) {
     this.root = root;
     this.editor = editor;

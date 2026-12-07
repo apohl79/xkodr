@@ -692,7 +692,7 @@ async fn handle_any_tool(
                 invocation
                     .turn
                     .config
-                    .xedoc_home
+                    .xkodr_home
                     .as_path()
                     .join("tool_outputs"),
             )

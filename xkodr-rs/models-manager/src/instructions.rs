@@ -20,7 +20,7 @@ const _: () = assert!(CLAUDE_INSTRUCTIONS.len() <= 3_072);
 const _: () = assert!(FRIENDLY_PERSONALITY.len() <= 512);
 const _: () = assert!(PRAGMATIC_PERSONALITY.len() <= 512);
 
-/// Resolves instructions from configuration, explicit overrides, catalog metadata, or Xedoc's built-in prompt.
+/// Resolves instructions from configuration, explicit overrides, catalog metadata, or Xkodr's built-in prompt.
 pub fn resolve_instructions(
     mut model: ModelInfo,
     catalog_model: Option<&ModelInfo>,
@@ -58,8 +58,8 @@ pub fn resolve_instructions(
 }
 
 /// Returns the provider-specific file used for a model's explicit prompt override.
-pub fn prompt_override_path(xedoc_home: &Path, provider_id: &str, model_id: &str) -> PathBuf {
-    xedoc_home
+pub fn prompt_override_path(xkodr_home: &Path, provider_id: &str, model_id: &str) -> PathBuf {
+    xkodr_home
         .join("prompts")
         .join(provider_id)
         .join(format!("{model_id}.md"))
@@ -67,13 +67,13 @@ pub fn prompt_override_path(xedoc_home: &Path, provider_id: &str, model_id: &str
 
 /// Loads the first non-empty explicit prompt override for a model.
 pub fn load_prompt_override(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     provider_id: &str,
     model_id: &str,
 ) -> Option<String> {
     [
-        prompt_override_path(xedoc_home, provider_id, model_id),
-        xedoc_home.join("prompts").join(format!("{model_id}.md")),
+        prompt_override_path(xkodr_home, provider_id, model_id),
+        xkodr_home.join("prompts").join(format!("{model_id}.md")),
     ]
     .into_iter()
     .find_map(|path| {

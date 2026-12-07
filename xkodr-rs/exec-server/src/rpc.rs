@@ -364,7 +364,7 @@ impl RpcClient {
     }
 
     #[tracing::instrument(
-        name = "xedoc.exec_server.request",
+        name = "xkodr.exec_server.request",
         level = "info",
         skip_all,
         fields(
@@ -398,7 +398,7 @@ impl RpcClient {
     }
 
     #[tracing::instrument(
-        name = "xedoc.exec_server.request",
+        name = "xkodr.exec_server.request",
         level = "info",
         skip_all,
         fields(

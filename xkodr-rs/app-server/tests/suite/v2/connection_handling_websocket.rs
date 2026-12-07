@@ -67,10 +67,10 @@ const DISABLE_AUTO_SESSION_NAME_OVERRIDE: &str = "auto_session_name=false";
 #[tokio::test]
 async fn websocket_transport_routes_per_connection_handshake_and_responses() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
 
     let mut ws1 = connect_websocket(bind_addr).await?;
     let mut ws2 = connect_websocket(bind_addr).await?;
@@ -112,8 +112,8 @@ async fn websocket_transport_routes_per_connection_handshake_and_responses() -> 
 #[tokio::test]
 async fn thread_start_routes_project_exec_policy_warning_to_requester() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
     let project = TempDir::new()?;
     std::fs::create_dir(project.path().join(".git"))?;
@@ -121,9 +121,9 @@ async fn thread_start_routes_project_exec_policy_warning_to_requester() -> Resul
     std::fs::create_dir_all(&rules_dir)?;
     let rules_path = rules_dir.join("broken.rules");
     std::fs::write(&rules_path, "prefix_rule(")?;
-    set_project_trust_level(xedoc_home.path(), project.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), project.path(), TrustLevel::Trusted)?;
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
     let mut requester = connect_websocket(bind_addr).await?;
     let mut other_client = connect_websocket(bind_addr).await?;
 
@@ -212,10 +212,10 @@ async fn thread_start_routes_project_exec_policy_warning_to_requester() -> Resul
 #[tokio::test]
 async fn websocket_transport_serves_health_endpoints_on_same_listener() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
     let client = reqwest::Client::new();
 
     let readyz = http_get(&client, bind_addr, "/readyz").await?;
@@ -239,10 +239,10 @@ async fn websocket_transport_serves_health_endpoints_on_same_listener() -> Resul
 #[tokio::test]
 async fn websocket_transport_rejects_browser_origin_without_auth() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
 
     let mut ws = connect_websocket(bind_addr).await?;
     send_initialize_request(&mut ws, /*id*/ 1, "ws_loopback_client").await?;
@@ -268,10 +268,10 @@ async fn websocket_transport_rejects_browser_origin_without_auth() -> Result<()>
 #[tokio::test]
 async fn websocket_transport_rejects_missing_and_invalid_capability_tokens() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    let token_file = xedoc_home.path().join("app-server-token");
+    let xkodr_home = TempDir::new()?;
+    let token_file = xkodr_home.path().join("app-server-token");
     std::fs::write(&token_file, "super-secret-token\n")?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let auth_args = vec![
         "--ws-auth".to_string(),
         "capability-token".to_string(),
@@ -280,7 +280,7 @@ async fn websocket_transport_rejects_missing_and_invalid_capability_tokens() -> 
     ];
 
     let (mut process, bind_addr) =
-        spawn_websocket_server_with_args(xedoc_home.path(), "ws://0.0.0.0:0", &auth_args).await?;
+        spawn_websocket_server_with_args(xkodr_home.path(), "ws://0.0.0.0:0", &auth_args).await?;
 
     assert_websocket_connect_rejected(bind_addr, /*bearer_token*/ None).await?;
     assert_websocket_connect_rejected(bind_addr, Some("wrong-token")).await?;
@@ -300,32 +300,32 @@ async fn websocket_transport_rejects_missing_and_invalid_capability_tokens() -> 
 #[tokio::test]
 async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    let shared_secret_file = xedoc_home.path().join("app-server-signing-secret");
+    let xkodr_home = TempDir::new()?;
+    let shared_secret_file = xkodr_home.path().join("app-server-signing-secret");
     let shared_secret = "0123456789abcdef0123456789abcdef"; // gitleaks:allow -- synthetic test secret stored in TempDir
     std::fs::write(&shared_secret_file, format!("{shared_secret}\n"))?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let auth_args = vec![
         "--ws-auth".to_string(),
         "signed-bearer-token".to_string(),
         "--ws-shared-secret-file".to_string(),
         shared_secret_file.display().to_string(),
         "--ws-issuer".to_string(),
-        "xedoc-enroller".to_string(),
+        "xkodr-enroller".to_string(),
         "--ws-audience".to_string(),
-        "xedoc-app-server".to_string(),
+        "xkodr-app-server".to_string(),
         "--ws-max-clock-skew-seconds".to_string(),
         "1".to_string(),
     ];
 
     let (mut process, bind_addr) =
-        spawn_websocket_server_with_args(xedoc_home.path(), "ws://127.0.0.1:0", &auth_args).await?;
+        spawn_websocket_server_with_args(xkodr_home.path(), "ws://127.0.0.1:0", &auth_args).await?;
     let expired_token = signed_bearer_token(
         shared_secret.as_bytes(),
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() - 30,
-            "iss": "xedoc-enroller",
-            "aud": "xedoc-app-server",
+            "iss": "xkodr-enroller",
+            "aud": "xkodr-app-server",
         }),
     )?;
     assert_websocket_connect_rejected(bind_addr, Some(expired_token.as_str())).await?;
@@ -338,8 +338,8 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() + 60,
             "nbf": OffsetDateTime::now_utc().unix_timestamp() + 30,
-            "iss": "xedoc-enroller",
-            "aud": "xedoc-app-server",
+            "iss": "xkodr-enroller",
+            "aud": "xkodr-app-server",
         }),
     )?;
     assert_websocket_connect_rejected(bind_addr, Some(not_yet_valid_token.as_str())).await?;
@@ -349,7 +349,7 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() + 60,
             "iss": "someone-else",
-            "aud": "xedoc-app-server",
+            "aud": "xkodr-app-server",
         }),
     )?;
     assert_websocket_connect_rejected(bind_addr, Some(wrong_issuer_token.as_str())).await?;
@@ -358,7 +358,7 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
         shared_secret.as_bytes(),
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() + 60,
-            "iss": "xedoc-enroller",
+            "iss": "xkodr-enroller",
             "aud": "wrong-audience",
         }),
     )?;
@@ -368,8 +368,8 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
         b"fedcba9876543210fedcba9876543210",
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() + 60,
-            "iss": "xedoc-enroller",
-            "aud": "xedoc-app-server",
+            "iss": "xkodr-enroller",
+            "aud": "xkodr-app-server",
         }),
     )?;
     assert_websocket_connect_rejected(bind_addr, Some(wrong_signature_token.as_str())).await?;
@@ -378,8 +378,8 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
         shared_secret.as_bytes(),
         json!({
             "exp": OffsetDateTime::now_utc().unix_timestamp() + 60,
-            "iss": "xedoc-enroller",
-            "aud": "xedoc-app-server",
+            "iss": "xkodr-enroller",
+            "aud": "xkodr-app-server",
         }),
     )?;
     let mut ws = connect_websocket_with_bearer(bind_addr, Some(valid_token.as_str())).await?;
@@ -397,13 +397,13 @@ async fn websocket_transport_verifies_signed_short_lived_bearer_tokens() -> Resu
 #[tokio::test]
 async fn websocket_transport_rejects_short_signed_bearer_secret_configuration() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    let shared_secret_file = xedoc_home.path().join("app-server-signing-secret");
+    let xkodr_home = TempDir::new()?;
+    let shared_secret_file = xkodr_home.path().join("app-server-signing-secret");
     std::fs::write(&shared_secret_file, "too-short\n")?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
     let output = run_websocket_server_to_completion_with_args(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "ws://127.0.0.1:0",
         &[
             "--ws-auth".to_string(),
@@ -429,11 +429,11 @@ async fn websocket_transport_rejects_short_signed_bearer_secret_configuration() 
 #[tokio::test]
 async fn websocket_transport_rejects_unauthenticated_non_loopback_startup() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
     let output =
-        run_websocket_server_to_completion_with_args(xedoc_home.path(), "ws://0.0.0.0:0", &[])
+        run_websocket_server_to_completion_with_args(xkodr_home.path(), "ws://0.0.0.0:0", &[])
             .await?;
     assert!(
         !output.status.success(),
@@ -452,10 +452,10 @@ async fn websocket_transport_rejects_unauthenticated_non_loopback_startup() -> R
 async fn websocket_disconnect_keeps_last_subscribed_thread_loaded_until_idle_timeout() -> Result<()>
 {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
 
     let mut ws1 = connect_websocket(bind_addr).await?;
     send_initialize_request(&mut ws1, /*id*/ 1, "ws_thread_owner").await?;
@@ -480,16 +480,16 @@ async fn websocket_disconnect_keeps_last_subscribed_thread_loaded_until_idle_tim
     Ok(())
 }
 
-pub(super) async fn spawn_websocket_server(xedoc_home: &Path) -> Result<(Child, SocketAddr)> {
-    spawn_websocket_server_with_args(xedoc_home, "ws://127.0.0.1:0", &[]).await
+pub(super) async fn spawn_websocket_server(xkodr_home: &Path) -> Result<(Child, SocketAddr)> {
+    spawn_websocket_server_with_args(xkodr_home, "ws://127.0.0.1:0", &[]).await
 }
 
 pub(super) async fn spawn_websocket_server_with_args(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     listen_url: &str,
     extra_args: &[String],
 ) -> Result<(Child, SocketAddr)> {
-    let program = xkodr_utils_cargo_bin::cargo_bin("xedoc-app-server")
+    let program = xkodr_utils_cargo_bin::cargo_bin("xkodr-app-server")
         .context("should find app-server binary")?;
     let extra_args = args_with_auto_session_name_disabled_by_default(extra_args);
     let mut cmd = Command::new(program);
@@ -500,7 +500,7 @@ pub(super) async fn spawn_websocket_server_with_args(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .env("XEDOC_HOME", xedoc_home)
+        .env("XKODR_HOME", xkodr_home)
         .env("RUST_LOG", "warn");
     let mut process = cmd
         .kill_on_drop(true)
@@ -646,11 +646,11 @@ async fn assert_websocket_connect_rejected_with_headers(
 }
 
 async fn run_websocket_server_to_completion_with_args(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     listen_url: &str,
     extra_args: &[String],
 ) -> Result<std::process::Output> {
-    let program = xkodr_utils_cargo_bin::cargo_bin("xedoc-app-server")
+    let program = xkodr_utils_cargo_bin::cargo_bin("xkodr-app-server")
         .context("should find app-server binary")?;
     let mut cmd = Command::new(program);
     cmd.arg("--listen")
@@ -660,7 +660,7 @@ async fn run_websocket_server_to_completion_with_args(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
-        .env("XEDOC_HOME", xedoc_home)
+        .env("XKODR_HOME", xkodr_home)
         .env("RUST_LOG", "warn");
     timeout(DEFAULT_READ_TIMEOUT, cmd.output())
         .await
@@ -957,11 +957,11 @@ pub(super) async fn assert_no_message(stream: &mut WsClient, wait_for: Duration)
 }
 
 pub(super) fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

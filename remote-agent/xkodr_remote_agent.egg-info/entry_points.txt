@@ -1,0 +1,2 @@
+[console_scripts]
+xkodr-remote-agentd = xkodr_remote_agent.main:main

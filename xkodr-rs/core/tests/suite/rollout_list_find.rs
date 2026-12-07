@@ -22,8 +22,8 @@ use xkodr_state::ThreadMetadataBuilder;
 
 /// Create <subdir>/YYYY/MM/DD and write a minimal rollout file containing the
 /// provided conversation id in the SessionMeta line. Returns the absolute path.
-fn write_minimal_rollout_with_id_in_subdir(xedoc_home: &Path, subdir: &str, id: Uuid) -> PathBuf {
-    let sessions = xedoc_home.join(subdir).join("2024/01/01");
+fn write_minimal_rollout_with_id_in_subdir(xkodr_home: &Path, subdir: &str, id: Uuid) -> PathBuf {
+    let sessions = xkodr_home.join(subdir).join("2024/01/01");
     std::fs::create_dir_all(&sessions).unwrap();
 
     let file = sessions.join(format!("rollout-2024-01-01T00-00-00-{id}.jsonl"));
@@ -57,16 +57,16 @@ fn write_minimal_rollout_with_id_at_path(file: &Path, id: Uuid) {
 
 /// Create sessions/YYYY/MM/DD and write a minimal rollout file containing the
 /// provided conversation id in the SessionMeta line. Returns the absolute path.
-fn write_minimal_rollout_with_id(xedoc_home: &Path, id: Uuid) -> PathBuf {
-    write_minimal_rollout_with_id_in_subdir(xedoc_home, "sessions", id)
+fn write_minimal_rollout_with_id(xkodr_home: &Path, id: Uuid) -> PathBuf {
+    write_minimal_rollout_with_id_in_subdir(xkodr_home, "sessions", id)
 }
 
 async fn upsert_thread_metadata(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     thread_id: ThreadId,
     rollout_path: PathBuf,
 ) -> StateDbHandle {
-    let runtime = StateRuntime::init(xedoc_home.to_path_buf(), "test-provider".to_string())
+    let runtime = StateRuntime::init(xkodr_home.to_path_buf(), "test-provider".to_string())
         .await
         .unwrap();
     runtime
@@ -79,7 +79,7 @@ async fn upsert_thread_metadata(
         Utc::now(),
         SessionSource::default(),
     );
-    builder.cwd = xedoc_home.to_path_buf();
+    builder.cwd = xkodr_home.to_path_buf();
     let metadata = builder.build("test-provider");
     runtime.upsert_thread(&metadata).await.unwrap();
     runtime
@@ -100,16 +100,16 @@ async fn find_locates_rollout_file_by_id() {
 }
 
 #[tokio::test]
-async fn find_handles_gitignore_covering_xedoc_home_directory() {
+async fn find_handles_gitignore_covering_xkodr_home_directory() {
     let repo = TempDir::new().unwrap();
-    let xedoc_home = repo.path().join(".xedoc");
-    std::fs::create_dir_all(&xedoc_home).unwrap();
+    let xkodr_home = repo.path().join(".xedoc");
+    std::fs::create_dir_all(&xkodr_home).unwrap();
     std::fs::write(repo.path().join(".gitignore"), ".xedoc/**\n").unwrap();
     let id = Uuid::new_v4();
-    let expected = write_minimal_rollout_with_id(&xedoc_home, id);
+    let expected = write_minimal_rollout_with_id(&xkodr_home, id);
 
     let found =
-        find_thread_path_by_id_str(&xedoc_home, &id.to_string(), /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(&xkodr_home, &id.to_string(), /*state_db_ctx*/ None)
             .await
             .unwrap();
 
@@ -175,7 +175,7 @@ async fn find_locates_rollout_file_written_by_recorder() -> std::io::Result<()> 
     // Ensures the name-based finder locates a rollout produced by the real recorder.
     let home = TempDir::new().unwrap();
     let config = ConfigBuilder::default()
-        .xedoc_home(home.path().to_path_buf())
+        .xkodr_home(home.path().to_path_buf())
         .build()
         .await?;
     let thread_id = ThreadId::new();

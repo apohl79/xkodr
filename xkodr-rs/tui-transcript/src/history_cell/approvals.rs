@@ -57,7 +57,7 @@ pub fn new_approval_decision_cell(
                     vec![
                         "You ".into(),
                         "approved".bold(),
-                        " xedoc to run ".into(),
+                        " xkodr to run ".into(),
                         Span::from(snippet).dim(),
                         " this time".bold(),
                     ]
@@ -76,7 +76,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "You ".into(),
                     "approved".bold(),
-                    " xedoc network access to ".into(),
+                    " xkodr network access to ".into(),
                     Span::from(target).dim(),
                     " this time".bold(),
                 ],
@@ -91,7 +91,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "You ".into(),
                     "approved".bold(),
-                    " xedoc to always run commands that start with ".into(),
+                    " xkodr to always run commands that start with ".into(),
                     snippet,
                 ],
             )
@@ -102,7 +102,7 @@ pub fn new_approval_decision_cell(
                     vec![
                         "You ".into(),
                         "approved".bold(),
-                        " xedoc to run ".into(),
+                        " xkodr to run ".into(),
                         Span::from(snippet).dim(),
                         " every time this session".bold(),
                     ]
@@ -121,7 +121,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "You ".into(),
                     "approved".bold(),
-                    " xedoc network access to ".into(),
+                    " xkodr network access to ".into(),
                     Span::from(target).dim(),
                     " every time this session".bold(),
                 ],
@@ -162,7 +162,7 @@ pub fn new_approval_decision_cell(
                     vec![
                         "You ".into(),
                         "did not approve".bold(),
-                        " xedoc to run ".into(),
+                        " xkodr to run ".into(),
                         Span::from(snippet).dim(),
                     ]
                 } else {
@@ -179,7 +179,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "You ".into(),
                     "did not approve".bold(),
-                    " xedoc network access to ".into(),
+                    " xkodr network access to ".into(),
                     Span::from(target).dim(),
                 ],
             ),
@@ -190,7 +190,7 @@ pub fn new_approval_decision_cell(
                     vec![
                         "Review ".into(),
                         "timed out".bold(),
-                        " before xedoc could run ".into(),
+                        " before xkodr could run ".into(),
                         Span::from(snippet).dim(),
                     ]
                 } else {
@@ -207,7 +207,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "Review ".into(),
                     "timed out".bold(),
-                    " before xedoc could access ".into(),
+                    " before xkodr could access ".into(),
                     Span::from(target).dim(),
                 ],
             ),
@@ -231,7 +231,7 @@ pub fn new_approval_decision_cell(
                 vec![
                     "You ".into(),
                     "canceled".bold(),
-                    " the request for xedoc network access to ".into(),
+                    " the request for xkodr network access to ".into(),
                     Span::from(target).dim(),
                 ],
             ),

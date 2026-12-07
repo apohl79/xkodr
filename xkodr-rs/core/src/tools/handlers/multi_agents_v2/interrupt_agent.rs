@@ -1,6 +1,6 @@
 use super::*;
 use crate::tools::handlers::multi_agents_spec::create_interrupt_agent_tool_v2;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_tools::ToolSpec;
 
 pub(crate) struct Handler;
@@ -66,7 +66,7 @@ async fn handle_interrupt_agent(
         .interrupt_agent(agent_id)
         .await
     {
-        Ok(_) | Err(XedocErr::ThreadNotFound(_)) | Err(XedocErr::InternalAgentDied) => Ok(()),
+        Ok(_) | Err(XkodrErr::ThreadNotFound(_)) | Err(XkodrErr::InternalAgentDied) => Ok(()),
         Err(err) => Err(collab_agent_error(agent_id, err)),
     };
     result?;

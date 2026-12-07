@@ -1,4 +1,4 @@
-//! Operating-system integrations used by the Xedoc terminal UI.
+//! Operating-system integrations used by the Xkodr terminal UI.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

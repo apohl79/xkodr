@@ -1,8 +1,8 @@
 //! Types used when representing Model Context Protocol (MCP) values inside the
-//! Xedoc protocol.
+//! Xkodr protocol.
 //!
 //! We intentionally keep these types TS/JSON-schema friendly (via `ts-rs` and
-//! `schemars`) so they can be embedded in Xedoc's own protocol structures.
+//! `schemars`) so they can be embedded in Xkodr's own protocol structures.
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
@@ -164,7 +164,7 @@ pub struct CallToolResult {
 
 // === Adapter helpers ===
 //
-// These types and conversions intentionally live in `xedoc-protocol` so other crates can convert
+// These types and conversions intentionally live in `xkodr-protocol` so other crates can convert
 // “wire-shaped” MCP JSON (typically coming from rmcp model structs serialized with serde) into our
 // TS/JsonSchema-friendly protocol types without depending on `mcp-types`.
 

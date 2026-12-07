@@ -16,7 +16,7 @@ use xkodr_model_provider::create_model_provider;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
-use crate::backend::XedocImagesBackend;
+use crate::backend::XkodrImagesBackend;
 use crate::tool::ImageGenerationTool;
 
 #[derive(Clone)]
@@ -95,7 +95,7 @@ impl ToolContributor for ImageGenerationExtension {
         }
 
         vec![Arc::new(ImageGenerationTool::new(
-            XedocImagesBackend::new(
+            XkodrImagesBackend::new(
                 create_model_provider(config.provider.clone(), Some(self.auth_manager.clone())),
                 thread_store
                     .get::<ThreadOriginator>()

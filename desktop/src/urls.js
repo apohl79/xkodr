@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of DiscoveredHost.validatedURL (ios/Xedoc/HostDiscovery.swift): a host origin is an
+// Port of DiscoveredHost.validatedURL (ios/Xkodr/HostDiscovery.swift): a host origin is an
 // HTTPS origin, or HTTP for loopback only, without credentials, path, query, or fragment.
 function validatedHostURL(origin) {
   if (typeof origin !== "string" || origin.length > 512 || !/^[\x21-\x7e]+$/.test(origin)) return null;

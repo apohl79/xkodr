@@ -1,5 +1,5 @@
 // Forbid accidental stdout/stderr writes in the *library* portion of the TUI.
-// The standalone `xedoc-tui` binary prints a short help message before the
+// The standalone `xkodr-tui` binary prints a short help message before the
 // alternate‑screen mode starts; that file opts‑out locally via `allow`.
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![deny(clippy::disallowed_methods)]
@@ -15,7 +15,7 @@ use crate::session_resume::ResumeCwdContext;
 use crate::session_resume::effective_resume_cwd_mode;
 use crate::session_resume::resolve_cwd_for_resume_or_fork;
 pub use crate::startup_error::LocalStateDbStartupError;
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 use additional_dirs::add_dir_warning_message;
 use app::App;
 pub use app::AppExitInfo;
@@ -72,10 +72,10 @@ use xkodr_protocol::config_types::SandboxMode;
 use xkodr_rollout::StateDbHandle;
 use xkodr_rollout::state_db;
 use xkodr_state::log_db;
-pub use xkodr_tui_transcript::set_xedoc_cli_version;
+pub use xkodr_tui_transcript::set_xkodr_cli_version;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_absolute_path::canonicalize_existing_preserving_symlinks;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 use xkodr_utils_oss::ensure_oss_provider_ready;
 use xkodr_utils_oss::get_default_model_for_oss_provider;
 
@@ -176,7 +176,7 @@ pub use markdown_render::render_markdown_text;
 use xkodr_arg0::Arg0DispatchPaths;
 // (tests access modules directly within the crate)
 
-const TUI_LOG_FILE_NAME: &str = "xedoc-tui.log";
+const TUI_LOG_FILE_NAME: &str = "xkodr-tui.log";
 
 const AUTO_CONNECT_DAEMON_CONNECT_TIMEOUT: std::time::Duration =
     std::time::Duration::from_millis(50);
@@ -253,10 +253,10 @@ async fn init_state_db_for_app_server_target(
 }
 
 // TODO(jif) delete after 22/11/2026.
-fn remove_legacy_tui_log_file(xedoc_home: &Path) {
+fn remove_legacy_tui_log_file(xkodr_home: &Path) {
     // Shared append-only TUI logs could grow without bound. Existing processes
     // may still hold the file open, so startup cleanup is best effort.
-    let _ = std::fs::remove_file(xedoc_home.join("log").join(TUI_LOG_FILE_NAME));
+    let _ = std::fs::remove_file(xkodr_home.join("log").join(TUI_LOG_FILE_NAME));
 }
 
 fn remote_addr_has_explicit_port(addr: &str, parsed: &Url) -> bool {
@@ -301,8 +301,8 @@ fn websocket_url_supports_auth_token(parsed: &Url) -> bool {
 pub fn resolve_remote_addr(addr: &str) -> color_eyre::Result<RemoteAppServerEndpoint> {
     if let Some(socket_path) = addr.strip_prefix("unix://") {
         let socket_path = if socket_path.is_empty() {
-            let xedoc_home = find_xedoc_home().wrap_err("failed to resolve XEDOC_HOME")?;
-            xkodr_app_server_client::app_server_control_socket_path(&xedoc_home)
+            let xkodr_home = find_xkodr_home().wrap_err("failed to resolve XKODR_HOME")?;
+            xkodr_app_server_client::app_server_control_socket_path(&xkodr_home)
                 .map_err(color_eyre::Report::new)?
         } else {
             AbsolutePathBuf::relative_to_current_dir(socket_path)
@@ -346,8 +346,8 @@ pub fn remote_addr_supports_auth_token(endpoint: &RemoteAppServerEndpoint) -> bo
     }
 }
 
-async fn maybe_probe_default_daemon_socket(xedoc_home: &Path) -> Option<AbsolutePathBuf> {
-    let socket_path = xkodr_app_server_client::app_server_control_socket_path(xedoc_home).ok()?;
+async fn maybe_probe_default_daemon_socket(xkodr_home: &Path) -> Option<AbsolutePathBuf> {
+    let socket_path = xkodr_app_server_client::app_server_control_socket_path(xkodr_home).ok()?;
     maybe_probe_daemon_socket(socket_path).await
 }
 
@@ -490,9 +490,9 @@ where
         config_warnings,
         session_source: serde_json::from_value(serde_json::json!("cli"))
             .unwrap_or_else(|err| panic!("cli session source should deserialize: {err}")),
-        enable_xedoc_api_key_env: false,
-        client_name: "xedoc-tui".to_string(),
-        client_version: xedoc_cli_version().to_string(),
+        enable_xkodr_api_key_env: false,
+        client_name: "xkodr-tui".to_string(),
+        client_version: xkodr_cli_version().to_string(),
         experimental_api: true,
         mcp_server_openai_form_elicitation: false,
         opt_out_notification_methods: Vec::new(),
@@ -875,17 +875,17 @@ pub async fn run_main_with_local_daemon_socket(
 
     // we load config.toml here to determine project state.
     #[allow(clippy::print_stderr)]
-    let xedoc_home = match find_xedoc_home() {
-        Ok(xedoc_home) => xedoc_home.to_path_buf(),
+    let xkodr_home = match find_xkodr_home() {
+        Ok(xkodr_home) => xkodr_home.to_path_buf(),
         Err(err) => {
-            eprintln!("Error finding xedoc home: {err}");
+            eprintln!("Error finding xkodr home: {err}");
             std::process::exit(1);
         }
     };
 
     let mut launch_loader_overrides = loader_overrides.clone();
     if let Some(profile_v2) = cli.config_profile_v2.as_ref() {
-        let user_config_path = resolve_profile_v2_config_path(&xedoc_home, profile_v2);
+        let user_config_path = resolve_profile_v2_config_path(&xkodr_home, profile_v2);
         launch_loader_overrides.user_config_path = Some(user_config_path);
         launch_loader_overrides.user_config_profile = Some(profile_v2.clone());
     }
@@ -898,7 +898,7 @@ pub async fn run_main_with_local_daemon_socket(
     let default_daemon = if explicit_remote_endpoint.is_none() && reuse_implicit_local_daemon {
         match local_daemon_socket {
             Some(socket_path) => maybe_probe_daemon_socket(socket_path).await,
-            None => maybe_probe_default_daemon_socket(&xedoc_home).await,
+            None => maybe_probe_default_daemon_socket(&xkodr_home).await,
         }
     } else {
         None
@@ -914,12 +914,12 @@ pub async fn run_main_with_local_daemon_socket(
         .filter(|_| app_server_target.uses_remote_workspace());
 
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        arg0_paths.xedoc_self_exe.clone(),
-        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        arg0_paths.xkodr_self_exe.clone(),
+        arg0_paths.xkodr_linux_sandbox_exe.clone(),
     )?;
     let environment_manager =
         if should_load_configured_environments(&loader_overrides, &app_server_target) {
-            EnvironmentManager::from_xedoc_home(xedoc_home.clone(), Some(local_runtime_paths)).await
+            EnvironmentManager::from_xkodr_home(xkodr_home.clone(), Some(local_runtime_paths)).await
         } else {
             EnvironmentManager::from_env(Some(local_runtime_paths)).await
         }
@@ -930,13 +930,13 @@ pub async fn run_main_with_local_daemon_socket(
         config_cwd_for_app_server_target(cwd.as_deref(), &app_server_target, &environment_manager)?;
     let mut loader_overrides = loader_overrides;
     if let Some(profile_v2) = cli.config_profile_v2.as_ref() {
-        let user_config_path = resolve_profile_v2_config_path(&xedoc_home, profile_v2);
+        let user_config_path = resolve_profile_v2_config_path(&xkodr_home, profile_v2);
         loader_overrides.user_config_path = Some(user_config_path);
         loader_overrides.user_config_profile = Some(profile_v2.clone());
     }
 
     let bootstrap_config = load_bootstrap_config_or_exit(
-        &xedoc_home,
+        &xkodr_home,
         config_cwd.as_ref(),
         cli_kv_overrides.clone(),
         loader_overrides.clone(),
@@ -1000,8 +1000,8 @@ pub async fn run_main_with_local_daemon_socket(
         sandbox_mode,
         cwd: cwd_override,
         model_provider: model_provider_override.clone(),
-        xedoc_self_exe: arg0_paths.xedoc_self_exe.clone(),
-        xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        xkodr_self_exe: arg0_paths.xkodr_self_exe.clone(),
+        xkodr_linux_sandbox_exe: arg0_paths.xkodr_linux_sandbox_exe.clone(),
         main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe.clone(),
         show_raw_agent_reasoning: cli.oss.then_some(true),
         bypass_hook_trust: cli.bypass_hook_trust.then_some(true),
@@ -1018,13 +1018,13 @@ pub async fn run_main_with_local_daemon_socket(
     )
     .await;
 
-    remove_legacy_tui_log_file(config.xedoc_home.as_path());
+    remove_legacy_tui_log_file(config.xkodr_home.as_path());
 
     let otel_originator = originator().value;
     let otel = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         xkodr_app_server_client::build_otel_provider(
             &config,
-            xedoc_cli_version(),
+            xkodr_cli_version(),
             /*service_name_override*/ None,
         )
     })) {
@@ -1075,7 +1075,7 @@ pub async fn run_main_with_local_daemon_socket(
         let auth_route_config = config.auth_route_config();
         #[allow(clippy::print_stderr)]
         if let Err(err) = enforce_login_restrictions(&AuthConfig {
-            xedoc_home: config.xedoc_home.to_path_buf(),
+            xkodr_home: config.xkodr_home.to_path_buf(),
             auth_credentials_store_mode: config.cli_auth_credentials_store_mode,
             keyring_backend_kind: config.auth_keyring_backend_kind(),
             forced_login_method: config.forced_login_method,
@@ -1108,7 +1108,7 @@ pub async fn run_main_with_local_daemon_socket(
         let log_file = log_file_opts.open(log_dir.join(TUI_LOG_FILE_NAME))?;
         let (non_blocking, guard) = non_blocking(log_file);
         let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-            EnvFilter::new("xedoc_core=info,xedoc_tui=info,xedoc_rmcp_client=info")
+            EnvFilter::new("xkodr_core=info,xkodr_tui=info,xkodr_rmcp_client=info")
         });
         let file_layer = tracing_subscriber::fmt::layer()
             .with_writer(non_blocking)
@@ -1532,7 +1532,7 @@ async fn run_ratatui_app(
     // this must happen after the last possible reload.
     if let Some(w) = crate::render::highlight::set_theme_override(
         config.tui_theme.clone(),
-        find_xedoc_home().ok().map(AbsolutePathBuf::into_path_buf),
+        find_xkodr_home().ok().map(AbsolutePathBuf::into_path_buf),
     ) {
         config.startup_warnings.push(w);
     }
@@ -1792,7 +1792,7 @@ async fn load_config_or_exit_with_fallback_cwd(
 
 #[allow(clippy::print_stderr)]
 async fn load_bootstrap_config_or_exit(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_kv_overrides: Vec<(String, xkodr_config::TomlValue)>,
     loader_overrides: LoaderOverrides,
@@ -1800,7 +1800,7 @@ async fn load_bootstrap_config_or_exit(
     cloud_config_bundle: CloudConfigBundleLoader,
 ) -> ConfigTomlLoadResult {
     match load_config_toml_with_layer_stack(
-        xedoc_home,
+        xkodr_home,
         cwd,
         cli_kv_overrides,
         xkodr_config::ConfigLoadOptions {

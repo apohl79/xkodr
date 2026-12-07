@@ -1,6 +1,6 @@
 {
-  "name": "@xedoc/onepassword-probe",
-  "productName": "Xedoc 1Password Probe",
+  "name": "@xkodr/onepassword-probe",
+  "productName": "Xkodr 1Password Probe",
   "version": "0.0.1",
   "private": true,
   "packageManager": "pnpm@10.33.0",
@@ -22,8 +22,8 @@
     "electron-builder": "26.18.1"
   },
   "build": {
-    "appId": "org.e47.xedoc.onepassword-probe",
-    "productName": "Xedoc 1Password Probe",
+    "appId": "org.e47.xkodr.onepassword-probe",
+    "productName": "Xkodr 1Password Probe",
     "asar": false,
     "npmRebuild": false,
     "files": [

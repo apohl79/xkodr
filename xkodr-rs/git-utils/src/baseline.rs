@@ -15,7 +15,7 @@ use tokio::task;
 use crate::operations::run_git_for_status;
 
 const BASELINE_COMMIT_MESSAGE: &str =
-    "Initialize Xedoc git baseline\n\nCo-authored-by: Xedoc <noreply@openai.com>";
+    "Initialize Xkodr git baseline\n\nCo-authored-by: Xkodr <noreply@openai.com>";
 
 /// File-level change status between a git baseline and the current directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,7 +139,7 @@ fn commit_current_tree(repo: &gix::Repository, message: &str) -> anyhow::Result<
         .workdir()
         .context("git baseline repo must have a worktree")?;
     let tree_id = write_tree(repo, root)?;
-    let signature = xedoc_signature();
+    let signature = xkodr_signature();
     let mut time = gix::date::parse::TimeBuf::default();
     let signature_ref = signature.to_ref(&mut time);
     repo.commit_as(
@@ -159,9 +159,9 @@ fn write_index_from_head(root: &Path) -> anyhow::Result<()> {
         .context("write git baseline index from HEAD")
 }
 
-fn xedoc_signature() -> gix::actor::Signature {
+fn xkodr_signature() -> gix::actor::Signature {
     gix::actor::Signature {
-        name: "Xedoc".into(),
+        name: "Xkodr".into(),
         email: "noreply@openai.com".into(),
         time: gix::date::Time {
             seconds: chrono::Utc::now().timestamp(),

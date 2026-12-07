@@ -247,7 +247,7 @@ fn request_span(
 ) -> tracing::Span {
     let method = request.method.as_str();
     let span = tracing::info_span!(
-        "xedoc.exec_server.request",
+        "xkodr.exec_server.request",
         otel.kind = "server",
         otel.name = span_name,
         method,

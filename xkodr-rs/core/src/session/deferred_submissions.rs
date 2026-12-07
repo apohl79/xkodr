@@ -11,7 +11,7 @@ use xkodr_protocol::protocol::Op;
 use xkodr_protocol::protocol::Submission;
 use xkodr_protocol::protocol::TurnAbortReason;
 use xkodr_protocol::protocol::TurnAbortedEvent;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 
 use super::Session;
 use super::now_unix_timestamp_ms;
@@ -147,7 +147,7 @@ impl DeferredSubmissions {
                 CatalogSubmissionKind::Rollback => EventMsg::Error(ErrorEvent {
                     message: "Thread rollback interrupted before model preparation completed."
                         .to_string(),
-                    xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                    xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
                 }),
                 CatalogSubmissionKind::PendingWork
                 | CatalogSubmissionKind::Mailbox

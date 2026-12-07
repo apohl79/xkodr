@@ -17,11 +17,11 @@ var trusted: SecTrustedApplication?
 guard SecTrustedApplicationCreateFromPath("/usr/bin/security", &trusted) == errSecSuccess,
       let trusted else { exit(3) }
 var access: SecAccess?
-guard SecAccessCreate("Xedoc APNs signing key" as CFString, [trusted] as CFArray, &access) == errSecSuccess,
+guard SecAccessCreate("Xkodr APNs signing key" as CFString, [trusted] as CFArray, &access) == errSecSuccess,
       let access else { exit(4) }
 var attributes = query
 attributes[kSecValueData] = key
-attributes[kSecAttrLabel] = "Xedoc APNs \(CommandLine.arguments[1])"
+attributes[kSecAttrLabel] = "Xkodr APNs \(CommandLine.arguments[1])"
 attributes[kSecAttrAccess] = access
 let status = SecItemAdd(attributes as CFDictionary, nil)
 guard status == errSecSuccess else {

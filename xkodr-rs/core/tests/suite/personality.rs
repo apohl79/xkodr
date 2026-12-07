@@ -5,10 +5,10 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse_completed;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -43,7 +43,7 @@ const LOCAL_FRIENDLY_TEMPLATE: &str =
 const LOCAL_PRAGMATIC_TEMPLATE: &str = "You are a deeply pragmatic, effective software engineer.";
 
 fn read_only_text_turn(
-    test: &TestXedoc,
+    test: &TestXkodr,
     text: &str,
     model: String,
     approval_policy: AskForApproval,
@@ -53,7 +53,7 @@ fn read_only_text_turn(
 }
 
 fn read_only_text_turn_with_personality(
-    test: &TestXedoc,
+    test: &TestXkodr,
     text: &str,
     model: String,
     approval_policy: AskForApproval,
@@ -90,8 +90,8 @@ fn read_only_text_turn_with_personality(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn personality_does_not_mutate_base_instructions_without_template() {
-    let xedoc_home = TempDir::new().expect("create temp dir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("create temp dir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config
         .features
         .enable(Feature::Personality)
@@ -107,8 +107,8 @@ async fn personality_does_not_mutate_base_instructions_without_template() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn base_instructions_override_disables_personality_template() {
-    let xedoc_home = TempDir::new().expect("create temp dir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("create temp dir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config
         .features
         .enable(Feature::Personality)
@@ -131,7 +131,7 @@ async fn user_turn_personality_none_does_not_add_update_message() -> anyhow::Res
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -139,7 +139,7 @@ async fn user_turn_personality_none_does_not_add_update_message() -> anyhow::Res
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -148,7 +148,7 @@ async fn user_turn_personality_none_does_not_add_update_message() -> anyhow::Res
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = resp_mock.single_request();
     let developer_texts = request.message_input_texts("developer");
@@ -168,7 +168,7 @@ async fn config_personality_some_sets_instructions_template() -> anyhow::Result<
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -177,7 +177,7 @@ async fn config_personality_some_sets_instructions_template() -> anyhow::Result<
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -186,7 +186,7 @@ async fn config_personality_some_sets_instructions_template() -> anyhow::Result<
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = resp_mock.single_request();
     let instructions_text = request.instructions_text();
@@ -213,7 +213,7 @@ async fn config_personality_none_sends_no_personality() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -222,7 +222,7 @@ async fn config_personality_none_sends_no_personality() -> anyhow::Result<()> {
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -231,7 +231,7 @@ async fn config_personality_none_sends_no_personality() -> anyhow::Result<()> {
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = resp_mock.single_request();
     let instructions_text = request.instructions_text();
@@ -265,7 +265,7 @@ async fn config_personality_none_strips_baked_personality_section() -> anyhow::R
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model_info_override("gpt-5.4", |model_info| {
             model_info.base_instructions = "Base instructions\n# Personality\nBaked personality\n## Writing Style\nNested writing style\n# General\nGeneral instructions".to_string();
             model_info.model_messages = None;
@@ -279,7 +279,7 @@ async fn config_personality_none_strips_baked_personality_section() -> anyhow::R
         });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -288,7 +288,7 @@ async fn config_personality_none_strips_baked_personality_section() -> anyhow::R
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         resp_mock.single_request().instructions_text(),
@@ -306,7 +306,7 @@ async fn config_personality_none_preserves_explicit_base_instructions() -> anyho
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -316,7 +316,7 @@ async fn config_personality_none_preserves_explicit_base_instructions() -> anyho
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -325,7 +325,7 @@ async fn config_personality_none_preserves_explicit_base_instructions() -> anyho
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         resp_mock.single_request().instructions_text(),
@@ -341,7 +341,7 @@ async fn default_personality_is_pragmatic_without_config_toml() -> anyhow::Resul
 
     let server = start_mock_server().await;
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -349,7 +349,7 @@ async fn default_personality_is_pragmatic_without_config_toml() -> anyhow::Resul
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -358,7 +358,7 @@ async fn default_personality_is_pragmatic_without_config_toml() -> anyhow::Resul
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = resp_mock.single_request();
     let instructions_text = request.instructions_text();
@@ -380,8 +380,8 @@ async fn user_turn_personality_some_adds_update_message() -> anyhow::Result<()> 
         vec![sse_completed("resp-1"), sse_completed("resp-2")],
     )
     .await;
-    let mut builder = test_xedoc()
-        .with_model("exp-xedoc-personality")
+    let mut builder = test_xkodr()
+        .with_model("exp-xkodr-personality")
         .with_config(|config| {
             config
                 .features
@@ -390,7 +390,7 @@ async fn user_turn_personality_some_adds_update_message() -> anyhow::Result<()> 
         });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -399,10 +399,10 @@ async fn user_turn_personality_some_adds_update_message() -> anyhow::Result<()> 
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             personality: Some(Personality::Friendly),
             ..Default::default()
@@ -410,7 +410,7 @@ async fn user_turn_personality_some_adds_update_message() -> anyhow::Result<()> 
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -419,7 +419,7 @@ async fn user_turn_personality_some_adds_update_message() -> anyhow::Result<()> 
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = resp_mock.requests();
     assert_eq!(requests.len(), 2, "expected two requests");
@@ -455,8 +455,8 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
         vec![sse_completed("resp-1"), sse_completed("resp-2")],
     )
     .await;
-    let mut builder = test_xedoc()
-        .with_model("exp-xedoc-personality")
+    let mut builder = test_xkodr()
+        .with_model("exp-xkodr-personality")
         .with_config(|config| {
             config
                 .features
@@ -466,7 +466,7 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
         });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -475,10 +475,10 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             personality: Some(Personality::Pragmatic),
             ..Default::default()
@@ -486,7 +486,7 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -495,7 +495,7 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = resp_mock.requests();
     assert_eq!(requests.len(), 2, "expected two requests");
@@ -517,8 +517,8 @@ async fn user_turn_personality_same_value_does_not_add_update_message() -> anyho
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn instructions_uses_base_if_feature_disabled() -> anyhow::Result<()> {
-    let xedoc_home = TempDir::new().expect("create temp dir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("create temp dir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config
         .features
         .disable(Feature::Personality)
@@ -544,8 +544,8 @@ async fn user_turn_personality_skips_if_feature_disabled() -> anyhow::Result<()>
         vec![sse_completed("resp-1"), sse_completed("resp-2")],
     )
     .await;
-    let mut builder = test_xedoc()
-        .with_model("exp-xedoc-personality")
+    let mut builder = test_xkodr()
+        .with_model("exp-xkodr-personality")
         .with_config(|config| {
             config
                 .features
@@ -554,7 +554,7 @@ async fn user_turn_personality_skips_if_feature_disabled() -> anyhow::Result<()>
         });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -563,10 +563,10 @@ async fn user_turn_personality_skips_if_feature_disabled() -> anyhow::Result<()>
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             personality: Some(Personality::Pragmatic),
             ..Default::default()
@@ -574,7 +574,7 @@ async fn user_turn_personality_skips_if_feature_disabled() -> anyhow::Result<()>
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn(
             &test,
             "hello",
@@ -583,7 +583,7 @@ async fn user_turn_personality_skips_if_feature_disabled() -> anyhow::Result<()>
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = resp_mock.requests();
     assert_eq!(requests.len(), 2, "expected two requests");
@@ -611,7 +611,7 @@ async fn remote_model_friendly_personality_instructions_with_feature() -> anyhow
         .start()
         .await;
 
-    let remote_slug = "xedoc-remote-default-personality";
+    let remote_slug = "xkodr-remote-default-personality";
     let default_personality_message = "Default from remote template";
     let friendly_personality_message = "Friendly variant";
     let remote_model = ModelInfo {
@@ -678,8 +678,8 @@ async fn remote_model_friendly_personality_instructions_with_feature() -> anyhow
 
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
 
-    let mut builder = test_xedoc()
-        .with_auth(xkodr_login::XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(xkodr_login::XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config
                 .features
@@ -692,7 +692,7 @@ async fn remote_model_friendly_personality_instructions_with_feature() -> anyhow
 
     wait_for_model_available(&test.thread_manager.get_models_manager(), remote_slug).await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_text_turn_with_personality(
             &test,
             "hello",
@@ -702,7 +702,7 @@ async fn remote_model_friendly_personality_instructions_with_feature() -> anyhow
         ))
         .await?;
 
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = resp_mock.single_request();
     let instructions_text = request.instructions_text();

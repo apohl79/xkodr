@@ -1,10 +1,10 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "provider-e2e",
     crate_name = "xkodr_provider_e2e",
     extra_binaries = [
-        "//xkodr-rs/exec:xedoc-exec",
+        "//xkodr-rs/exec:xkodr-exec",
     ],
     integration_test_timeout = "long",
     test_tags = [

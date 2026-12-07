@@ -52,7 +52,7 @@ pub(crate) fn fit_to_budget(input: &str, policy: TruncationPolicy) -> Option<Str
         return Some(format!("{prefix}{serialized}"));
     }
 
-    let marker = serde_json::json!({"_xedoc":{"type":"elision"}});
+    let marker = serde_json::json!({"_xkodr":{"type":"elision"}});
     let marker = serde_json::to_string(&marker).ok()?;
     if marker.len() <= available {
         return Some(format!("{prefix}{marker}"));
@@ -157,7 +157,7 @@ fn crush_value(value: Value) -> Value {
                 let shape = dominant.unwrap_or("heterogeneous");
                 let mut marker = Map::new();
                 marker.insert(
-                    "_xedoc".to_owned(),
+                    "_xkodr".to_owned(),
                     serde_json::json!({
                         "type": "elision",
                         "omitted": omitted,

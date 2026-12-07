@@ -17,7 +17,7 @@ use xkodr_protocol::protocol::SessionConfiguredEvent;
 use xkodr_utils_sandbox_summary::summarize_permission_profile;
 
 use crate::event_processor::EventProcessor;
-use crate::event_processor::XedocStatus;
+use crate::event_processor::XkodrStatus;
 use crate::event_processor::handle_last_message;
 
 pub(crate) struct EventProcessorWithHumanOutput {
@@ -223,7 +223,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
         eprintln!("{}\n{}", "user".style(self.cyan), prompt);
     }
 
-    fn process_server_notification(&mut self, notification: ServerNotification) -> XedocStatus {
+    fn process_server_notification(&mut self, notification: ServerNotification) -> XkodrStatus {
         match notification {
             ServerNotification::ConfigWarning(notification) => {
                 let details = notification
@@ -236,7 +236,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     notification.summary,
                     details
                 );
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::Warning(notification) => self.process_warning(notification.message),
             ServerNotification::Error(notification) => {
@@ -245,7 +245,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     "ERROR:".style(self.red).style(self.bold),
                     notification.error
                 );
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::DeprecationNotice(notification) => {
                 eprintln!(
@@ -256,7 +256,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                 if let Some(details) = notification.details {
                     eprintln!("{}", details.style(self.dimmed));
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::HookStarted(notification) => {
                 eprintln!(
@@ -264,7 +264,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     "hook:".style(self.bold),
                     format!("{:?}", notification.run.event_name).style(self.dimmed)
                 );
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::HookCompleted(notification) => {
                 eprintln!(
@@ -273,15 +273,15 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     format!("{:?}", notification.run.event_name).style(self.dimmed),
                     notification.run.status
                 );
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ItemStarted(notification) => {
                 self.render_item_started(&notification.item);
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ItemCompleted(notification) => {
                 self.render_item_completed(notification.item);
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ModelRerouted(notification) => {
                 eprintln!(
@@ -290,12 +290,12 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     notification.from_model,
                     notification.to_model
                 );
-                XedocStatus::Running
+                XkodrStatus::Running
             }
-            ServerNotification::ModelVerification(_) => XedocStatus::Running,
+            ServerNotification::ModelVerification(_) => XkodrStatus::Running,
             ServerNotification::ThreadTokenUsageUpdated(notification) => {
                 self.last_total_token_usage = Some(notification.token_usage);
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::TurnCompleted(notification) => match notification.turn.status {
                 TurnStatus::Completed => {
@@ -311,7 +311,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                         self.final_message = Some(final_message);
                     }
                     self.emit_final_message_on_shutdown = true;
-                    XedocStatus::InitiateShutdown
+                    XkodrStatus::InitiateShutdown
                 }
                 TurnStatus::Failed => {
                     self.final_message = None;
@@ -320,22 +320,22 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                     if let Some(error) = notification.turn.error {
                         eprintln!("{} {}", "ERROR:".style(self.red).style(self.bold), error);
                     }
-                    XedocStatus::InitiateShutdown
+                    XkodrStatus::InitiateShutdown
                 }
                 TurnStatus::Interrupted => {
                     self.final_message = None;
                     self.final_message_rendered = false;
                     self.emit_final_message_on_shutdown = false;
                     eprintln!("{}", "turn interrupted".style(self.dimmed));
-                    XedocStatus::InitiateShutdown
+                    XkodrStatus::InitiateShutdown
                 }
-                TurnStatus::InProgress => XedocStatus::Running,
+                TurnStatus::InProgress => XkodrStatus::Running,
             },
             ServerNotification::TurnDiffUpdated(notification) => {
                 if !notification.diff.trim().is_empty() {
                     eprintln!("{}", notification.diff);
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::TurnPlanUpdated(notification) => {
                 if let Some(explanation) = notification.explanation {
@@ -358,19 +358,19 @@ impl EventProcessor for EventProcessorWithHumanOutput {
                         }
                     }
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
-            ServerNotification::TurnStarted(_) => XedocStatus::Running,
-            _ => XedocStatus::Running,
+            ServerNotification::TurnStarted(_) => XkodrStatus::Running,
+            _ => XkodrStatus::Running,
         }
     }
 
-    fn process_warning(&mut self, message: String) -> XedocStatus {
+    fn process_warning(&mut self, message: String) -> XkodrStatus {
         eprintln!(
             "{} {message}",
             "warning:".style(self.yellow).style(self.bold)
         );
-        XedocStatus::Running
+        XkodrStatus::Running
     }
 
     fn print_final_output(&mut self) {

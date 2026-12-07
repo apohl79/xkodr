@@ -18,11 +18,11 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn thread_loaded_list_returns_loaded_thread_ids() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -51,11 +51,11 @@ async fn thread_loaded_list_returns_loaded_thread_ids() -> Result<()> {
 #[tokio::test]
 async fn thread_loaded_list_paginates() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -105,8 +105,8 @@ async fn thread_loaded_list_paginates() -> Result<()> {
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

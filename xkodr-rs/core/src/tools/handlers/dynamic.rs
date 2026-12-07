@@ -105,7 +105,7 @@ impl ToolExecutor<ToolInvocation> for DynamicToolHandler {
             self.spec(),
             Some(ToolSearchSourceInfo {
                 name: "Dynamic tools".to_string(),
-                description: Some("Tools provided by the current Xedoc thread.".to_string()),
+                description: Some("Tools provided by the current Xkodr thread.".to_string()),
             }),
         )
     }

@@ -1,6 +1,6 @@
-# xedoc-app-server
+# xkodr-app-server
 
-`xedoc app-server` is the interface Xedoc uses to power rich interfaces such as the [Xedoc VS Code extension](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt).
+`xkodr app-server` is the interface Xkodr uses to power rich interfaces such as the [Xkodr VS Code extension](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt).
 
 ## Table of Contents
 
@@ -18,16 +18,16 @@
 
 ## Protocol
 
-Similar to [MCP](https://modelcontextprotocol.io/), `xedoc app-server` supports bidirectional communication using JSON-RPC 2.0 messages (with the `"jsonrpc":"2.0"` header omitted on the wire).
+Similar to [MCP](https://modelcontextprotocol.io/), `xkodr app-server` supports bidirectional communication using JSON-RPC 2.0 messages (with the `"jsonrpc":"2.0"` header omitted on the wire).
 
 Supported transports:
 
 - stdio (`--stdio` or `--listen stdio://`, default): newline-delimited JSON (JSONL)
 - websocket (`--listen ws://IP:PORT`): one JSON-RPC message per websocket text frame (**experimental / unsupported**)
-- unix socket (`--listen unix://` or `--listen unix://PATH`): websocket connections over `$XEDOC_HOME/app-server-control/app-server-control.sock` or a custom socket path, using the standard HTTP Upgrade handshake
+- unix socket (`--listen unix://` or `--listen unix://PATH`): websocket connections over `$XKODR_HOME/app-server-control/app-server-control.sock` or a custom socket path, using the standard HTTP Upgrade handshake
 - off (`--listen off`): do not expose a local transport
 
-`xedoc app-server --bridge-connector PATH` runs only the outbound HTTPS
+`xkodr app-server --bridge-connector PATH` runs only the outbound HTTPS
 WebSocket connector, without starting an RPC listener or model session.
 `PATH` is the owner-private JSON file written by remote-agent device-pairing
 setup, containing `relay_host`, `remote_port`, `local_port`, `ca_file`,
@@ -44,8 +44,8 @@ When running with `--listen ws://IP:PORT`, the same listener also serves basic H
 
 Websocket transport is currently experimental and unsupported. Do not rely on it for production workloads.
 
-The unix socket transport is intended for local app-server control-plane clients. `xedoc app-server proxy`
-opens exactly one raw stream connection to `$XEDOC_HOME/app-server-control/app-server-control.sock`
+The unix socket transport is intended for local app-server control-plane clients. `xkodr app-server proxy`
+opens exactly one raw stream connection to `$XKODR_HOME/app-server-control/app-server-control.sock`
 by default, or to `--sock PATH` when provided, and proxies bytes between that socket and stdin/stdout.
 The proxied stream carries the websocket HTTP Upgrade handshake followed by websocket frames.
 
@@ -67,7 +67,7 @@ Backpressure behavior:
 `turn/start` and `turn/steer` with a nonempty `clientUserMessageId` (at most 128
 UTF-8 bytes) reserve that ID durably within the thread before enqueueing input.
 Omitting the ID retains the existing untracked behavior. IDs are scoped to the
-host's fixed Xedoc home and thread, not a connection or `clientInfo`.
+host's fixed Xkodr home and thread, not a connection or `clientInfo`.
 
 An identical retry returns the original RPC outcome without appending input or
 starting another turn, even after reconnect/restart or turn completion.
@@ -136,7 +136,7 @@ the reserved ID using `thread/resume`; do not allocate a replacement identity.
 Replayed creation responses are historical and do not subscribe the connection
 or change current settings; resume separately.
 
-The dedicated `$XEDOC_HOME/prompt_delivery_1.sqlite` ledger is not a rebuildable
+The dedicated `$XKODR_HOME/prompt_delivery_1.sqlite` ledger is not a rebuildable
 metadata cache: it has no automatic corruption replacement, expiry, or
 thread-deletion cleanup. Preserve it with session data. It stores request
 fingerprints, not raw environment/settings payloads. Its SQLite WAL/NORMAL
@@ -188,18 +188,18 @@ require their own capability. The relay keeps one bounded latest frame, limits
 frame and input sizes, disconnects slow clients, and shuts down with app-server.
 It does not expose the app-server JSON-RPC interface to the browser.
 
-Currently, you can dump a TypeScript version of the schema using `xedoc app-server generate-ts`, or a JSON Schema bundle via `xedoc app-server generate-json-schema`. Each output is specific to the version of Xedoc you used to run the command, so the generated artifacts are guaranteed to match that version.
+Currently, you can dump a TypeScript version of the schema using `xkodr app-server generate-ts`, or a JSON Schema bundle via `xkodr app-server generate-json-schema`. Each output is specific to the version of Xkodr you used to run the command, so the generated artifacts are guaranteed to match that version.
 
 ```
-xedoc app-server generate-ts --out DIR
-xedoc app-server generate-json-schema --out DIR
+xkodr app-server generate-ts --out DIR
+xkodr app-server generate-json-schema --out DIR
 ```
 
 ## Core Primitives
 
-The API exposes three top level primitives representing an interaction between a user and Xedoc:
+The API exposes three top level primitives representing an interaction between a user and Xkodr:
 
-- **Thread**: A conversation between a user and the Xedoc agent. Each thread contains multiple turns.
+- **Thread**: A conversation between a user and the Xkodr agent. Each thread contains multiple turns.
 - **Turn**: One turn of the conversation, typically starting with a user message and finishing with an agent message. Each turn contains multiple items.
 - **Item**: Represents user inputs and agent outputs as part of the turn, persisted and used as the context for future conversations. Example items include user message, agent reasoning, agent message, shell command, file edit, etc.
 
@@ -216,7 +216,7 @@ Use the thread APIs to create, list, or archive conversations. Drive a conversat
 
 ## Initialization
 
-Clients must send a single `initialize` request per transport connection before invoking any other method on that connection, then acknowledge with an `initialized` notification. The server returns the user agent string it will present to upstream services, `codexHome` for the server's Xedoc home directory, and `platformFamily` and `platformOs` strings describing the app-server runtime target; subsequent requests issued before initialization receive a `"Not initialized"` error, and repeated `initialize` calls on the same connection receive an `"Already initialized"` error.
+Clients must send a single `initialize` request per transport connection before invoking any other method on that connection, then acknowledge with an `initialized` notification. The server returns the user agent string it will present to upstream services, `codexHome` for the server's Xkodr home directory, and `platformFamily` and `platformOs` strings describing the app-server runtime target; subsequent requests issued before initialization receive a `"Not initialized"` error, and repeated `initialize` calls on the same connection receive an `"Already initialized"` error.
 
 `initialize.params.capabilities` also supports per-connection notification opt-out via `optOutNotificationMethods`, which is a list of exact method names to suppress for that connection. Matching is exact (no wildcards/prefixes). Unknown method names are accepted and ignored.
 
@@ -227,10 +227,10 @@ App-server then advertises the downstream `openai/form` MCP extension for
 threads started, resumed, or forked by that connection. Clients that cannot
 handle the request envelope omit the field or set it to `false`.
 
-Applications building on top of `xedoc app-server` should identify themselves via the `clientInfo` parameter.
+Applications building on top of `xkodr app-server` should identify themselves via the `clientInfo` parameter.
 
 **Important**: `clientInfo.name` is used to identify the client for the OpenAI Compliance Logs Platform. If
-you are developing a new Xedoc integration that is intended for enterprise use, please contact us to get it
+you are developing a new Xkodr integration that is intended for enterprise use, please contact us to get it
 added to a known clients list. For more context: https://chatgpt.com/admin/api-reference#tag/Logs:-Codex
 
 Example (from OpenAI's official VSCode extension):
@@ -242,7 +242,7 @@ Example (from OpenAI's official VSCode extension):
   "params": {
     "clientInfo": {
       "name": "codex_vscode",
-      "title": "Xedoc VS Code Extension",
+      "title": "Xkodr VS Code Extension",
       "version": "0.1.0"
     }
   }
@@ -273,7 +273,7 @@ Example with notification opt-out:
 
 - `thread/start` — create a new thread; emits `thread/started` (including the current `thread.status`) and auto-subscribes you to turn/item events for that thread. `modelWasExplicitlySelected` distinguishes a pinned model override from a supplied model baseline; omit it to retain the legacy behavior where a provided `model` is treated as explicit. Experimental `historyMode: "paginated"` selects projection-backed durable history. When the request includes a `cwd` and the resolved sandbox is `workspace-write` or full access, app-server also marks that project as trusted in the user `config.toml`. Pass `sessionStartSource: "clear"` when starting a replacement thread after clearing the current session so `SessionStart` hooks receive `source: "clear"` instead of the default `"startup"`. Experimental `allowProviderModelFallback` lets providers backed by an authoritative static model catalog replace an unavailable requested `model` with the catalog default; dynamic or cached catalogs preserve the requested model. Experimental `runtimeWorkspaceRoots` supplies the runtime workspace roots used when app-server creates default environment selections; paths must be absolute. For permissions, prefer experimental `permissions` profile selection by id; the legacy `sandbox` shorthand is still accepted but cannot be combined with `permissions`. Deprecated experimental `multiAgentMode` is ignored; use Ultra reasoning effort for proactive multi-agent behavior. Experimental `environments` selects the sticky execution environments for turns on the thread; omit it to use the server default, pass `[]` to disable environments, or pass explicit environment ids with per-environment `cwd` and optional environment-native `runtimeWorkspaceRoots`. Explicit environments ignore the top-level roots; omitted per-environment roots default to that environment's `cwd`, while an empty list explicitly selects no roots. Experimental `selectedCapabilityRoots` selects environment-owned plugin or standalone-skill roots using environment-native absolute paths. Skills found below those roots are listed and read through the owning environment. Stdio MCP servers declared by selected plugins are started in that environment, and HTTP MCP connections use that environment's HTTP client.
 - `thread/resume` — reopen an existing thread by id so subsequent `turn/start` calls append to it. Accepts the same permission override rules as `thread/start`.
-- `thread/voice/status`, `thread/voice/liveSession`, `thread/voice/transcribe`, `thread/voice/endOfUtterance`, and `thread/voice/synthesize` — experimental voice APIs. GPT-Live WebRTC sessions require an OpenAI API key configured on the connected host; the app-server keeps that key server-side while exchanging the browser SDP offer with OpenAI. GPT-Live uses its own turn handling and client-delegates each transcript to the current Xedoc thread. OpenAI OAuth alone does not enable GPT-Live. Local speech uses pinned Sherpa ONNX Whisper, Pipecat Smart Turn, and Piper models on the host; it is independent of OpenAI authentication and submits turns to the configured Xedoc thread. The browser sends audio to local transcription and end-of-turn detection in parallel. Model archives download on first use and are verified by size and SHA-256 before extraction. On macOS and Linux, speech shares the packaged remote-agent Python; Windows uses the model-router runtime's Python. Transcription accepts mono 16 kHz PCM WAV audio up to 30 seconds; synthesis accepts up to 1,200 UTF-8 bytes and returns WAV audio. Desktop and mobile clients use the connected host's app-server, so microphone access and playback stay on the client while speech processing stays on the host.
+- `thread/voice/status`, `thread/voice/liveSession`, `thread/voice/transcribe`, `thread/voice/endOfUtterance`, and `thread/voice/synthesize` — experimental voice APIs. GPT-Live WebRTC sessions require an OpenAI API key configured on the connected host; the app-server keeps that key server-side while exchanging the browser SDP offer with OpenAI. GPT-Live uses its own turn handling and client-delegates each transcript to the current Xkodr thread. OpenAI OAuth alone does not enable GPT-Live. Local speech uses pinned Sherpa ONNX Whisper, Pipecat Smart Turn, and Piper models on the host; it is independent of OpenAI authentication and submits turns to the configured Xkodr thread. The browser sends audio to local transcription and end-of-turn detection in parallel. Model archives download on first use and are verified by size and SHA-256 before extraction. On macOS and Linux, speech shares the packaged remote-agent Python; Windows uses the model-router runtime's Python. Transcription accepts mono 16 kHz PCM WAV audio up to 30 seconds; synthesis accepts up to 1,200 UTF-8 bytes and returns WAV audio. Desktop and mobile clients use the connected host's app-server, so microphone access and playback stay on the client while speech processing stays on the host.
 
   Run `python3 scripts/verify_packaged_voice.py <installed-package-dir>` from the repository root for focused native-package acceptance. It uses isolated OAuth/API-key fixtures, downloads speech models into a temporary home, and checks English/German synthesis and transcription through JSON-RPC without contacting an inference provider.
 
@@ -283,7 +283,7 @@ Example with notification opt-out:
 
   `thread/voice/status` includes `voices`, each with `id`, `name`, and `provider` (`local` or `live`). GPT-Live voices are included only when API-key authentication is available. The mic popup remembers a separate voice per provider. Optional nullable `voice` selects a catalog ID on `thread/voice/synthesize` (overriding its locale-based voice without changing STT) and `thread/voice/liveSession` (fixed for that session; omitted defaults to Marin).
 
-  Both web voice providers consume authenticated `POST /api/session/voice/turn/stream` with `guiToken` and `transcript`. This host-GUI endpoint starts a normal turn on the current Xedoc thread and flushes NDJSON `{"type":"delta","text":"..."}` events as assistant text arrives, followed by `{"type":"done","turnId":"..."}` or `{"type":"error","error":"..."}`. Text is bounded to 16 KiB and the stream to 120 seconds; final-only providers fall back to their completed message without repeating streamed text. Local TTS starts synthesizing on the first nonblank delta, prefetches at most one audio chunk during playback, and drains queued text in order. GPT-Live receives text deltas immediately through `session.commentary.append`. Neither path waits for `turn/completed` to start speech. Stopping voice aborts the response stream and playback, not the submitted Xedoc turn. The non-streaming `/api/session/voice/turn` endpoint remains available.
+  Both web voice providers consume authenticated `POST /api/session/voice/turn/stream` with `guiToken` and `transcript`. This host-GUI endpoint starts a normal turn on the current Xkodr thread and flushes NDJSON `{"type":"delta","text":"..."}` events as assistant text arrives, followed by `{"type":"done","turnId":"..."}` or `{"type":"error","error":"..."}`. Text is bounded to 16 KiB and the stream to 120 seconds; final-only providers fall back to their completed message without repeating streamed text. Local TTS starts synthesizing on the first nonblank delta, prefetches at most one audio chunk during playback, and drains queued text in order. GPT-Live receives text deltas immediately through `session.commentary.append`. Neither path waits for `turn/completed` to start speech. Stopping voice aborts the response stream and playback, not the submitted Xkodr turn. The non-streaming `/api/session/voice/turn` endpoint remains available.
 
 - `thread/fork` — fork an existing thread into a new thread id by copying the stored history; pass an optional `lastTurnId` to copy history only through that turn, inclusive, and drop later turns from the fork. An in-progress `lastTurnId` boundary is rejected. Experimental `beforeTurnId` instead copies history strictly before the referenced turn, including when that turn is in progress, and cannot be combined with `lastTurnId`. If both boundaries are null while the source thread is mid-turn, the fork records the same interruption marker as `turn/interrupt` instead of inheriting an unmarked partial turn suffix. The returned `thread.forkedFromId` points at the source thread when known. `modelWasExplicitlySelected` distinguishes a pinned model override from a supplied model baseline; omit it to retain the legacy behavior where a provided `model` is treated as explicit. Accepts `ephemeral: true` for an in-memory temporary fork, emits `thread/started` (including the current `thread.status`), and auto-subscribes you to turn/item events for the new thread. Experimental clients can pass `excludeTurns: true` when they plan to page fork history via `thread/turns/list` instead of receiving the full turn array immediately, or `deferGoalContinuation: true` to carry the source thread's current goal into the fork and run an explicit turn before automatic continuation resumes. Deferred goal continuation is persisted until that turn starts and cannot be combined with `ephemeral: true`. Accepts the same permission override rules as `thread/start`.
 - `thread/start`, `thread/resume`, and `thread/fork` responses include the legacy `sandbox` compatibility projection. `instructionSources` lists loaded instruction files using each source environment's native absolute path syntax, including files loaded from remote environments. Experimental clients can read `runtimeWorkspaceRoots` for the thread-scoped runtime roots and `activePermissionProfile` for the named or implicit built-in profile identity/provenance when known. Their deprecated experimental `multiAgentMode` field, and the corresponding thread setting, always report `explicitRequestOnly`; Ultra reasoning effort is the source of proactive multi-agent behavior.
@@ -320,18 +320,18 @@ Example with notification opt-out:
 - `thread/backgroundTerminals/list` — list running background terminals for a loaded thread (experimental; requires `capabilities.experimentalApi`); returns `data` with the running terminal ids.
 - `thread/backgroundTerminals/terminate` — terminate one running background terminal by app-server `processId` (experimental; requires `capabilities.experimentalApi`); returns whether a process was terminated.
 - `thread/rollback` — deprecated and will be removed soon. Drop the last N turns from the agent’s in-memory context and persist a rollback marker in the rollout so future resumes see the pruned history; returns the updated `thread` (with `turns` populated) on success. Paginated threads do not support rollback.
-- `turn/start` — add user input to a thread and begin Xedoc generation; responds with the initial `turn` object and streams `turn/started`, `item/*`, and `turn/completed` notifications. `clientUserMessageId` is optional; when supplied, the corresponding `userMessage` item echoes it as `clientId`. Experimental `runtimeWorkspaceRoots` supplies the default roots for newly resolved environment selections. Explicit `environments[].runtimeWorkspaceRoots` override that fallback with environment-native absolute paths. Experimental `environmentVariables` replaces the in-memory source environment for this and subsequent turns; it is filtered by the thread’s shell-environment policy and is never persisted or echoed. Prefer experimental `permissions` profile selection by id for permission overrides; the legacy `sandboxPolicy` field is still accepted but cannot be combined with `permissions`. For `collaborationMode`, `settings.developer_instructions: null` means "use built-in instructions for the selected mode". Deprecated experimental `multiAgentMode` is ignored; Ultra reasoning effort selects proactive behavior.
+- `turn/start` — add user input to a thread and begin Xkodr generation; responds with the initial `turn` object and streams `turn/started`, `item/*`, and `turn/completed` notifications. `clientUserMessageId` is optional; when supplied, the corresponding `userMessage` item echoes it as `clientId`. Experimental `runtimeWorkspaceRoots` supplies the default roots for newly resolved environment selections. Explicit `environments[].runtimeWorkspaceRoots` override that fallback with environment-native absolute paths. Experimental `environmentVariables` replaces the in-memory source environment for this and subsequent turns; it is filtered by the thread’s shell-environment policy and is never persisted or echoed. Prefer experimental `permissions` profile selection by id for permission overrides; the legacy `sandboxPolicy` field is still accepted but cannot be combined with `permissions`. For `collaborationMode`, `settings.developer_instructions: null` means "use built-in instructions for the selected mode". Deprecated experimental `multiAgentMode` is ignored; Ultra reasoning effort selects proactive behavior.
 - `thread/inject_items` — append raw Responses API items to a loaded thread’s model-visible history without starting a user turn; returns `{}` on success.
 - `turn/steer` — add user input to an already in-flight regular turn without starting a new turn; returns the active `turnId` that accepted the input. `clientUserMessageId` is optional; when supplied, the corresponding `userMessage` item echoes it as `clientId`. Review and manual compaction turns reject `turn/steer`.
 - `turn/steer/cancel` — remove a `turn/steer` user message that is still pending, identified by its required `clientUserMessageId`; returns `status: "canceled"` or `status: "notFound"` when the message was already consumed or the expected turn is no longer active.
 - `turn/interrupt` — request cancellation of an in-flight turn by `(thread_id, turn_id)`; success is an empty `{}` response and the turn finishes with `status: "interrupted"`.
-- `review/start` — kick off Xedoc’s automated reviewer for a thread; responds like `turn/start`. Inline reviews emit `item/started`/`item/completed` notifications with `enteredReviewMode` and `exitedReviewMode` items, plus a final assistant `agentMessage` containing the review. Detached reviews stream ordinary turn items on the new review thread.
+- `review/start` — kick off Xkodr’s automated reviewer for a thread; responds like `turn/start`. Inline reviews emit `item/started`/`item/completed` notifications with `enteredReviewMode` and `exitedReviewMode` items, plus a final assistant `agentMessage` containing the review. Detached reviews stream ordinary turn items on the new review thread.
 - `command/exec` — run a single command under the server sandbox without starting a thread/turn (handy for utilities and validation).
 - `command/exec/write` — write base64-decoded stdin bytes to a running `command/exec` session or close stdin; returns `{}`.
 - `command/exec/resize` — resize a running PTY-backed `command/exec` session by `processId`; returns `{}`.
 - `command/exec/terminate` — terminate a running `command/exec` session by `processId`; returns `{}`.
 - `command/exec/outputDelta` — notification emitted for base64-encoded stdout/stderr chunks from a streaming `command/exec` session.
-- `process/spawn` — experimental; spawn a standalone process without the Xedoc sandbox on the host where the app server is running; returns after the process starts and emits `process/outputDelta` and `process/exited` notifications.
+- `process/spawn` — experimental; spawn a standalone process without the Xkodr sandbox on the host where the app server is running; returns after the process starts and emits `process/outputDelta` and `process/exited` notifications.
 - `process/writeStdin` — experimental; write base64-decoded stdin bytes to a running `process/spawn` session or close stdin; returns `{}`.
 - `process/resizePty` — experimental; resize a running PTY-backed `process/spawn` session by `processHandle`; returns `{}`.
 - `process/kill` — experimental; terminate a running `process/spawn` session by `processHandle`; returns `{}`.
@@ -351,15 +351,15 @@ Example with notification opt-out:
 - `modelRouter/activity` — experimental transient notification emitted when local model-router classification starts or finishes. It carries only thread, turn, scope, and lifecycle state; it is not persisted in the transcript.
 - Router scripts receive host-owned `context.turn.lifecycle`: `agentBootstrap` for a pre-spawn decision (recent conversation belongs to the parent), `turnStart` for input starting a turn, or `activeTurnInput` for input to an active turn. These are lifecycle facts, not steering classifications; the script owns steering policy and supplies the facts to its classifier.
 - `modelRouter/decision` — experimental notification emitted for each local router decision. It includes the bounded four-axis classification, ranking score/range, route, policy, and prompt-hash metadata only; it never includes prompt or output text.
-- `item/modelRouter/requestApproval` — experimental server request emitted when the configured model-router approval mode requires a decision. It provides all four predicted routing classifications, their permitted values, and the bounded rating/ranking metadata used to derive the eligible route. Respond with `approve`, `reject` to keep the current route, or `override` with any combination of the four classifications; Xedoc derives the eligible route. Overrides feed the selected classifications back into the local embedding classifier.
+- `item/modelRouter/requestApproval` — experimental server request emitted when the configured model-router approval mode requires a decision. It provides all four predicted routing classifications, their permitted values, and the bounded rating/ranking metadata used to derive the eligible route. Respond with `approve`, `reject` to keep the current route, or `override` with any combination of the four classifications; Xkodr derives the eligible route. Overrides feed the selected classifications back into the local embedding classifier.
 - `modelRouter/abControl` — experimental thread-scoped A/B control. Use `armNext` to arm one eligible root turn or `disable` to cancel an armed experiment.
 - `modelRouter/settings/open` and `modelRouter/settings/respond` — experimental script-owned router settings surfaces. Supply `threadId` to scope the reference router's table picker to that session, including parked sessions; “Shared default” clears its table override without changing the global policy. Without `threadId`, table selection changes the shared policy. Live-session mode updates still require a loaded thread. The Jev setup form submits its API key only through the optional `jevApiKey` request field; clients must not put it in the generic interaction `response.values`.
 - `modelRouter/mode/read` returns the effective shared or session-overridden router mode. A selected table with a confirmed unavailable model disables only that thread through a persisted `off` override, retaining the selected table and shared policy. Discovery uses the active provider/backend/account; unknown availability is not an access denial. Table selections validate every entry after catalog alias resolution. Disabled choices include a reason. Selecting a working table or recovering access does not re-enable routing; explicitly enable it. `modelRouter/mode/cycle` changes the thread's session override, but cannot enable an invalid table; `direction: "toggle"` switches between `full` and `off`, while `previous` and `next` cycle through the existing modes.
 - `modelRouterReport/read` — experimental bounded report of persisted UTC-day router aggregates, including regular-input, cache-write, and cache-read token counts with total costs, plus recent metadata-only decisions. Cache-write counts are null for older records where they were not stored. It returns empty collections when local state is unavailable.
 - `modelRouterReport/open` — experimental; opens a short-lived, read-only browser report on a random loopback port. The returned URL keeps its capability in the fragment, and the browser sends it only as a request header.
 - `modelManager/read` — read provider authentication state, smart/fast defaults, default reasoning effort, and per-model context, compaction, and base-instruction settings.
-- `modelManager/update` — persist explicit provider defaults or one model's context, compaction, and base-instruction settings under the server's Xedoc home. Explicit choices remain pinned even when they equal the current managed defaults.
-- `modelProvider/apiKey/set` and `modelProvider/apiKey/delete` — store or remove an external provider API key through Xedoc's encrypted credential store. Setting an Anthropic API key removes its OAuth credentials. Account credentials managed by `account/login/start` remain on that existing API.
+- `modelManager/update` — persist explicit provider defaults or one model's context, compaction, and base-instruction settings under the server's Xkodr home. Explicit choices remain pinned even when they equal the current managed defaults.
+- `modelProvider/apiKey/set` and `modelProvider/apiKey/delete` — store or remove an external provider API key through Xkodr's encrypted credential store. Setting an Anthropic API key removes its OAuth credentials. Account credentials managed by `account/login/start` remain on that existing API.
 - `modelProvider/oauth/start` and `modelProvider/oauth/delete` — start or remove a supported external provider OAuth login. Completing Anthropic OAuth removes its API key so the two authentication modes remain exclusive.
 - `modelProvider/capabilities/read` — read provider-level capabilities for the currently configured model provider.
 - `experimentalFeature/list` — list feature flags with stage metadata (`beta`, `underDevelopment`, `stable`, etc.), enabled/default-enabled state, and cursor pagination. Pass `threadId` when showing feature state for an existing loaded thread so `enabled` is computed from that thread's refreshed config, including project-local config for the thread's cwd; if omitted, the server uses its default config resolution context. For non-beta flags, `displayName`/`description`/`announcement` are `null`.
@@ -369,7 +369,7 @@ Example with notification opt-out:
 - `environment/info` — experimental; connect to a configured environment by `environmentId` and return its detected `shell` plus its default `cwd` as a canonical environment-native `file:` URI. Connection failures are returned as request errors.
 - `environment/status` — experimental; read the current status for one configured `environmentId`. Ready remote environments are probed over their existing exec-server connection without starting or reconnecting environments; the response reports `ready`, `pending`, `disconnected`, or `unknown`.
 - `thread/environment/connected` and `thread/environment/disconnected` — experimental; report exec-server connection transitions observed after thread startup for selected environments. Current connection state is not replayed.
-- `collaborationMode/list` — list available collaboration mode presets (experimental, no pagination). Built-in presets do not select a model; the Plan preset selects medium reasoning effort. This response omits built-in developer instructions; clients should either pass `settings.developer_instructions: null` when setting a mode to use Xedoc's built-in instructions, or provide their own instructions explicitly.
+- `collaborationMode/list` — list available collaboration mode presets (experimental, no pagination). Built-in presets do not select a model; the Plan preset selects medium reasoning effort. This response omits built-in developer instructions; clients should either pass `settings.developer_instructions: null` when setting a mode to use Xkodr's built-in instructions, or provide their own instructions explicitly.
 - `skills/list` — list skills for one or more `cwd` values (optional `forceReload`).
 - `skills/extraRoots/set` — replace the app-server process runtime extra standalone skill roots. The roots are not persisted; missing directories are accepted and simply load no skills.
 - `hooks/list` — list discovered hooks for one or more `cwd` values.
@@ -449,7 +449,7 @@ rows. The rollup is not cleared by `tokenUsageOptimizer/write` with `resetStats:
 
 ### Example: Start or resume a thread
 
-Start a fresh thread when you need a new Xedoc conversation.
+Start a fresh thread when you need a new Xkodr conversation.
 
 Fresh root threads with a configured model can return before authenticated model-catalog
 preparation completes. The first model turn waits for preparation so it uses the resolved
@@ -942,7 +942,7 @@ If the thread does not already have an active turn, the server starts a standalo
 
 ### Example: Start a turn (send user input)
 
-Turns attach user input (text, images, or audio) to a thread and trigger Xedoc generation. The `input` field is a list of discriminated unions:
+Turns attach user input (text, images, or audio) to a thread and trigger Xkodr generation. The `input` field is a list of discriminated unions:
 
 - `{"type":"text","text":"Explain this diff"}`
 - `{"type":"image","url":"data:image/png;base64,…"}`
@@ -1006,7 +1006,7 @@ Invoke a skill explicitly by including `$<skill-name>` in the text input and add
     "threadId": "thr_123",
     "input": [
         { "type": "text", "text": "$skill-creator Add a new skill for triaging flaky CI and include step-by-step usage." },
-        { "type": "skill", "name": "skill-creator", "path": "/Users/me/.xedoc/skills/skill-creator/SKILL.md" }
+        { "type": "skill", "name": "skill-creator", "path": "/Users/me/.xkodr/skills/skill-creator/SKILL.md" }
     ]
 } }
 { "id": 33, "result": { "turn": {
@@ -1158,10 +1158,10 @@ While the steered message is still pending, cancel it with the same client messa
 
 ### Example: Request a code review
 
-Use `review/start` to run Xedoc’s reviewer on the currently checked-out project. The request takes the thread id plus a `target` describing what should be reviewed:
+Use `review/start` to run Xkodr’s reviewer on the currently checked-out project. The request takes the thread id plus a `target` describing what should be reviewed:
 
 - `{"type":"uncommittedChanges"}` — staged, unstaged, and untracked files.
-- `{"type":"baseBranch","branch":"main"}` — diff against the provided branch’s upstream (see prompt for the exact `git merge-base`/`git diff` instructions Xedoc will run).
+- `{"type":"baseBranch","branch":"main"}` — diff against the provided branch’s upstream (see prompt for the exact `git merge-base`/`git diff` instructions Xkodr will run).
 - `{"type":"commit","sha":"abc1234","title":"Optional subject"}` — review a specific commit.
 - `{"type":"custom","instructions":"Free-form reviewer instructions"}` — fallback prompt equivalent to the legacy manual review request.
 - `delivery` (`"inline"` or `"detached"`, default `"inline"`) — where the review runs:
@@ -1193,7 +1193,7 @@ For a detached review, use `"delivery": "detached"`. The response is the same sh
 
 Detached review is unsupported when the parent thread is paginated.
 
-For an inline review, Xedoc streams the usual `turn/started` notification followed by an `item/started`
+For an inline review, Xkodr streams the usual `turn/started` notification followed by an `item/started`
 with an `enteredReviewMode` item so clients can show progress:
 
 ```json
@@ -1252,7 +1252,7 @@ Run a standalone command (argv vector) in the server’s sandbox without creatin
 ```
 
 - Prefer using `process/spawn` when you want an explicitly unsandboxed process execution API with immediate spawn acknowledgement, handle-based control, output notifications, and an exit notification.
-- For clients that are already sandboxed externally, set the legacy `sandboxPolicy` to `{"type":"externalSandbox","networkAccess":"enabled"}` (or omit `networkAccess` to keep it restricted). Xedoc will not enforce its own sandbox in this mode; it tells the model it has full file-system access and passes the `networkAccess` state through `environment_context`.
+- For clients that are already sandboxed externally, set the legacy `sandboxPolicy` to `{"type":"externalSandbox","networkAccess":"enabled"}` (or omit `networkAccess` to keep it restricted). Xkodr will not enforce its own sandbox in this mode; it tells the model it has full file-system access and passes the `networkAccess` state through `environment_context`.
 
 Notes:
 
@@ -1263,7 +1263,7 @@ Notes:
 - When omitted, `outputBytesCap` falls back to the server default of 1 MiB per stream.
 - `disableOutputCap: true` disables stdout/stderr capture truncation for that `command/exec` request. It cannot be combined with `outputBytesCap`.
 - `disableTimeout: true` disables the timeout entirely for that `command/exec` request. It cannot be combined with `timeoutMs`.
-- `processId` is optional for buffered execution. When omitted, Xedoc generates an internal id for lifecycle tracking, but `tty`, `streamStdin`, and `streamStdoutStderr` must stay disabled and follow-up `command/exec/write` / `command/exec/terminate` calls are not available for that command.
+- `processId` is optional for buffered execution. When omitted, Xkodr generates an internal id for lifecycle tracking, but `tty`, `streamStdin`, and `streamStdoutStderr` must stay disabled and follow-up `command/exec/write` / `command/exec/terminate` calls are not available for that command.
 - `size` is only valid when `tty: true`. It sets the initial PTY size in character cells.
 - `tty`, `streamStdin`, and `streamStdoutStderr` are optional booleans. Legacy requests that omit them continue to use buffered execution.
 - `tty: true` implies PTY mode plus `streamStdin: true` and `streamStdoutStderr: true`.
@@ -1323,7 +1323,7 @@ Streaming stdin/stdout uses base64 so PTY sessions can carry arbitrary bytes:
 
 ### Example: Process lifecycle execution
 
-Use `process/spawn` to start a standalone argv-based process without the Xedoc sandbox on the host where the app server is running. The `process/*` API is experimental and requires `initialize.params.capabilities.experimentalApi: true`. The spawn response means the process has started and the `processHandle` is registered; completion is reported later through `process/exited`.
+Use `process/spawn` to start a standalone argv-based process without the Xkodr sandbox on the host where the app server is running. The `process/*` API is experimental and requires `initialize.params.capabilities.experimentalApi: true`. The spawn response means the process has started and the `processHandle` is registered; completion is reported later through `process/exited`.
 
 ```json
 { "method": "process/spawn", "id": 40, "params": {
@@ -1529,8 +1529,8 @@ Today both notifications carry an empty `items` array even when item events were
 - `sleep` — `{id, durationMs}` emitted while the agent waits for a duration or new input.
 - `enteredReviewMode` — `{id, review}` sent when the reviewer starts; `review` is a short user-facing label such as `"current changes"` or the requested target description.
 - `exitedReviewMode` — `{id, review}` emitted when the reviewer finishes; `review` is the full plain-text review (usually, overall notes plus bullet point findings).
-- `contextCompaction` — `{id}` emitted when xedoc compacts the conversation history. This can happen automatically.
-- `compacted` - `{threadId, turnId}` when xedoc compacts the conversation history. This can happen automatically. **Deprecated:** Use `contextCompaction` instead.
+- `contextCompaction` — `{id}` emitted when xkodr compacts the conversation history. This can happen automatically.
+- `compacted` - `{threadId, turnId}` when xkodr compacts the conversation history. This can happen automatically. **Deprecated:** Use `contextCompaction` instead.
 
 All items emit shared lifecycle events:
 
@@ -1589,7 +1589,7 @@ When an upstream HTTP status is available (for example, from the Responses API o
 
 ## Approvals
 
-Certain actions (shell commands or modifying files) may require explicit user approval depending on the user's config. When `turn/start` is used, the app-server drives an approval flow by sending a server-initiated JSON-RPC request to the client. The client must respond to tell Xedoc whether to proceed. UIs should present these requests inline with the active turn so users can review the proposed command or diff before choosing.
+Certain actions (shell commands or modifying files) may require explicit user approval depending on the user's config. When `turn/start` is used, the app-server drives an approval flow by sending a server-initiated JSON-RPC request to the client. The client must respond to tell Xkodr whether to proceed. UIs should present these requests inline with the active turn so users can review the proposed command or diff before choosing.
 
 - Requests include `threadId` and `turnId`—use them to scope UI state to the active conversation.
 - Respond with a single `{ "decision": ... }` payload. Command approvals support `accept`, `acceptForSession`, `acceptWithExecpolicyAmendment`, `applyNetworkPolicyAmendment`, `decline`, or `cancel`. The server resumes or declines the work and ends the item with `item/completed`.
@@ -1644,7 +1644,7 @@ client owns validation and rendering of supported field types and must return a
 valid `decline` or `cancel` response when it cannot render a form.
 
 For MCP tool approval elicitations, form request `meta` includes
-`xedoc_approval_kind: "mcp_tool_call"` and may include `persist: "session"`,
+`xkodr_approval_kind: "mcp_tool_call"` and may include `persist: "session"`,
 `persist: "always"`, or `persist: ["session", "always"]` to advertise whether
 the client can offer session-scoped and/or persistent approval choices.
 
@@ -1752,7 +1752,7 @@ does not redirect a command to a different page.
 Native website downloads are captured automatically in private temporary storage
 without a save dialog. `downloads` lists up to 12 retained downloads for a panel,
 including their `downloadId`, filename, state, and byte counts. After a download
-completes, `save_download` copies it into a unique `.xedoc-downloads` directory
+completes, `save_download` copies it into a unique `.xkodr-downloads` directory
 beneath the calling thread's execution-environment cwd and returns its file URI
 and `environmentId`. Pass `environmentId` when the thread selects more than one
 environment. Transfer works when the native GUI and executor run on different
@@ -1843,7 +1843,7 @@ Invoke a skill by including `$<skill-name>` in the text input. Add a `skill` inp
       {
         "type": "skill",
         "name": "skill-creator",
-        "path": "/Users/me/.xedoc/skills/skill-creator/SKILL.md"
+        "path": "/Users/me/.xkodr/skills/skill-creator/SKILL.md"
       }
     ]
   }
@@ -1874,11 +1874,11 @@ Use `skills/extraRoots/set` to replace additional standalone skill roots for the
         "skills": [
             {
               "name": "skill-creator",
-              "description": "Create or update a Xedoc skill",
+              "description": "Create or update a Xkodr skill",
               "enabled": true,
               "interface": {
                 "displayName": "Skill Creator",
-                "shortDescription": "Create or update a Xedoc skill",
+                "shortDescription": "Create or update a Xkodr skill",
                 "iconSmall": "icon.svg",
                 "iconLarge": "icon-large.svg",
                 "brandColor": "#111111",
@@ -1916,7 +1916,7 @@ To enable or disable a skill by absolute path:
   "method": "skills/config/write",
   "id": 27,
   "params": {
-    "path": "/Users/alice/.xedoc/skills/skill-creator/SKILL.md",
+    "path": "/Users/alice/.xkodr/skills/skill-creator/SKILL.md",
     "name": null,
     "enabled": false
   }
@@ -1962,7 +1962,7 @@ For unmanaged hooks, `currentHash` and `trustStatus` describe whether the curren
     "data": [{
       "cwd": "/Users/me/project",
       "hooks": [{
-        "key": "/Users/me/.xedoc/config.toml:pre_tool_use:0:0",
+        "key": "/Users/me/.xkodr/config.toml:pre_tool_use:0:0",
         "eventName": "pre_tool_use",
         "handlerType": "command",
         "isManaged": false,
@@ -1971,7 +1971,7 @@ For unmanaged hooks, `currentHash` and `trustStatus` describe whether the curren
         "timeoutSec": 5,
         "statusMessage": "running hook",
         "additionalContextLimit": null,
-        "sourcePath": "/Users/me/.xedoc/config.toml",
+        "sourcePath": "/Users/me/.xkodr/config.toml",
         "source": "user",
         "pluginId": null,
         "displayOrder": 0,
@@ -1996,7 +1996,7 @@ To disable a non-managed hook, upsert a state entry at `hooks.state` with `confi
     "edits": [{
       "keyPath": "hooks.state",
       "value": {
-        "/Users/me/.xedoc/config.toml:pre_tool_use:0:0": {
+        "/Users/me/.xkodr/config.toml:pre_tool_use:0:0": {
           "enabled": false
         }
       },
@@ -2014,12 +2014,12 @@ The JSON-RPC auth/account surface exposes request/response methods plus server-i
 
 ### Authentication modes
 
-Xedoc supports these authentication modes. The current mode is surfaced in `account/updated` (`authMode`), which also includes the current ChatGPT `planType` when available, and can be inferred from `account/read`.
+Xkodr supports these authentication modes. The current mode is surfaced in `account/updated` (`authMode`), which also includes the current ChatGPT `planType` when available, and can be inferred from `account/read`.
 
 - **API key (`apiKey`)**: Caller supplies an OpenAI API key via `account/login/start` with `type: "apiKey"`. The API key is saved and used for API requests.
-- **ChatGPT managed (`chatgpt`)** (recommended): Xedoc owns the ChatGPT OAuth flow and refresh tokens. Start via `account/login/start` with `type: "chatgpt"` for the browser flow or `type: "chatgptDeviceCode"` for device code; Xedoc persists tokens to disk and refreshes them automatically.
-- **Xedoc managed Amazon Bedrock auth (`amazonBedrock`, experimental)**: Caller supplies an Amazon Bedrock API key and region via `account/login/start` with `type: "amazonBedrock"`. The client must enable the `experimentalApi` initialization capability for Xedoc-managed Amazon Bedrock login. Xedoc replaces the current primary auth with the Bedrock credential and writes `model_provider = "amazon-bedrock"` to the user config.
-- **Personal access token (`personalAccessToken`)**: Xedoc uses a ChatGPT-backed personal access token loaded outside the app-server login RPCs, such as with `xedoc login --with-access-token` or `XEDOC_ACCESS_TOKEN`.
+- **ChatGPT managed (`chatgpt`)** (recommended): Xkodr owns the ChatGPT OAuth flow and refresh tokens. Start via `account/login/start` with `type: "chatgpt"` for the browser flow or `type: "chatgptDeviceCode"` for device code; Xkodr persists tokens to disk and refreshes them automatically.
+- **Xkodr managed Amazon Bedrock auth (`amazonBedrock`, experimental)**: Caller supplies an Amazon Bedrock API key and region via `account/login/start` with `type: "amazonBedrock"`. The client must enable the `experimentalApi` initialization capability for Xkodr-managed Amazon Bedrock login. Xkodr replaces the current primary auth with the Bedrock credential and writes `model_provider = "amazon-bedrock"` to the user config.
+- **Personal access token (`personalAccessToken`)**: Xkodr uses a ChatGPT-backed personal access token loaded outside the app-server login RPCs, such as with `xkodr login --with-access-token` or `XKODR_ACCESS_TOKEN`.
 
 ### API Overview
 
@@ -2053,8 +2053,8 @@ Field notes:
 
 - `refreshToken` (bool): set `true` to force a token refresh.
 - `email` is `null` when the ChatGPT account does not have an email address.
-- `requiresOpenaiAuth` reflects the active provider; when `false`, Xedoc can run without OpenAI credentials.
-- Amazon Bedrock reports `usesCodexManagedCredentials: true` when it uses a Bedrock API key managed by Xedoc. It reports `false` for external credential paths, including the AWS credential chain and configured command auth. This identifies whether Xedoc-managed credentials are selected; it does not validate that the credential source can resolve credentials.
+- `requiresOpenaiAuth` reflects the active provider; when `false`, Xkodr can run without OpenAI credentials.
+- Amazon Bedrock reports `usesCodexManagedCredentials: true` when it uses a Bedrock API key managed by Xkodr. It reports `false` for external credential paths, including the AWS credential chain and configured command auth. This identifies whether Xkodr-managed credentials are selected; it does not validate that the credential source can resolve credentials.
 
 ### 2) Log in with an API key
 
@@ -2086,9 +2086,9 @@ Field notes:
 2. Open `authUrl` in a browser; the app-server hosts the local callback.
    By default, a successful callback redirects to the local success page. Clients may set
    `useHostedLoginSuccessPage: true` to redirect successful callbacks that do not require
-   organization setup to the hosted Xedoc success page instead. When hosted login success is
-   enabled, clients may set `appBrand` to `"xedoc"` or `"chatgpt"` to select the matching hosted
-   page artwork; omitted or `null` values default to `"xedoc"`.
+   organization setup to the hosted Xkodr success page instead. When hosted login success is
+   enabled, clients may set `appBrand` to `"xkodr"` or `"chatgpt"` to select the matching hosted
+   page artwork; omitted or `null` values default to `"xkodr"`.
 3. Wait for notifications:
    ```json
    { "method": "account/login/completed", "params": { "loginId": "<uuid>", "success": true, "error": null } }
@@ -2117,7 +2117,7 @@ This experimental flow requires the client to initialize with `experimentalApi: 
    { "method": "account/updated", "params": { "authMode": "bedrockApiKey", "planType": null } }
    ```
 
-Xedoc stores the key and region as the primary Xedoc auth, replacing any previously stored login, and writes `model_provider = "amazon-bedrock"` to the active user config. Existing loaded sessions keep their current provider selection, so clients should restart the app-server before sending more model requests. This limitation will be addressed in a follow-up.
+Xkodr stores the key and region as the primary Xkodr auth, replacing any previously stored login, and writes `model_provider = "amazon-bedrock"` to the active user config. Existing loaded sessions keep their current provider selection, so clients should restart the app-server before sending more model requests. This limitation will be addressed in a follow-up.
 
 ### 4) Log in with ChatGPT (device code flow)
 
@@ -2148,7 +2148,7 @@ Xedoc stores the key and region as the primary Xedoc auth, replacing any previou
 { "method": "account/updated", "params": { "authMode": null, "planType": null } }
 ```
 
-When using a Xedoc-managed Bedrock key, logout removes the key and clears `model_provider` if it is still set to `"amazon-bedrock"`. When using AWS-managed credentials, manage them through AWS or switch providers before logging out.
+When using a Xkodr-managed Bedrock key, logout removes the key and clears `model_provider` if it is still set to `"amazon-bedrock"`. When using AWS-managed credentials, manage them through AWS or switch providers before logging out.
 
 ### 7) Rate limits (ChatGPT)
 
@@ -2173,16 +2173,16 @@ Some app-server methods and fields are intentionally gated behind an experimenta
 
 ### Generating stable vs experimental client schemas
 
-`xedoc app-server` schema generation defaults to the stable API surface (experimental fields and methods filtered out). Pass `--experimental` to include experimental methods/fields in generated TypeScript or JSON schema:
+`xkodr app-server` schema generation defaults to the stable API surface (experimental fields and methods filtered out). Pass `--experimental` to include experimental methods/fields in generated TypeScript or JSON schema:
 
 ```bash
 # Stable-only output (default)
-xedoc app-server generate-ts --out DIR
-xedoc app-server generate-json-schema --out DIR
+xkodr app-server generate-ts --out DIR
+xkodr app-server generate-json-schema --out DIR
 
 # Include experimental API surface
-xedoc app-server generate-ts --out DIR --experimental
-xedoc app-server generate-json-schema --out DIR --experimental
+xkodr app-server generate-ts --out DIR --experimental
+xkodr app-server generate-json-schema --out DIR --experimental
 ```
 
 ### How clients opt in at runtime

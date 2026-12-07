@@ -1,11 +1,11 @@
 use std::process::Command;
 use std::sync::Arc;
 
-use core_test_support::TestXedocResponsesRequestKind;
+use core_test_support::TestXkodrResponsesRequestKind;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses;
 use core_test_support::responses_metadata as test_responses_metadata;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -13,7 +13,7 @@ use wiremock::matchers::header;
 use xkodr_core::ModelClient;
 use xkodr_core::Prompt;
 use xkodr_core::ResponseEvent;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::AgentIdentityAuthPolicy;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::WireApi;
@@ -39,7 +39,7 @@ fn test_turn_responses_metadata(
     _client: &ModelClient,
     thread_id: ThreadId,
     session_source: &SessionSource,
-) -> xkodr_core::XedocResponsesMetadata {
+) -> xkodr_core::XkodrResponsesMetadata {
     let thread_id = thread_id.to_string();
     test_responses_metadata(
         TEST_INSTALLATION_ID,
@@ -49,7 +49,7 @@ fn test_turn_responses_metadata(
         format!("{thread_id}:0"),
         session_source,
         /*parent_thread_id*/ None,
-        TestXedocResponsesRequestKind::Turn,
+        TestXkodrResponsesRequestKind::Turn,
     )
 }
 
@@ -92,8 +92,8 @@ async fn responses_stream_includes_subagent_header_on_review() {
         model_prices: None,
     };
 
-    let xedoc_home = TempDir::new().expect("failed to create TempDir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("failed to create TempDir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config.model_provider_id = provider.name.clone();
     config.model_provider = provider.clone();
     let effort = config.model_reasoning_effort.clone();
@@ -227,8 +227,8 @@ async fn responses_stream_includes_subagent_header_on_other() {
         model_prices: None,
     };
 
-    let xedoc_home = TempDir::new().expect("failed to create TempDir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("failed to create TempDir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config.model_provider_id = provider.name.clone();
     config.model_provider = provider.clone();
     let effort = config.model_reasoning_effort.clone();
@@ -343,8 +343,8 @@ async fn responses_respects_model_info_overrides_from_config() {
         model_prices: None,
     };
 
-    let xedoc_home = TempDir::new().expect("failed to create TempDir");
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().expect("failed to create TempDir");
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config.model = Some("gpt-3.5-turbo".to_string());
     config.model_provider_id = provider.name.clone();
     config.model_provider = provider.clone();
@@ -356,7 +356,7 @@ async fn responses_respects_model_info_overrides_from_config() {
 
     let thread_id = ThreadId::new();
     let auth_mode =
-        xkodr_core::test_support::auth_manager_from_auth(XedocAuth::from_api_key("Test API Key"))
+        xkodr_core::test_support::auth_manager_from_auth(XkodrAuth::from_api_key("Test API Key"))
             .auth_mode()
             .map(TelemetryAuthMode::from);
     let session_source =
@@ -453,7 +453,7 @@ async fn responses_stream_includes_turn_metadata_header_for_git_workspace_e2e() 
         responses::ev_completed("resp-1"),
     ]);
 
-    let test = test_xedoc().build(&server).await.expect("build test xedoc");
+    let test = test_xkodr().build(&server).await.expect("build test xkodr");
     let cwd = test.cwd_path();
 
     let first_request = responses::mount_sse_once(&server, response_body.clone()).await;

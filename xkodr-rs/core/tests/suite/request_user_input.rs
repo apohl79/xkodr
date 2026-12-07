@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::collections::HashMap;
 
 use core_test_support::TempDirExt;
@@ -14,9 +14,9 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use pretty_assertions::assert_eq;
@@ -84,9 +84,9 @@ async fn request_user_input_round_trip_for_mode(
 
     let server = start_mock_server().await;
 
-    let builder = test_xedoc();
-    let TestXedoc {
-        xedoc,
+    let builder = test_xkodr();
+    let TestXkodr {
+        xkodr,
         cwd,
         session_configured,
         ..
@@ -142,7 +142,7 @@ async fn request_user_input_round_trip_for_mode(
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please confirm".into(),
@@ -169,7 +169,7 @@ async fn request_user_input_round_trip_for_mode(
         })
         .await?;
 
-    let request = wait_for_event_match(&xedoc, |event| match event {
+    let request = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::RequestUserInput(request) => Some(request.clone()),
         _ => None,
     })
@@ -181,7 +181,7 @@ async fn request_user_input_round_trip_for_mode(
     assert!(
         timeout(Duration::from_millis(200), async {
             loop {
-                let event = xedoc
+                let event = xkodr
                     .next_event()
                     .await
                     .expect("event stream should stay open");
@@ -203,15 +203,15 @@ async fn request_user_input_round_trip_for_mode(
         },
     );
     let response = RequestUserInputResponse { answers };
-    xedoc
+    xkodr
         .submit(Op::UserInputAnswer {
             id: request.turn_id.clone(),
             response,
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TokenCount(_))).await;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TokenCount(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let req = second_mock.single_request();
     let output_text = call_output(&req, call_id);
@@ -230,7 +230,7 @@ async fn request_user_input_round_trip_for_mode(
 
 fn ev_rate_limits() -> Value {
     json!({
-        "type": "xedoc.rate_limits",
+        "type": "xkodr.rate_limits",
         "plan_type": "plus",
         "rate_limits": {
             "allowed": true,
@@ -253,12 +253,12 @@ async fn request_user_input_interrupt_emits_deferred_token_count() -> anyhow::Re
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         cwd,
         session_configured,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let call_id = "user-input-interrupt";
     let request_args = json!({
@@ -286,7 +286,7 @@ async fn request_user_input_interrupt_emits_deferred_token_count() -> anyhow::Re
 
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.path());
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please confirm".into(),
@@ -313,15 +313,15 @@ async fn request_user_input_interrupt_emits_deferred_token_count() -> anyhow::Re
         })
         .await?;
 
-    let request = wait_for_event_match(&xedoc, |event| match event {
+    let request = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::RequestUserInput(request) => Some(request.clone()),
         _ => None,
     })
     .await;
 
-    xedoc.submit(Op::Interrupt).await?;
+    xkodr.submit(Op::Interrupt).await?;
 
-    let token_count = wait_for_event_match(&xedoc, |event| match event {
+    let token_count = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::TokenCount(token_count) => Some(token_count.clone()),
         _ => None,
     })
@@ -332,7 +332,7 @@ async fn request_user_input_interrupt_emits_deferred_token_count() -> anyhow::Re
             .map(|info| info.total_token_usage.total_tokens),
         Some(77)
     );
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnAborted(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnAborted(_))).await;
 
     assert_eq!(request.call_id, call_id);
     Ok(())
@@ -346,15 +346,15 @@ where
 
     let server = start_mock_server().await;
 
-    let mut builder = test_xedoc();
+    let mut builder = test_xkodr();
     builder = builder.with_config(|config| {
         config
             .features
             .disable(Feature::DefaultModeRequestUserInput)
             .expect("test config should allow feature update");
     });
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         cwd,
         session_configured,
         ..
@@ -396,7 +396,7 @@ where
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please confirm".into(),
@@ -416,7 +416,7 @@ where
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let req = second_mock.single_request();
     let (output, success) = call_output_content_and_success(&req, &call_id);

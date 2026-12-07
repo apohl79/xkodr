@@ -10,26 +10,26 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-from xedoc_package.remote_agent_payload import build_payload_archive
+from xkodr_package.remote_agent_payload import build_payload_archive
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--payload", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="xedoc-dns-recovery-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-dns-recovery-") as directory:
         root = Path(directory).resolve()
         payload = args.payload or root / "remote-agent.pyz"
         if args.payload is None:
             build_payload_archive(payload, force=False)
         sys.path.insert(0, str(payload))
 
-        from xedoc_remote_agent import peer
-        from xedoc_remote_agent.errors import BrokerError
-        from xedoc_remote_agent.models import BrokerConfig, BrokerLimits
-        from xedoc_remote_agent.peer_protocol import PeerEndpoint, PeerTarget
-        from xedoc_remote_agent.peer_state import PeerState
-        from xedoc_remote_agent.peer_transport import PeerServer
+        from xkodr_remote_agent import peer
+        from xkodr_remote_agent.errors import BrokerError
+        from xkodr_remote_agent.models import BrokerConfig, BrokerLimits
+        from xkodr_remote_agent.peer_protocol import PeerEndpoint, PeerTarget
+        from xkodr_remote_agent.peer_state import PeerState
+        from xkodr_remote_agent.peer_transport import PeerServer
 
         limits = BrokerLimits(8, 65536, 65536, 30, 15, 7)
         expected = {"data": [{"workspaceId": "dns-workspace"}]}

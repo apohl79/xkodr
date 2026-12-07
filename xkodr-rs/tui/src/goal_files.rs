@@ -14,7 +14,7 @@ use xkodr_app_server_client::AppServerPath;
 use xkodr_protocol::protocol::MAX_THREAD_GOAL_OBJECTIVE_CHARS;
 
 const GOAL_ATTACHMENT_DIR: &str = "attachments";
-const GOAL_FILE_PREFIX: &str = "Read the Xedoc goal objective file at ";
+const GOAL_FILE_PREFIX: &str = "Read the Xkodr goal objective file at ";
 const GOAL_FILE_SUFFIX: &str = " before continuing.";
 const GOAL_FILE_NAME: &str = "goal-objective.md";
 
@@ -22,7 +22,7 @@ pub(crate) type GoalFilePath = AppServerPath;
 
 pub(crate) async fn materialize_goal_draft(
     app_server: &mut AppServerSession,
-    xedoc_home: Option<&GoalFilePath>,
+    xkodr_home: Option<&GoalFilePath>,
     draft: GoalDraft,
 ) -> Result<(String, Option<GoalFilePath>)> {
     let mut objective = draft.objective;
@@ -56,7 +56,7 @@ pub(crate) async fn materialize_goal_draft(
             continue;
         };
         active_placeholders.swap_remove(active_idx);
-        let path = ensure_goal_output_dir(app_server, xedoc_home, &mut output_dir)
+        let path = ensure_goal_output_dir(app_server, xkodr_home, &mut output_dir)
             .await?
             .join(format!("pasted-text-{}.txt", replacements.len() + 1));
         write_goal_file(app_server, path.clone(), text.as_bytes().to_vec()).await?;
@@ -79,7 +79,7 @@ pub(crate) async fn materialize_goal_draft(
             active_placeholders.swap_remove(active_idx);
         }
         let extension = image_extension(&image.path);
-        let path = ensure_goal_output_dir(app_server, xedoc_home, &mut output_dir)
+        let path = ensure_goal_output_dir(app_server, xkodr_home, &mut output_dir)
             .await?
             .join(format!("image-{}.{}", idx + 1, extension));
         let bytes = fs::read(&image.path)
@@ -109,7 +109,7 @@ pub(crate) async fn materialize_goal_draft(
     );
 
     if objective.chars().count() > MAX_THREAD_GOAL_OBJECTIVE_CHARS {
-        let path = ensure_goal_output_dir(app_server, xedoc_home, &mut output_dir)
+        let path = ensure_goal_output_dir(app_server, xkodr_home, &mut output_dir)
             .await?
             .join(GOAL_FILE_NAME);
         let reference = match objective_file_reference(&path) {
@@ -129,10 +129,10 @@ pub(crate) async fn materialize_goal_draft(
 
 pub(crate) async fn objective_text_for_edit(
     app_server: &mut AppServerSession,
-    xedoc_home: Option<&GoalFilePath>,
+    xkodr_home: Option<&GoalFilePath>,
     objective: &str,
 ) -> Result<String> {
-    let Some(path) = objective_file_path(objective, xedoc_home) else {
+    let Some(path) = objective_file_path(objective, xkodr_home) else {
         return Ok(objective.to_string());
     };
     let bytes = app_server
@@ -146,7 +146,7 @@ pub(crate) async fn objective_text_for_edit(
 
 pub(crate) fn objective_file_path(
     objective: &str,
-    xedoc_home: Option<&GoalFilePath>,
+    xkodr_home: Option<&GoalFilePath>,
 ) -> Option<GoalFilePath> {
     let path = objective
         .strip_prefix(GOAL_FILE_PREFIX)
@@ -154,7 +154,7 @@ pub(crate) fn objective_file_path(
     let path = AppServerPath::from_absolute_str(path)?;
     let parts = path.components();
     let attachment_id = parts.get(parts.len().checked_sub(2)?)?;
-    let expected = xedoc_home?
+    let expected = xkodr_home?
         .join(GOAL_ATTACHMENT_DIR)
         .join(attachment_id)
         .join(GOAL_FILE_NAME);
@@ -174,15 +174,15 @@ pub(crate) fn objective_file_reference(path: &GoalFilePath) -> Result<String> {
 
 async fn ensure_goal_output_dir(
     app_server: &mut AppServerSession,
-    xedoc_home: Option<&GoalFilePath>,
+    xkodr_home: Option<&GoalFilePath>,
     output_dir: &mut Option<GoalFilePath>,
 ) -> Result<GoalFilePath> {
     if let Some(output_dir) = output_dir {
         return Ok(output_dir.clone());
     }
-    let xedoc_home = xedoc_home
-        .context("App server did not report $XEDOC_HOME; cannot materialize goal files")?;
-    let path = xedoc_home
+    let xkodr_home = xkodr_home
+        .context("App server did not report $XKODR_HOME; cannot materialize goal files")?;
+    let path = xkodr_home
         .join(GOAL_ATTACHMENT_DIR)
         .join(Uuid::new_v4().to_string());
     app_server

@@ -242,7 +242,7 @@ impl PluginRequestProcessor {
             });
         }
         let auth = self.auth_manager.auth().await;
-        plugins_manager.set_auth_mode(auth.as_ref().map(XedocAuth::api_auth_mode));
+        plugins_manager.set_auth_mode(auth.as_ref().map(XkodrAuth::api_auth_mode));
         let plugins_input = config.plugins_config_input();
         let (marketplaces, marketplace_load_errors) = self
             .load_marketplace_plugins(
@@ -284,7 +284,7 @@ impl PluginRequestProcessor {
             });
         }
         let auth = self.auth_manager.auth().await;
-        plugins_manager.set_auth_mode(auth.as_ref().map(XedocAuth::api_auth_mode));
+        plugins_manager.set_auth_mode(auth.as_ref().map(XkodrAuth::api_auth_mode));
 
         let plugins_input = config.plugins_config_input();
         let (marketplaces, marketplace_load_errors) = self
@@ -352,7 +352,7 @@ impl PluginRequestProcessor {
         let config = self.load_latest_config(config_cwd).await?;
         let plugins_input = config.plugins_config_input();
         let auth = self.auth_manager.auth().await;
-        plugins_manager.set_auth_mode(auth.as_ref().map(XedocAuth::api_auth_mode));
+        plugins_manager.set_auth_mode(auth.as_ref().map(XkodrAuth::api_auth_mode));
 
         let request = PluginReadRequest {
             plugin_name,

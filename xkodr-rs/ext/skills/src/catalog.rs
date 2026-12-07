@@ -5,7 +5,7 @@ use xkodr_utils_path_uri::PathUri;
 /// Source authority that owns a skill package and must be used to read it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SkillSourceKind {
-    /// Xedoc-hosted skills, including bundled, user, repo, plugin-installed,
+    /// Xkodr-hosted skills, including bundled, user, repo, plugin-installed,
     /// and downloaded/materialized remote skills.
     Host,
     /// Skills owned by an execution environment.

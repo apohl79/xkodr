@@ -1,6 +1,6 @@
-//! Typed display items owned by Xedoc extensions.
+//! Typed display items owned by Xkodr extensions.
 //!
-//! This crate intentionally sits below `xedoc-protocol` so core can carry
+//! This crate intentionally sits below `xkodr-protocol` so core can carry
 //! extension items without owning each extension's display schema.
 
 use schemars::JsonSchema;

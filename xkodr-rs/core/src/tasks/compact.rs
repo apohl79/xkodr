@@ -10,7 +10,7 @@ use crate::state::TaskKind;
 use tokio_util::sync::CancellationToken;
 use xkodr_async_utils::OrCancelExt;
 use xkodr_features::Feature;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::user_input::UserInput;
 
 #[derive(Clone, Copy, Default)]
@@ -80,7 +80,7 @@ impl SessionTask for CompactTask {
             }];
             crate::compact::run_compact_task(session.clone(), ctx, input).await
         };
-        if let Err(err @ XedocErr::TurnAborted) = result {
+        if let Err(err @ XkodrErr::TurnAborted) = result {
             return Err(err);
         }
         Ok(None)

@@ -1,6 +1,6 @@
-//! Custom CA handling shared by Xedoc outbound HTTP and websocket clients.
+//! Custom CA handling shared by Xkodr outbound HTTP and websocket clients.
 //!
-//! Xedoc constructs outbound reqwest clients and secure websocket connections in a few crates, but
+//! Xkodr constructs outbound reqwest clients and secure websocket connections in a few crates, but
 //! they all need the same trust-store policy when enterprise proxies or gateways intercept TLS.
 //! This module centralizes that policy so callers can start from an ordinary
 //! `reqwest::ClientBuilder` or rustls client config, layer in custom CA support, and either get
@@ -9,7 +9,7 @@
 //!
 //! The module intentionally has a narrow responsibility:
 //!
-//! - read CA material from `XEDOC_CA_CERTIFICATE`, falling back to `SSL_CERT_FILE`
+//! - read CA material from `XKODR_CA_CERTIFICATE`, falling back to `SSL_CERT_FILE`
 //! - normalize PEM variants that show up in real deployments, including OpenSSL-style
 //!   `TRUSTED CERTIFICATE` labels and bundles that also contain CRLs
 //! - return user-facing errors that explain how to fix misconfigured CA files
@@ -25,7 +25,7 @@
 //! - on macOS seatbelt runs, `reqwest::Client::builder().build()` can panic inside
 //!   `system-configuration` while probing platform proxy settings, which means the process can die
 //!   before the custom-CA code reports success or a structured error. That matters in practice
-//!   because Xedoc itself commonly runs spawned test processes under seatbelt, so this is not just
+//!   because Xkodr itself commonly runs spawned test processes under seatbelt, so this is not just
 //!   a hypothetical CI edge case.
 //! - child processes inherit CA-related environment variables by default, which lets developer
 //!   shell state or CI configuration affect a test unless the test scrubs those variables first
@@ -58,9 +58,9 @@ use tracing::info;
 use tracing::warn;
 use xkodr_utils_rustls_provider::ensure_rustls_crypto_provider;
 
-pub const XEDOC_CA_CERT_ENV: &str = "XEDOC_CA_CERTIFICATE";
+pub const XKODR_CA_CERT_ENV: &str = "XKODR_CA_CERTIFICATE";
 pub const SSL_CERT_FILE_ENV: &str = "SSL_CERT_FILE";
-const CA_CERT_HINT: &str = "If you set XEDOC_CA_CERTIFICATE or SSL_CERT_FILE, ensure it points to a PEM file containing one or more CERTIFICATE blocks, or unset it to use system roots.";
+const CA_CERT_HINT: &str = "If you set XKODR_CA_CERTIFICATE or SSL_CERT_FILE, ensure it points to a PEM file containing one or more CERTIFICATE blocks, or unset it to use system roots.";
 type PemSection = (SectionKind, Vec<u8>);
 
 /// Describes why a transport using shared custom CA support could not be constructed.
@@ -161,15 +161,15 @@ impl From<BuildCustomCaTransportError> for io::Error {
     }
 }
 
-/// Builds a reqwest client that honors Xedoc custom CA environment variables.
+/// Builds a reqwest client that honors Xkodr custom CA environment variables.
 ///
 /// Callers supply the baseline builder configuration they need, and this helper layers in custom
-/// CA handling before finally constructing the client. `XEDOC_CA_CERTIFICATE` takes precedence
+/// CA handling before finally constructing the client. `XKODR_CA_CERTIFICATE` takes precedence
 /// over `SSL_CERT_FILE`, and empty values for either are treated as unset so callers do not
 /// accidentally turn `VAR=""` into a bogus path lookup.
 ///
 /// Callers that build a raw `reqwest::Client` directly bypass this policy entirely. That is an
-/// easy mistake to make when adding a new outbound Xedoc HTTP path, and the resulting bug only
+/// easy mistake to make when adding a new outbound Xkodr HTTP path, and the resulting bug only
 /// shows up in environments where a proxy or gateway requires a custom root CA.
 ///
 /// # Errors
@@ -182,10 +182,10 @@ pub fn build_reqwest_client_with_custom_ca(
     build_reqwest_client_with_env(&ProcessEnv, builder)
 }
 
-/// Builds a rustls client config when a Xedoc custom CA bundle is configured.
+/// Builds a rustls client config when a Xkodr custom CA bundle is configured.
 ///
 /// This is the websocket-facing sibling of [`build_reqwest_client_with_custom_ca`]. When
-/// `XEDOC_CA_CERTIFICATE` or `SSL_CERT_FILE` selects a CA bundle, the returned config starts from
+/// `XKODR_CA_CERTIFICATE` or `SSL_CERT_FILE` selects a CA bundle, the returned config starts from
 /// the platform native roots and then adds the configured custom CA certificates. When no custom
 /// CA env var is set, this returns `Ok(None)` so websocket callers can keep using their ordinary
 /// default connector path.
@@ -198,7 +198,7 @@ pub fn maybe_build_rustls_client_config_with_custom_ca()
     maybe_build_rustls_client_config_with_env(&ProcessEnv)
 }
 
-/// Builds a rustls client config using native roots and any configured Xedoc custom CA bundle.
+/// Builds a rustls client config using native roots and any configured Xkodr custom CA bundle.
 ///
 /// Unlike [`maybe_build_rustls_client_config_with_custom_ca`], this always returns a config. Use
 /// this when the caller must perform TLS itself instead of delegating default configuration to a
@@ -245,7 +245,7 @@ fn build_rustls_client_config(
     ensure_rustls_crypto_provider();
 
     // Start from the platform roots so websocket callers keep the same baseline trust behavior
-    // they would get from tungstenite's default rustls connector, then layer in the Xedoc custom
+    // they would get from tungstenite's default rustls connector, then layer in the Xkodr custom
     // CA bundle on top when configured.
     let mut root_store = RootCertStore::empty();
     let rustls_native_certs::CertificateResult { certs, errors, .. } =
@@ -348,7 +348,7 @@ fn build_reqwest_client_with_env(
     }
 
     info!(
-        xedoc_ca_certificate_configured = false,
+        xkodr_ca_certificate_configured = false,
         ssl_cert_file_configured = false,
         "using system root certificates because no CA override environment variable was selected"
     );
@@ -392,13 +392,13 @@ trait EnvSource {
 
     /// Returns the configured CA bundle and which environment variable selected it.
     ///
-    /// `XEDOC_CA_CERTIFICATE` wins over `SSL_CERT_FILE` because it is the Xedoc-specific override.
+    /// `XKODR_CA_CERTIFICATE` wins over `SSL_CERT_FILE` because it is the Xkodr-specific override.
     /// Keeping the winning variable name with the path lets later logging explain not only which
     /// file was used but also why that file was chosen.
     fn configured_ca_bundle(&self) -> Option<ConfiguredCaBundle> {
-        self.non_empty_path(XEDOC_CA_CERT_ENV)
+        self.non_empty_path(XKODR_CA_CERT_ENV)
             .map(|path| ConfiguredCaBundle {
-                source_env: XEDOC_CA_CERT_ENV,
+                source_env: XKODR_CA_CERT_ENV,
                 path,
             })
             .or_else(|| {
@@ -467,9 +467,9 @@ impl ConfiguredCaBundle {
         }
     }
 
-    /// Loads every certificate block from a PEM file intended for Xedoc CA overrides.
+    /// Loads every certificate block from a PEM file intended for Xkodr CA overrides.
     ///
-    /// This accepts a few common real-world variants so Xedoc behaves like other CA-aware tooling:
+    /// This accepts a few common real-world variants so Xkodr behaves like other CA-aware tooling:
     /// leading comments are preserved, `TRUSTED CERTIFICATE` labels are normalized to standard
     /// certificate labels, and embedded CRLs are ignored when they are well-formed enough for the
     /// section iterator to classify them.
@@ -577,7 +577,7 @@ enum NormalizedPem {
 impl NormalizedPem {
     /// Normalizes PEM text from a CA bundle into the label shape this module expects.
     ///
-    /// Xedoc only needs certificate DER bytes to seed `reqwest`'s root store, but operators may
+    /// Xkodr only needs certificate DER bytes to seed `reqwest`'s root store, but operators may
     /// point it at CA files that came from OpenSSL tooling rather than from a minimal certificate
     /// bundle. OpenSSL's `TRUSTED CERTIFICATE` form is one such variant: it is still certificate
     /// material, but it uses a different PEM label and may carry auxiliary trust metadata that

@@ -17,7 +17,7 @@ members = [
     "arg0",
     "features",
     "install-context",
-    "xedoc-home",
+    "xkodr-home",
     "cli",
     "cli-runtime",
     "collaboration-mode-templates",
@@ -84,7 +84,7 @@ members = [
     "linux-sandbox",
     "lmstudio",
     "login",
-    "xedoc-mcp",
+    "xkodr-mcp",
     "mcp-server",
     "model-provider-info",
     "script-protocol",
@@ -154,22 +154,22 @@ members = [
     "utils/fuzzy-match",
     "utils/stream-parser",
     "utils/template",
-    "xedoc-client",
-    "xedoc-api",
+    "xkodr-client",
+    "xkodr-api",
     "state",
     "terminal-detection",
     "test-binary-support",
     "thread-manager-sample",
     "thread-store",
     "uds",
-    "xedoc-experimental-api-macros",
+    "xkodr-experimental-api-macros",
     "plugin",
     "model-provider",
 ]
 resolver = "2"
 
 [workspace.package]
-version = "1.123.1"
+version = "1.123.2"
 # Track the edition for all workspace crates in one place. Individual
 # crates can still override this value, but keeping it here means new
 # crates created with `cargo new -w ...` automatically inherit the 2024
@@ -183,7 +183,7 @@ app_test_support = { path = "app-server/tests/common" }
 xkodr-agent-graph-store = { path = "agent-graph-store" }
 xkodr-agent-identity = { path = "agent-identity" }
 xkodr-ansi-escape = { path = "ansi-escape" }
-xkodr-api = { path = "xedoc-api" }
+xkodr-api = { path = "xkodr-api" }
 xkodr-aws-auth = { path = "aws-auth" }
 xkodr-app-server = { path = "app-server" }
 xkodr-app-server-jsonrpc = { path = "app-server-jsonrpc" }
@@ -197,9 +197,9 @@ xkodr-arg0 = { path = "arg0" }
 xkodr-async-utils = { path = "async-utils" }
 xkodr-cli = { path = "cli" }
 xkodr-cli-runtime = { path = "cli-runtime" }
-xkodr-client = { path = "xedoc-client" }
+xkodr-client = { path = "xkodr-client" }
 xkodr-collaboration-mode-templates = { path = "collaboration-mode-templates" }
-xkodr-home = { path = "xedoc-home" }
+xkodr-home = { path = "xkodr-home" }
 xkodr-http-client = { path = "http-client" }
 xkodr-websocket-client = { path = "websocket-client" }
 xkodr-config = { path = "config" }
@@ -250,7 +250,7 @@ xkodr-extension-api = { path = "ext/extension-api" }
 xkodr-extension-items = { path = "ext/items" }
 xkodr-goal-extension = { path = "ext/goal" }
 xkodr-image-generation-extension = { path = "ext/image-generation" }
-xkodr-experimental-api-macros = { path = "xedoc-experimental-api-macros" }
+xkodr-experimental-api-macros = { path = "xkodr-experimental-api-macros" }
 xkodr-features = { path = "features" }
 xkodr-install-context = { path = "install-context" }
 xkodr-file-search = { path = "file-search" }
@@ -263,7 +263,7 @@ xkodr-lmstudio = { path = "lmstudio" }
 xkodr-login = { path = "login" }
 xkodr-message-history = { path = "message-history" }
 xkodr-web-search-extension = { path = "ext/web-search" }
-xkodr-mcp = { path = "xedoc-mcp" }
+xkodr-mcp = { path = "xkodr-mcp" }
 xkodr-mcp-extension = { path = "ext/mcp" }
 xkodr-mcp-server = { path = "mcp-server" }
 xkodr-model-provider-info = { path = "model-provider-info" }

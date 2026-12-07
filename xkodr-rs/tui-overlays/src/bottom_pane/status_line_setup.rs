@@ -123,7 +123,7 @@ pub enum StatusLineItem {
     WeeklyLimit,
 
     /// Xkodr application version.
-    XedocVersion,
+    XkodrVersion,
 
     /// Total context window size in tokens.
     ContextWindowSize,
@@ -185,7 +185,7 @@ impl StatusLineItem {
             StatusLineItem::WeeklyLimit => {
                 "Remaining usage on the secondary usage limit (omitted when unavailable)"
             }
-            StatusLineItem::XedocVersion => "Xkodr application version",
+            StatusLineItem::XkodrVersion => "Xkodr application version",
             StatusLineItem::ContextWindowSize => {
                 "Total context window size in tokens (omitted when unknown)"
             }
@@ -221,7 +221,7 @@ impl StatusLineItem {
             StatusLineItem::ContextUsed => StatusSurfacePreviewItem::ContextUsed,
             StatusLineItem::FiveHourLimit => StatusSurfacePreviewItem::FiveHourLimit,
             StatusLineItem::WeeklyLimit => StatusSurfacePreviewItem::WeeklyLimit,
-            StatusLineItem::XedocVersion => StatusSurfacePreviewItem::XedocVersion,
+            StatusLineItem::XkodrVersion => StatusSurfacePreviewItem::XkodrVersion,
             StatusLineItem::ContextWindowSize => StatusSurfacePreviewItem::ContextWindowSize,
             StatusLineItem::UsedTokens => StatusSurfacePreviewItem::UsedTokens,
             StatusLineItem::TotalInputTokens => StatusSurfacePreviewItem::TotalInputTokens,

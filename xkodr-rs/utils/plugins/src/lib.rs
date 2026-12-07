@@ -1,4 +1,4 @@
-//! Plugin path resolution, plaintext mention sigils, and MCP connector helpers shared across Xedoc
+//! Plugin path resolution, plaintext mention sigils, and MCP connector helpers shared across Xkodr
 //! crates.
 
 use xkodr_utils_absolute_path::AbsolutePathBuf;

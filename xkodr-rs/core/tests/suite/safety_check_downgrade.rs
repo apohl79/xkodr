@@ -10,10 +10,10 @@ use core_test_support::responses::sse_completed;
 use core_test_support::responses::sse_response;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use wiremock::ResponseTemplate;
@@ -25,7 +25,7 @@ use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::ModelRerouteReason;
 use xkodr_protocol::protocol::ModelVerification;
 use xkodr_protocol::protocol::Op;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 
 const SERVER_MODEL: &str = "gpt-5.2";
@@ -35,7 +35,7 @@ const TRUSTED_ACCESS_FOR_CYBER_VERIFICATION: &str = "trusted_access_for_cyber";
 const CYBER_POLICY_MESSAGE: &str =
     "This request has been flagged for potentially high-risk cyber activity.";
 
-fn disabled_text_turn(test: &TestXedoc, text: &str) -> Op {
+fn disabled_text_turn(test: &TestXkodr, text: &str) -> Op {
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.cwd_path());
     Op::UserInput {
@@ -73,14 +73,14 @@ async fn openai_model_header_mismatch_emits_warning_event() -> Result<()> {
         sse_response(sse_completed("resp-1")).insert_header("OpenAI-Model", SERVER_MODEL);
     let _mock = mount_response_once(&server, response).await;
 
-    let mut builder = test_xedoc().with_model(REQUESTED_MODEL);
+    let mut builder = test_xkodr().with_model(REQUESTED_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger safety check"))
         .await?;
 
-    let reroute = wait_for_event(&test.xedoc, |event| {
+    let reroute = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::ModelReroute(_))
     })
     .await;
@@ -91,14 +91,14 @@ async fn openai_model_header_mismatch_emits_warning_event() -> Result<()> {
     assert_eq!(reroute.to_model, SERVER_MODEL);
     assert_eq!(reroute.reason, ModelRerouteReason::HighRiskCyberActivity);
 
-    let warning = wait_for_event(&test.xedoc, |event| matches!(event, EventMsg::Warning(_))).await;
+    let warning = wait_for_event(&test.xkodr, |event| matches!(event, EventMsg::Warning(_))).await;
     let EventMsg::Warning(warning) = warning else {
         panic!("expected warning event");
     };
     assert!(warning.message.contains(REQUESTED_MODEL));
     assert!(warning.message.contains(SERVER_MODEL));
 
-    let _ = wait_for_event(&test.xedoc, |event| {
+    let _ = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -121,19 +121,19 @@ async fn cyber_policy_response_emits_typed_error_without_retry() -> Result<()> {
     }));
     let mock = mount_response_once(&server, response).await;
 
-    let mut builder = test_xedoc().with_model(REQUESTED_MODEL);
+    let mut builder = test_xkodr().with_model(REQUESTED_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger cyber policy error"))
         .await?;
 
-    let error = wait_for_event(&test.xedoc, |event| matches!(event, EventMsg::Error(_))).await;
+    let error = wait_for_event(&test.xkodr, |event| matches!(event, EventMsg::Error(_))).await;
     let EventMsg::Error(error) = error else {
         panic!("expected error event");
     };
     assert_eq!(error.message, CYBER_POLICY_MESSAGE);
-    assert_eq!(error.xedoc_error_info, Some(XedocErrorInfo::CyberPolicy));
+    assert_eq!(error.xkodr_error_info, Some(XkodrErrorInfo::CyberPolicy));
 
     mock.single_request();
 
@@ -160,14 +160,14 @@ async fn response_model_field_mismatch_emits_warning_when_header_matches_request
     .insert_header("OpenAI-Model", REQUESTED_MODEL);
     let _mock = mount_response_once(&server, response).await;
 
-    let mut builder = test_xedoc().with_model(REQUESTED_MODEL);
+    let mut builder = test_xkodr().with_model(REQUESTED_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger response model check"))
         .await?;
 
-    let reroute = wait_for_event(&test.xedoc, |event| {
+    let reroute = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::ModelReroute(_))
     })
     .await;
@@ -178,7 +178,7 @@ async fn response_model_field_mismatch_emits_warning_when_header_matches_request
     assert_eq!(reroute.to_model, SERVER_MODEL);
     assert_eq!(reroute.reason, ModelRerouteReason::HighRiskCyberActivity);
 
-    let warning = wait_for_event(&test.xedoc, |event| {
+    let warning = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::Warning(warning)
@@ -194,7 +194,7 @@ async fn response_model_field_mismatch_emits_warning_when_header_matches_request
     assert!(warning.message.contains(REQUESTED_MODEL));
     assert!(warning.message.contains(SERVER_MODEL));
 
-    let _ = wait_for_event(&test.xedoc, |event| {
+    let _ = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -230,16 +230,16 @@ async fn openai_model_header_mismatch_only_emits_one_warning_per_turn() -> Resul
     .insert_header("OpenAI-Model", SERVER_MODEL);
     let _mock = mount_response_sequence(&server, vec![first_response, second_response]).await;
 
-    let mut builder = test_xedoc().with_model(REQUESTED_MODEL);
+    let mut builder = test_xkodr().with_model(REQUESTED_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger follow-up turn"))
         .await?;
 
     let mut warning_count = 0;
     loop {
-        let event = wait_for_event(&test.xedoc, |_| true).await;
+        let event = wait_for_event(&test.xkodr, |_| true).await;
         match event {
             EventMsg::Warning(warning)
                 if warning
@@ -268,17 +268,17 @@ async fn openai_model_header_casing_only_mismatch_does_not_warn() -> Result<()> 
         .insert_header("OpenAI-Model", requested_header.as_str());
     let _mock = mount_response_once(&server, response).await;
 
-    let mut builder = test_xedoc().with_model(REQUESTED_MODEL);
+    let mut builder = test_xkodr().with_model(REQUESTED_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger casing check"))
         .await?;
 
     let mut reroute_count = 0;
     let mut warning_count = 0;
     loop {
-        let event = wait_for_event(&test.xedoc, |_| true).await;
+        let event = wait_for_event(&test.xkodr, |_| true).await;
         match event {
             EventMsg::ModelReroute(_) => reroute_count += 1,
             EventMsg::Warning(warning)
@@ -311,10 +311,10 @@ async fn model_verification_emits_structured_event_without_reroute_or_warning() 
     ]));
     let _mock = mount_response_once(&server, response).await;
 
-    let mut builder = test_xedoc().with_model(SERVER_MODEL);
+    let mut builder = test_xkodr().with_model(SERVER_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(&test, "trigger model verification"))
         .await?;
 
@@ -323,7 +323,7 @@ async fn model_verification_emits_structured_event_without_reroute_or_warning() 
     let mut warning_count = 0;
     let mut warning_item_count = 0;
     loop {
-        let event = wait_for_event(&test.xedoc, |_| true).await;
+        let event = wait_for_event(&test.xkodr, |_| true).await;
         match event {
             EventMsg::ModelVerification(event) => {
                 assert_eq!(
@@ -387,10 +387,10 @@ async fn model_verification_only_emits_once_per_turn() -> Result<()> {
     ]));
     let _mock = mount_response_sequence(&server, vec![first_response, second_response]).await;
 
-    let mut builder = test_xedoc().with_model(SERVER_MODEL);
+    let mut builder = test_xkodr().with_model(SERVER_MODEL);
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_text_turn(
             &test,
             "trigger follow-up model verification",
@@ -399,7 +399,7 @@ async fn model_verification_only_emits_once_per_turn() -> Result<()> {
 
     let mut verification_count = 0;
     loop {
-        let event = wait_for_event(&test.xedoc, |_| true).await;
+        let event = wait_for_event(&test.xkodr, |_| true).await;
         match event {
             EventMsg::ModelVerification(_) => verification_count += 1,
             EventMsg::Warning(warning) if warning.message.contains("high-risk cyber activity") => {

@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "xedoc-remote-agent"
+name = "xkodr-remote-agent"
 version = "0.1.0"
-description = "Local Xedoc remote-agent broker core"
+description = "Local Xkodr remote-agent broker core"
 requires-python = ">=3.10"
 dependencies = [
     "cryptography==46.0.5",
@@ -15,13 +15,13 @@ dependencies = [
 ]
 
 [project.scripts]
-xedoc-remote-agentd = "xedoc_remote_agent.main:main"
+xkodr-remote-agentd = "xkodr_remote_agent.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 
 [tool.setuptools.package-data]
-xedoc_remote_agent = [
+xkodr_remote_agent = [
     "host_assets/*.css",
     "host_assets/*.html",
     "host_assets/*.js",

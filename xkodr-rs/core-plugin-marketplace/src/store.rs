@@ -28,7 +28,7 @@ pub struct PluginInstallResult {
 
 #[derive(Debug, Clone)]
 pub struct PluginStore {
-    xedoc_home: AbsolutePathBuf,
+    xkodr_home: AbsolutePathBuf,
     root: AbsolutePathBuf,
     data_root: AbsolutePathBuf,
 }
@@ -40,22 +40,22 @@ enum InstallManifest<'a> {
 }
 
 impl PluginStore {
-    pub fn new(xedoc_home: PathBuf) -> Self {
-        Self::try_new(xedoc_home)
+    pub fn new(xkodr_home: PathBuf) -> Self {
+        Self::try_new(xkodr_home)
             .unwrap_or_else(|err| panic!("plugin cache root should be absolute: {err}"))
     }
 
-    pub fn try_new(xedoc_home: PathBuf) -> Result<Self, PluginStoreError> {
-        let root = AbsolutePathBuf::from_absolute_path_checked(xedoc_home.join(PLUGINS_CACHE_DIR))
+    pub fn try_new(xkodr_home: PathBuf) -> Result<Self, PluginStoreError> {
+        let root = AbsolutePathBuf::from_absolute_path_checked(xkodr_home.join(PLUGINS_CACHE_DIR))
             .map_err(|err| PluginStoreError::io("failed to resolve plugin cache root", err))?;
         let data_root =
-            AbsolutePathBuf::from_absolute_path_checked(xedoc_home.join(PLUGINS_DATA_DIR))
+            AbsolutePathBuf::from_absolute_path_checked(xkodr_home.join(PLUGINS_DATA_DIR))
                 .map_err(|err| PluginStoreError::io("failed to resolve plugin data root", err))?;
-        let xedoc_home = AbsolutePathBuf::from_absolute_path_checked(xedoc_home)
-            .map_err(|err| PluginStoreError::io("failed to resolve Xedoc home", err))?;
+        let xkodr_home = AbsolutePathBuf::from_absolute_path_checked(xkodr_home)
+            .map_err(|err| PluginStoreError::io("failed to resolve Xkodr home", err))?;
 
         Ok(Self {
-            xedoc_home,
+            xkodr_home,
             root,
             data_root,
         })
@@ -66,8 +66,8 @@ impl PluginStore {
     }
 
     #[doc(hidden)]
-    pub fn xedoc_home(&self) -> &AbsolutePathBuf {
-        &self.xedoc_home
+    pub fn xkodr_home(&self) -> &AbsolutePathBuf {
+        &self.xkodr_home
     }
 
     pub fn plugin_base_root(&self, plugin_id: &PluginId) -> AbsolutePathBuf {

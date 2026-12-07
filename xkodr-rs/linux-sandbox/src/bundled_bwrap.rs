@@ -95,9 +95,9 @@ fn legacy_candidates_for_exe(exe: &Path) -> Vec<PathBuf> {
     };
 
     let mut candidates = Vec::new();
-    candidates.push(exe_dir.join("xedoc-resources").join("bwrap"));
+    candidates.push(exe_dir.join("xkodr-resources").join("bwrap"));
     if let Some(package_target_dir) = exe_dir.parent() {
-        candidates.push(package_target_dir.join("xedoc-resources").join("bwrap"));
+        candidates.push(package_target_dir.join("xkodr-resources").join("bwrap"));
     }
     candidates.push(exe_dir.join("bwrap"));
     if let Some(path) = bazel_bwrap::candidate() {
@@ -116,9 +116,9 @@ fn is_executable_file(path: &Path) -> bool {
 fn expected_sha256() -> Option<[u8; 32]> {
     static EXPECTED: OnceLock<Option<[u8; 32]>> = OnceLock::new();
     *EXPECTED.get_or_init(|| {
-        let raw_digest = option_env!("XEDOC_BWRAP_SHA256")?;
+        let raw_digest = option_env!("XKODR_BWRAP_SHA256")?;
         let digest = parse_sha256_hex(raw_digest)
-            .unwrap_or_else(|err| panic!("invalid XEDOC_BWRAP_SHA256 value: {err}"));
+            .unwrap_or_else(|err| panic!("invalid XKODR_BWRAP_SHA256 value: {err}"));
         (digest != NULL_SHA256_DIGEST).then_some(digest)
     })
 }

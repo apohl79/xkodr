@@ -16,18 +16,18 @@ use xkodr_protocol::openai_models::ModelPreset;
 use xkodr_protocol::openai_models::ModelsResponse;
 
 pub(crate) async fn test_config() -> Config {
-    let xedoc_home = tempfile::Builder::new()
+    let xkodr_home = tempfile::Builder::new()
         .prefix("chatwidget-tests-")
         .tempdir()
         .expect("tempdir")
         .keep();
     let mut config =
-        Config::load_default_with_cli_overrides_for_xedoc_home(xedoc_home.clone(), Vec::new())
+        Config::load_default_with_cli_overrides_for_xkodr_home(xkodr_home.clone(), Vec::new())
             .await
             .expect("config");
-    config.xedoc_home = xedoc_home.abs();
-    config.sqlite_home = xedoc_home.clone();
-    config.log_dir = xedoc_home.join("log");
+    config.xkodr_home = xkodr_home.abs();
+    config.sqlite_home = xkodr_home.clone();
+    config.log_dir = xkodr_home.join("log");
     config.cwd = PathBuf::from(test_path_display("/tmp/project")).abs();
     config.config_layer_stack = ConfigLayerStack::default();
     config.startup_warnings.clear();
@@ -65,7 +65,7 @@ pub(crate) async fn make_chatwidget_manual(
     make_chatwidget_manual_with_auth(
         model_override,
         /*has_chatgpt_account*/ false,
-        /*has_xedoc_backend_auth*/ false,
+        /*has_xkodr_backend_auth*/ false,
         FrameRequester::test_dummy(),
     )
     .await
@@ -74,7 +74,7 @@ pub(crate) async fn make_chatwidget_manual(
 pub(crate) async fn make_chatwidget_manual_with_auth(
     model_override: Option<&str>,
     has_chatgpt_account: bool,
-    has_xedoc_backend_auth: bool,
+    has_xkodr_backend_auth: bool,
     frame_requester: FrameRequester,
 ) -> (
     ChatWidget,
@@ -101,7 +101,7 @@ pub(crate) async fn make_chatwidget_manual_with_auth(
         initial_user_message: None,
         enhanced_keys_supported: false,
         has_chatgpt_account,
-        has_xedoc_backend_auth,
+        has_xkodr_backend_auth,
         model_catalog,
         is_first_run: true,
         status_account_display: None,
@@ -113,10 +113,10 @@ pub(crate) async fn make_chatwidget_manual_with_auth(
         terminal_title_invalid_items_warned: Arc::new(AtomicBool::new(false)),
         session_telemetry,
     };
-    let mut widget = ChatWidget::new_with_op_target(common, XedocOpTarget::Direct(op_tx));
+    let mut widget = ChatWidget::new_with_op_target(common, XkodrOpTarget::Direct(op_tx));
     widget.transcript.active_cell = None;
     widget.transcript.active_cell_revision = 0;
-    widget.normal_placeholder_text = "Ask Xedoc to do anything".to_string();
+    widget.normal_placeholder_text = "Ask Xkodr to do anything".to_string();
     widget.side_placeholder_text =
         "Check recently modified functions for compatibility".to_string();
     widget
@@ -132,7 +132,7 @@ pub fn set_active_cell(chat: &mut ChatWidget, cell: Box<dyn HistoryCell>) {
 
 pub fn set_chatgpt_auth(chat: &mut ChatWidget) {
     chat.has_chatgpt_account = true;
-    chat.has_xedoc_backend_auth = true;
+    chat.has_xkodr_backend_auth = true;
     chat.model_catalog = test_model_catalog(&chat.config);
 }
 

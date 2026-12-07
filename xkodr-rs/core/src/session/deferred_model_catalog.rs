@@ -46,14 +46,14 @@ impl Drop for DeferredModelCatalog {
 
 impl Session {
     #[tracing::instrument(level = "trace", skip_all)]
-    pub(crate) async fn ensure_model_catalog_ready(&self) -> XedocResult<()> {
+    pub(crate) async fn ensure_model_catalog_ready(&self) -> XkodrResult<()> {
         let Some(catalog) = &self.deferred_model_catalog else {
             return Ok(());
         };
         catalog
             .ready
             .get_or_try_init(|| async {
-                catalog.preparation.clone().await.map_err(XedocErr::Fatal)?;
+                catalog.preparation.clone().await.map_err(XkodrErr::Fatal)?;
                 let (base_instructions, warning) = loop {
                     let snapshot = self.state.lock().await.session_configuration.clone();
                     let config = Self::build_effective_session_config(&snapshot);
@@ -101,7 +101,7 @@ impl Session {
                         })
                         .await
                         .map_err(|error| {
-                            XedocErr::Fatal(format!(
+                            XkodrErr::Fatal(format!(
                                 "failed to persist resolved model instructions: {error}"
                             ))
                         })?;
@@ -117,7 +117,7 @@ impl Session {
                     .submissions
                     .accepting
                     .store(false, std::sync::atomic::Ordering::Release);
-                Ok::<_, XedocErr>(())
+                Ok::<_, XkodrErr>(())
             })
             .await?;
         Ok(())
@@ -168,7 +168,7 @@ impl Session {
                             id: submission.id,
                             msg: EventMsg::Error(ErrorEvent {
                                 message: error.to_string(),
-                                xedoc_error_info: Some(XedocErrorInfo::Other),
+                                xkodr_error_info: Some(XkodrErrorInfo::Other),
                             }),
                         }).await;
                         return None;

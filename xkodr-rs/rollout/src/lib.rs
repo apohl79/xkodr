@@ -1,4 +1,4 @@
-//! Rollout persistence and discovery for Xedoc session files.
+//! Rollout persistence and discovery for Xkodr session files.
 
 use std::sync::LazyLock;
 

@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use ctor::ctor;
 use xkodr_exec_server::ExecServerRuntimePaths;
-use xkodr_exec_server::XEDOC_FS_HELPER_ARG1;
-use xkodr_sandboxing::landlock::XEDOC_LINUX_SANDBOX_ARG0;
+use xkodr_exec_server::XKODR_FS_HELPER_ARG1;
+use xkodr_sandboxing::landlock::XKODR_LINUX_SANDBOX_ARG0;
 use xkodr_test_binary_support::TestBinaryDispatchGuard;
 use xkodr_test_binary_support::TestBinaryDispatchMode;
 use xkodr_test_binary_support::configure_test_binary_dispatch;
@@ -17,17 +17,17 @@ use xkodr_test_binary_support::configure_test_binary_dispatch;
 pub(crate) mod exec_server;
 
 pub(crate) const DELAYED_OUTPUT_AFTER_EXIT_PARENT_ARG: &str =
-    "--xedoc-test-delayed-output-after-exit-parent";
+    "--xkodr-test-delayed-output-after-exit-parent";
 
-const DELAYED_OUTPUT_AFTER_EXIT_CHILD_ARG: &str = "--xedoc-test-delayed-output-after-exit-child";
+const DELAYED_OUTPUT_AFTER_EXIT_CHILD_ARG: &str = "--xkodr-test-delayed-output-after-exit-child";
 
 #[ctor]
 pub static TEST_BINARY_DISPATCH_GUARD: Option<TestBinaryDispatchGuard> = {
-    let guard = configure_test_binary_dispatch("xedoc-exec-server-tests", |exe_name, argv1| {
-        if argv1 == Some(XEDOC_FS_HELPER_ARG1) {
+    let guard = configure_test_binary_dispatch("xkodr-exec-server-tests", |exe_name, argv1| {
+        if argv1 == Some(XKODR_FS_HELPER_ARG1) {
             return TestBinaryDispatchMode::DispatchArg0Only;
         }
-        if exe_name == XEDOC_LINUX_SANDBOX_ARG0 {
+        if exe_name == XKODR_LINUX_SANDBOX_ARG0 {
             return TestBinaryDispatchMode::DispatchArg0Only;
         }
         TestBinaryDispatchMode::InstallAliases
@@ -39,15 +39,15 @@ pub static TEST_BINARY_DISPATCH_GUARD: Option<TestBinaryDispatchGuard> = {
 
 pub(crate) fn current_test_binary_helper_paths() -> anyhow::Result<(PathBuf, Option<PathBuf>)> {
     let current_exe = env::current_exe()?;
-    let xedoc_linux_sandbox_exe = if cfg!(target_os = "linux") {
+    let xkodr_linux_sandbox_exe = if cfg!(target_os = "linux") {
         TEST_BINARY_DISPATCH_GUARD
             .as_ref()
-            .and_then(|guard| guard.paths().xedoc_linux_sandbox_exe.clone())
+            .and_then(|guard| guard.paths().xkodr_linux_sandbox_exe.clone())
             .or_else(|| Some(current_exe.clone()))
     } else {
         None
     };
-    Ok((current_exe, xedoc_linux_sandbox_exe))
+    Ok((current_exe, xkodr_linux_sandbox_exe))
 }
 
 fn maybe_run_delayed_output_after_exit_from_test_binary() {
@@ -198,7 +198,7 @@ fn linux_sandbox_exe(
     #[cfg(target_os = "linux")]
     {
         guard
-            .and_then(|guard| guard.paths().xedoc_linux_sandbox_exe.clone())
+            .and_then(|guard| guard.paths().xkodr_linux_sandbox_exe.clone())
             .or_else(|| Some(current_exe.to_path_buf()))
     }
     #[cfg(not(target_os = "linux"))]

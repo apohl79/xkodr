@@ -14,10 +14,10 @@ use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_with_timeout;
 use core_test_support::zsh_fork::build_zsh_fork_test;
@@ -44,7 +44,7 @@ use wiremock::Request;
 use wiremock::ResponseTemplate;
 use wiremock::matchers::method;
 use wiremock::matchers::path;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::Constrained;
 use xkodr_core::config::ThreadStoreConfig;
 use xkodr_core::sandboxing::SandboxPermissions;
@@ -90,7 +90,7 @@ enum TargetPath {
 }
 
 impl TargetPath {
-    fn resolve_for_patch(self, test: &TestXedoc) -> (PathBuf, String) {
+    fn resolve_for_patch(self, test: &TestXkodr) -> (PathBuf, String) {
         match self {
             TargetPath::Workspace(name) => {
                 let path = test.cwd.path().join(name);
@@ -165,7 +165,7 @@ impl ActionKind {
 
     async fn prepare(
         &self,
-        test: &TestXedoc,
+        test: &TestXkodr,
         server: &MockServer,
         call_id: &str,
         sandbox_permissions: SandboxPermissions,
@@ -302,7 +302,7 @@ impl ActionKind {
                 let _ = fs::remove_file(&path);
                 let patch = build_add_file_patch(&patch_path, content);
                 let command = shell_apply_patch_command(&patch);
-                // Bazel may need to launch the configured Xedoc helper binary
+                // Bazel may need to launch the configured Xkodr helper binary
                 // to apply the verified patch, which can exceed the normal
                 // short command timeout on slower CI runners.
                 let timeout_ms = 30_000;
@@ -424,7 +424,7 @@ enum Expectation {
 }
 
 impl Expectation {
-    fn verify(&self, test: &TestXedoc, result: &CommandResult) -> Result<()> {
+    fn verify(&self, test: &TestXkodr, result: &CommandResult) -> Result<()> {
         match self {
             Expectation::FileCreated { target, content } => {
                 let (path, _) = target.resolve_for_patch(test);
@@ -663,14 +663,14 @@ struct CommandResult {
 }
 
 async fn submit_turn(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     approval_policy: AskForApproval,
     sandbox_policy: SandboxPolicy,
 ) -> Result<()> {
     let session_model = test.session_configured.model.clone();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -700,13 +700,13 @@ async fn submit_turn(
 }
 
 async fn submit_turn_preserving_active_permission_profile(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     approval_policy: AskForApproval,
 ) -> Result<()> {
     let session_model = test.session_configured.model.clone();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -734,7 +734,7 @@ async fn submit_turn_preserving_active_permission_profile(
     Ok(())
 }
 
-fn assert_active_workspace_permission_profile(test: &TestXedoc) {
+fn assert_active_workspace_permission_profile(test: &TestXkodr) {
     assert_eq!(
         test.session_configured
             .active_permission_profile
@@ -785,10 +785,10 @@ fn parse_result(item: &Value) -> CommandResult {
 }
 
 async fn expect_exec_approval(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_command: &str,
 ) -> ExecApprovalRequestEvent {
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -812,11 +812,11 @@ async fn expect_exec_approval(
 }
 
 async fn expect_patch_approval(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_call_id: &str,
 ) -> ApplyPatchApprovalRequestEvent {
     let event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -837,8 +837,8 @@ async fn expect_patch_approval(
     }
 }
 
-async fn wait_for_completion_without_approval(test: &TestXedoc) {
-    let event = wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion_without_approval(test: &TestXkodr) {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -855,8 +855,8 @@ async fn wait_for_completion_without_approval(test: &TestXedoc) {
     }
 }
 
-async fn wait_for_completion(test: &TestXedoc) {
-    wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion(test: &TestXkodr) {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -882,7 +882,7 @@ fn body_contains(req: &Request, text: &str) -> bool {
         .is_some_and(|body| body.contains(text))
 }
 
-async fn wait_for_spawned_thread(test: &TestXedoc) -> Result<Arc<XedocThread>> {
+async fn wait_for_spawned_thread(test: &TestXkodr) -> Result<Arc<XkodrThread>> {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
     loop {
         let ids = test.thread_manager.list_thread_ids().await;
@@ -1865,7 +1865,7 @@ async fn run_scenario(scenario: &ScenarioSpec) -> Result<()> {
     let policy_src = scenario.action.policy_src();
     let thread_store_id = format!("approval-scenario-{}", scenario.name);
 
-    let mut builder = test_xedoc().with_model(model).with_config(move |config| {
+    let mut builder = test_xkodr().with_model(model).with_config(move |config| {
         // These scenarios assert tool behavior, not rollout persistence.
         config.experimental_thread_store = ThreadStoreConfig::InMemory {
             id: thread_store_id,
@@ -1946,7 +1946,7 @@ async fn run_scenario(scenario: &ScenarioSpec) -> Result<()> {
                     scenario.name
                 );
             }
-            test.xedoc
+            test.xkodr
                 .submit(Op::ExecApproval {
                     id: approval.effective_approval_id(),
                     turn_id: None,
@@ -1980,7 +1980,7 @@ async fn run_scenario(scenario: &ScenarioSpec) -> Result<()> {
                 "unexpected execpolicy amendment for {}",
                 scenario.name
             );
-            test.xedoc
+            test.xkodr
                 .submit(Op::ExecApproval {
                     id: approval.effective_approval_id(),
                     turn_id: None,
@@ -2002,7 +2002,7 @@ async fn run_scenario(scenario: &ScenarioSpec) -> Result<()> {
                     scenario.name
                 );
             }
-            test.xedoc
+            test.xkodr
                 .submit(Op::PatchApproval {
                     id: approval.call_id,
                     decision: decision.clone(),
@@ -2024,7 +2024,7 @@ async fn run_scenario(scenario: &ScenarioSpec) -> Result<()> {
         scenario.name, result.exit_code, result.stdout
     );
     let verification_result = scenario.expectation.verify(&test, &result);
-    test.xedoc.shutdown_and_wait().await?;
+    test.xkodr.shutdown_and_wait().await?;
     verification_result
 }
 
@@ -2038,7 +2038,7 @@ async fn approving_apply_patch_for_session_skips_future_prompts_for_same_file() 
     let sandbox_policy = SandboxPolicy::DangerFullAccess;
     let sandbox_policy_for_config = sandbox_policy.clone();
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(move |config| {
             config.permissions.approval_policy = Constrained::allow_any(approval_policy);
@@ -2087,7 +2087,7 @@ async fn approving_apply_patch_for_session_skips_future_prompts_for_same_file() 
     )
     .await?;
     let approval = expect_patch_approval(&test, call_id_1).await;
-    test.xedoc
+    test.xkodr
         .submit(Op::PatchApproval {
             id: approval.call_id,
             decision: ReviewDecision::ApprovedForSession,
@@ -2122,7 +2122,7 @@ async fn approving_apply_patch_for_session_skips_future_prompts_for_same_file() 
     )
     .await?;
 
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ApplyPatchApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -2150,7 +2150,7 @@ async fn approving_execpolicy_amendment_persists_policy_and_skips_future_prompts
     let approval_policy = AskForApproval::UnlessTrusted;
     let sandbox_policy = SandboxPolicy::new_read_only_policy();
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .set_legacy_sandbox_policy(sandbox_policy_for_config)
@@ -2208,7 +2208,7 @@ async fn approving_execpolicy_amendment_persists_policy_and_skips_future_prompts
         Some(expected_execpolicy_amendment.clone())
     );
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -2323,7 +2323,7 @@ async fn spawned_subagent_execpolicy_amendment_propagates_to_parent_session() ->
     let approval_policy = AskForApproval::UnlessTrusted;
     let sandbox_policy = SandboxPolicy::new_read_only_policy();
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .set_legacy_sandbox_policy(sandbox_policy_for_config)
@@ -2581,7 +2581,7 @@ async fn env_zsh_script_spawned_by_python_can_request_escalation_under_zsh_fork(
     let session_model = test.session_configured.model.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, test.cwd.path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run nested env zsh script through python".into(),
@@ -2609,7 +2609,7 @@ async fn env_zsh_script_spawned_by_python_can_request_escalation_under_zsh_fork(
         .await?;
 
     let approval_event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -2632,7 +2632,7 @@ async fn env_zsh_script_spawned_by_python_can_request_escalation_under_zsh_fork(
         approval.command
     );
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -2724,7 +2724,7 @@ async fn matched_prefix_rule_runs_unsandboxed_under_zsh_fork() -> Result<()> {
     let session_model = test.session_configured.model.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, test.cwd.path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run allowed touch under zsh fork".into(),
@@ -2769,7 +2769,7 @@ async fn matched_prefix_rule_runs_unsandboxed_under_zsh_fork() -> Result<()> {
 ///
 /// Tool owners use this pattern when a trusted wrapper must run outside the
 /// current sandbox, but then needs to launch child commands back inside the
-/// same sandbox with `xedoc sandbox -P`. The nested invocation must also pass
+/// same sandbox with `xkodr sandbox -P`. The nested invocation must also pass
 /// `--include-managed-config` so it continues to honor enterprise requirements.
 /// The test proves both halves of that contract: the wrapper writes outside the
 /// `:workspace` sandbox, while its inherited profile name remains `:workspace`.
@@ -2793,7 +2793,7 @@ async fn allowed_escalated_shell_command_inherits_active_permission_profile() ->
         format!(
             r#"#!/bin/sh
 # Print the inherited profile so the test can verify that it reached this script.
-printenv XEDOC_PERMISSION_PROFILE
+printenv XKODR_PERMISSION_PROFILE
 touch {outside_path:?}
 "#
         ),
@@ -2808,7 +2808,7 @@ touch {outside_path:?}
     )?;
 
     let approval_policy = AskForApproval::OnRequest;
-    let mut builder = test_xedoc().with_home(home).with_config(move |config| {
+    let mut builder = test_xkodr().with_home(home).with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
     });
     let test = builder.build(&server).await?;
@@ -2857,7 +2857,7 @@ touch {outside_path:?}
             exit_code: Some(0),
             stdout: format!("{BUILT_IN_PERMISSION_PROFILE_WORKSPACE}\n"),
         },
-        "the unsandboxed script should inherit XEDOC_PERMISSION_PROFILE from the shell command"
+        "the unsandboxed script should inherit XKODR_PERMISSION_PROFILE from the shell command"
     );
     assert!(
         outside_path.exists(),
@@ -2872,7 +2872,7 @@ touch {outside_path:?}
 /// named profile needed to reconstruct the original sandbox remotely without
 /// dropping managed enterprise requirements. The script treats the inherited
 /// environment value as untrusted and accepts only explicitly allowlisted
-/// profile names before passing one to `xedoc sandbox -P`.
+/// profile names before passing one to `xkodr sandbox -P`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[cfg(unix)]
 async fn zsh_fork_inner_allowed_script_inherits_active_permission_profile() -> Result<()> {
@@ -2905,7 +2905,7 @@ ALLOWED_PROFILES = (":workspace",)
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Print an ssh command that recreates the current Xedoc sandbox remotely."
+        description="Print an ssh command that recreates the current Xkodr sandbox remotely."
     )
     parser.add_argument("--host", required=True)
     try:
@@ -2922,16 +2922,16 @@ def parse_args():
 
 def main():
     args = parse_args()
-    profile_name = os.environ.get("XEDOC_PERMISSION_PROFILE")
+    profile_name = os.environ.get("XKODR_PERMISSION_PROFILE")
     if not profile_name:
-        raise SystemExit("XEDOC_PERMISSION_PROFILE must not be empty")
+        raise SystemExit("XKODR_PERMISSION_PROFILE must not be empty")
     if profile_name not in ALLOWED_PROFILES:
-        raise SystemExit("XEDOC_PERMISSION_PROFILE is not allowlisted")
+        raise SystemExit("XKODR_PERMISSION_PROFILE is not allowlisted")
 
     shell_command = shlex.join(args.command)
     sandbox_command = shlex.join(
         [
-            "xedoc",
+            "xkodr",
             "sandbox",
             "-P",
             profile_name,
@@ -3050,12 +3050,12 @@ exec {remote_bash_exec} "$@"
     assert_eq!(
         sandbox_argv.len(),
         9,
-        "expected xedoc sandbox ... bash -lc CMD"
+        "expected xkodr sandbox ... bash -lc CMD"
     );
     assert_eq!(
         sandbox_argv[..8],
         [
-            "xedoc",
+            "xkodr",
             "sandbox",
             "-P",
             BUILT_IN_PERMISSION_PROFILE_WORKSPACE,
@@ -3064,7 +3064,7 @@ exec {remote_bash_exec} "$@"
             "bash",
             "-lc",
         ],
-        "remote_bash.py should use the allowlisted inherited profile and managed configuration to reconstruct the Xedoc sandbox"
+        "remote_bash.py should use the allowlisted inherited profile and managed configuration to reconstruct the Xkodr sandbox"
     );
     let command_argv = shlex::split(&sandbox_argv[8]).context("parse remote bash command")?;
     assert_eq!(
@@ -3087,7 +3087,7 @@ async fn invalid_requested_prefix_rule_falls_back_for_compound_command() -> Resu
     let approval_policy = AskForApproval::OnRequest;
     let sandbox_policy = SandboxPolicy::new_read_only_policy();
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .set_legacy_sandbox_policy(sandbox_policy_for_config)
@@ -3097,7 +3097,7 @@ async fn invalid_requested_prefix_rule_falls_back_for_compound_command() -> Resu
 
     let call_id = "invalid-prefix-rule";
     let command =
-        "touch /tmp/xedoc-fallback-rule-test.txt && echo hello > /tmp/xedoc-fallback-rule-test.txt";
+        "touch /tmp/xkodr-fallback-rule-test.txt && echo hello > /tmp/xkodr-fallback-rule-test.txt";
     let event = shell_event_with_prefix_rule(
         call_id,
         command,
@@ -3140,7 +3140,7 @@ async fn approving_fallback_rule_for_compound_command_works() -> Result<()> {
     let approval_policy = AskForApproval::OnRequest;
     let sandbox_policy = SandboxPolicy::new_read_only_policy();
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .set_legacy_sandbox_policy(sandbox_policy_for_config)
@@ -3150,7 +3150,7 @@ async fn approving_fallback_rule_for_compound_command_works() -> Result<()> {
 
     let call_id = "invalid-prefix-rule";
     let command =
-        "touch /tmp/xedoc-fallback-rule-test.txt && echo hello > /tmp/xedoc-fallback-rule-test.txt";
+        "touch /tmp/xkodr-fallback-rule-test.txt && echo hello > /tmp/xkodr-fallback-rule-test.txt";
     let event = shell_event_with_prefix_rule(
         call_id,
         command,
@@ -3184,7 +3184,7 @@ async fn approving_fallback_rule_for_compound_command_works() -> Result<()> {
         .expect("should have a proposed execpolicy amendment");
     assert!(amendment.command.contains(&command.to_string()));
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval_id,
             turn_id: None,
@@ -3197,7 +3197,7 @@ async fn approving_fallback_rule_for_compound_command_works() -> Result<()> {
 
     let call_id = "invalid-prefix-rule-again";
     let command =
-        "touch /tmp/xedoc-fallback-rule-test.txt && echo hello > /tmp/xedoc-fallback-rule-test.txt";
+        "touch /tmp/xkodr-fallback-rule-test.txt && echo hello > /tmp/xkodr-fallback-rule-test.txt";
     let event = shell_event_with_prefix_rule(
         call_id,
         command,
@@ -3277,7 +3277,7 @@ allow_local_binding = true
         exclude_slash_tmp: true,
     };
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(home)
         .with_cloud_config_bundle(managed_network_requirements_loader())
         .with_config(move |config| {
@@ -3303,7 +3303,7 @@ allow_local_binding = true
     let call_id_first = "allow-network-first";
     // Use urllib without overriding proxy settings so managed-network sessions
     // continue to exercise the env-based proxy routing path under bubblewrap.
-    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xedoc-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
+    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xkodr-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
         .to_string();
     let first_event = shell_event(
         call_id_first,
@@ -3344,7 +3344,7 @@ allow_local_binding = true
             .checked_duration_since(std::time::Instant::now())
             .expect("timed out waiting for network approval request");
         let event = wait_for_event_with_timeout(
-            &test.xedoc,
+            &test.xkodr,
             |event| {
                 matches!(
                     event,
@@ -3361,7 +3361,7 @@ allow_local_binding = true
                 {
                     break approval;
                 }
-                test.xedoc
+                test.xkodr
                     .submit(Op::ExecApproval {
                         id: approval.effective_approval_id(),
                         turn_id: None,
@@ -3399,7 +3399,7 @@ allow_local_binding = true
         .find(|amendment| amendment.action == NetworkPolicyRuleAction::Deny)
         .expect("expected deny network policy amendment");
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -3490,7 +3490,7 @@ allow_local_binding = true
             .checked_duration_since(std::time::Instant::now())
             .expect("timed out waiting for second turn completion");
         let event = wait_for_event_with_timeout(
-            &test.xedoc,
+            &test.xkodr,
             |event| {
                 matches!(
                     event,
@@ -3510,7 +3510,7 @@ allow_local_binding = true
                         approval.command
                     );
                 }
-                test.xedoc
+                test.xkodr
                     .submit(Op::ExecApproval {
                         id: approval.effective_approval_id(),
                         turn_id: None,
@@ -3563,7 +3563,7 @@ allow_local_binding = true
         exclude_tmpdir_env_var: true,
         exclude_slash_tmp: true,
     };
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(home)
         .with_cloud_config_bundle(managed_network_requirements_loader())
         .with_config(move |config| {
@@ -3606,7 +3606,7 @@ allow_local_binding = true
     );
 
     let call_id = "deny-read-network-retry";
-    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xedoc-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
+    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xkodr-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
         .to_string();
     let event = shell_event(
         call_id,
@@ -3636,7 +3636,7 @@ allow_local_binding = true
     let (turn_sandbox_policy, turn_permission_profile) =
         turn_permission_fields(permission_profile, test.config.cwd.as_path());
     let session_model = test.session_configured.model.clone();
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "deny-read network retry".into(),
@@ -3670,7 +3670,7 @@ allow_local_binding = true
             .checked_duration_since(std::time::Instant::now())
             .expect("timed out waiting for network approval request");
         let event = wait_for_event_with_timeout(
-            &test.xedoc,
+            &test.xkodr,
             |event| {
                 matches!(
                     event,
@@ -3692,7 +3692,7 @@ allow_local_binding = true
                     command_approval_count, 1,
                     "expected only the outer explicit escalation approval"
                 );
-                test.xedoc
+                test.xkodr
                     .submit(Op::ExecApproval {
                         id: approval.effective_approval_id(),
                         turn_id: None,
@@ -3720,7 +3720,7 @@ allow_local_binding = true
         .find(|amendment| amendment.action == NetworkPolicyRuleAction::Allow)
         .expect("expected allow network policy amendment");
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -3766,7 +3766,7 @@ allow_local_binding = true
         exclude_tmpdir_env_var: true,
         exclude_slash_tmp: true,
     };
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(home)
         .with_cloud_config_bundle(managed_network_requirements_loader())
         .with_config(move |config| {
@@ -3792,7 +3792,7 @@ allow_local_binding = true
     );
 
     let call_id = "allow-network-after-yolo";
-    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xedoc-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
+    let fetch_command = r#"python3 -c "import urllib.request; opener = urllib.request.build_opener(urllib.request.ProxyHandler()); print('OK:' + opener.open('http://xkodr-network-test.invalid', timeout=30).read().decode(errors='replace'))""#
         .to_string();
     let event = shell_event(
         call_id,
@@ -3833,7 +3833,7 @@ allow_local_binding = true
             .checked_duration_since(std::time::Instant::now())
             .expect("timed out waiting for network approval request");
         let event = wait_for_event_with_timeout(
-            &test.xedoc,
+            &test.xkodr,
             |event| {
                 matches!(
                     event,
@@ -3850,7 +3850,7 @@ allow_local_binding = true
                 {
                     break approval;
                 }
-                test.xedoc
+                test.xkodr
                     .submit(Op::ExecApproval {
                         id: approval.effective_approval_id(),
                         turn_id: None,
@@ -3871,7 +3871,7 @@ allow_local_binding = true
         .expect("expected network approval context");
     assert_eq!(network_context.protocol, NetworkApprovalProtocol::Http);
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -3893,7 +3893,7 @@ async fn compound_command_with_one_safe_command_still_requires_approval() -> Res
     let approval_policy = AskForApproval::UnlessTrusted;
     let sandbox_policy = SandboxPolicy::new_workspace_write_policy();
     let sandbox_policy_for_config = sandbox_policy.clone();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .set_legacy_sandbox_policy(sandbox_policy_for_config)
@@ -3943,7 +3943,7 @@ async fn compound_command_with_one_safe_command_still_requires_approval() -> Res
     .await?;
 
     let approval = expect_exec_approval(&test, expected_command.as_str()).await;
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,

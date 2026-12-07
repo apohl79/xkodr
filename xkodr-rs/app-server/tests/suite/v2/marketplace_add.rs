@@ -15,8 +15,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::test]
 async fn marketplace_add_local_directory_source() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source = xedoc_home.path().join("marketplace");
+    let xkodr_home = TempDir::new()?;
+    let source = xkodr_home.path().join("marketplace");
     std::fs::create_dir_all(source.join(".agents/plugins"))?;
     std::fs::create_dir_all(source.join("plugins/sample/.xedoc-plugin"))?;
     std::fs::write(
@@ -29,7 +29,7 @@ async fn marketplace_add_local_directory_source() -> Result<()> {
     )?;
     std::fs::write(source.join("plugins/sample/marker.txt"), "local ref")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

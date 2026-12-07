@@ -24,12 +24,12 @@ const GITHUB_API_VERSION_HEADER: &str = "2022-11-28";
 const OPENAI_PLUGINS_OWNER: &str = "openai";
 const OPENAI_PLUGINS_REPO: &str = "plugins";
 const OPENAI_PLUGINS_GIT_URL: &str = "https://github.com/openai/plugins.git";
-const CURATED_PLUGINS_FETCH_REF: &str = "refs/xedoc/curated-sync";
+const CURATED_PLUGINS_FETCH_REF: &str = "refs/xkodr/curated-sync";
 const CURATED_PLUGINS_SHA_FILE: &str = ".tmp/plugins.sha";
 const CURATED_PLUGINS_SYNC_LOCK_FILE: &str = ".tmp/plugins.sync.lock";
 const CURATED_PLUGINS_GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const CURATED_PLUGINS_HTTP_TIMEOUT: Duration = Duration::from_secs(30);
-// Keep this comfortably above a normal sync attempt so we do not race another Xedoc process.
+// Keep this comfortably above a normal sync attempt so we do not race another Xkodr process.
 const CURATED_PLUGINS_STALE_TEMP_DIR_MAX_AGE: Duration = Duration::from_secs(10 * 60);
 // These variables can redirect Git away from the repository selected by `-C`,
 // or inject command-scoped configuration into the sync commands.
@@ -68,15 +68,15 @@ struct GitHubGitRefObject {
     sha: String,
 }
 
-pub fn read_curated_plugins_sha(xedoc_home: &Path) -> Option<String> {
-    read_sha_file(curated_plugins_sha_path(xedoc_home).as_path())
+pub fn read_curated_plugins_sha(xkodr_home: &Path) -> Option<String> {
+    read_sha_file(curated_plugins_sha_path(xkodr_home).as_path())
 }
 
-fn curated_plugins_sha_path(xedoc_home: &Path) -> PathBuf {
-    xedoc_home.join(CURATED_PLUGINS_SHA_FILE)
+fn curated_plugins_sha_path(xkodr_home: &Path) -> PathBuf {
+    xkodr_home.join(CURATED_PLUGINS_SHA_FILE)
 }
 
-pub fn sync_openai_plugins_repo(xedoc_home: &Path) -> Result<String, String> {
+pub fn sync_openai_plugins_repo(xkodr_home: &Path) -> Result<String, String> {
     #[cfg(target_os = "macos")]
     let git_binary = match which::which("git") {
         Ok(git_path) => macos_git_binary_from_path(git_path, apple_developer_tools_available()),
@@ -86,21 +86,21 @@ pub fn sync_openai_plugins_repo(xedoc_home: &Path) -> Result<String, String> {
     let git_binary = Some(PathBuf::from("git"));
 
     sync_openai_plugins_repo_with_transport_overrides(
-        xedoc_home,
+        xkodr_home,
         git_binary.as_deref(),
         GITHUB_API_BASE_URL,
     )
 }
 
 fn sync_openai_plugins_repo_with_transport_overrides(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     git_binary: Option<&Path>,
     api_base_url: &str,
 ) -> Result<String, String> {
-    let _file_guard = lock_curated_plugins_startup_sync(xedoc_home)?;
+    let _file_guard = lock_curated_plugins_startup_sync(xkodr_home)?;
 
     let git_sync_result = match git_binary {
-        Some(git_binary) => sync_openai_plugins_repo_via_git(xedoc_home, git_binary),
+        Some(git_binary) => sync_openai_plugins_repo_via_git(xkodr_home, git_binary),
         None => Err("git executable is unavailable".to_string()),
     };
 
@@ -116,7 +116,7 @@ fn sync_openai_plugins_repo_with_transport_overrides(
                 error = %err,
                 "git sync failed for curated plugin sync; falling back to GitHub HTTP"
             );
-            match sync_openai_plugins_repo_via_http(xedoc_home, api_base_url) {
+            match sync_openai_plugins_repo_via_http(xkodr_home, api_base_url) {
                 Ok(remote_sha) => {
                     emit_curated_plugins_startup_sync_metric("http", "success");
                     emit_curated_plugins_startup_sync_final_metric("http", "success");
@@ -134,9 +134,9 @@ fn sync_openai_plugins_repo_with_transport_overrides(
     }
 }
 
-fn lock_curated_plugins_startup_sync(xedoc_home: &Path) -> Result<File, String> {
-    let lock_path = xedoc_home.join(CURATED_PLUGINS_SYNC_LOCK_FILE);
-    std::fs::create_dir_all(xedoc_home.join(".tmp"))
+fn lock_curated_plugins_startup_sync(xkodr_home: &Path) -> Result<File, String> {
+    let lock_path = xkodr_home.join(CURATED_PLUGINS_SYNC_LOCK_FILE);
+    std::fs::create_dir_all(xkodr_home.join(".tmp"))
         .map_err(|err| format!("failed to create curated plugins sync directory: {err}"))?;
     let lock_file = File::options()
         .write(true)
@@ -151,11 +151,11 @@ fn lock_curated_plugins_startup_sync(xedoc_home: &Path) -> Result<File, String> 
 }
 
 fn sync_openai_plugins_repo_via_git(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     git_binary: &Path,
 ) -> Result<String, String> {
-    let repo_path = curated_plugins_repo_path(xedoc_home);
-    let sha_path = xedoc_home.join(CURATED_PLUGINS_SHA_FILE);
+    let repo_path = curated_plugins_repo_path(xkodr_home);
+    let sha_path = xkodr_home.join(CURATED_PLUGINS_SHA_FILE);
     let remote_sha = git_ls_remote_head_sha(git_binary)?;
     let local_sha = read_local_git_or_sha_file(&repo_path, &sha_path, git_binary);
 
@@ -273,11 +273,11 @@ fn run_git_in_repo(
 }
 
 fn sync_openai_plugins_repo_via_http(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     api_base_url: &str,
 ) -> Result<String, String> {
-    let repo_path = curated_plugins_repo_path(xedoc_home);
-    let sha_path = xedoc_home.join(CURATED_PLUGINS_SHA_FILE);
+    let repo_path = curated_plugins_repo_path(xkodr_home);
+    let sha_path = xkodr_home.join(CURATED_PLUGINS_SHA_FILE);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

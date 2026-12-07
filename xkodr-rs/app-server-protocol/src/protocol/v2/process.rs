@@ -16,7 +16,7 @@ pub struct ProcessTerminalSize {
     pub cols: u16,
 }
 
-/// Spawn a standalone process (argv vector) without a Xedoc sandbox on the host
+/// Spawn a standalone process (argv vector) without a Xkodr sandbox on the host
 /// where the app server is running.
 ///
 /// `process/spawn` returns after the process has started and the connection-scoped

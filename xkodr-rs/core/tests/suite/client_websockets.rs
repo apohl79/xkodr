@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used)]
-use core_test_support::TestXedocResponsesRequestKind;
+use core_test_support::TestXkodrResponsesRequestKind;
 use core_test_support::load_default_config_for_test;
 use core_test_support::responses::WebSocketConnectionConfig;
 use core_test_support::responses::WebSocketTestServer;
@@ -10,7 +10,7 @@ use core_test_support::responses::start_websocket_server;
 use core_test_support::responses::start_websocket_server_with_headers;
 use core_test_support::responses_metadata as test_responses_metadata;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::tracing::install_test_tracing;
 use core_test_support::wait_for_event;
 use futures::StreamExt;
@@ -29,10 +29,10 @@ use xkodr_core::ModelClientSession;
 use xkodr_core::Prompt;
 use xkodr_core::ResponseEvent;
 use xkodr_core::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
-use xkodr_core::XedocResponsesMetadata;
+use xkodr_core::XkodrResponsesMetadata;
 use xkodr_features::Feature;
 use xkodr_http_client::OutboundProxyPolicy;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::AgentIdentityAuthPolicy;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::WireApi;
@@ -67,7 +67,7 @@ const WS_REQUEST_HEADER_RESPONSES_LITE_CLIENT_METADATA_KEY: &str =
     "ws_request_header_x_openai_internal_codex_responses_lite";
 const TEST_INSTALLATION_ID: &str = "11111111-1111-4111-8111-111111111111";
 const TEST_WINDOW_ID: &str = "test-thread:0";
-const X_XEDOC_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY: &str =
+const X_XKODR_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY: &str =
     "x-codex-ws-stream-request-start-ms";
 
 fn assert_request_trace_matches(body: &serde_json::Value, expected_trace: &W3cTraceContext) {
@@ -97,7 +97,7 @@ fn assert_request_trace_matches(body: &serde_json::Value, expected_trace: &W3cTr
 }
 
 struct WebsocketTestHarness {
-    _xedoc_home: TempDir,
+    _xkodr_home: TempDir,
     client: ModelClient,
     outbound_proxy_policy: OutboundProxyPolicy,
     session_id: SessionId,
@@ -111,8 +111,8 @@ struct WebsocketTestHarness {
 fn responses_metadata(
     harness: &WebsocketTestHarness,
     turn_id: Option<&str>,
-    request_kind: TestXedocResponsesRequestKind,
-) -> XedocResponsesMetadata {
+    request_kind: TestXkodrResponsesRequestKind,
+) -> XkodrResponsesMetadata {
     test_responses_metadata(
         TEST_INSTALLATION_ID,
         &harness.session_id.to_string(),
@@ -125,22 +125,22 @@ fn responses_metadata(
     )
 }
 
-fn turn_metadata(harness: &WebsocketTestHarness, turn_id: Option<&str>) -> XedocResponsesMetadata {
-    responses_metadata(harness, turn_id, TestXedocResponsesRequestKind::Turn)
+fn turn_metadata(harness: &WebsocketTestHarness, turn_id: Option<&str>) -> XkodrResponsesMetadata {
+    responses_metadata(harness, turn_id, TestXkodrResponsesRequestKind::Turn)
 }
 
 fn prewarm_metadata(
     harness: &WebsocketTestHarness,
     turn_id: Option<&str>,
-) -> XedocResponsesMetadata {
-    responses_metadata(harness, turn_id, TestXedocResponsesRequestKind::Prewarm)
+) -> XkodrResponsesMetadata {
+    responses_metadata(harness, turn_id, TestXkodrResponsesRequestKind::Prewarm)
 }
 
-fn websocket_connection_metadata(harness: &WebsocketTestHarness) -> XedocResponsesMetadata {
+fn websocket_connection_metadata(harness: &WebsocketTestHarness) -> XkodrResponsesMetadata {
     responses_metadata(
         harness,
         /*turn_id*/ None,
-        TestXedocResponsesRequestKind::WebsocketConnection,
+        TestXkodrResponsesRequestKind::WebsocketConnection,
     )
 }
 
@@ -189,14 +189,14 @@ async fn responses_websocket_streams_request() {
     );
     assert_eq!(
         handshake.header(USER_AGENT_HEADER),
-        Some(xkodr_login::default_client::get_xedoc_user_agent())
+        Some(xkodr_login::default_client::get_xkodr_user_agent())
     );
     assert_eq!(
         body["client_metadata"]["x-codex-installation-id"].as_str(),
         Some(TEST_INSTALLATION_ID)
     );
     let stream_request_start_ms = body["client_metadata"]
-        [X_XEDOC_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY]
+        [X_XKODR_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY]
         .as_str()
         .expect("missing websocket stream request start timestamp")
         .parse::<i64>()
@@ -356,7 +356,7 @@ async fn responses_websocket_reuses_connection_with_per_turn_trace_payloads() {
     assert_eq!(server.handshakes().len(), 1);
     assert_eq!(
         server.single_handshake().header(USER_AGENT_HEADER),
-        Some(xkodr_login::default_client::get_xedoc_user_agent())
+        Some(xkodr_login::default_client::get_xkodr_user_agent())
     );
     let connection = server.single_connection();
     assert_eq!(connection.len(), 2);
@@ -447,7 +447,7 @@ async fn responses_websocket_preconnect_reuses_connection() {
     assert_eq!(server.handshakes().len(), 1);
     assert_eq!(
         server.single_handshake().header(USER_AGENT_HEADER),
-        Some(xkodr_login::default_client::get_xedoc_user_agent())
+        Some(xkodr_login::default_client::get_xkodr_user_agent())
     );
     assert_eq!(
         server.single_handshake().header("x-codex-window-id"),
@@ -498,7 +498,7 @@ async fn responses_websocket_request_prewarm_reuses_connection() {
     assert_eq!(server.handshakes().len(), 1);
     assert_eq!(
         server.single_handshake().header(USER_AGENT_HEADER),
-        Some(xkodr_login::default_client::get_xedoc_user_agent())
+        Some(xkodr_login::default_client::get_xkodr_user_agent())
     );
     let connection = server.single_connection();
     assert_eq!(connection.len(), 2);
@@ -1257,7 +1257,7 @@ async fn responses_websocket_emits_rate_limit_events() {
     skip_if_no_network!();
 
     let rate_limit_event = json!({
-        "type": "xedoc.rate_limits",
+        "type": "xkodr.rate_limits",
         "plan_type": "plus",
         "rate_limits": {
             "allowed": true,
@@ -1382,17 +1382,17 @@ async fn responses_websocket_usage_limit_error_emits_rate_limit_event() {
         vec![usage_limit_error],
     ]])
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(0);
     });
     let test = builder
         .build_with_websocket_server(&server)
         .await
-        .expect("build websocket xedoc");
+        .expect("build websocket xkodr");
 
     let submission_id = test
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".into(),
@@ -1407,7 +1407,7 @@ async fn responses_websocket_usage_limit_error_emits_rate_limit_event() {
         .expect("submission should succeed while emitting usage limit error events");
 
     let token_event =
-        wait_for_event(&test.xedoc, |msg| matches!(msg, EventMsg::TokenCount(_))).await;
+        wait_for_event(&test.xkodr, |msg| matches!(msg, EventMsg::TokenCount(_))).await;
     let EventMsg::TokenCount(event) = token_event else {
         unreachable!();
     };
@@ -1418,7 +1418,7 @@ async fn responses_websocket_usage_limit_error_emits_rate_limit_event() {
         json!({
             "info": null,
             "rate_limits": {
-                "limit_id": "xedoc",
+                "limit_id": "xkodr",
                 "limit_name": null,
                 "primary": {
                     "used_percent": 100.0,
@@ -1443,7 +1443,7 @@ async fn responses_websocket_usage_limit_error_emits_rate_limit_event() {
         })
     );
 
-    let error_event = wait_for_event(&test.xedoc, |msg| matches!(msg, EventMsg::Error(_))).await;
+    let error_event = wait_for_event(&test.xkodr, |msg| matches!(msg, EventMsg::Error(_))).await;
     let EventMsg::Error(error_event) = error_event else {
         unreachable!();
     };
@@ -1477,17 +1477,17 @@ async fn responses_websocket_invalid_request_error_with_status_is_forwarded() {
         vec![invalid_request_error],
     ]])
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(0);
     });
     let test = builder
         .build_with_websocket_server(&server)
         .await
-        .expect("build websocket xedoc");
+        .expect("build websocket xkodr");
 
     let submission_id = test
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".into(),
@@ -1501,7 +1501,7 @@ async fn responses_websocket_invalid_request_error_with_status_is_forwarded() {
         .await
         .expect("submission should succeed while emitting invalid request events");
 
-    let error_event = wait_for_event(&test.xedoc, |msg| matches!(msg, EventMsg::Error(_))).await;
+    let error_event = wait_for_event(&test.xkodr, |msg| matches!(msg, EventMsg::Error(_))).await;
     let EventMsg::Error(error_event) = error_event else {
         unreachable!();
     };
@@ -1536,14 +1536,14 @@ async fn responses_websocket_connection_limit_error_reconnects_and_completes() {
         vec![vec![ev_response_created("resp-1"), ev_completed("resp-1")]],
     ])
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(1);
     });
     let test = builder
         .build_with_websocket_server(&server)
         .await
-        .expect("build websocket xedoc");
+        .expect("build websocket xkodr");
 
     test.submit_turn("hello")
         .await
@@ -1559,8 +1559,8 @@ async fn responses_websocket_connection_limit_error_reconnects_and_completes() {
     assert_eq!(
         handshake_user_agents,
         vec![
-            Some(xkodr_login::default_client::get_xedoc_user_agent()),
-            Some(xkodr_login::default_client::get_xedoc_user_agent()),
+            Some(xkodr_login::default_client::get_xkodr_user_agent()),
+            Some(xkodr_login::default_client::get_xkodr_user_agent()),
         ]
     );
 
@@ -2210,8 +2210,8 @@ async fn websocket_harness_with_provider_options(
     concurrent_reasoning_summaries_enabled: bool,
     enabled_features: &[Feature],
 ) -> WebsocketTestHarness {
-    let xedoc_home = TempDir::new().unwrap();
-    let mut config = load_default_config_for_test(&xedoc_home).await;
+    let xkodr_home = TempDir::new().unwrap();
+    let mut config = load_default_config_for_test(&xkodr_home).await;
     config.model = Some(MODEL.to_string());
     if runtime_metrics_enabled {
         config
@@ -2239,10 +2239,10 @@ async fn websocket_harness_with_provider_options(
     let thread_id = ThreadId::new();
     let session_id = SessionId::new();
     let auth_manager =
-        xkodr_core::test_support::auth_manager_from_auth(XedocAuth::from_api_key("Test API Key"));
+        xkodr_core::test_support::auth_manager_from_auth(XkodrAuth::from_api_key("Test API Key"));
     let exporter = InMemoryMetricExporter::default();
     let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "xedoc-core", env!("CARGO_PKG_VERSION"), exporter)
+        MetricsConfig::in_memory("test", "xkodr-core", env!("CARGO_PKG_VERSION"), exporter)
             .with_runtime_reader(),
     )
     .expect("in-memory metrics client");
@@ -2280,7 +2280,7 @@ async fn websocket_harness_with_provider_options(
     );
 
     WebsocketTestHarness {
-        _xedoc_home: xedoc_home,
+        _xkodr_home: xkodr_home,
         client,
         outbound_proxy_policy,
         session_id,
@@ -2360,7 +2360,7 @@ async fn stream_until_complete_with_metadata(
     harness: &WebsocketTestHarness,
     prompt: &Prompt,
     service_tier: Option<ServiceTier>,
-    responses_metadata: &XedocResponsesMetadata,
+    responses_metadata: &XkodrResponsesMetadata,
 ) {
     let mut stream = client_session
         .stream(

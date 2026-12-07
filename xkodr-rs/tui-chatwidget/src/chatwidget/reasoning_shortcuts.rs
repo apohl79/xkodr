@@ -130,7 +130,7 @@ impl ChatWidget {
             } else {
                 "is"
             };
-            let model_path = if current_model.starts_with("xedoc-auto-") {
+            let model_path = if current_model.starts_with("xkodr-auto-") {
                 current_model
             } else {
                 format!("All models → {current_model}")

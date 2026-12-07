@@ -1,4 +1,4 @@
-module(name = "xedoc")
+module(name = "xkodr")
 
 bazel_dep(name = "bazel_skylib", version = "1.9.0")
 bazel_dep(name = "platforms", version = "1.0.0")
@@ -418,9 +418,9 @@ rbe_platform_repository(
     name = "rbe_platform",
 )
 
-xedoc_workspace_version = use_repo_rule("//bazel/rules:workspace_version.bzl", "xedoc_workspace_version")
+xkodr_workspace_version = use_repo_rule("//bazel/rules:workspace_version.bzl", "xkodr_workspace_version")
 
-xedoc_workspace_version(
-    name = "xedoc_version",
+xkodr_workspace_version(
+    name = "xkodr_version",
     cargo_toml = "//xkodr-rs:Cargo.toml",
 )

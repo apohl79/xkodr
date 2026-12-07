@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install a skill from a GitHub repo path into $XEDOC_HOME/skills."""
+"""Install a skill from a GitHub repo path into $XKODR_HOME/skills."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class InstallError(Exception):
     pass
 
 
-def _xedoc_home() -> str:
+def _xkodr_home() -> str:
     for variable in ("XKODR_HOME", "XEDOC_HOME"):
         value = os.environ.get(variable)
         if value:
@@ -53,13 +53,13 @@ def _xedoc_home() -> str:
 
 
 def _tmp_root() -> str:
-    base = os.path.join(tempfile.gettempdir(), "xedoc")
+    base = os.path.join(tempfile.gettempdir(), "xkodr")
     os.makedirs(base, exist_ok=True)
     return base
 
 
 def _request(url: str) -> bytes:
-    return github_request(url, "xedoc-skill-install")
+    return github_request(url, "xkodr-skill-install")
 
 
 def _parse_github_url(url: str, default_ref: str) -> tuple[str, str, str, str | None]:
@@ -247,7 +247,7 @@ def _resolve_source(args: Args) -> Source:
 
 
 def _default_dest() -> str:
-    return os.path.join(_xedoc_home(), "skills")
+    return os.path.join(_xkodr_home(), "skills")
 
 
 def _parse_args(argv: list[str]) -> Args:

@@ -47,7 +47,7 @@ use xkodr_utils_absolute_path::AbsolutePathBufGuard;
 use xkodr_utils_path_uri::PathUri;
 
 #[cfg(unix)]
-const SYSTEM_CONFIG_TOML_FILE_UNIX: &str = "/etc/xedoc/config.toml";
+const SYSTEM_CONFIG_TOML_FILE_UNIX: &str = "/etc/xkodr/config.toml";
 
 #[cfg(windows)]
 const DEFAULT_PROGRAM_DATA_DIR_WINDOWS: &str = r"C:\ProgramData";
@@ -77,8 +77,8 @@ async fn first_layer_config_error_from_entries(layers: &[ConfigLayerEntry]) -> O
 /// composed with config-style TOML merging plus field-specific handling for
 /// hooks, rules, deny-read permissions, and remote sandbox config:
 ///
-/// - system    `/etc/xedoc/requirements.toml` (Unix) or
-///   `%ProgramData%\OpenAI\Xedoc\requirements.toml` (Windows)
+/// - system    `/etc/xkodr/requirements.toml` (Unix) or
+///   `%ProgramData%\OpenAI\Xkodr\requirements.toml` (Windows)
 /// - cloud:    enterprise-managed cloud config bundle requirements
 /// - legacy:   managed_config.toml reinterpreted as requirements.toml
 /// - admin:    managed preferences (*)
@@ -89,11 +89,11 @@ async fn first_layer_config_error_from_entries(layers: &[ConfigLayerEntry]) -> O
 /// Configuration is built up from multiple layers in the following order:
 ///
 /// - admin:    managed preferences (*)
-/// - system    `/etc/xedoc/config.toml` (Unix) or
-///   `%ProgramData%\OpenAI\Xedoc\config.toml` (Windows)
+/// - system    `/etc/xkodr/config.toml` (Unix) or
+///   `%ProgramData%\OpenAI\Xkodr\config.toml` (Windows)
 /// - cloud     enterprise-managed cloud config bundle fragments
-/// - user      `${XEDOC_HOME}/config.toml`
-/// - profile   `${XEDOC_HOME}/<name>.config.toml`, when selected
+/// - user      `${XKODR_HOME}/config.toml`
+/// - profile   `${XKODR_HOME}/<name>.config.toml`, when selected
 /// - cwd       `${PWD}/config.toml` (loaded but disabled when the directory is untrusted)
 /// - tree      parent directories up to root looking for `./.xedoc/config.toml` (loaded but disabled when untrusted)
 /// - repo      `$(git rev-parse --show-toplevel)/.xedoc/config.toml` (loaded but disabled when untrusted)
@@ -110,7 +110,7 @@ async fn first_layer_config_error_from_entries(layers: &[ConfigLayerEntry]) -> O
 #[allow(clippy::too_many_arguments)]
 pub async fn load_config_layers_state(
     fs: &dyn ExecutorFileSystem,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<AbsolutePathBuf>,
     cli_overrides: &[(String, TomlValue)],
     options: impl Into<ConfigLoadOptions>,
@@ -134,7 +134,7 @@ pub async fn load_config_layers_state(
 
     if !ignore_managed_requirements {
         if let Some(bundle) = cloud_config_bundle.get().await.map_err(io::Error::other)? {
-            let cloud_config_base_dir = AbsolutePathBuf::from_absolute_path(xedoc_home)?;
+            let cloud_config_base_dir = AbsolutePathBuf::from_absolute_path(xkodr_home)?;
             let bundle_layers = if strict_config {
                 CloudConfigBundleLayers::from_bundle_strict_config(bundle, &cloud_config_base_dir)?
             } else {
@@ -170,7 +170,7 @@ pub async fn load_config_layers_state(
     }
 
     let loaded_config_layers =
-        layer_io::load_config_layers_internal(fs, xedoc_home, overrides.clone(), strict_config)
+        layer_io::load_config_layers_internal(fs, xkodr_home, overrides.clone(), strict_config)
             .await?;
     if !ignore_managed_requirements {
         requirements_layers.extend(system_requirements_layer);
@@ -203,7 +203,7 @@ pub async fn load_config_layers_state(
         let base_dir = cwd
             .as_ref()
             .map(AbsolutePathBuf::as_path)
-            .unwrap_or(xedoc_home);
+            .unwrap_or(xkodr_home);
         if strict_config {
             validate_cli_overrides_strictly(&cli_overrides_layer, base_dir)?;
         }
@@ -236,8 +236,8 @@ pub async fn load_config_layers_state(
     // Add the base user config layer. When profile-v2 is selected, add the
     // profile config as a second user layer on top so the profile only needs to
     // contain overrides.
-    let active_user_file = overrides.user_config_path(xedoc_home)?;
-    let base_user_file = AbsolutePathBuf::resolve_path_against_base(CONFIG_TOML_FILE, xedoc_home);
+    let active_user_file = overrides.user_config_path(xkodr_home)?;
+    let base_user_file = AbsolutePathBuf::resolve_path_against_base(CONFIG_TOML_FILE, xkodr_home);
     let base_user_layer = load_user_config_layer(
         fs,
         &base_user_file,
@@ -311,7 +311,7 @@ pub async fn load_config_layers_state(
             &merged_so_far,
             &cwd,
             &project_root_markers,
-            xedoc_home,
+            xkodr_home,
             &active_user_file,
         )
         .await
@@ -337,7 +337,7 @@ pub async fn load_config_layers_state(
             &cwd,
             &project_trust_context.project_root,
             &project_trust_context,
-            xedoc_home,
+            xkodr_home,
             strict_config,
         )
         .await?;
@@ -390,7 +390,7 @@ pub async fn load_config_layers_state(
         // relies on AbsolutePathBufGuard to resolve `~/`, we must supply a
         // value for base_dir. Preserve that same base on the layer so later
         // raw-TOML diagnostics parse with the same path semantics.
-        let raw_toml_base_dir = AbsolutePathBuf::from_absolute_path(xedoc_home)?;
+        let raw_toml_base_dir = AbsolutePathBuf::from_absolute_path(xkodr_home)?;
         let managed_config = resolve_relative_paths_in_config_toml(
             config.managed_config,
             raw_toml_base_dir.as_path(),
@@ -608,7 +608,7 @@ pub async fn load_requirements_toml(
 
 #[cfg(unix)]
 fn system_requirements_toml_file() -> io::Result<AbsolutePathBuf> {
-    AbsolutePathBuf::from_absolute_path(Path::new("/etc/xedoc/requirements.toml"))
+    AbsolutePathBuf::from_absolute_path(Path::new("/etc/xkodr/requirements.toml"))
 }
 
 #[cfg(windows)]
@@ -645,7 +645,7 @@ fn system_config_toml_file_with_overrides(
 }
 
 #[cfg(windows)]
-fn windows_xedoc_system_dir() -> PathBuf {
+fn windows_xkodr_system_dir() -> PathBuf {
     let program_data = windows_program_data_dir_from_known_folder().unwrap_or_else(|err| {
         tracing::warn!(
             error = %err,
@@ -653,18 +653,18 @@ fn windows_xedoc_system_dir() -> PathBuf {
         );
         PathBuf::from(DEFAULT_PROGRAM_DATA_DIR_WINDOWS)
     });
-    program_data.join("OpenAI").join("Xedoc")
+    program_data.join("OpenAI").join("Xkodr")
 }
 
 #[cfg(windows)]
 fn windows_system_requirements_toml_file() -> io::Result<AbsolutePathBuf> {
-    let requirements_toml_file = windows_xedoc_system_dir().join("requirements.toml");
+    let requirements_toml_file = windows_xkodr_system_dir().join("requirements.toml");
     AbsolutePathBuf::try_from(requirements_toml_file)
 }
 
 #[cfg(windows)]
 fn windows_system_config_toml_file() -> io::Result<AbsolutePathBuf> {
-    let config_toml_file = windows_xedoc_system_dir().join("config.toml");
+    let config_toml_file = windows_xkodr_system_dir().join("config.toml");
     AbsolutePathBuf::try_from(config_toml_file)
 }
 
@@ -777,7 +777,7 @@ fn legacy_requirements_to_toml_value(legacy: LegacyManagedConfigToml) -> io::Res
     }
     if let Some(sandbox_mode) = sandbox_mode {
         let required_mode: SandboxModeRequirement = sandbox_mode.into();
-        // Allowing read-only is a requirement for Xedoc to function correctly.
+        // Allowing read-only is a requirement for Xkodr to function correctly.
         // So in this backfill path, we append read-only if it's not already specified.
         let mut allowed_modes = vec![SandboxModeRequirement::ReadOnly];
         if required_mode != SandboxModeRequirement::ReadOnly {
@@ -901,13 +901,13 @@ impl ProjectTrustContext {
 }
 
 fn project_layer_entry(
-    dot_xedoc_folder: &AbsolutePathBuf,
+    dot_xkodr_folder: &AbsolutePathBuf,
     config: TomlValue,
     disabled_reason: Option<String>,
     hooks_config_folder_override: Option<AbsolutePathBuf>,
 ) -> ConfigLayerEntry {
     let source = ConfigLayerSource::Project {
-        dot_xedoc_folder: dot_xedoc_folder.clone(),
+        dot_xkodr_folder: dot_xkodr_folder.clone(),
     };
 
     let entry = if let Some(reason) = disabled_reason {
@@ -939,10 +939,10 @@ fn sanitize_project_config(config: &mut TomlValue) -> Vec<String> {
 }
 
 fn project_ignored_config_keys_warning(
-    dot_xedoc_folder: &AbsolutePathBuf,
+    dot_xkodr_folder: &AbsolutePathBuf,
     ignored_keys: &[String],
 ) -> String {
-    let config_path = dot_xedoc_folder.join(CONFIG_TOML_FILE);
+    let config_path = dot_xkodr_folder.join(CONFIG_TOML_FILE);
     let ignored_keys = ignored_keys.join(", ");
     format!(
         concat!(
@@ -1181,12 +1181,12 @@ async fn load_project_layers(
     cwd: &AbsolutePathBuf,
     project_root: &AbsolutePathBuf,
     trust_context: &ProjectTrustContext,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     strict_config: bool,
 ) -> io::Result<LoadedProjectLayers> {
-    let xedoc_home_abs = AbsolutePathBuf::from_absolute_path(xedoc_home)?;
-    let xedoc_home_normalized =
-        normalize_path(xedoc_home_abs.as_path()).unwrap_or_else(|_| xedoc_home_abs.to_path_buf());
+    let xkodr_home_abs = AbsolutePathBuf::from_absolute_path(xkodr_home)?;
+    let xkodr_home_normalized =
+        normalize_path(xkodr_home_abs.as_path()).unwrap_or_else(|_| xkodr_home_abs.to_path_buf());
     let mut dirs = cwd
         .ancestors()
         .scan(false, |done, a| {
@@ -1205,10 +1205,10 @@ async fn load_project_layers(
     let mut layers = Vec::new();
     let mut startup_warnings = Vec::new();
     for dir in dirs {
-        let dot_xedoc_abs = dir.join(".xedoc");
-        let dot_xedoc_uri = PathUri::from_abs_path(&dot_xedoc_abs);
+        let dot_xkodr_abs = dir.join(".xedoc");
+        let dot_xkodr_uri = PathUri::from_abs_path(&dot_xkodr_abs);
         if !fs
-            .get_metadata(&dot_xedoc_uri, /*sandbox*/ None)
+            .get_metadata(&dot_xkodr_uri, /*sandbox*/ None)
             .await
             .map(|metadata| metadata.is_directory)
             .unwrap_or(false)
@@ -1219,12 +1219,12 @@ async fn load_project_layers(
         let decision = trust_context.decision_for_dir(&dir);
         let disabled_reason = trust_context.disabled_reason_for_decision(&decision);
         let hooks_config_folder_override = trust_context.root_checkout_hooks_folder_for_dir(&dir);
-        let dot_xedoc_normalized =
-            normalize_path(dot_xedoc_abs.as_path()).unwrap_or_else(|_| dot_xedoc_abs.to_path_buf());
-        if dot_xedoc_abs == xedoc_home_abs || dot_xedoc_normalized == xedoc_home_normalized {
+        let dot_xkodr_normalized =
+            normalize_path(dot_xkodr_abs.as_path()).unwrap_or_else(|_| dot_xkodr_abs.to_path_buf());
+        if dot_xkodr_abs == xkodr_home_abs || dot_xkodr_normalized == xkodr_home_normalized {
             continue;
         }
-        let config_file = dot_xedoc_abs.join(CONFIG_TOML_FILE);
+        let config_file = dot_xkodr_abs.join(CONFIG_TOML_FILE);
         let config_file_uri = PathUri::from_abs_path(&config_file);
         match fs.read_file_text(&config_file_uri, /*sandbox*/ None).await {
             Ok(contents) => {
@@ -1241,7 +1241,7 @@ async fn load_project_layers(
                             ));
                         }
                         layers.push(project_layer_entry(
-                            &dot_xedoc_abs,
+                            &dot_xkodr_abs,
                             TomlValue::Table(toml::map::Map::new()),
                             disabled_reason.clone(),
                             hooks_config_folder_override.clone(),
@@ -1256,11 +1256,11 @@ async fn load_project_layers(
                         config_file.as_path(),
                         &contents,
                         &config,
-                        dot_xedoc_abs.as_path(),
+                        dot_xkodr_abs.as_path(),
                     )?;
                 }
                 let config =
-                    resolve_relative_paths_in_config_toml(config, dot_xedoc_abs.as_path())?;
+                    resolve_relative_paths_in_config_toml(config, dot_xkodr_abs.as_path())?;
                 let config = merge_root_checkout_project_hooks(
                     fs,
                     config,
@@ -1270,12 +1270,12 @@ async fn load_project_layers(
                 .await?;
                 if disabled_reason.is_none() && !ignored_project_config_keys.is_empty() {
                     startup_warnings.push(project_ignored_config_keys_warning(
-                        &dot_xedoc_abs,
+                        &dot_xkodr_abs,
                         &ignored_project_config_keys,
                     ));
                 }
                 let entry = project_layer_entry(
-                    &dot_xedoc_abs,
+                    &dot_xkodr_abs,
                     config,
                     disabled_reason.clone(),
                     hooks_config_folder_override.clone(),
@@ -1295,7 +1295,7 @@ async fn load_project_layers(
                     )
                     .await?;
                     layers.push(project_layer_entry(
-                        &dot_xedoc_abs,
+                        &dot_xkodr_abs,
                         config,
                         disabled_reason,
                         hooks_config_folder_override,
@@ -1376,7 +1376,7 @@ async fn merge_root_checkout_project_hooks(
     Ok(config)
 }
 /// The legacy mechanism for specifying admin-enforced configuration is to read
-/// from a file like `/etc/xedoc/managed_config.toml` that has the same
+/// from a file like `/etc/xkodr/managed_config.toml` that has the same
 /// structure as `config.toml` where fields like `approval_policy` can specify
 /// exactly one value rather than a list of allowed values.
 ///

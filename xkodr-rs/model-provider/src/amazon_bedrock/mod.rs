@@ -10,7 +10,7 @@ use xkodr_api::ApiError;
 use xkodr_api::Provider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::auth::BedrockApiKeyAuth;
 use xkodr_model_provider_info::ModelProviderAwsAuthInfo;
 use xkodr_model_provider_info::ModelProviderInfo;
@@ -18,7 +18,7 @@ use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_models_manager::manager::StaticModelsManager;
 use xkodr_protocol::account::ProviderAccount;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelsResponse;
 
 use crate::auth::auth_manager_for_provider;
@@ -67,24 +67,24 @@ impl AmazonBedrockModelProvider {
             .as_ref()
             .and_then(|auth_manager| auth_manager.auth_cached())
             .and_then(|auth| match auth {
-                XedocAuth::BedrockApiKey(auth) => Some(auth),
-                XedocAuth::ApiKey(_)
-                | XedocAuth::Chatgpt(_)
-                | XedocAuth::ChatgptAuthTokens(_)
-                | XedocAuth::Headers(_)
-                | XedocAuth::AgentIdentity(_)
-                | XedocAuth::PersonalAccessToken(_) => None,
+                XkodrAuth::BedrockApiKey(auth) => Some(auth),
+                XkodrAuth::ApiKey(_)
+                | XkodrAuth::Chatgpt(_)
+                | XkodrAuth::ChatgptAuthTokens(_)
+                | XkodrAuth::Headers(_)
+                | XkodrAuth::AgentIdentity(_)
+                | XkodrAuth::PersonalAccessToken(_) => None,
             })
     }
 
-    async fn auth(&self) -> Option<XedocAuth> {
+    async fn auth(&self) -> Option<XkodrAuth> {
         if self.info.has_command_auth() {
             match self.auth_manager.as_ref() {
                 Some(auth_manager) => auth_manager.auth().await,
                 None => None,
             }
         } else {
-            self.managed_auth().map(XedocAuth::BedrockApiKey)
+            self.managed_auth().map(XkodrAuth::BedrockApiKey)
         }
     }
 
@@ -135,20 +135,20 @@ impl ModelProvider for AmazonBedrockModelProvider {
         }
     }
 
-    fn auth(&self) -> ModelProviderFuture<'_, Option<XedocAuth>> {
+    fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>> {
         Box::pin(AmazonBedrockModelProvider::auth(self))
     }
 
     fn account_state(&self) -> ProviderAccountResult {
         Ok(ProviderAccountState {
             account: Some(ProviderAccount::AmazonBedrock {
-                uses_xedoc_managed_credentials: self.managed_auth().is_some(),
+                uses_xkodr_managed_credentials: self.managed_auth().is_some(),
             }),
             requires_openai_auth: false,
         })
     }
 
-    fn map_api_error(&self, error: ApiError) -> XedocErr {
+    fn map_api_error(&self, error: ApiError) -> XkodrErr {
         error::map_api_error(error)
     }
 
@@ -166,7 +166,7 @@ impl ModelProvider for AmazonBedrockModelProvider {
 
     fn models_manager(
         &self,
-        _xedoc_home: PathBuf,
+        _xkodr_home: PathBuf,
         config_model_catalog: Option<ModelsResponse>,
     ) -> SharedModelsManager {
         Arc::new(StaticModelsManager::new(

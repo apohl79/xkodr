@@ -23,8 +23,8 @@ fn run_live(prompt: &str) -> (assert_cmd::assert::Assert, TempDir) {
 
     let dir = TempDir::new().unwrap();
     let home = TempDir::new().unwrap();
-    let xedoc_home = home.path().join(".xedoc");
-    std::fs::create_dir_all(&xedoc_home).unwrap();
+    let xkodr_home = home.path().join(".xedoc");
+    std::fs::create_dir_all(&xkodr_home).unwrap();
 
     // Build a plain `std::process::Command` so we have full control over the underlying stdio
     // handles. `assert_cmd`’s own `Command` wrapper always forces stdout/stderr to be piped
@@ -36,7 +36,7 @@ fn run_live(prompt: &str) -> (assert_cmd::assert::Assert, TempDir) {
     cmd.current_dir(dir.path());
     cmd.env("OPENAI_API_KEY", require_api_key());
     cmd.env("HOME", home.path());
-    cmd.env("XEDOC_HOME", &xedoc_home);
+    cmd.env("XKODR_HOME", &xkodr_home);
 
     // We want three things at once:
     //   1. live streaming of the child’s stdout/stderr while the test is running

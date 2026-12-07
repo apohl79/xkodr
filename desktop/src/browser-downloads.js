@@ -59,7 +59,7 @@ class BrowserDownloads {
       return;
     }
     try {
-      record.directory = fs.mkdtempSync(path.join(os.tmpdir(), "xedoc-browser-"));
+      record.directory = fs.mkdtempSync(path.join(os.tmpdir(), "xkodr-browser-"));
       record.path = path.join(record.directory, "download");
       item.setSavePath(record.path);
     } catch {

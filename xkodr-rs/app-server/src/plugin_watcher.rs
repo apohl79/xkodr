@@ -29,18 +29,18 @@ pub(crate) struct PluginWatcher {
 
 impl PluginWatcher {
     pub(crate) fn new(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         on_effective_plugins_changed: EffectivePluginsChangedCallback,
     ) -> Arc<Self> {
         Self::new_with_legacy_plugin_home(
-            xedoc_home,
-            legacy_plugin_home(xedoc_home).as_deref(),
+            xkodr_home,
+            legacy_plugin_home(xkodr_home).as_deref(),
             on_effective_plugins_changed,
         )
     }
 
     fn new_with_legacy_plugin_home(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         legacy_plugin_home: Option<&Path>,
         on_effective_plugins_changed: EffectivePluginsChangedCallback,
     ) -> Arc<Self> {
@@ -51,7 +51,7 @@ impl PluginWatcher {
                 Arc::new(FileWatcher::noop())
             }
         };
-        let primary_plugin_cache = xedoc_home.join(PLUGINS_CACHE_DIR);
+        let primary_plugin_cache = xkodr_home.join(PLUGINS_CACHE_DIR);
         if let Err(err) = std::fs::create_dir_all(&primary_plugin_cache) {
             warn!(
                 "failed to create plugin cache directory {}: {err}",
@@ -60,7 +60,7 @@ impl PluginWatcher {
         }
         let (subscriber, rx) = file_watcher.add_subscriber();
         let registration = subscriber.register_paths(
-            plugin_cache_paths(xedoc_home, legacy_plugin_home)
+            plugin_cache_paths(xkodr_home, legacy_plugin_home)
                 .into_iter()
                 .map(|path| WatchPath {
                     path,
@@ -112,8 +112,8 @@ impl PluginWatcher {
     }
 }
 
-fn plugin_cache_paths(xedoc_home: &Path, legacy_plugin_home: Option<&Path>) -> Vec<PathBuf> {
-    std::iter::once(xedoc_home)
+fn plugin_cache_paths(xkodr_home: &Path, legacy_plugin_home: Option<&Path>) -> Vec<PathBuf> {
+    std::iter::once(xkodr_home)
         .chain(legacy_plugin_home)
         .map(|home| home.join(PLUGINS_CACHE_DIR))
         .collect()

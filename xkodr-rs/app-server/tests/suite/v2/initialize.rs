@@ -30,11 +30,11 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 async fn initialize_uses_client_info_name_as_originator() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    let expected_xedoc_home = AbsolutePathBuf::try_from(xedoc_home.path().canonicalize()?)?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    let expected_xkodr_home = AbsolutePathBuf::try_from(xkodr_home.path().canonicalize()?)?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -43,7 +43,7 @@ async fn initialize_uses_client_info_name_as_originator() -> Result<()> {
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
             name: "codex_vscode".to_string(),
-            title: Some("Xedoc VS Code Extension".to_string()),
+            title: Some("Xkodr VS Code Extension".to_string()),
             version: "0.1.0".to_string(),
         }),
     )
@@ -54,13 +54,13 @@ async fn initialize_uses_client_info_name_as_originator() -> Result<()> {
     };
     let InitializeResponse {
         user_agent,
-        xedoc_home: response_xedoc_home,
+        xkodr_home: response_xkodr_home,
         platform_family,
         platform_os,
     } = to_response::<InitializeResponse>(response)?;
 
     assert!(user_agent.starts_with("codex_vscode/"));
-    assert_eq!(response_xedoc_home, expected_xedoc_home);
+    assert_eq!(response_xkodr_home, expected_xkodr_home);
     assert_eq!(platform_family, std::env::consts::FAMILY);
     assert_eq!(platform_os, std::env::consts::OS);
     Ok(())
@@ -70,10 +70,10 @@ async fn initialize_uses_client_info_name_as_originator() -> Result<()> {
 async fn initialize_probe_does_not_override_originator() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -81,8 +81,8 @@ async fn initialize_probe_does_not_override_originator() -> Result<()> {
     let message = timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
-            name: "xedoc_app_server_daemon".to_string(),
-            title: Some("Xedoc App Server Daemon".to_string()),
+            name: "xkodr_app_server_daemon".to_string(),
+            title: Some("Xkodr App Server Daemon".to_string()),
             version: "0.1.0".to_string(),
         }),
     )
@@ -98,13 +98,13 @@ async fn initialize_probe_does_not_override_originator() -> Result<()> {
 }
 
 #[tokio::test]
-async fn initialize_xedoc_backend_does_not_override_originator() -> Result<()> {
+async fn initialize_xkodr_backend_does_not_override_originator() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -112,8 +112,8 @@ async fn initialize_xedoc_backend_does_not_override_originator() -> Result<()> {
     let message = timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
-            name: "xedoc-backend".to_string(),
-            title: Some("Xedoc Backend".to_string()),
+            name: "xkodr-backend".to_string(),
+            title: Some("Xkodr Backend".to_string()),
             version: "0.1.0".to_string(),
         }),
     )
@@ -132,15 +132,15 @@ async fn initialize_xedoc_backend_does_not_override_originator() -> Result<()> {
 async fn initialize_respects_originator_override_env_var() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    let expected_xedoc_home = AbsolutePathBuf::try_from(xedoc_home.path().canonicalize()?)?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    let expected_xkodr_home = AbsolutePathBuf::try_from(xkodr_home.path().canonicalize()?)?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[(
-            "XEDOC_INTERNAL_ORIGINATOR_OVERRIDE",
-            Some("xedoc_originator_via_env_var"),
+            "XKODR_INTERNAL_ORIGINATOR_OVERRIDE",
+            Some("xkodr_originator_via_env_var"),
         )])
         .build()
         .await?;
@@ -149,7 +149,7 @@ async fn initialize_respects_originator_override_env_var() -> Result<()> {
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
             name: "codex_vscode".to_string(),
-            title: Some("Xedoc VS Code Extension".to_string()),
+            title: Some("Xkodr VS Code Extension".to_string()),
             version: "0.1.0".to_string(),
         }),
     )
@@ -160,13 +160,13 @@ async fn initialize_respects_originator_override_env_var() -> Result<()> {
     };
     let InitializeResponse {
         user_agent,
-        xedoc_home: response_xedoc_home,
+        xkodr_home: response_xkodr_home,
         platform_family,
         platform_os,
     } = to_response::<InitializeResponse>(response)?;
 
-    assert!(user_agent.starts_with("xedoc_originator_via_env_var/"));
-    assert_eq!(response_xedoc_home, expected_xedoc_home);
+    assert!(user_agent.starts_with("xkodr_originator_via_env_var/"));
+    assert_eq!(response_xkodr_home, expected_xkodr_home);
     assert_eq!(platform_family, std::env::consts::FAMILY);
     assert_eq!(platform_os, std::env::consts::OS);
     Ok(())
@@ -176,12 +176,12 @@ async fn initialize_respects_originator_override_env_var() -> Result<()> {
 async fn initialize_rejects_invalid_client_name() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
-        .with_env_overrides(&[("XEDOC_INTERNAL_ORIGINATOR_OVERRIDE", None)])
+        .with_env_overrides(&[("XKODR_INTERNAL_ORIGINATOR_OVERRIDE", None)])
         .build()
         .await?;
 
@@ -212,10 +212,10 @@ async fn initialize_rejects_invalid_client_name() -> Result<()> {
 async fn initialize_opt_out_notification_methods_filters_notifications() -> Result<()> {
     let responses = Vec::new();
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
 
@@ -224,7 +224,7 @@ async fn initialize_opt_out_notification_methods_filters_notifications() -> Resu
         mcp.initialize_with_capabilities(
             ClientInfo {
                 name: "codex_vscode".to_string(),
-                title: Some("Xedoc VS Code Extension".to_string()),
+                title: Some("Xkodr VS Code Extension".to_string()),
                 version: "0.1.0".to_string(),
             },
             Some(InitializeCapabilities {
@@ -279,9 +279,9 @@ async fn initialize_opt_out_notification_methods_filters_notifications() -> Resu
 async fn turn_start_notify_payload_includes_initialize_client_name() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
-    let xedoc_home = TempDir::new()?;
-    let notify_file = xedoc_home.path().join("notify.json");
-    let notify_capture = cargo_bin("xedoc-app-server-test-notify-capture")?;
+    let xkodr_home = TempDir::new()?;
+    let notify_file = xkodr_home.path().join("notify.json");
+    let notify_capture = cargo_bin("xkodr-app-server-test-notify-capture")?;
     let notify_capture = notify_capture
         .to_str()
         .expect("notify capture path should be valid UTF-8");
@@ -289,7 +289,7 @@ async fn turn_start_notify_payload_includes_initialize_client_name() -> Result<(
         .to_str()
         .expect("notify file path should be valid UTF-8");
     create_config_toml_with_extra(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &format!(
@@ -300,7 +300,7 @@ async fn turn_start_notify_payload_includes_initialize_client_name() -> Result<(
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(
@@ -357,20 +357,20 @@ async fn turn_start_notify_payload_includes_initialize_client_name() -> Result<(
 
 // Helper to create a config.toml pointing at the mock model server.
 fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
 ) -> std::io::Result<()> {
-    create_config_toml_with_extra(xedoc_home, server_uri, approval_policy, "")
+    create_config_toml_with_extra(xkodr_home, server_uri, approval_policy, "")
 }
 
 fn create_config_toml_with_extra(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
     extra: &str,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

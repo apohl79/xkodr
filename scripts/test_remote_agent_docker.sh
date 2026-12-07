@@ -12,7 +12,7 @@ helper="$script_dir/remote_agent_docker_e2e.py"
 host_package=""
 linux_package=""
 target="linux-arm64"
-keep="${XEDOC_REMOTE_AGENT_DOCKER_E2E_KEEP:-0}"
+keep="${XKODR_REMOTE_AGENT_DOCKER_E2E_KEEP:-0}"
 
 usage() {
   cat <<'EOF'
@@ -21,7 +21,7 @@ Usage: scripts/test_remote_agent_docker.sh --host-package PATH --linux-package P
 `--host-package` is an unpacked macOS package directory or package ZIP.
 `--linux-package` is a Linux package ZIP matching `--target`.
 The harness starts every long-lived process in a named tmux session, uses a
-private coordinator XEDOC_HOME, and has no dependency on ~/.xedoc credentials.
+private coordinator XKODR_HOME, and has no dependency on ~/.xkodr credentials.
 
 Options:
   --host-package PATH       Fresh macOS package directory or ZIP.
@@ -81,14 +81,14 @@ advertise_host="$(outbound_ipv4)" ||
 
 tmp_base="${TMPDIR:-/tmp}"
 if [[ "$(uname -s)" == Darwin ]]; then
-  tmp_base="$HOME/.xedoc"
+  tmp_base="$HOME/.xkodr"
   mkdir -p "$tmp_base"
 fi
-tmp="$(mktemp -d "$tmp_base/xedoc-remote-agent-docker-e2e.XXXXXX")"
+tmp="$(mktemp -d "$tmp_base/xkodr-remote-agent-docker-e2e.XXXXXX")"
 host_tmp="$(mktemp -d "/private/tmp/xra-e2e.XXXXXX")"
 export TMPDIR="$tmp_base"
-session="xedoc-remote-agent-docker-e2e-$RANDOM-$$"
-container="xedoc-remote-agent-e2e-$RANDOM-$$"
+session="xkodr-remote-agent-docker-e2e-$RANDOM-$$"
+container="xkodr-remote-agent-e2e-$RANDOM-$$"
 capture_diagnostics() {
   while IFS= read -r window; do
     tmux list-panes -t "$window" -F '#{pane_id} #{pane_dead} #{pane_exit_status}' \
@@ -107,10 +107,10 @@ cleanup() {
   local status="${1:-1}"
   if [[ "$keep" != 1 ]]; then
     if [[ -n "${host_agent:-}" && -n "${home:-}" ]]; then
-      "$host_agent" shutdown --xedoc-home "$home" --timeout 5 >/dev/null 2>&1 || true
+      "$host_agent" shutdown --xkodr-home "$home" --timeout 5 >/dev/null 2>&1 || true
     fi
     if docker container inspect "$container" >/dev/null 2>&1; then
-      docker exec "$container" xedoc-remote-agentd shutdown --timeout 5 >/dev/null 2>&1 || true
+      docker exec "$container" xkodr-remote-agentd shutdown --timeout 5 >/dev/null 2>&1 || true
     fi
   fi
   if [[ "$keep" == 1 || "$status" != 0 ]]; then
@@ -146,10 +146,10 @@ if [[ -d "$host_package" ]]; then
 else
   mkdir -p "$host_root"; unzip -q "$host_package" -d "$host_root"
 fi
-host_xedoc="$host_root/bin/xedoc"
-host_session="$host_root/bin/xedoc-session"
-host_agent="$host_root/bin/xedoc-remote-agentd"
-[[ -x "$host_xedoc" && -x "$host_session" && -x "$host_agent" ]] || fail "host package is incomplete"
+host_xkodr="$host_root/bin/xkodr"
+host_session="$host_root/bin/xkodr-session"
+host_agent="$host_root/bin/xkodr-remote-agentd"
+[[ -x "$host_xkodr" && -x "$host_session" && -x "$host_agent" ]] || fail "host package is incomplete"
 
 home="$host_tmp/coordinator-home"
 socket="$host_tmp/coordinator.sock"
@@ -240,12 +240,12 @@ max_wait_seconds = 120
 max_discovery_seconds = 10
 audit_retention_days = 90
 EOF
-printf 'controller = "unix:///root/.xedoc/app-server-control/app-server-control.sock"\n' >"$target_bootstrap"
+printf 'controller = "unix:///root/.xkodr/app-server-control/app-server-control.sock"\n' >"$target_bootstrap"
 cp "$linux_package" "$tmp/build/package.zip"
 docker build --platform "$platform" --tag "$container:latest" --file "$dockerfile" "$tmp/build"
 
-tmux split-window -d -t "$session":0 -v "exec env -u PYTHONPATH XEDOC_HOME='$home' '$host_xedoc' app-server --listen unix://$socket"
-tmux split-window -d -t "$session":0 -v "exec docker run --rm --name '$container' --hostname xedoc-remote-agent-test --platform '$platform' --add-host host.docker.internal:host-gateway -p 0.0.0.0:$peer_normal:46000/tcp -p 0.0.0.0:$peer_pairing:46001/tcp -p 127.0.0.1:$peer_discovery:$peer_discovery/tcp -v '$assets:/e2e' '$container:latest'"
+tmux split-window -d -t "$session":0 -v "exec env -u PYTHONPATH XKODR_HOME='$home' '$host_xkodr' app-server --listen unix://$socket"
+tmux split-window -d -t "$session":0 -v "exec docker run --rm --name '$container' --hostname xkodr-remote-agent-test --platform '$platform' --add-host host.docker.internal:host-gateway -p 0.0.0.0:$peer_normal:46000/tcp -p 0.0.0.0:$peer_pairing:46001/tcp -p 127.0.0.1:$peer_discovery:$peer_discovery/tcp -v '$assets:/e2e' '$container:latest'"
 for _ in {1..200}; do
   [[ "$(docker inspect --format '{{.State.Running}}' "$container" 2>/dev/null || true)" == true ]] && break
   sleep 0.05
@@ -258,18 +258,18 @@ for _ in {1..200}; do
 done
 docker exec "$container" test -f /e2e/remote_agent_docker_e2e.py ||
   fail "Docker managed-peer container did not mount E2E helpers"
-docker cp "$target_config" "$container:/root/.xedoc/config.toml"
-docker exec "$container" mkdir -p /root/.xedoc/remote-agent
-docker cp "$target_bootstrap" "$container:/root/.xedoc/remote-agent/bootstrap.toml"
-docker exec "$container" chown root:root /root/.xedoc/remote-agent/bootstrap.toml
+docker cp "$target_config" "$container:/root/.xkodr/config.toml"
+docker exec "$container" mkdir -p /root/.xkodr/remote-agent
+docker cp "$target_bootstrap" "$container:/root/.xkodr/remote-agent/bootstrap.toml"
+docker exec "$container" chown root:root /root/.xkodr/remote-agent/bootstrap.toml
 for _ in {1..1200}; do [[ -S "$socket" ]] && break; sleep 0.05; done
 [[ -S "$socket" ]] || fail "coordinator app server did not create its socket"
-tmux split-window -d -t "$session":0 -v "exec sh -ceu 'for i in \$(seq 1 120); do env -u PYTHONPATH XEDOC_HOME=\"$home\" \"$host_agent\" ensure --xedoc-home \"$home\" && exit 0; sleep 1; done; exit 1'"
-tmux split-window -d -t "$session":0 -v "exec docker exec '$container' sh -ceu 'chmod 700 /root/.xedoc/remote-agent; chmod 600 /root/.xedoc/remote-agent/bootstrap.toml; xedoc app-server daemon start || true; for i in \$(seq 1 120); do xedoc-remote-agentd ensure && exit 0; sleep 1; done; exit 1'"
+tmux split-window -d -t "$session":0 -v "exec sh -ceu 'for i in \$(seq 1 120); do env -u PYTHONPATH XKODR_HOME=\"$home\" \"$host_agent\" ensure --xkodr-home \"$home\" && exit 0; sleep 1; done; exit 1'"
+tmux split-window -d -t "$session":0 -v "exec docker exec '$container' sh -ceu 'chmod 700 /root/.xkodr/remote-agent; chmod 600 /root/.xkodr/remote-agent/bootstrap.toml; xkodr app-server daemon start || true; for i in \$(seq 1 120); do xkodr-remote-agentd ensure && exit 0; sleep 1; done; exit 1'"
 sleep 5
 for _ in {1..200}; do
-  host_status="$("$host_agent" status --xedoc-home "$home" 2>/dev/null || true)"
-  managed_status="$(docker exec "$container" xedoc-remote-agentd status 2>/dev/null || true)"
+  host_status="$("$host_agent" status --xkodr-home "$home" 2>/dev/null || true)"
+  managed_status="$(docker exec "$container" xkodr-remote-agentd status 2>/dev/null || true)"
   [[ "$host_status" == *'"status":"running"'* && "$managed_status" == *'"status":"running"'* ]] && break
   sleep 0.1
 done
@@ -278,9 +278,9 @@ done
 tmux new-window -d -t "$session" -n discovery-relay-server "exec docker exec '$container' env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py discovery-relay-server --tcp-port $peer_discovery --udp-port 43371"
 tmux new-window -d -t "$session" -n discovery-relay-client "exec env PYTHONPATH='$assets' python3 '$assets/remote_agent_docker_e2e.py' discovery-relay-client --udp-port $peer_discovery --tcp-port $peer_discovery"
 sleep 0.2
-enrollment="$(docker exec "$container" xedoc-remote-agentd enrollment create | python3 -c 'import json,sys; print(json.load(sys.stdin)["code"])')"
-env -u PYTHONPATH XEDOC_HOME="$home" "$host_agent" enrollment discover \
-  --xedoc-home "$home" --endpoint 127.0.0.1:"$peer_discovery" >"$tmp/discovered-before-enrollment.json"
+enrollment="$(docker exec "$container" xkodr-remote-agentd enrollment create | python3 -c 'import json,sys; print(json.load(sys.stdin)["code"])')"
+env -u PYTHONPATH XKODR_HOME="$home" "$host_agent" enrollment discover \
+  --xkodr-home "$home" --endpoint 127.0.0.1:"$peer_discovery" >"$tmp/discovered-before-enrollment.json"
 selection_downs="$(python3 - "$tmp/discovered-before-enrollment.json" "$peer_normal" <<'PY'
 import json
 import re
@@ -321,7 +321,7 @@ PY
 
 # This is the actual public managed enrollment flow. getpass reads the code from the tmux pane;
 # no certificate is copied into either home and no broker state is mutated by the harness.
-tmux new-window -d -t "$session" -n enroll "exec env -u PYTHONPATH XEDOC_HOME='$home' '$host_session' remote-agent-enroll --endpoint 127.0.0.1:$peer_discovery"
+tmux new-window -d -t "$session" -n enroll "exec env -u PYTHONPATH XKODR_HOME='$home' '$host_session' remote-agent-enroll --endpoint 127.0.0.1:$peer_discovery"
 tmux set-window-option -t "$session":enroll remain-on-exit on
 enroll_pane="$(tmux list-panes -t "$session":enroll -F '#{pane_id}')"
 for _ in {1..200}; do
@@ -357,7 +357,7 @@ for _ in {1..600}; do
 done
 tmux capture-pane -pt "$enroll_pane" -S -160 >"$tmp/enrollment.log"
 grep -q '"pairing"' "$tmp/enrollment.log" || fail "managed enrollment did not produce a pairing result"
-env -u PYTHONPATH XEDOC_HOME="$home" "$host_agent" enrollment discover --xedoc-home "$home" >"$tmp/discovered-hosts.json"
+env -u PYTHONPATH XKODR_HOME="$home" "$host_agent" enrollment discover --xkodr-home "$home" >"$tmp/discovered-hosts.json"
 python3 - "$tmp/discovered-hosts.json" "$state_file" <<'PY'
 import json
 from pathlib import Path
@@ -380,9 +380,9 @@ state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists(
 state["managedHostId"] = host_ids[0]
 state_path.write_text(json.dumps(state), encoding="utf-8")
 PY
-docker exec "$container" xedoc-remote-agentd status >"$tmp/managed-status.json"
-"$host_agent" status --xedoc-home "$home" >"$tmp/coordinator-status.json"
-tmux new-window -d -t "$session" -n observer "exec docker exec '$container' env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py target-observer --socket /root/.xedoc/app-server-control/app-server-control.sock --state-file /e2e/state.json --timeout 30"
+docker exec "$container" xkodr-remote-agentd status >"$tmp/managed-status.json"
+"$host_agent" status --xkodr-home "$home" >"$tmp/coordinator-status.json"
+tmux new-window -d -t "$session" -n observer "exec docker exec '$container' env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py target-observer --socket /root/.xkodr/app-server-control/app-server-control.sock --state-file /e2e/state.json --timeout 30"
 tmux set-window-option -t "$session":observer remain-on-exit on
 observer_pane="$(tmux list-panes -t "$session":observer -F '#{pane_id}')"
 tmux new-window -d -t "$session" -n controller "exec env PYTHONPATH='$assets' python3 '$assets/remote_agent_docker_e2e.py' source-controller --socket '$socket' --cwd '$source_workspace' --state-file '$state_file' --timeout 30"
@@ -429,7 +429,7 @@ PY
 # projection, Enter opens it, and its composer forwards a direct follow-up to
 # the paired peer. The deterministic peer replies with a distinct marker.
 tmux new-window -d -t "$session" -n projection-tui \
-  "exec env -u PYTHONPATH XEDOC_HOME='$home' TERM=xterm-256color '$host_xedoc' --remote 'unix://$socket' resume '$source_thread_id'"
+  "exec env -u PYTHONPATH XKODR_HOME='$home' TERM=xterm-256color '$host_xkodr' --remote 'unix://$socket' resume '$source_thread_id'"
 tmux set-window-option -t "$session":projection-tui remain-on-exit on
 tui_pane="$(tmux list-panes -t "$session":projection-tui -F '#{pane_id}')"
 for _ in {1..600}; do
@@ -458,7 +458,7 @@ tmux send-keys -t "$tui_pane" Down
 sleep 0.1
 tmux send-keys -t "$tui_pane" Enter
 for _ in {1..600}; do
-  tmux capture-pane -pt "$tui_pane" -S -160 | grep -Eq 'Remote session: xedoc-remote-agent-test|target idle' && break
+  tmux capture-pane -pt "$tui_pane" -S -160 | grep -Eq 'Remote session: xkodr-remote-agent-test|target idle' && break
   if [[ "$(tmux display-message -p -t "$tui_pane" '#{pane_dead}' 2>/dev/null)" == 1 ]]; then
     fail "coordinator TUI exited while attaching the remote session"
   fi
@@ -467,7 +467,7 @@ done
 # A transcript longer than the rows above the viewport scrolls the header out of
 # tmux's partial scroll region (tmux keeps no scrollback for it), so also accept
 # the replayed remote transcript, which only a remote session produces.
-tmux capture-pane -pt "$tui_pane" -S -160 | grep -Eq 'Remote session: xedoc-remote-agent-test|target idle' ||
+tmux capture-pane -pt "$tui_pane" -S -160 | grep -Eq 'Remote session: xkodr-remote-agent-test|target idle' ||
   fail "coordinator TUI did not attach the selected remote session"
 # `select_remote_session` renders the header before it finishes reading the
 # existing remote transcript. Wait for the known transcript before submitting
@@ -572,7 +572,7 @@ done
 (( idle_count > idle_count_before )) ||
   fail "remote projection TUI steering did not complete the active turn"
 tmux new-window -d -t "$session" -n tui-interrupt-observer \
-  "exec docker exec '$container' env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py target-observer --socket /root/.xedoc/app-server-control/app-server-control.sock --state-file /e2e/state.json --timeout 30 --state-key targetTuiInterrupted --ready-key targetTuiObserverSubscribed"
+  "exec docker exec '$container' env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py target-observer --socket /root/.xkodr/app-server-control/app-server-control.sock --state-file /e2e/state.json --timeout 30 --state-key targetTuiInterrupted --ready-key targetTuiObserverSubscribed"
 tmux set-window-option -t "$session":tui-interrupt-observer remain-on-exit on
 tui_observer_pane="$(tmux list-panes -t "$session":tui-interrupt-observer -F '#{pane_id}')"
 for _ in {1..600}; do

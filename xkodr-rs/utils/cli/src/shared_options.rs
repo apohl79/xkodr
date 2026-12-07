@@ -1,4 +1,4 @@
-//! Shared command-line flags used by both interactive and non-interactive Xedoc entry points.
+//! Shared command-line flags used by both interactive and non-interactive Xkodr entry points.
 
 use crate::SandboxModeCliArg;
 use clap::Args;
@@ -31,7 +31,7 @@ pub struct SharedCliOptions {
     pub oss_provider: Option<String>,
 
     /// Layer a profile from `$XKODR_HOME/<name>.config.toml` (legacy
-    /// `$XEDOC_HOME`) on top of the base config. If neither variable is set,
+    /// `$XKODR_HOME`) on top of the base config. If neither variable is set,
     /// Xkodr renames an existing `~/.xedoc` directory to `~/.xkodr` and uses
     /// that home.
     #[arg(long = "profile", short = 'p')]

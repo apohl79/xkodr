@@ -1,4 +1,4 @@
-//! Prompt composition, history, and footer rendering for the Xedoc TUI.
+//! Prompt composition, history, and footer rendering for the Xkodr TUI.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![deny(clippy::disallowed_methods)]

@@ -24,7 +24,7 @@ use crate::session::TurnInput;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::state::TaskKind;
-use crate::xedoc_delegate::run_xedoc_thread_one_shot;
+use crate::xkodr_delegate::run_xkodr_thread_one_shot;
 use xkodr_features::Feature;
 use xkodr_protocol::user_input::UserInput;
 
@@ -58,7 +58,7 @@ impl SessionTask for ReviewTask {
         cancellation_token: CancellationToken,
     ) -> SessionTaskResult {
         session.session.services.session_telemetry.counter(
-            "xedoc.task.review",
+            "xkodr.task.review",
             /*inc*/ 1,
             &[],
         );
@@ -71,7 +71,7 @@ impl SessionTask for ReviewTask {
             }
         }
 
-        // Start sub-xedoc conversation and get the receiver for events.
+        // Start sub-xkodr conversation and get the receiver for events.
         let output = match start_review_conversation(
             session.clone(),
             ctx.clone(),
@@ -122,7 +122,7 @@ async fn start_review_conversation(
         .clone()
         .unwrap_or_else(|| ctx.model_info.slug.clone());
     sub_agent_config.model = Some(model);
-    (run_xedoc_thread_one_shot(
+    (run_xkodr_thread_one_shot(
         sub_agent_config,
         session.auth_manager(),
         session.models_manager(),

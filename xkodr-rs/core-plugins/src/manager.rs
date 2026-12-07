@@ -71,18 +71,18 @@ use xkodr_skills::SkillMetadata;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_plugins::PluginSkillRoot;
 
-/// Returns the legacy plugin home when Xedoc uses its default home.
-pub fn legacy_plugin_home(xedoc_home: &Path) -> Option<PathBuf> {
+/// Returns the legacy plugin home when Xkodr uses its default home.
+pub fn legacy_plugin_home(xkodr_home: &Path) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
-    if xedoc_home != home.join(".xedoc") {
+    if xkodr_home != home.join(".xkodr") && xkodr_home != home.join(".xedoc") {
         return None;
     }
     let legacy_home = home.join(".codex");
     legacy_home.is_dir().then_some(legacy_home)
 }
 
-fn legacy_plugin_store(xedoc_home: &Path) -> Option<PluginStore> {
-    legacy_plugin_home(xedoc_home).and_then(|legacy_home| PluginStore::try_new(legacy_home).ok())
+fn legacy_plugin_store(xkodr_home: &Path) -> Option<PluginStore> {
+    legacy_plugin_home(xkodr_home).and_then(|legacy_home| PluginStore::try_new(legacy_home).ok())
 }
 
 #[derive(Debug, Clone)]
@@ -230,7 +230,7 @@ impl From<PluginDetail> for PluginCapabilitySummary {
 }
 
 pub struct PluginsManager {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     store: PluginStore,
     legacy_store: Option<PluginStore>,
     configured_marketplace_upgrade_state: RwLock<ConfiguredMarketplaceUpgradeState>,
@@ -280,18 +280,18 @@ impl PluginLoadCacheKey {
 }
 
 impl PluginsManager {
-    pub fn new(xedoc_home: PathBuf) -> Self {
-        Self::new_with_options(xedoc_home, Some(Product::Xedoc), /*auth_mode*/ None)
+    pub fn new(xkodr_home: PathBuf) -> Self {
+        Self::new_with_options(xkodr_home, Some(Product::Xkodr), /*auth_mode*/ None)
     }
 
     pub fn new_with_options(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         restriction_product: Option<Product>,
         auth_mode: Option<AuthMode>,
     ) -> Self {
-        let legacy_store = legacy_plugin_store(xedoc_home.as_path());
+        let legacy_store = legacy_plugin_store(xkodr_home.as_path());
         Self::new_with_options_and_legacy_store(
-            xedoc_home,
+            xkodr_home,
             restriction_product,
             auth_mode,
             legacy_store,
@@ -299,21 +299,21 @@ impl PluginsManager {
     }
 
     pub(crate) fn new_with_options_and_legacy_store(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         restriction_product: Option<Product>,
         auth_mode: Option<AuthMode>,
         legacy_store: Option<PluginStore>,
     ) -> Self {
-        // Product restrictions are enforced at marketplace admission time for a given XEDOC_HOME:
+        // Product restrictions are enforced at marketplace admission time for a given XKODR_HOME:
         // listing, install, and curated refresh all consult this restriction context before new
         // plugins enter local config or cache. After admission, runtime plugin loading trusts the
-        // contents of that XEDOC_HOME and does not re-filter configured plugins by product, so
+        // contents of that XKODR_HOME and does not re-filter configured plugins by product, so
         // already-admitted plugins may continue exposing MCP servers/tools from shared local state.
         //
-        // This assumes a single XEDOC_HOME is only used by one product.
+        // This assumes a single XKODR_HOME is only used by one product.
         Self {
-            xedoc_home: xedoc_home.clone(),
-            store: PluginStore::new(xedoc_home),
+            xkodr_home: xkodr_home.clone(),
+            store: PluginStore::new(xkodr_home),
             legacy_store,
             configured_marketplace_upgrade_state: RwLock::new(
                 ConfiguredMarketplaceUpgradeState::default(),
@@ -586,7 +586,7 @@ impl PluginsManager {
             MarketplacePolicy::from_requirements(config_layer_stack.requirements())
                 .validate_install(
                     config_layer_stack,
-                    self.xedoc_home.as_path(),
+                    self.xkodr_home.as_path(),
                     &request.marketplace_path,
                     &resolved.plugin_id.marketplace_name,
                 )
@@ -612,7 +612,7 @@ impl PluginsManager {
         let auth_policy = resolved.policy.authentication;
         let plugin_version =
             if is_openai_curated_marketplace_name(&resolved.plugin_id.marketplace_name) {
-                let curated_plugin_version = read_curated_plugins_sha(self.xedoc_home.as_path())
+                let curated_plugin_version = read_curated_plugins_sha(self.xkodr_home.as_path())
                     .ok_or_else(|| {
                         PluginStoreError::Invalid(
                             "local curated marketplace sha is not available".to_string(),
@@ -623,14 +623,14 @@ impl PluginsManager {
                 None
             };
         let store = self.store.clone();
-        let xedoc_home = self.xedoc_home.clone();
+        let xkodr_home = self.xkodr_home.clone();
         let manifest_fallback_contents = resolved
             .manifest_fallback
             .contents_if_has_metadata()
             .map(str::to_string);
         let result: StorePluginInstallResult = tokio::task::spawn_blocking(move || {
             let materialized =
-                materialize_marketplace_plugin_source(xedoc_home.as_path(), &resolved.source)
+                materialize_marketplace_plugin_source(xkodr_home.as_path(), &resolved.source)
                     .map_err(PluginStoreError::Invalid)?;
             let source_path = materialized.path;
             crate::runtime_prepare::prepare_plugin_runtime(source_path.as_path())
@@ -658,7 +658,7 @@ impl PluginsManager {
         .map_err(PluginInstallError::join)??;
 
         set_user_plugin_enabled(
-            &self.xedoc_home,
+            &self.xkodr_home,
             result.plugin_id.as_key(),
             /*enabled*/ true,
         )
@@ -685,7 +685,7 @@ impl PluginsManager {
             .await
             .map_err(PluginUninstallError::join)??;
 
-        clear_user_plugin(&self.xedoc_home, plugin_id.as_key())
+        clear_user_plugin(&self.xkodr_home, plugin_id.as_key())
             .await
             .map_err(anyhow::Error::from)?;
 
@@ -815,7 +815,7 @@ impl PluginsManager {
         MarketplacePolicy::from_requirements(config.config_layer_stack.requirements())
             .validate_install(
                 &config.config_layer_stack,
-                self.xedoc_home.as_path(),
+                self.xkodr_home.as_path(),
                 &request.marketplace_path,
                 &plugin.plugin_id.marketplace_name,
             )
@@ -929,10 +929,10 @@ impl PluginsManager {
                 ))
             })?
         } else {
-            let xedoc_home = self.xedoc_home.clone();
+            let xkodr_home = self.xkodr_home.clone();
             let source = plugin.source.clone();
             let materialized = tokio::task::spawn_blocking(move || {
-                materialize_marketplace_plugin_source(xedoc_home.as_path(), &source)
+                materialize_marketplace_plugin_source(xkodr_home.as_path(), &source)
             })
             .await
             .map_err(|err| {
@@ -1086,7 +1086,7 @@ impl PluginsManager {
         marketplace_name: Option<&str>,
     ) -> Result<ConfiguredMarketplaceUpgradeOutcome, String> {
         let mut outcome = upgrade_configured_git_marketplaces(
-            self.xedoc_home.as_path(),
+            self.xkodr_home.as_path(),
             &config.config_layer_stack,
             marketplace_name,
         );
@@ -1100,7 +1100,7 @@ impl PluginsManager {
         if !outcome.upgraded_roots.is_empty() {
             let configured_plugins = configured_plugins_from_stack(
                 &config.config_layer_stack,
-                self.xedoc_home.as_path(),
+                self.xkodr_home.as_path(),
             );
             let enabled_plugin_keys = configured_plugins
                 .iter()
@@ -1110,7 +1110,7 @@ impl PluginsManager {
             let mut configured_plugin_keys = configured_plugins.into_keys().collect::<Vec<_>>();
             configured_plugin_keys.sort_unstable();
             match refresh_non_curated_plugin_cache_force_reinstall_detailed(
-                self.xedoc_home.as_path(),
+                self.xkodr_home.as_path(),
                 &outcome.upgraded_roots,
                 &configured_plugin_keys,
                 &enabled_plugin_keys,
@@ -1179,7 +1179,7 @@ impl PluginsManager {
             .filter_map(|marketplace| {
                 match policy.validate_install(
                     &config.config_layer_stack,
-                    self.xedoc_home.as_path(),
+                    self.xkodr_home.as_path(),
                     &marketplace.path,
                     &marketplace.name,
                 ) {
@@ -1199,7 +1199,7 @@ impl PluginsManager {
         roots.sort_unstable();
         roots.dedup();
         let mut configured_plugin_keys =
-            configured_plugins_from_stack(&config.config_layer_stack, self.xedoc_home.as_path())
+            configured_plugins_from_stack(&config.config_layer_stack, self.xkodr_home.as_path())
                 .into_keys()
                 .collect::<Vec<_>>();
         configured_plugin_keys.sort_unstable();
@@ -1285,14 +1285,14 @@ impl PluginsManager {
             let refresh_result = match request.mode {
                 NonCuratedCacheRefreshMode::IfVersionChanged => {
                     refresh_non_curated_plugin_cache_detailed(
-                        self.xedoc_home.as_path(),
+                        self.xkodr_home.as_path(),
                         &request.roots,
                         &request.configured_plugin_keys,
                     )
                 }
                 NonCuratedCacheRefreshMode::ForceReinstall => {
                     refresh_non_curated_plugin_cache_force_reinstall_detailed(
-                        self.xedoc_home.as_path(),
+                        self.xkodr_home.as_path(),
                         &request.roots,
                         &request.configured_plugin_keys,
                         &[],
@@ -1340,7 +1340,7 @@ impl PluginsManager {
         config: &PluginsConfigInput,
     ) -> (HashSet<String>, HashSet<String>) {
         let configured_plugins =
-            configured_plugins_from_stack(&config.config_layer_stack, self.xedoc_home.as_path());
+            configured_plugins_from_stack(&config.config_layer_stack, self.xkodr_home.as_path());
         let installed_plugins = configured_plugins
             .keys()
             .filter(|plugin_key| {
@@ -1368,7 +1368,7 @@ impl PluginsManager {
         let mut roots = additional_roots.to_vec();
         roots.extend(installed_marketplace_roots_from_layer_stack(
             &config.config_layer_stack,
-            self.xedoc_home.as_path(),
+            self.xkodr_home.as_path(),
         ));
         let curated_marketplace_path = if include_openai_curated {
             if matches!(
@@ -1376,12 +1376,12 @@ impl PluginsManager {
                 Some(AuthMode::ApiKey | AuthMode::BedrockApiKey)
             ) {
                 let api_marketplace_path =
-                    curated_plugins_api_marketplace_path(self.xedoc_home.as_path());
+                    curated_plugins_api_marketplace_path(self.xkodr_home.as_path());
                 api_marketplace_path
                     .is_file()
                     .then_some(api_marketplace_path)
             } else {
-                let curated_repo_root = curated_plugins_repo_path(self.xedoc_home.as_path());
+                let curated_repo_root = curated_plugins_repo_path(self.xkodr_home.as_path());
                 curated_repo_root.is_dir().then_some(curated_repo_root)
             }
         } else {
@@ -1410,7 +1410,7 @@ impl PluginsManager {
         }
         let allowed_marketplace_names = allowed_configured_marketplace_names(
             &config.config_layer_stack,
-            self.xedoc_home.as_path(),
+            self.xkodr_home.as_path(),
         );
         outcome.marketplaces.retain(|marketplace| {
             is_openai_curated_marketplace_name(&marketplace.name)

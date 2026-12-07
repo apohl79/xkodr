@@ -6,7 +6,7 @@ use std::fmt;
 use std::fmt::Debug;
 use tracing::trace;
 
-const DISABLE_KEYCHAIN_ENV_VAR: &str = "XEDOC_DISABLE_KEYCHAIN";
+const DISABLE_KEYCHAIN_ENV_VAR: &str = "XKODR_DISABLE_KEYCHAIN";
 
 #[derive(Debug)]
 pub enum CredentialStoreError {

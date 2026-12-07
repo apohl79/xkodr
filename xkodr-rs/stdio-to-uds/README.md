@@ -1,4 +1,4 @@
-# xedoc-stdio-to-uds
+# xkodr-stdio-to-uds
 
 Traditionally, there are two transport mechanisms for an MCP server: stdio and HTTP.
 
@@ -10,11 +10,11 @@ This crate helps enable a third, which is UNIX domain socket, because it has the
 To that end, this crate provides an adapter between a UDS and stdio. The idea is that someone could start an MCP server that communicates over `/tmp/mcp.sock`. Then the user could specify this on the fly like so:
 
 ```
-xedoc --config mcp_servers.example={command="xedoc-stdio-to-uds",args=["/tmp/mcp.sock"]}
+xkodr --config mcp_servers.example={command="xkodr-stdio-to-uds",args=["/tmp/mcp.sock"]}
 ```
 
 Unfortunately, the Rust standard library does not provide support for UNIX domain sockets on Windows today even though support was added in October 2018 in Windows 10:
 
 https://github.com/rust-lang/rust/issues/56533
 
-As a workaround, this crate uses `xedoc-uds`, which provides a cross-platform async UDS API backed by https://crates.io/crates/uds_windows on Windows.
+As a workaround, this crate uses `xkodr-uds`, which provides a cross-platform async UDS API backed by https://crates.io/crates/uds_windows on Windows.

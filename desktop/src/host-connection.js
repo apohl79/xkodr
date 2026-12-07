@@ -128,7 +128,7 @@ class HostConnection {
       const modifier = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
       if (input.type !== "keyDown" || !modifier || input.alt || input.key.toLowerCase() !== "f") return;
       event.preventDefault();
-      this.contents.executeJavaScript("window.xedocOpenFind?.()").catch(() => {});
+      this.contents.executeJavaScript("window.xkodrOpenFind?.()").catch(() => {});
     });
     autosaveBounds(this.window, autosaveName);
     this.window.on("resize", () => this.layout());
@@ -346,7 +346,7 @@ class HostConnection {
       this.setError("This notification belongs to a different signed-in account.");
       return;
     }
-    this.contents.executeJavaScript(`window.xedocOpenSession(${JSON.stringify(route)})`, true)
+    this.contents.executeJavaScript(`window.xkodrOpenSession(${JSON.stringify(route)})`, true)
       .catch((error) => this.setError(`Could not open the notified session: ${error.message}`));
   }
 
@@ -382,7 +382,7 @@ class HostConnection {
     this.window.contentView.addChildView(this.overlay);
     this.layout();
     this.overlay.setVisible(true);
-    this.overlay.webContents.send("xedoc:ui-event", "state", { error: message, certificateError: this.certificateError });
+    this.overlay.webContents.send("xkodr:ui-event", "state", { error: message, certificateError: this.certificateError });
   }
 
   openWebsite(url, external = false) {
@@ -391,12 +391,12 @@ class HostConnection {
       shell.openExternal(url);
       return;
     }
-    this.contents.executeJavaScript(`window.xedocOpenWebsite?.(${JSON.stringify(url)})`, true).catch(() => {});
+    this.contents.executeJavaScript(`window.xkodrOpenWebsite?.(${JSON.stringify(url)})`, true).catch(() => {});
   }
 
   openSessionMenu() {
     this.contents.focus();
-    this.contents.executeJavaScript("window.xedocOpenSessionMenu?.()", true).catch(() => {});
+    this.contents.executeJavaScript("window.xkodrOpenSessionMenu?.()", true).catch(() => {});
   }
 
   receiveWebsiteCommand(event) {
@@ -422,15 +422,15 @@ class HostConnection {
           window: this.window,
           activate: () => {
             this.show();
-            this.contents.executeJavaScript(`window.xedocActivateWebsite?.(${JSON.stringify(id)})`, true).catch(() => {});
+            this.contents.executeJavaScript(`window.xkodrActivateWebsite?.(${JSON.stringify(id)})`, true).catch(() => {});
           },
           changed: () => {
             if (this.websites.get(id) !== created) return;
-            this.contents.executeJavaScript(`window.xedocWebsiteState?.(${JSON.stringify(created.state(id))})`, true)
+            this.contents.executeJavaScript(`window.xkodrWebsiteState?.(${JSON.stringify(created.state(id))})`, true)
               .catch(() => {});
           },
           openNew: (target, background = false) => {
-            this.contents.executeJavaScript(`window.xedocOpenWebsite?.(${JSON.stringify(target)}, ${JSON.stringify({
+            this.contents.executeJavaScript(`window.xkodrOpenWebsite?.(${JSON.stringify(target)}, ${JSON.stringify({
               openerPanelId: id, background: background || created.view.getBounds().x < 0,
             })})`).catch(() => {});
           },
@@ -517,7 +517,7 @@ class HostConnection {
       if (this.contents.isDestroyed()) return;
       const response = { requestId, result: result ?? null };
       if (error !== undefined) response.error = String(error?.message || error || "Browser automation failed.").slice(0, 2048);
-      this.contents.executeJavaScript(`window.xedocBrowserResult?.(${JSON.stringify(response)})`).catch(() => {});
+      this.contents.executeJavaScript(`window.xkodrBrowserResult?.(${JSON.stringify(response)})`).catch(() => {});
     };
     const id = typeof event.panelId === "string" ? event.panelId : "";
     if (event.action === "extensions") {
@@ -638,7 +638,7 @@ class HostConnection {
       : { matches: 0, activeMatchOrdinal: 0 };
     if (!this.closed) {
       this.contents.executeJavaScript(
-        `window.xedocPanelFindResult?.(${JSON.stringify(result)}, ${JSON.stringify(event.panelId)}, ${event.requestId})`,
+        `window.xkodrPanelFindResult?.(${JSON.stringify(result)}, ${JSON.stringify(event.panelId)}, ${event.requestId})`,
       ).catch(() => {});
     }
   }

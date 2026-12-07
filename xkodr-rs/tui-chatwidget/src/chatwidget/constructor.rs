@@ -4,12 +4,12 @@ use super::*;
 
 impl ChatWidget {
     pub fn new_with_app_event(common: ChatWidgetInit) -> Self {
-        Self::new_with_op_target(common, XedocOpTarget::AppEvent)
+        Self::new_with_op_target(common, XkodrOpTarget::AppEvent)
     }
 
     pub(super) fn new_with_op_target(
         common: ChatWidgetInit,
-        xedoc_op_target: XedocOpTarget,
+        xkodr_op_target: XkodrOpTarget,
     ) -> Self {
         let ChatWidgetInit {
             config,
@@ -19,7 +19,7 @@ impl ChatWidget {
             initial_user_message,
             enhanced_keys_supported,
             has_chatgpt_account,
-            has_xedoc_backend_auth,
+            has_xkodr_backend_auth,
             model_catalog,
             is_first_run,
             status_account_display,
@@ -87,7 +87,7 @@ impl ChatWidget {
         let mut widget = Self {
             app_event_tx: app_event_tx.clone(),
             frame_requester: frame_requester.clone(),
-            xedoc_op_target,
+            xkodr_op_target,
             bottom_pane: BottomPane::new(BottomPaneParams {
                 frame_requester,
                 app_event_tx,
@@ -110,7 +110,7 @@ impl ChatWidget {
             current_collaboration_mode,
             active_collaboration_mask,
             has_chatgpt_account,
-            has_xedoc_backend_auth,
+            has_xkodr_backend_auth,
             model_catalog,
             session_telemetry,
             session_header: SessionHeader::new(header_model),
@@ -130,8 +130,8 @@ impl ChatWidget {
             },
             rate_limit_snapshots_by_limit_id: BTreeMap::new(),
             plan_type: initial_plan_type,
-            xedoc_rate_limit_reached_type: None,
-            xedoc_spend_control_reached: None,
+            xkodr_rate_limit_reached_type: None,
+            xkodr_spend_control_reached: None,
             rate_limit_warnings: RateLimitWarningState::default(),
             warning_display_state: WarningDisplayState::default(),
             rate_limit_switch_prompt: RateLimitSwitchPromptState::default(),

@@ -7,7 +7,7 @@ const path = require("node:path");
 function build(arch) {
   if (process.platform !== "darwin") return;
   if (!["arm64", "x64"].includes(arch)) throw new Error(`Unsupported macOS helper architecture: ${arch}`);
-  const output = path.join(__dirname, "../build/macos", arch, "xedoc-macos-discovery");
+  const output = path.join(__dirname, "../build/macos", arch, "xkodr-macos-discovery");
   fs.mkdirSync(path.dirname(output), { recursive: true });
   const target = `${arch === "x64" ? "x86_64" : arch}-apple-macosx14.0`;
   const result = spawnSync("/usr/bin/xcrun", [

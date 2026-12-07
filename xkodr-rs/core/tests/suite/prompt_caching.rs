@@ -11,10 +11,10 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::responses::strip_metadata_from_json;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -132,12 +132,12 @@ async fn prompt_tools_are_consistent_across_requests() -> anyhow::Result<()> {
     )
     .await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         config,
         thread_manager,
         ..
-    } = test_xedoc()
+    } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config.model = Some("gpt-5.2".to_string());
@@ -165,7 +165,7 @@ async fn prompt_tools_are_consistent_across_requests() -> anyhow::Result<()> {
         .await
         .base_instructions;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -177,9 +177,9 @@ async fn prompt_tools_are_consistent_across_requests() -> anyhow::Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -191,7 +191,7 @@ async fn prompt_tools_are_consistent_across_requests() -> anyhow::Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let mut expected_tools_names = if cfg!(windows) {
         vec!["shell_command"]
@@ -247,7 +247,7 @@ async fn gpt_5_tools_without_apply_patch_append_apply_patch_instructions() -> an
     )
     .await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -259,7 +259,7 @@ async fn gpt_5_tools_without_apply_patch_append_apply_patch_instructions() -> an
         .build(&server)
         .await?;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -272,8 +272,8 @@ async fn gpt_5_tools_without_apply_patch_append_apply_patch_instructions() -> an
         })
         .await?;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
-    xedoc
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -286,7 +286,7 @@ async fn gpt_5_tools_without_apply_patch_append_apply_patch_instructions() -> an
         })
         .await?;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let body0 = req1.single_request().body_json();
     let instructions0 = body0["instructions"]
@@ -327,7 +327,7 @@ async fn prefixes_context_and_instructions_once_and_consistently_across_requests
     )
     .await;
 
-    let TestXedoc { xedoc, config, .. } = test_xedoc()
+    let TestXkodr { xkodr, config, .. } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -338,7 +338,7 @@ async fn prefixes_context_and_instructions_once_and_consistently_across_requests
         .build(&server)
         .await?;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -350,9 +350,9 @@ async fn prefixes_context_and_instructions_once_and_consistently_across_requests
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -364,7 +364,7 @@ async fn prefixes_context_and_instructions_once_and_consistently_across_requests
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let body1 = req1.single_request().body_json();
     let input1 = body1["input"].as_array().expect("input array");
@@ -425,7 +425,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
     )
     .await;
 
-    let TestXedoc { xedoc, config, .. } = test_xedoc()
+    let TestXkodr { xkodr, config, .. } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -437,7 +437,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
         .await?;
 
     // First turn
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -449,7 +449,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let writable = TempDir::new().unwrap();
     let permission_profile = PermissionProfile::workspace_write_with(
@@ -462,7 +462,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
         .to_legacy_sandbox_policy(config.cwd.as_path())
         .expect("workspace profile should have legacy projection");
     core_test_support::submit_thread_settings(
-        &xedoc,
+        &xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             sandbox_policy: Some(sandbox_policy),
@@ -475,7 +475,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
     .await?;
 
     // Second turn after overrides
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -487,7 +487,7 @@ async fn overrides_turn_context_but_keeps_cached_prefix_and_key_constant() -> an
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request1 = req1.single_request();
     let request2 = req2.single_request();
@@ -552,7 +552,7 @@ async fn override_before_first_turn_emits_environment_context() -> anyhow::Resul
     )
     .await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, .. } = test_xkodr().build(&server).await?;
 
     let collaboration_mode = CollaborationMode {
         mode: ModeKind::Default,
@@ -564,7 +564,7 @@ async fn override_before_first_turn_emits_environment_context() -> anyhow::Resul
     };
 
     core_test_support::submit_thread_settings(
-        &xedoc,
+        &xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             approval_policy: Some(AskForApproval::Never),
             model: Some("gpt-5.4".to_string()),
@@ -575,7 +575,7 @@ async fn override_before_first_turn_emits_environment_context() -> anyhow::Resul
     )
     .await?;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first message".into(),
@@ -588,7 +588,7 @@ async fn override_before_first_turn_emits_environment_context() -> anyhow::Resul
         })
         .await?;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let body = req.single_request().body_json();
     assert_eq!(body["model"].as_str(), Some("gpt-5.4"));
@@ -711,7 +711,7 @@ async fn per_turn_overrides_keep_cached_prefix_and_key_constant() -> anyhow::Res
     )
     .await;
 
-    let TestXedoc { xedoc, .. } = test_xedoc()
+    let TestXkodr { xkodr, .. } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -723,7 +723,7 @@ async fn per_turn_overrides_keep_cached_prefix_and_key_constant() -> anyhow::Res
         .await?;
 
     // First turn
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -735,7 +735,7 @@ async fn per_turn_overrides_keep_cached_prefix_and_key_constant() -> anyhow::Res
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // Second turn using per-turn thread-settings overrides.
     let new_cwd = TempDir::new().unwrap();
@@ -748,7 +748,7 @@ async fn per_turn_overrides_keep_cached_prefix_and_key_constant() -> anyhow::Res
     );
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, new_cwd.path());
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -769,7 +769,7 @@ async fn per_turn_overrides_keep_cached_prefix_and_key_constant() -> anyhow::Res
             },
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request1 = req1.single_request();
     let request2 = req2.single_request();
@@ -847,12 +847,12 @@ async fn send_user_turn_with_no_changes_does_not_send_environment_context() -> a
     )
     .await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         config,
         session_configured,
         ..
-    } = test_xedoc()
+    } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -870,7 +870,7 @@ async fn send_user_turn_with_no_changes_does_not_send_environment_context() -> a
     let default_effort = config.model_reasoning_effort.clone();
     let default_summary = config.model_reasoning_summary;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -896,9 +896,9 @@ async fn send_user_turn_with_no_changes_does_not_send_environment_context() -> a
             },
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -924,7 +924,7 @@ async fn send_user_turn_with_no_changes_does_not_send_environment_context() -> a
             },
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request1 = req1.single_request();
     let request2 = req2.single_request();
@@ -986,12 +986,12 @@ async fn send_user_turn_with_changes_sends_environment_context() -> anyhow::Resu
         sse(vec![ev_response_created("resp-2"), ev_completed("resp-2")]),
     )
     .await;
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         config,
         session_configured,
         ..
-    } = test_xedoc()
+    } = test_xkodr()
         .with_pre_build_hook(write_global_instructions)
         .with_config(|config| {
             config
@@ -1009,7 +1009,7 @@ async fn send_user_turn_with_changes_sends_environment_context() -> anyhow::Resu
     let default_effort = config.model_reasoning_effort.clone();
     let default_summary = config.model_reasoning_summary;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 1".into(),
@@ -1035,11 +1035,11 @@ async fn send_user_turn_with_changes_sends_environment_context() -> anyhow::Resu
             },
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, default_cwd.as_path());
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello 2".into(),
@@ -1066,7 +1066,7 @@ async fn send_user_turn_with_changes_sends_environment_context() -> anyhow::Resu
             },
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request1 = req1.single_request();
     let request2 = req2.single_request();

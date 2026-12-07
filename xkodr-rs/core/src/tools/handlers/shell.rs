@@ -221,12 +221,12 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         && turn.config.features.enabled(Feature::TokenUsageOptimizer)
         && let Some(path) = spill_path_in_command(
             &exec_params.command.join(" "),
-            &turn.config.xedoc_home.as_path().join("tool_outputs"),
+            &turn.config.xkodr_home.as_path().join("tool_outputs"),
         )
     {
         let source_call_id = spill_call_id(
             &path,
-            &turn.config.xedoc_home.as_path().join("tool_outputs"),
+            &turn.config.xkodr_home.as_path().join("tool_outputs"),
         )
         .unwrap_or_else(|| call_id.clone());
         sink.try_record_retrieval(&source_call_id, &path.to_string_lossy());

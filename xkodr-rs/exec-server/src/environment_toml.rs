@@ -205,10 +205,10 @@ fn normalize_stdio_cwd(
     Ok(Some(config_dir.join(cwd)))
 }
 
-pub(crate) fn environment_provider_from_xedoc_home(
-    xedoc_home: &Path,
+pub(crate) fn environment_provider_from_xkodr_home(
+    xkodr_home: &Path,
 ) -> Result<Box<dyn EnvironmentProvider>, ExecServerError> {
-    let path = xedoc_home.join(ENVIRONMENTS_TOML_FILE);
+    let path = xkodr_home.join(ENVIRONMENTS_TOML_FILE);
     if !path.try_exists().map_err(|err| {
         ExecServerError::Protocol(format!(
             "failed to inspect environment config `{}`: {err}",
@@ -221,7 +221,7 @@ pub(crate) fn environment_provider_from_xedoc_home(
     let environments = load_environments_toml(&path)?;
     Ok(Box::new(TomlEnvironmentProvider::new_with_config_dir(
         environments,
-        Some(xedoc_home),
+        Some(xkodr_home),
     )?))
 }
 

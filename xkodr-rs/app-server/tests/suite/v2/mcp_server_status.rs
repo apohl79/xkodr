@@ -84,9 +84,9 @@ fn assert_dynamic_status(response: &ListMcpServerStatusResponse, process_label: 
 async fn mcp_server_status_list_returns_raw_server_and_tool_names() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server("look-up.raw").await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -95,7 +95,7 @@ async fn mcp_server_status_list_returns_raw_server_and_tool_names() -> Result<()
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -106,7 +106,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -160,9 +160,9 @@ url = "{mcp_server_url}/mcp"
 async fn mcp_server_status_list_waits_for_live_stdio_metadata_before_using_cached_tools()
 -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -171,10 +171,10 @@ async fn mcp_server_status_list_waits_for_live_stdio_metadata_before_using_cache
         "compact",
     )?;
 
-    let barrier_file = xedoc_home.path().join("allow-initialize");
-    let pid_file = xedoc_home.path().join("mcp.pid");
+    let barrier_file = xkodr_home.path().join("allow-initialize");
+    let pid_file = xkodr_home.path().join("mcp.pid");
     std::fs::write(&barrier_file, "ready")?;
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -195,7 +195,7 @@ MCP_TEST_PID_FILE = {}
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -254,10 +254,10 @@ MCP_TEST_PID_FILE = {}
 async fn mcp_server_status_list_uses_thread_project_local_config() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
     let (mcp_server_url, mcp_server_handle) = start_mcp_server("project_lookup").await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let workspace = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -266,10 +266,10 @@ async fn mcp_server_status_list_uses_thread_project_local_config() -> Result<()>
         "compact",
     )?;
     std::fs::create_dir_all(workspace.path().join(".git"))?;
-    set_project_trust_level(xedoc_home.path(), workspace.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), workspace.path(), TrustLevel::Trusted)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -454,9 +454,9 @@ impl ServerHandler for SlowInventoryServer {
 async fn mcp_server_status_list_tools_and_auth_only_skips_slow_inventory_calls() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
     let (mcp_server_url, mcp_server_handle) = start_slow_inventory_mcp_server("lookup").await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -465,7 +465,7 @@ async fn mcp_server_status_list_tools_and_auth_only_skips_slow_inventory_calls()
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -476,7 +476,7 @@ url = "{mcp_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -520,9 +520,9 @@ async fn mcp_server_status_list_keeps_tools_for_sanitized_name_collisions() -> R
     let (dash_server_url, dash_server_handle) = start_mcp_server("dash_lookup").await?;
     let (underscore_server_url, underscore_server_handle) =
         start_mcp_server("underscore_lookup").await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -531,7 +531,7 @@ async fn mcp_server_status_list_keeps_tools_for_sanitized_name_collisions() -> R
         "compact",
     )?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config_toml = std::fs::read_to_string(&config_path)?;
     config_toml.push_str(&format!(
         r#"
@@ -545,7 +545,7 @@ url = "{underscore_server_url}/mcp"
     std::fs::write(config_path, config_toml)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

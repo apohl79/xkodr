@@ -6,7 +6,7 @@ use core_test_support::responses::sse;
 use core_test_support::responses::sse_response;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use pretty_assertions::assert_eq;
@@ -36,8 +36,8 @@ async fn emits_safety_buffering_with_the_header_fallback_model() -> anyhow::Resu
     )
     .await;
 
-    let test = test_xedoc().build(&server).await?;
-    test.xedoc
+    let test = test_xkodr().build(&server).await?;
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Check this request".into(),
@@ -50,7 +50,7 @@ async fn emits_safety_buffering_with_the_header_fallback_model() -> anyhow::Resu
         })
         .await?;
 
-    let event = wait_for_event_match(&test.xedoc, |event| match event {
+    let event = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::SafetyBuffering(event) => Some(event.clone()),
         _ => None,
     })
@@ -65,7 +65,7 @@ async fn emits_safety_buffering_with_the_header_fallback_model() -> anyhow::Resu
             faster_model: Some(FASTER_MODEL.to_string()),
         }
     );
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -91,8 +91,8 @@ async fn emits_safety_buffering_with_the_responses_api_model_without_header_gati
     )
     .await;
 
-    let test = test_xedoc().build(&server).await?;
-    test.xedoc
+    let test = test_xkodr().build(&server).await?;
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Check this request".into(),
@@ -105,7 +105,7 @@ async fn emits_safety_buffering_with_the_responses_api_model_without_header_gati
         })
         .await?;
 
-    let event = wait_for_event_match(&test.xedoc, |event| match event {
+    let event = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::SafetyBuffering(event) => Some(event.clone()),
         _ => None,
     })
@@ -120,7 +120,7 @@ async fn emits_safety_buffering_with_the_responses_api_model_without_header_gati
             faster_model: Some(FASTER_MODEL.to_string()),
         }
     );
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

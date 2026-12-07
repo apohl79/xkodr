@@ -473,7 +473,7 @@ class Controller:
         env = os.environ.copy()
         env["HOME"] = str(self.args.target_home)
         env["XKODR_HOME"] = str(self.args.target_home)
-        env["XEDOC_HOME"] = str(self.args.target_home)
+        env["XKODR_HOME"] = str(self.args.target_home)
         for item in self.args.target_env:
             key, separator, value = item.partition("=")
             if not separator or not key:

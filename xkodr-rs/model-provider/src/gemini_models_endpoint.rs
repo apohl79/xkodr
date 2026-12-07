@@ -5,13 +5,13 @@ use xkodr_api::ReqwestTransport;
 use xkodr_api::map_api_error;
 use xkodr_http_client::HttpClientFactory;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_models_manager::manager::ModelsEndpointClient;
 use xkodr_models_manager::manager::ModelsEndpointFuture;
 use xkodr_models_manager::model_info::model_info_from_provider_catalog_slug;
 use xkodr_protocol::error::Result as CoreResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelInfo;
 use xkodr_protocol::openai_models::ModelVisibility;
 use xkodr_provider_gemini::GeminiCatalogClient;
@@ -49,12 +49,12 @@ impl GeminiModelsEndpoint {
         http_client_factory: HttpClientFactory,
     ) -> CoreResult<(Vec<ModelInfo>, Option<String>)> {
         let _timer =
-            xkodr_otel::start_global_timer("xedoc.remote_models.fetch_update.duration_ms", &[]);
+            xkodr_otel::start_global_timer("xkodr.remote_models.fetch_update.duration_ms", &[]);
         let auth = match self.auth_manager.as_ref() {
             Some(auth_manager) => auth_manager.auth().await,
             None => None,
         };
-        let auth_mode = auth.as_ref().map(XedocAuth::auth_mode);
+        let auth_mode = auth.as_ref().map(XkodrAuth::auth_mode);
         let api_provider = self.provider_info.to_api_provider(auth_mode)?;
         let api_auth = match &self.api_key_source {
             Some(source) => match source.resolve(&self.provider_info)? {
@@ -102,7 +102,7 @@ impl GeminiModelsEndpoint {
             Ok((models, None))
         })
         .await
-        .map_err(|_| XedocErr::Timeout)?
+        .map_err(|_| XkodrErr::Timeout)?
     }
 }
 
@@ -127,7 +127,7 @@ impl ModelsEndpointClient for GeminiModelsEndpoint {
         true
     }
 
-    fn uses_xedoc_backend(&self) -> ModelsEndpointFuture<'_, bool> {
+    fn uses_xkodr_backend(&self) -> ModelsEndpointFuture<'_, bool> {
         Box::pin(async { false })
     }
 

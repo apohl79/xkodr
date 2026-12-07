@@ -6,12 +6,12 @@ use core_test_support::responses::mount_compact_user_history_with_summary_sequen
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use wiremock::MockServer;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::built_in_model_providers;
 use xkodr_models_manager::bundled_models_response;
 use xkodr_protocol::protocol::EventMsg;
@@ -60,8 +60,8 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
     let mut provider = built_in_model_providers(/*openai_base_url*/ None)["openai"].clone();
     provider.base_url = Some(format!("{}/v1", server.uri()));
     provider.supports_websockets = false;
-    let test = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let test = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = provider;
@@ -71,7 +71,7 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
         })
         .build_with_auto_env(&server)
         .await
-        .expect("build xedoc");
+        .expect("build xkodr");
     let user_turn = |items, model: &str| Op::UserInput {
         items,
         final_output_json_schema: None,
@@ -98,7 +98,7 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
         "data:image/png;base64,{}",
         base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png)
     );
-    test.xedoc
+    test.xkodr
         .submit(user_turn(
             vec![
                 text_input("inspect screenshot".to_string()),
@@ -111,27 +111,27 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
         ))
         .await
         .expect("first turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
-    test.xedoc
+    test.xkodr
         .submit(Op::Compact)
         .await
         .expect("manual compact");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(user_turn(
             vec![text_input("continue".to_string())],
             next_model,
         ))
         .await
         .expect("switch model");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -145,14 +145,14 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
             .contains(&image_url)
     );
 
-    test.xedoc
+    test.xkodr
         .submit(user_turn(
             vec![text_input("large text ".repeat(120_000))],
             previous_model,
         ))
         .await
         .expect("oversized switch request");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

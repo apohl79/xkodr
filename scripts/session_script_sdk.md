@@ -83,8 +83,8 @@ The host applies the configuration as a maximum authority:
 The child receives two host-owned environment variables:
 
 ```text
-XEDOC_SESSION_SCRIPT_ID=<configured script id>
-XEDOC_SESSION_SCRIPT_THREAD_ID=<loaded root thread id>
+XKODR_SESSION_SCRIPT_ID=<configured script id>
+XKODR_SESSION_SCRIPT_THREAD_ID=<loaded root thread id>
 ```
 
 Use them as the registration identity. They are not an authority mechanism for
@@ -106,8 +106,8 @@ from session_script_sdk import SessionScriptClient
 
 
 def main() -> int:
-    thread_id = os.environ["XEDOC_SESSION_SCRIPT_THREAD_ID"]
-    script_id = os.environ["XEDOC_SESSION_SCRIPT_ID"]
+    thread_id = os.environ["XKODR_SESSION_SCRIPT_THREAD_ID"]
+    script_id = os.environ["XKODR_SESSION_SCRIPT_ID"]
     client = SessionScriptClient.from_host_child()
 
     registration_id: str | None = None
@@ -194,9 +194,9 @@ so ordinary output on `stdout` corrupts the protocol.
     "sessionId": "session_...",
     "threadId": "thread_...",
     "title": "Investigate notifications",
-    "projectName": "xedoc",
-    "projectRoot": "/work/xedoc",
-    "cwd": "/work/xedoc"
+    "projectName": "xkodr",
+    "projectRoot": "/work/xkodr",
+    "cwd": "/work/xkodr"
   },
   "thread": {
     "status": "idle",
@@ -222,7 +222,7 @@ With `sessionUpdates: true`, Xkodr sends `script/sessionUpdated`:
   "params": {
     "registrationId": "registration_...",
     "revision": 5,
-    "session": { "title": "New title", "cwd": "/work/xedoc" }
+    "session": { "title": "New title", "cwd": "/work/xkodr" }
   }
 }
 ```
@@ -482,7 +482,7 @@ enabled again with `on`.
 ### One-shot extension protocol
 
 Before the persistent process starts, the same `entrypoint` is invoked as a
-one-shot `xedoc.script/v1` program. It receives one JSON request on `stdin`,
+one-shot `xkodr.script/v1` program. It receives one JSON request on `stdin`,
 writes one JSON response on `stdout`, and then exits.
 
 The one-shot methods are:
@@ -531,7 +531,7 @@ try:
     matches = client.search_sessions("release blocker")["data"]
     matched_session = matches[0]["thread"]
 
-    started = client.start_session("/work/xedoc")["thread"]
+    started = client.start_session("/work/xkodr")["thread"]
     resumed = client.resume_session(started["id"])["thread"]
 finally:
     client.close()

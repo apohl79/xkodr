@@ -141,8 +141,8 @@ pub(crate) struct SessionConfiguration {
     ///
     /// This remains runtime-only and gates hook access to the client environment.
     pub(super) hook_environment_attached: bool,
-    /// Directory containing all Xedoc state for this session.
-    pub(super) xedoc_home: AbsolutePathBuf,
+    /// Directory containing all Xkodr state for this session.
+    pub(super) xkodr_home: AbsolutePathBuf,
     /// Optional user-facing name for the thread, updated during the session.
     pub(super) thread_name: Option<String>,
 
@@ -193,8 +193,8 @@ impl SessionConfiguration {
             .unwrap_or_default()
     }
 
-    pub(crate) fn xedoc_home(&self) -> &AbsolutePathBuf {
-        &self.xedoc_home
+    pub(crate) fn xkodr_home(&self) -> &AbsolutePathBuf {
+        &self.xkodr_home
     }
 
     pub(super) fn permission_profile_state(&self) -> &PermissionProfileState {
@@ -893,7 +893,7 @@ impl Session {
                     }),
                 });
             }
-            let config_path = config.xedoc_home.join(CONFIG_TOML_FILE);
+            let config_path = config.xkodr_home.join(CONFIG_TOML_FILE);
             if let Some(event) = unstable_features_warning_event(
                 config
                     .config_layer_stack
@@ -907,15 +907,15 @@ impl Session {
                 post_session_configured_events.push(event);
             }
             let auth = auth.as_ref();
-            let auth_mode = auth.map(XedocAuth::auth_mode).map(TelemetryAuthMode::from);
-            let account_id = auth.and_then(XedocAuth::get_account_id);
-            let account_email = auth.and_then(XedocAuth::get_account_email);
+            let auth_mode = auth.map(XkodrAuth::auth_mode).map(TelemetryAuthMode::from);
+            let account_id = auth.and_then(XkodrAuth::get_account_id);
+            let account_email = auth.and_then(XkodrAuth::get_account_email);
             let originator = session_configuration.originator.clone();
             let terminal_type = user_agent();
             let session_model = session_configuration.collaboration_mode.model().to_string();
             let auth_env_telemetry = collect_auth_env_telemetry(
                 &session_configuration.provider,
-                auth_manager.xedoc_api_key_env_enabled(),
+                auth_manager.xkodr_api_key_env_enabled(),
             );
             let mut session_telemetry = SessionTelemetry::new(
                 thread_id,
@@ -996,7 +996,7 @@ impl Session {
             };
             let shell_snapshot = if config.features.enabled(Feature::ShellSnapshot) {
                 ShellSnapshot::new(
-                    config.xedoc_home.clone(),
+                    config.xkodr_home.clone(),
                     thread_id,
                     session_telemetry.clone(),
                     state_db_ctx.clone(),
@@ -1232,7 +1232,7 @@ impl Session {
             };
             if config.features.enabled(Feature::TokenUsageOptimizer) {
                 let root = config
-                    .xedoc_home
+                    .xkodr_home
                     .as_path()
                     .join("tool_outputs");
                 let optimizer = &config.token_usage_optimizer;

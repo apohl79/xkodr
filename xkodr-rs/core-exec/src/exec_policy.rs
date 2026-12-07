@@ -431,7 +431,7 @@ impl ExecPolicyManager {
 
     pub async fn append_amendment_and_update(
         &self,
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         amendment: &ExecPolicyAmendment,
     ) -> Result<(), ExecPolicyUpdateError> {
         let _update_guard =
@@ -443,7 +443,7 @@ impl ExecPolicyManager {
                         "exec policy update semaphore closed".to_string(),
                     ),
                 })?;
-        let policy_path = default_policy_path(xedoc_home);
+        let policy_path = default_policy_path(xkodr_home);
         spawn_blocking({
             let policy_path = policy_path.clone();
             let prefix = amendment.command.clone();
@@ -481,7 +481,7 @@ impl ExecPolicyManager {
 
     pub async fn append_network_rule_and_update(
         &self,
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         host: &str,
         protocol: NetworkRuleProtocol,
         decision: Decision,
@@ -496,7 +496,7 @@ impl ExecPolicyManager {
                         "exec policy update semaphore closed".to_string(),
                     ),
                 })?;
-        let policy_path = default_policy_path(xedoc_home);
+        let policy_path = default_policy_path(xkodr_home);
         let host = host.to_string();
         spawn_blocking({
             let policy_path = policy_path.clone();
@@ -829,8 +829,8 @@ fn profile_has_managed_filesystem_restrictions(permission_profile: &PermissionPr
         && !file_system_sandbox_policy.has_full_disk_write_access()
 }
 
-pub fn default_policy_path(xedoc_home: &Path) -> PathBuf {
-    xedoc_home.join(RULES_DIR_NAME).join(DEFAULT_POLICY_FILE)
+pub fn default_policy_path(xkodr_home: &Path) -> PathBuf {
+    xkodr_home.join(RULES_DIR_NAME).join(DEFAULT_POLICY_FILE)
 }
 
 fn commands_for_exec_policy(command: &[String]) -> ExecPolicyCommands {
@@ -904,7 +904,7 @@ fn try_derive_execpolicy_amendment_for_prompt_rules(
         })
 }
 
-/// - Note: we only use this amendment when the command fails to run in sandbox and xedoc prompts the user to run outside the sandbox
+/// - Note: we only use this amendment when the command fails to run in sandbox and xkodr prompts the user to run outside the sandbox
 /// - The purpose of this amendment is to bypass sandbox for similar commands in the future
 /// - If any execpolicy rule matches, return None, because we would already be running command outside the sandbox
 fn try_derive_execpolicy_amendment_for_allow_rules(

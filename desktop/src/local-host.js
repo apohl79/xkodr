@@ -1,24 +1,24 @@
 "use strict";
 
-// Same-machine Host GUI access through $XEDOC_HOME/host-gui/local.json; no login or pairing needed.
+// Same-machine Host GUI access through $XKODR_HOME/host-gui/local.json; no login or pairing needed.
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const { validatedHostURL, canonicalOrigin } = require("./urls");
-const { xedocHome } = require("./home-path");
+const { xkodrHome } = require("./home-path");
 
 function ensureWindowsLocalHostService() {
   if (process.platform !== "win32") return;
-  const home = xedocHome();
-  const resources = path.join(home, "packages", "standalone", "current", "xedoc-resources", "remote-agent");
+  const home = xkodrHome();
+  const resources = path.join(home, "packages", "standalone", "current", "xkodr-resources", "remote-agent");
   const python = path.join(resources, "runtime", "python", "python.exe");
   const payload = path.join(resources, "remote-agent.pyz");
   if (!fs.existsSync(python) || !fs.existsSync(payload)) return;
-  const xedoc = path.join(home, "packages", "standalone", "current", "bin", "xedoc.exe");
-  if (!fs.existsSync(xedoc)) return;
+  const xkodr = path.join(home, "packages", "standalone", "current", "bin", "xkodr.exe");
+  if (!fs.existsSync(xkodr)) return;
 
-  const bootstrapOverride = process.env.XEDOC_REMOTE_AGENT_BOOTSTRAP;
+  const bootstrapOverride = process.env.XKODR_REMOTE_AGENT_BOOTSTRAP;
   const bootstrap = bootstrapOverride || path.join(home, "remote-agent", "bootstrap.toml");
   if (bootstrapOverride && !fs.existsSync(bootstrap)) return;
   if (!bootstrapOverride && fs.existsSync(path.join(home, "remote-agent", "bootstrap-experimental.toml"))) return;
@@ -44,7 +44,7 @@ function ensureWindowsLocalHostService() {
     child.on("error", () => {});
     child.unref();
   };
-  const start = spawn(xedoc, ["app-server", "daemon", "start"], {
+  const start = spawn(xkodr, ["app-server", "daemon", "start"], {
     stdio: "ignore",
     windowsHide: true,
   });
@@ -52,7 +52,7 @@ function ensureWindowsLocalHostService() {
   start.on("close", (code) => {
     if (code !== 0) {
       if (!fs.existsSync(bootstrap)) return;
-      const probe = spawn(xedoc, ["app-server", "daemon", "version"], {
+      const probe = spawn(xkodr, ["app-server", "daemon", "version"], {
         stdio: "ignore",
         windowsHide: true,
       });
@@ -96,7 +96,7 @@ function ensureWindowsLocalHostService() {
 }
 
 function localAccess() {
-  const home = xedocHome();
+  const home = xkodrHome();
   try {
     const data = fs.readFileSync(path.join(home, "host-gui", "local.json"));
     if (data.length > 1024) return null;
@@ -140,7 +140,7 @@ class LocalDevicePairing {
         });
         await response.arrayBuffer();
         if (response.status !== 200) return null;
-        const cookie = response.headers.getSetCookie().find((value) => value.startsWith("xedoc_host="));
+        const cookie = response.headers.getSetCookie().find((value) => value.startsWith("xkodr_host="));
         this.cookie = cookie ? cookie.split(";")[0] : "";
         this.authenticatedToken = local.token;
       }

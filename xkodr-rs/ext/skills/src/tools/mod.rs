@@ -31,7 +31,7 @@ mod read;
 mod schema;
 
 const SKILLS_NAMESPACE: &str = "skills";
-const ORCHESTRATOR_SKILL_AUTHORITY_LABEL: &str = "xedoc_apps";
+const ORCHESTRATOR_SKILL_AUTHORITY_LABEL: &str = "xkodr_apps";
 const MAX_HANDLE_BYTES: usize = 2_048;
 
 pub(crate) fn skill_tools(

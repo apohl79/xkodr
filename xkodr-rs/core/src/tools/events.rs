@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use xkodr_apply_patch::AppliedPatchDelta;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::items::CommandExecutionItem;
 use xkodr_protocol::items::CommandExecutionStatus;
@@ -382,13 +382,13 @@ impl ToolEmitter {
                 };
                 (event, result)
             }
-            Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Timeout { output }))) => {
+            Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Timeout { output }))) => {
                 let response = self.format_exec_output_for_model(&output, ctx);
                 let event = ToolEventStage::Failure(ToolEventFailure::Output(*output));
                 let result = Err(FunctionCallError::RespondToModel(response));
                 (event, result)
             }
-            Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied { output, .. }))) => {
+            Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied { output, .. }))) => {
                 let response = self.format_exec_output_for_model(&output, ctx);
                 // apply_patch can be denied after it has already committed a
                 // known prefix. Reuse the output-bearing path so the visible
@@ -403,7 +403,7 @@ impl ToolEmitter {
                 let result = Err(FunctionCallError::RespondToModel(response));
                 (event, result)
             }
-            Err(ToolError::Xedoc(err)) => {
+            Err(ToolError::Xkodr(err)) => {
                 let message = format!("execution error: {err:?}");
                 let event = ToolEventStage::Failure(ToolEventFailure::Message(message.clone()));
                 let result = Err(FunctionCallError::RespondToModel(message));

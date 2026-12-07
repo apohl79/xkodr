@@ -68,7 +68,7 @@ impl SkillsLoadInput {
 ///
 /// Source-specific model exposure remains the responsibility of the skills extension.
 pub struct SkillsService {
-    xedoc_home: AbsolutePathBuf,
+    xkodr_home: AbsolutePathBuf,
     restriction_product: Option<Product>,
     extra_roots: RwLock<Vec<AbsolutePathBuf>>,
     cache_by_cwd: RwLock<HashMap<AbsolutePathBuf, HostSkillsSnapshot>>,
@@ -78,17 +78,17 @@ pub struct SkillsService {
 }
 
 impl SkillsService {
-    pub fn new(xedoc_home: AbsolutePathBuf, bundled_skills_enabled: bool) -> Self {
-        Self::new_with_restriction_product(xedoc_home, bundled_skills_enabled, Some(Product::Xedoc))
+    pub fn new(xkodr_home: AbsolutePathBuf, bundled_skills_enabled: bool) -> Self {
+        Self::new_with_restriction_product(xkodr_home, bundled_skills_enabled, Some(Product::Xkodr))
     }
 
     pub fn new_with_restriction_product(
-        xedoc_home: AbsolutePathBuf,
+        xkodr_home: AbsolutePathBuf,
         bundled_skills_enabled: bool,
         restriction_product: Option<Product>,
     ) -> Self {
         let service = Self {
-            xedoc_home,
+            xkodr_home,
             restriction_product,
             extra_roots: RwLock::new(Vec::new()),
             cache_by_cwd: RwLock::new(HashMap::new()),
@@ -98,8 +98,8 @@ impl SkillsService {
         if !bundled_skills_enabled {
             // The loader caches bundled skills under `skills/.system`. Clearing that directory is
             // best-effort cleanup; root selection still enforces the config even if removal fails.
-            uninstall_system_skills(&service.xedoc_home);
-        } else if let Err(err) = install_system_skills(&service.xedoc_home) {
+            uninstall_system_skills(&service.xkodr_home);
+        } else if let Err(err) = install_system_skills(&service.xkodr_home) {
             tracing::error!("failed to install system skills: {err}");
         }
         service

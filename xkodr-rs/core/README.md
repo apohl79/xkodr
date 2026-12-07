@@ -1,6 +1,6 @@
-# xedoc-core
+# xkodr-core
 
-This crate implements the business logic for Xedoc. It is designed to be used by the various Xedoc UIs written in Rust.
+This crate implements the business logic for Xkodr. It is designed to be used by the various Xkodr UIs written in Rust.
 
 ## Wine-exec integration tests
 
@@ -18,7 +18,7 @@ Windows. Choose the skip macro by what the test depends on:
 
 ## Dependencies
 
-Note that `xedoc-core` makes some assumptions about certain helper utilities being available in the environment. Currently, this support matrix is:
+Note that `xkodr-core` makes some assumptions about certain helper utilities being available in the environment. Currently, this support matrix is:
 
 ### macOS
 
@@ -36,7 +36,7 @@ Seatbelt also keeps the legacy default preferences read access
 
 ### Linux
 
-Expects the binary containing `xedoc-core` to run the equivalent of `xedoc sandbox` when `arg0` is `xedoc-linux-sandbox`. See the `xedoc-arg0` crate for details.
+Expects the binary containing `xkodr-core` to run the equivalent of `xkodr sandbox` when `arg0` is `xkodr-linux-sandbox`. See the `xkodr-arg0` crate for details.
 
 Legacy `SandboxPolicy` / `sandbox_mode` configs are still supported on Linux.
 They can continue to use the legacy Landlock path when the split filesystem
@@ -53,13 +53,13 @@ The Linux sandbox helper prefers the first `bwrap` found on `PATH` outside the
 current working directory whenever it is available. If `bwrap` is present but
 too old to support `--argv0`, the helper keeps using system bubblewrap and
 switches to a no-`--argv0` compatibility path for the inner re-exec. If
-`bwrap` is missing, it falls back to the bundled `xedoc-resources/bwrap`
-binary shipped with Xedoc and Xedoc surfaces a startup warning through its
+`bwrap` is missing, it falls back to the bundled `xkodr-resources/bwrap`
+binary shipped with Xkodr and Xkodr surfaces a startup warning through its
 normal notification path instead of printing directly from the sandbox helper.
-Xedoc also surfaces a startup warning when bubblewrap cannot create user
+Xkodr also surfaces a startup warning when bubblewrap cannot create user
 namespaces. WSL2 uses the normal Linux bubblewrap path. WSL1 is not supported
 for bubblewrap sandboxing because it cannot create the required user
-namespaces, so Xedoc rejects sandboxed shell commands that would enter the
+namespaces, so Xkodr rejects sandboxed shell commands that would enter the
 bubblewrap path before invoking `bwrap`.
 
 ### Windows
@@ -93,6 +93,6 @@ instead of running with weaker enforcement.
 
 ### All Platforms
 
-Expects the binary containing `xedoc-core` to simulate the virtual
-`apply_patch` CLI when `arg1` is `--xedoc-run-as-apply-patch`. See the
-`xedoc-arg0` crate for details.
+Expects the binary containing `xkodr-core` to simulate the virtual
+`apply_patch` CLI when `arg1` is `--xkodr-run-as-apply-patch`. See the
+`xkodr-arg0` crate for details.

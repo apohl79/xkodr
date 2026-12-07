@@ -7,8 +7,8 @@ use xkodr_app_server_protocol::TurnStatus;
 use xkodr_app_server_protocol::build_turns_from_rollout_items;
 use xkodr_core_context_manager::is_user_turn_boundary;
 use xkodr_core_response_items::parse_turn_item;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::models::ResponseItem;
 use xkodr_protocol::protocol::EventMsg;
@@ -159,13 +159,13 @@ pub fn truncate_rollout_before_nth_user_message_from_start(
 pub fn truncate_rollout_after_turn_id(
     items: &[RolloutItem],
     last_turn_id: &str,
-) -> XedocResult<Vec<RolloutItem>> {
+) -> XkodrResult<Vec<RolloutItem>> {
     let turns = build_turns_from_rollout_items(items);
     let turn = turns
         .iter()
         .find(|turn| turn.id == last_turn_id)
         .ok_or_else(|| {
-            XedocErr::InvalidRequest(format!(
+            XkodrErr::InvalidRequest(format!(
                 "lastTurnId '{last_turn_id}' was not found in the source thread"
             ))
         })?;
@@ -180,13 +180,13 @@ pub fn truncate_rollout_after_turn_id(
             )
         })
         .ok_or_else(|| {
-            XedocErr::InvalidRequest(format!(
+            XkodrErr::InvalidRequest(format!(
                 "lastTurnId '{last_turn_id}' is not a persisted canonical turn in the source thread"
             ))
         })?;
 
     if matches!(turn.status, TurnStatus::InProgress) {
-        return Err(XedocErr::InvalidRequest(format!(
+        return Err(XkodrErr::InvalidRequest(format!(
             "lastTurnId '{last_turn_id}' identifies an in-progress turn"
         )));
     }
@@ -206,10 +206,10 @@ pub fn truncate_rollout_after_turn_id(
 pub fn truncate_rollout_before_turn_id(
     items: &[RolloutItem],
     before_turn_id: &str,
-) -> XedocResult<Vec<RolloutItem>> {
+) -> XkodrResult<Vec<RolloutItem>> {
     let turns = build_turns_from_rollout_items(items);
     if !turns.iter().any(|turn| turn.id == before_turn_id) {
-        return Err(XedocErr::InvalidRequest(format!(
+        return Err(XkodrErr::InvalidRequest(format!(
             "beforeTurnId '{before_turn_id}' was not found in the source thread"
         )));
     }
@@ -224,7 +224,7 @@ pub fn truncate_rollout_before_turn_id(
             )
         })
         .ok_or_else(|| {
-            XedocErr::InvalidRequest(format!(
+            XkodrErr::InvalidRequest(format!(
                 "beforeTurnId '{before_turn_id}' is not a persisted canonical turn in the source thread"
             ))
         })?;

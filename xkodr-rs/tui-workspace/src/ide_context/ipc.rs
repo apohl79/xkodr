@@ -20,7 +20,7 @@ const IDE_CONTEXT_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(any(unix, windows))]
 const MAX_IPC_FRAME_BYTES: usize = 256 * 1024 * 1024;
 #[cfg(any(unix, windows))]
-const TUI_SOURCE_CLIENT_ID: &str = "xedoc-tui";
+const TUI_SOURCE_CLIENT_ID: &str = "xkodr-tui";
 #[cfg(any(unix, windows))]
 const OPEN_IDE_HINT: &str =
     "Open this project in VS Code or Cursor with the Xkodr extension active.";
@@ -141,10 +141,10 @@ type IdeContextStream = super::windows_pipe::WindowsPipeStream;
 #[cfg(unix)]
 pub fn fetch_ide_context(
     workspace_root: &Path,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> Result<IdeContext, IdeContextError> {
     let deadline = Instant::now() + IDE_CONTEXT_REQUEST_TIMEOUT;
-    let primary_socket_path = primary_ipc_socket_path(xedoc_home);
+    let primary_socket_path = primary_ipc_socket_path(xkodr_home);
     let uid = unsafe { libc::getuid() };
     let legacy_socket_paths = legacy_ipc_socket_paths(&std::env::temp_dir(), uid);
     fetch_ide_context_from_unix_socket_paths(
@@ -158,7 +158,7 @@ pub fn fetch_ide_context(
 #[cfg(windows)]
 pub fn fetch_ide_context(
     workspace_root: &Path,
-    _xedoc_home: &Path,
+    _xkodr_home: &Path,
 ) -> Result<IdeContext, IdeContextError> {
     fetch_ide_context_from_socket(
         default_ipc_socket_path(),
@@ -170,19 +170,19 @@ pub fn fetch_ide_context(
 #[cfg(not(any(unix, windows)))]
 pub fn fetch_ide_context(
     _workspace_root: &Path,
-    _xedoc_home: &Path,
+    _xkodr_home: &Path,
 ) -> Result<IdeContext, IdeContextError> {
     Err(IdeContextError::UnsupportedPlatform)
 }
 
 #[cfg(unix)]
-fn primary_ipc_socket_path(xedoc_home: &Path) -> PathBuf {
-    xedoc_home.join("ipc").join("ipc.sock")
+fn primary_ipc_socket_path(xkodr_home: &Path) -> PathBuf {
+    xkodr_home.join("ipc").join("ipc.sock")
 }
 
 #[cfg(unix)]
 fn legacy_ipc_socket_paths(temp_dir: &Path, uid: libc::uid_t) -> Vec<PathBuf> {
-    let ipc_dir = temp_dir.join("xedoc-ipc");
+    let ipc_dir = temp_dir.join("xkodr-ipc");
     if uid == 0 {
         vec![ipc_dir.join("ipc.sock"), ipc_dir.join("ipc-0.sock")]
     } else {
@@ -192,7 +192,7 @@ fn legacy_ipc_socket_paths(temp_dir: &Path, uid: libc::uid_t) -> Vec<PathBuf> {
 
 #[cfg(windows)]
 fn default_ipc_socket_path() -> PathBuf {
-    PathBuf::from(r"\\.\pipe\xedoc-ipc")
+    PathBuf::from(r"\\.\pipe\xkodr-ipc")
 }
 
 #[cfg(not(any(unix, windows)))]

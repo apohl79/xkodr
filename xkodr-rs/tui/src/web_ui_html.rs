@@ -574,7 +574,7 @@ fn markdown_html(source: &str) -> String {
                             "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"",
                         );
                         escape_html(&mut open, if safe { &dest_url } else { "" });
-                        open.push_str("\" data-xedoc-target=\"");
+                        open.push_str("\" data-xkodr-target=\"");
                         escape_html(&mut open, &dest_url);
                         open.push_str("\">");
                         (open, "</a>")

@@ -365,7 +365,7 @@
       ]
     },
     "experimentalRawEvents": {
-      "description": "If true, opt into emitting raw Responses API items on the event stream. This is for internal use only (e.g. Xedoc Cloud).",
+      "description": "If true, opt into emitting raw Responses API items on the event stream. This is for internal use only (e.g. Xkodr Cloud).",
       "type": "boolean"
     },
     "historyMode": {

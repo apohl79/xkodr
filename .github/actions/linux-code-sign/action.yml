@@ -9,7 +9,7 @@ inputs:
     required: true
   binaries:
     description: Space-delimited binary basenames to sign.
-    default: "xedoc xedoc-responses-api-proxy"
+    default: "xkodr xkodr-responses-api-proxy"
 
 runs:
   using: composite

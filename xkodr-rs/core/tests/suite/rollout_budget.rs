@@ -10,7 +10,7 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -22,7 +22,7 @@ use xkodr_features::Feature;
 use xkodr_model_provider_info::built_in_model_providers;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 
 const MULTI_AGENT_V2_NAMESPACE: &str = "multi_agent_v2";
@@ -82,7 +82,7 @@ async fn adds_weighted_initial_and_threshold_reminders() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.rollout_budget = Some(RolloutBudgetConfig {
                 sampling_token_weight: 2.0,
@@ -170,7 +170,7 @@ async fn subagent_usage_draws_from_the_shared_budget() -> Result<()> {
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config
                 .features
@@ -235,7 +235,7 @@ async fn exhausted_budget_fails_current_and_later_turns() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.rollout_budget = Some(RolloutBudgetConfig {
                 limit_tokens: 30,
@@ -247,7 +247,7 @@ async fn exhausted_budget_fails_current_and_later_turns() -> Result<()> {
         .await?;
 
     for prompt in ["exhaust the budget", "try another turn"] {
-        test.xedoc
+        test.xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: prompt.to_string(),
@@ -260,15 +260,15 @@ async fn exhausted_budget_fails_current_and_later_turns() -> Result<()> {
             })
             .await?;
 
-        wait_for_event(&test.xedoc, |event| {
+        wait_for_event(&test.xkodr, |event| {
             matches!(
                 event,
                 EventMsg::Error(error)
-                    if error.xedoc_error_info == Some(XedocErrorInfo::SessionBudgetExceeded)
+                    if error.xkodr_error_info == Some(XkodrErrorInfo::SessionBudgetExceeded)
             )
         })
         .await;
-        wait_for_event(&test.xedoc, |event| {
+        wait_for_event(&test.xkodr, |event| {
             matches!(event, EventMsg::TurnComplete(_))
         })
         .await;
@@ -303,7 +303,7 @@ async fn compaction_budget_exhaustion_fails_without_retry(remote_v2: bool) -> Re
         ])
     };
     let responses = mount_sse_sequence(&server, vec![compact_response]).await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.rollout_budget = Some(RolloutBudgetConfig {
                 limit_tokens: 10,
@@ -322,16 +322,16 @@ async fn compaction_budget_exhaustion_fails_without_retry(remote_v2: bool) -> Re
         .build(&server)
         .await?;
 
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::Error(error)
-                if error.xedoc_error_info == Some(XedocErrorInfo::SessionBudgetExceeded)
+                if error.xkodr_error_info == Some(XkodrErrorInfo::SessionBudgetExceeded)
         )
     })
     .await;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -365,7 +365,7 @@ async fn restates_the_current_remainder_after_compaction() -> Result<()> {
     model_provider.name = "OpenAI-compatible test provider".to_string();
     model_provider.base_url = Some(format!("{}/v1", server.uri()));
     model_provider.supports_websockets = false;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.rollout_budget = Some(RolloutBudgetConfig {
@@ -377,8 +377,8 @@ async fn restates_the_current_remainder_after_compaction() -> Result<()> {
         .await?;
 
     test.submit_turn("first turn").await?;
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -421,7 +421,7 @@ async fn restates_the_current_remainder_after_rollback() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.rollout_budget = Some(RolloutBudgetConfig {
                 reminder_at_remaining_tokens: vec![50],
@@ -432,10 +432,10 @@ async fn restates_the_current_remainder_after_rollback() -> Result<()> {
         .await?;
 
     test.submit_turn("rolled-back turn").await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::ThreadRollback { num_turns: 1 })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::ThreadRolledBack(_))
     })
     .await;

@@ -6,8 +6,8 @@ import type { ThreadId } from "./ThreadId";
 
 export type ApplyPatchApprovalParams = { conversationId: ThreadId,
 /**
- * Use to correlate this with [xedoc_protocol::protocol::PatchApplyBeginEvent]
- * and [xedoc_protocol::protocol::PatchApplyEndEvent].
+ * Use to correlate this with [xkodr_protocol::protocol::PatchApplyBeginEvent]
+ * and [xkodr_protocol::protocol::PatchApplyEndEvent].
  */
 callId: string, fileChanges: { [key in string]?: FileChange },
 /**

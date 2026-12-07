@@ -83,7 +83,7 @@
 - `mcpServers` (`string` or `object`): MCP config path, or an object whose keys are MCP server names and whose values are MCP server config objects.
 - `apps` (`string`): App manifest path for plugin integrations.
 - `extensions` (`array`): Host-discoverable session extension declarations. Entries are
-  metadata only; Xedoc does not execute an entrypoint while loading a manifest.
+  metadata only; Xkodr does not execute an entrypoint while loading a manifest.
   - `id` (`string`): Stable ASCII identifier using letters, digits, `-`, or `_`.
   - `entrypoint` (`string`): Entrypoint path relative to the plugin root. It must begin with
     `./` and must not contain `..` or escape the plugin root.
@@ -183,7 +183,7 @@ personal marketplace unless the caller explicitly requests a repo-local destinat
 
 - `name` (`string`): Marketplace identifier or catalog name.
 - `interface` (`object`, optional): Marketplace presentation metadata.
-- `plugins` (`array`): Ordered plugin entries. This order determines how Xedoc renders plugins.
+- `plugins` (`array`): Ordered plugin entries. This order determines how Xkodr renders plugins.
 
 ### `interface` fields
 

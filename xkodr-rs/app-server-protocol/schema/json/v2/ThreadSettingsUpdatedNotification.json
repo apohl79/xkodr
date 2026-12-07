@@ -75,7 +75,7 @@
       ]
     },
     "CollaborationMode": {
-      "description": "Collaboration mode for a Xedoc session.",
+      "description": "Collaboration mode for a Xkodr session.",
       "properties": {
         "mode": {
           "$ref": "#/definitions/ModeKind"

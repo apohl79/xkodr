@@ -21,7 +21,7 @@ pub(super) fn extract(source: &str) -> (String, HashMap<String, (bool, String)>)
             _ => {}
         }
     }
-    let mut prefix = String::from("xedoc-math-");
+    let mut prefix = String::from("xkodr-math-");
     while source.contains(&prefix) {
         prefix.push('-');
     }

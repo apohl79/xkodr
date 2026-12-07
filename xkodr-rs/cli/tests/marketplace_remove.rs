@@ -9,9 +9,9 @@ use xkodr_config::record_user_marketplace;
 use xkodr_core_plugins::installed_marketplaces::marketplace_install_root;
 use xkodr_utils_absolute_path::canonicalize_existing_preserving_symlinks;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
@@ -26,8 +26,8 @@ fn configured_marketplace_update() -> MarketplaceConfigUpdate<'static> {
     }
 }
 
-fn write_installed_marketplace(xedoc_home: &Path, marketplace_name: &str) -> Result<()> {
-    let root = marketplace_install_root(xedoc_home).join(marketplace_name);
+fn write_installed_marketplace(xkodr_home: &Path, marketplace_name: &str) -> Result<()> {
+    let root = marketplace_install_root(xkodr_home).join(marketplace_name);
     std::fs::create_dir_all(root.join(".agents/plugins"))?;
     std::fs::write(root.join(".agents/plugins/marketplace.json"), "{}")?;
     std::fs::write(root.join("marker.txt"), "installed")?;
@@ -36,21 +36,21 @@ fn write_installed_marketplace(xedoc_home: &Path, marketplace_name: &str) -> Res
 
 #[tokio::test]
 async fn marketplace_remove_deletes_config_and_installed_root() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    record_user_marketplace(xedoc_home.path(), "debug", &configured_marketplace_update())?;
-    write_installed_marketplace(xedoc_home.path(), "debug")?;
+    let xkodr_home = TempDir::new()?;
+    record_user_marketplace(xkodr_home.path(), "debug", &configured_marketplace_update())?;
+    write_installed_marketplace(xkodr_home.path(), "debug")?;
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args(["plugin", "marketplace", "remove", "debug"])
         .assert()
         .success()
         .stdout(contains("Removed marketplace `debug`."));
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let config = std::fs::read_to_string(config_path)?;
     assert!(!config.contains("[marketplaces.debug]"));
     assert!(
-        !marketplace_install_root(xedoc_home.path())
+        !marketplace_install_root(xkodr_home.path())
             .join("debug")
             .exists()
     );
@@ -59,13 +59,13 @@ async fn marketplace_remove_deletes_config_and_installed_root() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_remove_json_prints_remove_outcome() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    record_user_marketplace(xedoc_home.path(), "debug", &configured_marketplace_update())?;
-    write_installed_marketplace(xedoc_home.path(), "debug")?;
-    let installed_root = marketplace_install_root(xedoc_home.path()).join("debug");
+    let xkodr_home = TempDir::new()?;
+    record_user_marketplace(xkodr_home.path(), "debug", &configured_marketplace_update())?;
+    write_installed_marketplace(xkodr_home.path(), "debug")?;
+    let installed_root = marketplace_install_root(xkodr_home.path()).join("debug");
     let normalized_installed_root = canonicalize_existing_preserving_symlinks(&installed_root)?;
 
-    let assert = xedoc_command(xedoc_home.path())?
+    let assert = xkodr_command(xkodr_home.path())?
         .args(["plugin", "marketplace", "remove", "debug", "--json"])
         .assert()
         .success();
@@ -85,9 +85,9 @@ async fn marketplace_remove_json_prints_remove_outcome() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_remove_rejects_unknown_marketplace() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args(["plugin", "marketplace", "remove", "debug"])
         .assert()
         .failure()

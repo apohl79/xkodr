@@ -1,5 +1,5 @@
 {
-  "name": "Xedoc",
+  "name": "Xkodr",
   "build": {
     "dockerfile": "Dockerfile",
     "context": "..",

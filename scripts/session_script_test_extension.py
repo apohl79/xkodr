@@ -649,8 +649,8 @@ def run_script(args: argparse.Namespace) -> int:
 
 
 def run_child(args: argparse.Namespace) -> int:
-    script_id = os.environ.get("XEDOC_SESSION_SCRIPT_ID")
-    thread_id = os.environ.get("XEDOC_SESSION_SCRIPT_THREAD_ID")
+    script_id = os.environ.get("XKODR_SESSION_SCRIPT_ID")
+    thread_id = os.environ.get("XKODR_SESSION_SCRIPT_THREAD_ID")
     if not script_id or not thread_id:
         raise RpcError("host did not provide the session script scope")
     recorder = Recorder(args.log)

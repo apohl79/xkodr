@@ -7,7 +7,7 @@ use xkodr_protocol::protocol::SKILLS_INSTRUCTIONS_OPEN_TAG;
 
 use super::ContextualUserFragment;
 
-/// Model-context fragment describing the skills available to Xedoc.
+/// Model-context fragment describing the skills available to Xkodr.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AvailableSkillsInstructions {
     skill_root_lines: Vec<String>,

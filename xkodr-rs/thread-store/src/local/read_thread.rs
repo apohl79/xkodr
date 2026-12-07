@@ -40,7 +40,7 @@ pub(super) async fn read_thread(
         && (params.include_archived
             || (metadata.archived_at.is_none()
                 && !rollout_path_is_archived(
-                    store.config.xedoc_home.as_path(),
+                    store.config.xkodr_home.as_path(),
                     metadata.rollout_path.as_path(),
                 )))
         && (!params.include_history
@@ -169,7 +169,7 @@ async fn resolve_requested_rollout_path(
     rollout_path: std::path::PathBuf,
 ) -> ThreadStoreResult<std::path::PathBuf> {
     let path = if rollout_path.is_relative() {
-        store.config.xedoc_home.join(rollout_path)
+        store.config.xkodr_home.join(rollout_path)
     } else {
         rollout_path
     };
@@ -232,7 +232,7 @@ pub(super) async fn resolve_rollout_path(
         && xkodr_rollout::existing_rollout_path(path.as_path())
             .await
             .is_some()
-        && (include_archived || !rollout_path_is_archived(store.config.xedoc_home.as_path(), &path))
+        && (include_archived || !rollout_path_is_archived(store.config.xkodr_home.as_path(), &path))
     {
         return Ok(Some(path));
     }
@@ -240,7 +240,7 @@ pub(super) async fn resolve_rollout_path(
     let state_db_ctx = store.state_db().await;
     if include_archived {
         match find_thread_path_by_id_str(
-            store.config.xedoc_home.as_path(),
+            store.config.xkodr_home.as_path(),
             &thread_id.to_string(),
             state_db_ctx.as_deref(),
         )
@@ -250,7 +250,7 @@ pub(super) async fn resolve_rollout_path(
         })? {
             Some(path) => Ok(Some(path)),
             None => find_archived_thread_path_by_id_str(
-                store.config.xedoc_home.as_path(),
+                store.config.xkodr_home.as_path(),
                 &thread_id.to_string(),
                 state_db_ctx.as_deref(),
             )
@@ -261,7 +261,7 @@ pub(super) async fn resolve_rollout_path(
         }
     } else {
         find_thread_path_by_id_str(
-            store.config.xedoc_home.as_path(),
+            store.config.xkodr_home.as_path(),
             &thread_id.to_string(),
             state_db_ctx.as_deref(),
         )
@@ -279,7 +279,7 @@ async fn read_thread_from_rollout_path(
     let Some(item) = read_thread_item_from_rollout(path.clone()).await else {
         return stored_thread_from_session_meta(store, path).await;
     };
-    let archived = rollout_path_is_archived(store.config.xedoc_home.as_path(), path.as_path());
+    let archived = rollout_path_is_archived(store.config.xkodr_home.as_path(), path.as_path());
     let mut thread = stored_thread_from_rollout_item(
         item,
         archived,
@@ -301,12 +301,12 @@ async fn read_thread_from_rollout_path(
         thread.model_provider = model_provider;
     }
     if let Ok(Some((title, title_source))) =
-        find_thread_name_record_by_id(store.config.xedoc_home.as_path(), &thread.thread_id).await
+        find_thread_name_record_by_id(store.config.xkodr_home.as_path(), &thread.thread_id).await
     {
         set_thread_name_from_title(&mut thread, title, title_source);
     } else if thread.history_mode == ThreadHistoryMode::Legacy
         && let Ok(Some(name)) =
-            find_thread_name_by_id(store.config.xedoc_home.as_path(), &thread.thread_id).await
+            find_thread_name_by_id(store.config.xkodr_home.as_path(), &thread.thread_id).await
         && !name.trim().is_empty()
     {
         set_thread_name(&mut thread, name);
@@ -340,7 +340,7 @@ async fn stored_thread_from_sqlite_metadata(
     let (_, title_source) = match distinct_thread_metadata_title(&metadata) {
         Some((title, title_source)) => (Some(title), Some(title_source)),
         None => {
-            match find_thread_name_record_by_id(store.config.xedoc_home.as_path(), &metadata.id)
+            match find_thread_name_record_by_id(store.config.xkodr_home.as_path(), &metadata.id)
                 .await
                 .ok()
                 .flatten()
@@ -438,7 +438,7 @@ async fn thread_name_from_metadata(
             if let Some(title) = distinct_thread_metadata_title(metadata) {
                 Some(title.0)
             } else {
-                find_thread_name_by_id(store.config.xedoc_home.as_path(), &metadata.id)
+                find_thread_name_by_id(store.config.xkodr_home.as_path(), &metadata.id)
                     .await
                     .ok()
                     .flatten()
@@ -453,7 +453,7 @@ async fn stored_thread_from_session_meta(
     path: std::path::PathBuf,
 ) -> ThreadStoreResult<StoredThread> {
     let meta_line = read_required_session_meta_line(path.as_path()).await?;
-    let archived = rollout_path_is_archived(store.config.xedoc_home.as_path(), path.as_path());
+    let archived = rollout_path_is_archived(store.config.xkodr_home.as_path(), path.as_path());
     Ok(stored_thread_from_meta_line(
         store, meta_line, path, archived,
     ))

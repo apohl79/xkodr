@@ -37,7 +37,7 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 use tracing::info;
 use tracing::warn;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 pub(super) struct ManagedMitmCa {
     issuer: Issuer<'static, KeyPair>,
@@ -155,7 +155,7 @@ pub(crate) const SSL_CERT_DIR_ENV_KEY: &str = "SSL_CERT_DIR";
 // Best-effort compatibility set for common child toolchains that accept a CA bundle path.
 // This is intentionally curated rather than pretending to cover every TLS client.
 pub const CUSTOM_CA_ENV_KEYS: [&str; 10] = [
-    "XEDOC_CA_CERTIFICATE",
+    "XKODR_CA_CERTIFICATE",
     "SSL_CERT_FILE",
     "REQUESTS_CA_BUNDLE",
     "CURL_CA_BUNDLE",
@@ -183,9 +183,9 @@ pub(crate) struct ManagedMitmCaTrustBundle {
 }
 
 fn managed_ca_dir() -> Result<PathBuf> {
-    let xedoc_home =
-        find_xedoc_home().context("failed to resolve XEDOC_HOME for managed MITM CA")?;
-    Ok(xedoc_home.join(MANAGED_MITM_CA_DIR).to_path_buf())
+    let xkodr_home =
+        find_xkodr_home().context("failed to resolve XKODR_HOME for managed MITM CA")?;
+    Ok(xkodr_home.join(MANAGED_MITM_CA_DIR).to_path_buf())
 }
 
 pub(crate) fn managed_ca_trust_bundle(
@@ -453,7 +453,7 @@ fn is_generated_managed_ca_artifact_path(path: &Path, proxy_dir: &Path, prefix: 
     format!("{:x}", Sha256::digest(trust_bundle)) == expected_hash
 }
 
-/// Returns whether `path` points at a current Xedoc-generated MITM CA bundle.
+/// Returns whether `path` points at a current Xkodr-generated MITM CA bundle.
 pub fn is_managed_mitm_ca_trust_bundle_path(path: &str) -> bool {
     let Ok(proxy_dir) = managed_ca_dir() else {
         return false;

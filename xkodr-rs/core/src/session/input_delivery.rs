@@ -23,10 +23,10 @@ impl Session {
         turn: &TurnContext,
         input: &[ResponseItem],
     ) -> std::io::Result<Option<(PromptDeliveryStore, Vec<String>)>> {
-        if !tokio::fs::try_exists(turn.config.xedoc_home.join("prompt_delivery_1.sqlite")).await? {
+        if !tokio::fs::try_exists(turn.config.xkodr_home.join("prompt_delivery_1.sqlite")).await? {
             return Ok(None);
         }
-        let store = PromptDeliveryStore::open(&turn.config.xedoc_home)
+        let store = PromptDeliveryStore::open(&turn.config.xkodr_home)
             .await
             .map_err(std::io::Error::other)?;
         let items = input.iter().filter_map(input_identity).collect::<Vec<_>>();

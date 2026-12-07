@@ -1,1 +1,1 @@
-#define PACKAGE_STRING "bubblewrap built for Xedoc"
+#define PACKAGE_STRING "bubblewrap built for Xkodr"

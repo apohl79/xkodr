@@ -1,4 +1,4 @@
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::sync::Arc;
 
 use core_test_support::context_snapshot;
@@ -16,16 +16,16 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::StreamingSseServer;
 use core_test_support::streaming_sse::start_streaming_sse_server;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::from_slice;
 use serde_json::json;
 use tokio::sync::oneshot;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::CurrentTimeReminderConfig;
 use xkodr_extension_items::ExtensionItem;
 use xkodr_extension_items::sleep::SleepItem;
@@ -43,7 +43,7 @@ use xkodr_protocol::protocol::InterAgentCommunication;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::protocol::RolloutItem;
 use xkodr_protocol::protocol::RolloutLine;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 
 fn ev_message_item_done(id: &str, text: &str) -> Value {
@@ -138,17 +138,17 @@ fn compact_test_model_info(slug: &str) -> ModelInfo {
     model
 }
 
-async fn build_xedoc(server: &StreamingSseServer) -> Arc<XedocThread> {
-    test_xedoc()
+async fn build_xkodr(server: &StreamingSseServer) -> Arc<XkodrThread> {
+    test_xkodr()
         .with_model("gpt-5.4")
         .build_with_streaming_server(server)
         .await
-        .expect("build streaming Xedoc test session")
-        .xedoc
+        .expect("build streaming Xkodr test session")
+        .xkodr
 }
 
-async fn submit_user_input(xedoc: &XedocThread, text: &str) {
-    xedoc
+async fn submit_user_input(xkodr: &XkodrThread, text: &str) {
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: text.to_string(),
@@ -163,10 +163,10 @@ async fn submit_user_input(xedoc: &XedocThread, text: &str) {
         .expect("submit user input");
 }
 
-async fn submit_danger_full_access_user_turn(test: &TestXedoc, text: &str) {
+async fn submit_danger_full_access_user_turn(test: &TestXkodr, text: &str) {
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: text.to_string(),
@@ -195,8 +195,8 @@ async fn submit_danger_full_access_user_turn(test: &TestXedoc, text: &str) {
         .expect("submit user turn");
 }
 
-async fn steer_user_input(xedoc: &XedocThread, text: &str) {
-    xedoc
+async fn steer_user_input(xkodr: &XkodrThread, text: &str) {
+    xkodr
         .steer_input(
             vec![UserInput::Text {
                 text: text.to_string(),
@@ -211,8 +211,8 @@ async fn steer_user_input(xedoc: &XedocThread, text: &str) {
         .expect("steer user input");
 }
 
-async fn submit_queue_only_agent_mail(xedoc: &XedocThread, text: &str) {
-    xedoc
+async fn submit_queue_only_agent_mail(xkodr: &XkodrThread, text: &str) {
+    xkodr
         .submit(Op::InterAgentCommunication {
             communication: InterAgentCommunication::new(
                 AgentPath::try_from("/root/worker").expect("worker path should parse"),
@@ -224,15 +224,15 @@ async fn submit_queue_only_agent_mail(xedoc: &XedocThread, text: &str) {
         })
         .await
         .expect("submit queue-only agent mail");
-    xedoc
+    xkodr
         .submit(Op::ThreadRollback { num_turns: 0 })
         .await
         .expect("submit rollback barrier");
-    wait_for_event(xedoc, |event| {
+    wait_for_event(xkodr, |event| {
         matches!(
             event,
             EventMsg::Error(ErrorEvent {
-                xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
                 ..
             })
         )
@@ -240,8 +240,8 @@ async fn submit_queue_only_agent_mail(xedoc: &XedocThread, text: &str) {
     .await;
 }
 
-async fn wait_for_reasoning_item_started(xedoc: &XedocThread) {
-    wait_for_event(xedoc, |event| {
+async fn wait_for_reasoning_item_started(xkodr: &XkodrThread) {
+    wait_for_event(xkodr, |event| {
         matches!(
             event,
             EventMsg::ItemStarted(item_started)
@@ -251,21 +251,21 @@ async fn wait_for_reasoning_item_started(xedoc: &XedocThread) {
     .await;
 }
 
-async fn wait_for_agent_message(xedoc: &XedocThread, text: &str) {
+async fn wait_for_agent_message(xkodr: &XkodrThread, text: &str) {
     let final_message = wait_for_event(
-        xedoc,
+        xkodr,
         |event| matches!(event, EventMsg::AgentMessage(message) if message.message == text),
     )
     .await;
     assert!(matches!(final_message, EventMsg::AgentMessage(_)));
 }
 
-async fn wait_for_turn_complete(xedoc: &XedocThread) {
-    wait_for_event(xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+async fn wait_for_turn_complete(xkodr: &XkodrThread) {
+    wait_for_event(xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 }
 
-async fn wait_for_sleep_item_started(xedoc: &XedocThread, call_id: &str, duration_ms: u64) {
-    let event = wait_for_event(xedoc, |event| {
+async fn wait_for_sleep_item_started(xkodr: &XkodrThread, call_id: &str, duration_ms: u64) {
+    let event = wait_for_event(xkodr, |event| {
         matches!(
             event,
             EventMsg::ItemStarted(started)
@@ -291,8 +291,8 @@ async fn wait_for_sleep_item_started(xedoc: &XedocThread, call_id: &str, duratio
     );
 }
 
-async fn wait_for_sleep_item_completed(xedoc: &XedocThread, call_id: &str, duration_ms: u64) {
-    let event = wait_for_event(xedoc, |event| {
+async fn wait_for_sleep_item_completed(xkodr: &XkodrThread, call_id: &str, duration_ms: u64) {
+    let event = wait_for_event(xkodr, |event| {
         matches!(
             event,
             EventMsg::ItemCompleted(completed)
@@ -337,7 +337,7 @@ async fn steer_interrupts_wait_agent_and_is_sent_in_follow_up_request() {
     ];
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, response_completed_chunks("resp-2")]).await;
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(|config| {
             config
@@ -347,17 +347,17 @@ async fn steer_interrupts_wait_agent_and_is_sent_in_follow_up_request() {
         })
         .build_with_streaming_server(&server)
         .await
-        .expect("build Xedoc test session")
-        .xedoc;
+        .expect("build Xkodr test session")
+        .xkodr;
 
-    submit_user_input(&xedoc, INITIAL_PROMPT).await;
-    wait_for_event(&xedoc, |event| {
+    submit_user_input(&xkodr, INITIAL_PROMPT).await;
+    wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::CollabWaitingBegin(_))
     })
     .await;
 
-    steer_user_input(&xedoc, STEER_PROMPT).await;
-    wait_for_turn_complete(&xedoc).await;
+    steer_user_input(&xkodr, STEER_PROMPT).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 2);
@@ -417,7 +417,7 @@ async fn any_new_input_interrupts_sleep() {
         response_completed_chunks("resp-3"),
     ])
     .await;
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(|config| {
             config
@@ -431,19 +431,19 @@ async fn any_new_input_interrupts_sleep() {
         })
         .build_with_streaming_server(&server)
         .await
-        .expect("build Xedoc test session")
-        .xedoc;
+        .expect("build Xkodr test session")
+        .xkodr;
 
-    submit_user_input(&xedoc, INITIAL_PROMPT).await;
-    wait_for_sleep_item_started(&xedoc, FIRST_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
+    submit_user_input(&xkodr, INITIAL_PROMPT).await;
+    wait_for_sleep_item_started(&xkodr, FIRST_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
 
-    steer_user_input(&xedoc, STEER_PROMPT).await;
-    wait_for_sleep_item_completed(&xedoc, FIRST_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
-    wait_for_sleep_item_started(&xedoc, SECOND_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
+    steer_user_input(&xkodr, STEER_PROMPT).await;
+    wait_for_sleep_item_completed(&xkodr, FIRST_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
+    wait_for_sleep_item_started(&xkodr, SECOND_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
 
-    submit_queue_only_agent_mail(&xedoc, "new mailbox input").await;
-    wait_for_sleep_item_completed(&xedoc, SECOND_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
-    wait_for_turn_complete(&xedoc).await;
+    submit_queue_only_agent_mail(&xkodr, "new mailbox input").await;
+    wait_for_sleep_item_completed(&xkodr, SECOND_SLEEP_CALL_ID, SLEEP_DURATION_MS).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 3);
@@ -461,10 +461,10 @@ async fn any_new_input_interrupts_sleep() {
     let third: Value = from_slice(&requests[2]).expect("parse third request");
     assert_interrupted_sleep_output(function_call_output_text(&third, SECOND_SLEEP_CALL_ID));
 
-    xedoc.submit(Op::Shutdown).await.expect("shutdown session");
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::ShutdownComplete)).await;
+    xkodr.submit(Op::Shutdown).await.expect("shutdown session");
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = xedoc.rollout_path().expect("rollout path");
+    let rollout_path = xkodr.rollout_path().expect("rollout path");
     let rollout = tokio::fs::read_to_string(rollout_path)
         .await
         .expect("read rollout");
@@ -566,14 +566,14 @@ async fn injected_user_input_triggers_follow_up_request_with_deltas() {
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, second_chunks]).await;
 
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_model("gpt-5.4")
         .build_with_streaming_server(&server)
         .await
         .unwrap()
-        .xedoc;
+        .xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first prompt".into(),
@@ -587,12 +587,12 @@ async fn injected_user_input_triggers_follow_up_request_with_deltas() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |event| {
+    wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::AgentMessageContentDelta(_))
     })
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "second prompt".into(),
@@ -608,7 +608,7 @@ async fn injected_user_input_triggers_follow_up_request_with_deltas() {
 
     let _ = gate_completed_tx.send(());
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 2);
@@ -654,17 +654,17 @@ async fn queued_inter_agent_mail_triggers_follow_up_after_reasoning_item() {
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, response_completed_chunks("resp-2")]).await;
 
-    let xedoc = build_xedoc(&server).await;
+    let xkodr = build_xkodr(&server).await;
 
-    submit_user_input(&xedoc, "first prompt").await;
+    submit_user_input(&xkodr, "first prompt").await;
 
-    wait_for_reasoning_item_started(&xedoc).await;
+    wait_for_reasoning_item_started(&xkodr).await;
 
-    submit_queue_only_agent_mail(&xedoc, "queued child update").await;
+    submit_queue_only_agent_mail(&xkodr, "queued child update").await;
 
     let _ = gate_reasoning_done_tx.send(());
 
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_two_responses_input_snapshot("pending_input_queued_mail_after_reasoning", &requests);
@@ -709,11 +709,11 @@ async fn queued_inter_agent_mail_triggers_follow_up_after_commentary_message_ite
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, response_completed_chunks("resp-2")]).await;
 
-    let xedoc = build_xedoc(&server).await;
+    let xkodr = build_xkodr(&server).await;
 
-    submit_user_input(&xedoc, "first prompt").await;
+    submit_user_input(&xkodr, "first prompt").await;
 
-    wait_for_event(&xedoc, |event| {
+    wait_for_event(&xkodr, |event| {
         matches!(
             event,
             EventMsg::ItemStarted(item_started)
@@ -722,13 +722,13 @@ async fn queued_inter_agent_mail_triggers_follow_up_after_commentary_message_ite
     })
     .await;
 
-    submit_queue_only_agent_mail(&xedoc, "queued child update").await;
+    submit_queue_only_agent_mail(&xkodr, "queued child update").await;
 
     let _ = gate_message_done_tx.send(());
 
-    wait_for_agent_message(&xedoc, "first answer").await;
+    wait_for_agent_message(&xkodr, "first answer").await;
 
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_two_responses_input_snapshot("pending_input_queued_mail_after_commentary", &requests);
@@ -760,11 +760,11 @@ async fn queued_inter_agent_mail_does_not_restart_after_final_answer() {
         response_completed_chunks("unexpected-resp-2"),
     ])
     .await;
-    let xedoc = build_xedoc(&server).await;
+    let xkodr = build_xkodr(&server).await;
 
-    submit_queue_only_agent_mail(&xedoc, "queued child update").await;
-    submit_user_input(&xedoc, "first prompt").await;
-    wait_for_turn_complete(&xedoc).await;
+    submit_queue_only_agent_mail(&xkodr, "queued child update").await;
+    submit_user_input(&xkodr, "first prompt").await;
+    wait_for_turn_complete(&xkodr).await;
 
     let mut requests = server.requests().await;
     assert_eq!(requests.len(), 1);
@@ -777,8 +777,8 @@ async fn queued_inter_agent_mail_does_not_restart_after_final_answer() {
             .all(|item| item.get("type").and_then(Value::as_str) != Some("agent_message"))
     );
 
-    submit_user_input(&xedoc, "second prompt").await;
-    wait_for_turn_complete(&xedoc).await;
+    submit_user_input(&xkodr, "second prompt").await;
+    wait_for_turn_complete(&xkodr).await;
 
     requests = server.requests().await;
     assert_eq!(requests.len(), 2);
@@ -834,20 +834,20 @@ async fn injected_response_item_reopens_turn_after_final_answer() {
     ];
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, response_completed_chunks("resp-2")]).await;
-    let xedoc = build_xedoc(&server).await;
+    let xkodr = build_xkodr(&server).await;
 
-    submit_user_input(&xedoc, INITIAL_PROMPT).await;
-    wait_for_reasoning_item_started(&xedoc).await;
+    submit_user_input(&xkodr, INITIAL_PROMPT).await;
+    wait_for_reasoning_item_started(&xkodr).await;
 
     assert!(
-        xedoc
+        xkodr
             .inject_if_running(vec![responses::user_message_item(INJECTED_CONTEXT)])
             .await
             .is_ok()
     );
     let _ = gate_completed_tx.send(());
 
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 2);
@@ -888,19 +888,19 @@ async fn user_input_does_not_preempt_after_reasoning_item() {
     let (server, _completions) =
         start_streaming_sse_server(vec![first_chunks, response_completed_chunks("resp-2")]).await;
 
-    let xedoc = build_xedoc(&server).await;
+    let xkodr = build_xkodr(&server).await;
 
-    submit_user_input(&xedoc, "first prompt").await;
+    submit_user_input(&xkodr, "first prompt").await;
 
-    wait_for_reasoning_item_started(&xedoc).await;
+    wait_for_reasoning_item_started(&xkodr).await;
 
-    steer_user_input(&xedoc, "second prompt").await;
+    steer_user_input(&xkodr, "second prompt").await;
 
     let _ = gate_reasoning_done_tx.send(());
 
-    wait_for_agent_message(&xedoc, "first answer").await;
+    wait_for_agent_message(&xkodr, "first answer").await;
 
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_two_responses_input_snapshot(
@@ -961,7 +961,7 @@ async fn steered_user_input_waits_for_model_continuation_after_mid_turn_compact(
     ])
     .await;
 
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(|config| {
             config.model_provider.name = "OpenAI (test)".to_string();
@@ -972,14 +972,14 @@ async fn steered_user_input_waits_for_model_continuation_after_mid_turn_compact(
         })
         .build_with_streaming_server(&server)
         .await
-        .expect("build streaming Xedoc test session")
-        .xedoc;
+        .expect("build streaming Xkodr test session")
+        .xkodr;
 
-    submit_user_input(&xedoc, "first prompt").await;
-    submit_user_input(&xedoc, "second prompt").await;
+    submit_user_input(&xkodr, "first prompt").await;
+    submit_user_input(&xkodr, "second prompt").await;
 
-    wait_for_agent_message(&xedoc, "resumed old task").await;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_agent_message(&xkodr, "resumed old task").await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 4);
@@ -1048,7 +1048,7 @@ async fn steered_user_input_follows_compact_when_only_the_steer_needs_follow_up(
         start_streaming_sse_server(vec![first_chunks, compact_chunks, steered_follow_up_chunks])
             .await;
 
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(|config| {
             config.model_provider.name = "OpenAI (test)".to_string();
@@ -1057,16 +1057,16 @@ async fn steered_user_input_follows_compact_when_only_the_steer_needs_follow_up(
         })
         .build_with_streaming_server(&server)
         .await
-        .expect("build streaming Xedoc test session")
-        .xedoc;
+        .expect("build streaming Xkodr test session")
+        .xkodr;
 
-    submit_user_input(&xedoc, "first prompt").await;
-    wait_for_agent_message(&xedoc, "first answer").await;
-    steer_user_input(&xedoc, "second prompt").await;
+    submit_user_input(&xkodr, "first prompt").await;
+    wait_for_agent_message(&xkodr, "first answer").await;
+    steer_user_input(&xkodr, "second prompt").await;
     let _ = gate_first_completed_tx.send(());
 
-    wait_for_agent_message(&xedoc, "processed steered prompt").await;
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_agent_message(&xkodr, "processed steered prompt").await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 3);
@@ -1165,7 +1165,7 @@ async fn steered_user_input_waits_when_tool_output_triggers_compact_before_next_
     ])
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(|config| {
             config.model_provider.name = "OpenAI (test)".to_string();
@@ -1176,15 +1176,15 @@ async fn steered_user_input_waits_when_tool_output_triggers_compact_before_next_
         })
         .build_with_streaming_server(&server)
         .await
-        .expect("build streaming Xedoc test session");
-    let xedoc = test.xedoc.clone();
+        .expect("build streaming Xkodr test session");
+    let xkodr = test.xkodr.clone();
 
     submit_danger_full_access_user_turn(&test, "first prompt").await;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnStarted(_))).await;
-    steer_user_input(&xedoc, "second prompt").await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnStarted(_))).await;
+    steer_user_input(&xkodr, "second prompt").await;
     let _ = gate_first_completed_tx.send(());
 
-    wait_for_turn_complete(&xedoc).await;
+    wait_for_turn_complete(&xkodr).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 4);

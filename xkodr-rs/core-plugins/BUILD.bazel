@@ -1,6 +1,6 @@
 load("@crates//:defs.bzl", "all_crate_deps")
 load("@rules_rust//rust:defs.bzl", "rust_binary")
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
 rust_binary(
     name = "runtime-prepare-functional-probe",
@@ -11,7 +11,7 @@ rust_binary(
     deps = all_crate_deps(normal = True) + [":core-plugins"],
 )
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "core-plugins",
     compile_data = glob(
         include = ["**"],

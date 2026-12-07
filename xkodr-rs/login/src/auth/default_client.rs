@@ -1,4 +1,4 @@
-//! Default Xedoc HTTP client: shared `User-Agent`, `originator`, optional residency header, and
+//! Default Xkodr HTTP client: shared `User-Agent`, `originator`, optional residency header, and
 //! reqwest/`HttpClient` construction.
 //!
 //! Use [`crate::default_client`] or [`xkodr_login::default_client`] from other crates in this
@@ -16,7 +16,7 @@ use xkodr_http_client::ClientRouteClass;
 use xkodr_http_client::HttpClient;
 use xkodr_http_client::HttpClientFactory;
 use xkodr_http_client::OutboundProxyPolicy;
-pub use xkodr_http_client::RequestBuilder as XedocRequestBuilder;
+pub use xkodr_http_client::RequestBuilder as XkodrRequestBuilder;
 use xkodr_http_client::build_reqwest_client_with_custom_ca;
 use xkodr_http_client::with_chatgpt_cloudflare_cookie_store;
 use xkodr_terminal_detection::user_agent;
@@ -37,10 +37,10 @@ use crate::outbound_proxy::AuthRouteConfig;
 ///
 /// A space is automatically added between the suffix and the rest of the User-Agent string.
 /// The full user agent string is returned from the mcp initialize response.
-/// Parenthesis will be added by Xedoc. This should only specify what goes inside of the parenthesis.
+/// Parenthesis will be added by Xkodr. This should only specify what goes inside of the parenthesis.
 pub static USER_AGENT_SUFFIX: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
 pub const DEFAULT_ORIGINATOR: &str = "codex_cli_rs";
-pub const XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR: &str = "XEDOC_INTERNAL_ORIGINATOR_OVERRIDE";
+pub const XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR: &str = "XKODR_INTERNAL_ORIGINATOR_OVERRIDE";
 pub const RESIDENCY_HEADER_NAME: &str = "x-openai-internal-codex-residency";
 
 pub use xkodr_config::ResidencyRequirement;
@@ -63,7 +63,7 @@ pub enum SetOriginatorError {
 }
 
 fn get_originator_value(provided: Option<String>) -> Originator {
-    let value = std::env::var(XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR)
+    let value = std::env::var(XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR)
         .ok()
         .or(provided)
         .unwrap_or(DEFAULT_ORIGINATOR.to_string());
@@ -113,7 +113,7 @@ pub fn originator() -> Originator {
         return originator.clone();
     }
 
-    if std::env::var(XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR).is_ok() {
+    if std::env::var(XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR).is_ok() {
         let originator = get_originator_value(/*provided*/ None);
         if let Ok(mut guard) = ORIGINATOR.write() {
             match guard.as_ref() {
@@ -149,9 +149,9 @@ pub fn add_originator_header(headers: &mut HeaderMap, originator_value: &str) {
 
 pub fn is_first_party_originator(originator_value: &str) -> bool {
     originator_value == DEFAULT_ORIGINATOR
-        || originator_value == "xedoc-tui"
+        || originator_value == "xkodr-tui"
         || originator_value == "codex_vscode"
-        || originator_value.starts_with("Xedoc ")
+        || originator_value.starts_with("Xkodr ")
 }
 
 pub fn is_first_party_chat_originator(originator_value: &str) -> bool {
@@ -159,12 +159,12 @@ pub fn is_first_party_chat_originator(originator_value: &str) -> bool {
 }
 
 /// Release identity shared by HTTP clients and version-sensitive backend discovery.
-pub fn xedoc_version() -> &'static str {
-    option_env!("XEDOC_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+pub fn xkodr_version() -> &'static str {
+    option_env!("XKODR_RELEASE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
-pub fn get_xedoc_user_agent() -> String {
-    let build_version = xedoc_version();
+pub fn get_xkodr_user_agent() -> String {
+    let build_version = xkodr_version();
     let os_info = os_info::get();
     let originator = originator();
     let prefix = format!(
@@ -205,17 +205,17 @@ fn sanitize_user_agent(candidate: String, fallback: &str) -> String {
         .collect();
     if !sanitized.is_empty() && HeaderValue::from_str(sanitized.as_str()).is_ok() {
         tracing::warn!(
-            "Sanitized Xedoc user agent because provided suffix contained invalid header characters"
+            "Sanitized Xkodr user agent because provided suffix contained invalid header characters"
         );
         sanitized
     } else if HeaderValue::from_str(fallback).is_ok() {
         tracing::warn!(
-            "Falling back to base Xedoc user agent because provided suffix could not be sanitized"
+            "Falling back to base Xkodr user agent because provided suffix could not be sanitized"
         );
         fallback.to_string()
     } else {
         tracing::warn!(
-            "Falling back to default Xedoc originator because base user agent string is invalid"
+            "Falling back to default Xkodr originator because base user agent string is invalid"
         );
         originator().value
     }
@@ -224,21 +224,21 @@ fn sanitize_user_agent(candidate: String, fallback: &str) -> String {
 /// Create an HTTP client with default `originator` and `User-Agent` headers set.
 ///
 /// This supported default path preserves reqwest's existing proxy behavior and does not opt into
-/// Xedoc's route-aware system/PAC resolution.
+/// Xkodr's route-aware system/PAC resolution.
 pub fn create_client() -> HttpClient {
     let inner = build_reqwest_client();
     HttpClient::new(inner)
 }
 
-/// Builds the default reqwest client used for ordinary Xedoc HTTP traffic.
+/// Builds the default reqwest client used for ordinary Xkodr HTTP traffic.
 ///
-/// This starts from the standard Xedoc user agent, default headers, and sandbox-specific proxy
-/// policy, then layers in shared custom CA handling from `XEDOC_CA_CERTIFICATE` /
+/// This starts from the standard Xkodr user agent, default headers, and sandbox-specific proxy
+/// policy, then layers in shared custom CA handling from `XKODR_CA_CERTIFICATE` /
 /// `SSL_CERT_FILE`. The function remains infallible for compatibility with existing call sites, so
 /// a custom-CA or builder failure is logged and falls back to `reqwest::Client::new()`.
 ///
 /// This supported default path preserves reqwest's existing proxy behavior and does not opt into
-/// Xedoc's route-aware system/PAC resolution. Auth callers with route settings must use
+/// Xkodr's route-aware system/PAC resolution. Auth callers with route settings must use
 /// `build_default_auth_reqwest_client` or `create_default_auth_client`.
 pub fn build_reqwest_client() -> reqwest::Client {
     try_build_reqwest_client().unwrap_or_else(|error| {
@@ -255,7 +255,7 @@ pub fn build_reqwest_client() -> reqwest::Client {
     })
 }
 
-/// Tries to build the default reqwest client used for ordinary Xedoc HTTP traffic.
+/// Tries to build the default reqwest client used for ordinary Xkodr HTTP traffic.
 ///
 /// Callers that need a structured CA-loading failure instead of the legacy logged fallback can use
 /// this method directly.
@@ -263,9 +263,9 @@ pub fn try_build_reqwest_client() -> Result<reqwest::Client, BuildCustomCaTransp
     build_reqwest_client_with_custom_ca(default_reqwest_client_builder())
 }
 
-/// Builds the default Xedoc reqwest client for a concrete outbound route.
+/// Builds the default Xkodr reqwest client for a concrete outbound route.
 ///
-/// When route-aware proxy handling is disabled, or the client is running inside the Xedoc
+/// When route-aware proxy handling is disabled, or the client is running inside the Xkodr
 /// sandbox, this preserves the default client's existing proxy behavior. Otherwise it resolves
 /// the destination through the shared system/PAC-aware routing policy.
 pub fn build_default_reqwest_client_for_route(
@@ -292,7 +292,7 @@ pub fn build_default_reqwest_client_for_route(
     )
 }
 
-/// Builds the default Xedoc reqwest client for a concrete outbound route without blocking the
+/// Builds the default Xkodr reqwest client for a concrete outbound route without blocking the
 /// async runtime worker that initiated the request.
 pub async fn build_default_reqwest_client_for_route_async(
     http_client_factory: HttpClientFactory,
@@ -320,7 +320,7 @@ fn default_reqwest_client_builder() -> reqwest::ClientBuilder {
     with_chatgpt_cloudflare_cookie_store(builder)
 }
 
-/// Builds an HTTP client for an auth endpoint without Xedoc default headers.
+/// Builds an HTTP client for an auth endpoint without Xkodr default headers.
 pub(crate) fn create_raw_auth_client(
     endpoint: &str,
     auth_route_config: Option<&AuthRouteConfig>,
@@ -329,7 +329,7 @@ pub(crate) fn create_raw_auth_client(
         .build_client_without_request_logging(endpoint, ClientRouteClass::Auth)
 }
 
-/// Builds the default Xedoc reqwest client for an auth endpoint.
+/// Builds the default Xkodr reqwest client for an auth endpoint.
 pub(crate) fn build_default_auth_reqwest_client(
     endpoint: &str,
     auth_route_config: Option<&AuthRouteConfig>,
@@ -341,7 +341,7 @@ pub(crate) fn build_default_auth_reqwest_client(
     )
 }
 
-/// Builds the default Xedoc HTTP client wrapper for an auth endpoint.
+/// Builds the default Xkodr HTTP client wrapper for an auth endpoint.
 pub(crate) fn create_default_auth_client(
     endpoint: &str,
     auth_route_config: Option<&AuthRouteConfig>,
@@ -359,7 +359,7 @@ fn auth_http_client_factory(auth_route_config: Option<&AuthRouteConfig>) -> Http
 pub fn default_headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert("originator", originator().header_value);
-    if let Ok(user_agent) = HeaderValue::from_str(&get_xedoc_user_agent()) {
+    if let Ok(user_agent) = HeaderValue::from_str(&get_xkodr_user_agent()) {
         headers.insert(USER_AGENT, user_agent);
     }
     if let Ok(guard) = REQUIREMENTS_RESIDENCY.read()

@@ -26,7 +26,7 @@ use crate::environment_provider::EnvironmentDefault;
 use crate::environment_provider::EnvironmentProvider;
 use crate::environment_provider::EnvironmentProviderSnapshot;
 use crate::environment_provider::normalize_exec_server_url;
-use crate::environment_toml::environment_provider_from_xedoc_home;
+use crate::environment_toml::environment_provider_from_xkodr_home;
 use crate::local_file_system::LocalFileSystem;
 use crate::local_process::LocalProcess;
 use crate::process::ExecBackend;
@@ -38,14 +38,14 @@ use tokio::sync::oneshot;
 use tokio::sync::watch;
 use tokio_util::task::AbortOnDropHandle;
 
-pub const XEDOC_EXEC_SERVER_URL_ENV_VAR: &str = "XEDOC_EXEC_SERVER_URL";
-pub const XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR: &str =
-    "XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL";
-pub const XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR: &str =
-    "XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID";
-pub const XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR: &str = "XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN";
-pub const XEDOC_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR: &str =
-    "XEDOC_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID";
+pub const XKODR_EXEC_SERVER_URL_ENV_VAR: &str = "XKODR_EXEC_SERVER_URL";
+pub const XKODR_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR: &str =
+    "XKODR_EXEC_SERVER_NOISE_REGISTRY_URL";
+pub const XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR: &str =
+    "XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID";
+pub const XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR: &str = "XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN";
+pub const XKODR_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR: &str =
+    "XKODR_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID";
 
 /// The current connection state for one concrete environment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -56,13 +56,13 @@ pub enum EnvironmentConnectionState {
     Disconnected,
 }
 
-/// Owns the execution/filesystem environments available to the Xedoc runtime.
+/// Owns the execution/filesystem environments available to the Xkodr runtime.
 ///
 /// `EnvironmentManager` is a shared registry for concrete environments. Its
-/// default constructor preserves the legacy `XEDOC_EXEC_SERVER_URL` behavior
+/// default constructor preserves the legacy `XKODR_EXEC_SERVER_URL` behavior
 /// while configured construction accepts a provider-supplied snapshot.
 ///
-/// Setting `XEDOC_EXEC_SERVER_URL=none` disables environment access by leaving
+/// Setting `XKODR_EXEC_SERVER_URL=none` disables environment access by leaving
 /// the default environment unset and omitting the local environment. Callers
 /// use `default_environment().is_some()` as the signal for model-facing
 /// shell/filesystem tool availability.
@@ -155,25 +155,25 @@ impl EnvironmentManager {
         Self::from_default_provider_url(exec_server_url, local_runtime_paths).await
     }
 
-    /// Builds a manager from `XEDOC_HOME` and local runtime paths used when
+    /// Builds a manager from `XKODR_HOME` and local runtime paths used when
     /// creating local filesystem helpers.
     ///
-    /// If `XEDOC_HOME/environments.toml` is present, it defines the configured
+    /// If `XKODR_HOME/environments.toml` is present, it defines the configured
     /// environments. Otherwise this preserves the legacy
-    /// `XEDOC_EXEC_SERVER_URL` behavior.
-    pub async fn from_xedoc_home(
-        xedoc_home: impl AsRef<std::path::Path>,
+    /// `XKODR_EXEC_SERVER_URL` behavior.
+    pub async fn from_xkodr_home(
+        xkodr_home: impl AsRef<std::path::Path>,
         local_runtime_paths: Option<ExecServerRuntimePaths>,
     ) -> Result<Self, ExecServerError> {
         if let Some(config) = noise_environment_config_from_env()? {
             return Self::from_noise_environment_config(config, local_runtime_paths);
         }
-        let provider = environment_provider_from_xedoc_home(xedoc_home.as_ref())?;
+        let provider = environment_provider_from_xkodr_home(xkodr_home.as_ref())?;
         Self::from_snapshot(provider.snapshot().await?, local_runtime_paths)
     }
 
     /// Builds a manager from the legacy environment-variable provider without
-    /// reading user config files from `XEDOC_HOME`.
+    /// reading user config files from `XKODR_HOME`.
     pub async fn from_env(
         local_runtime_paths: Option<ExecServerRuntimePaths>,
     ) -> Result<Self, ExecServerError> {
@@ -508,10 +508,10 @@ fn validate_remote_exec_server_url(exec_server_url: String) -> Result<String, Ex
 fn noise_environment_config_from_env()
 -> Result<Option<NoiseRendezvousEnvironmentConfig>, ExecServerError> {
     noise_environment_config_from_values(
-        optional_environment_value(XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR),
-        optional_environment_value(XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR),
-        optional_environment_value(XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR),
-        optional_environment_value(XEDOC_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR),
+        optional_environment_value(XKODR_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR),
+        optional_environment_value(XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR),
+        optional_environment_value(XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR),
+        optional_environment_value(XKODR_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR),
     )
 }
 
@@ -529,9 +529,9 @@ fn noise_environment_config_from_values(
             }
             _ => {
                 return Err(ExecServerError::EnvironmentRegistryConfig(format!(
-                    "Noise environment requires {XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR}, \
-{XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR}, and \
-{XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR}"
+                    "Noise environment requires {XKODR_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR}, \
+{XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR}, and \
+{XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR}"
                 )));
             }
         };
@@ -590,7 +590,7 @@ impl std::fmt::Debug for Environment {
 }
 
 impl Environment {
-    /// Builds an environment from the raw `XEDOC_EXEC_SERVER_URL` value.
+    /// Builds an environment from the raw `XKODR_EXEC_SERVER_URL` value.
     pub fn create(
         exec_server_url: Option<String>,
         local_runtime_paths: ExecServerRuntimePaths,
@@ -603,7 +603,7 @@ impl Environment {
         Self::create_inner(exec_server_url, /*local_runtime_paths*/ None)
     }
 
-    /// Builds an environment from the raw `XEDOC_EXEC_SERVER_URL` value and
+    /// Builds an environment from the raw `XKODR_EXEC_SERVER_URL` value and
     /// local runtime paths used when creating local filesystem helpers.
     fn create_inner(
         exec_server_url: Option<String>,

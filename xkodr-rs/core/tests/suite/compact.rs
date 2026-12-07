@@ -10,9 +10,9 @@ use core_test_support::responses::ev_reasoning_item;
 use core_test_support::responses::mount_models_once;
 use core_test_support::skip_if_no_network;
 use core_test_support::test_path_buf;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ use xkodr_core::compact::SUMMARIZATION_PROMPT;
 use xkodr_core::compact::SUMMARY_PREFIX;
 use xkodr_core::config::Config;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::built_in_model_providers;
 use xkodr_models_manager::bundled_models_response;
@@ -415,14 +415,14 @@ fn assert_pre_sampling_switch_compaction_requests(
     );
 }
 
-async fn assert_compaction_uses_turn_lifecycle_id(xedoc: &std::sync::Arc<xkodr_core::XedocThread>) {
+async fn assert_compaction_uses_turn_lifecycle_id(xkodr: &std::sync::Arc<xkodr_core::XkodrThread>) {
     let mut turn_started_id = None;
     let mut turn_completed_id = None;
     let mut compact_started_id = None;
     let mut compact_completed_id = None;
 
     while turn_completed_id.is_none() {
-        let event = xedoc.next_event().await.expect("next event");
+        let event = xkodr.next_event().await.expect("next event");
         match event.msg {
             EventMsg::TurnStarted(_) => turn_started_id = Some(event.id.clone()),
             EventMsg::ItemStarted(ItemStartedEvent {
@@ -500,19 +500,19 @@ async fn summarize_context_three_requests_and_instructions() {
     // inspect them without relying on specific prompt markers.
     let request_log = mount_sse_sequence(&server, vec![sse1, sse2, sse3]).await;
 
-    // Build config pointing to the mock server and spawn Xedoc.
+    // Build config pointing to the mock server and spawn Xkodr.
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
     let test = builder.build(&server).await.unwrap();
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
     let rollout_path = test.session_configured.rollout_path.expect("rollout path");
 
     // 1) Normal user input – should hit server once.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello world".into(),
@@ -525,14 +525,14 @@ async fn summarize_context_three_requests_and_instructions() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // 2) Summarize – second hit should include the summarization prompt.
-    xedoc.submit(Op::Compact).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // 3) Next user input – third hit; history should include only the summary.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: THIRD_USER_MSG.into(),
@@ -545,7 +545,7 @@ async fn summarize_context_three_requests_and_instructions() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // Inspect the three captured requests.
     let requests = request_log.requests();
@@ -638,9 +638,9 @@ async fn summarize_context_three_requests_and_instructions() {
         "third request should not include the summarize trigger"
     );
 
-    // Shut down Xedoc to flush rollout entries before inspecting the file.
-    xedoc.submit(Op::Shutdown).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    // Shut down Xkodr to flush rollout entries before inspecting the file.
+    xkodr.submit(Op::Shutdown).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
     // Verify rollout contains user-turn TurnContext entries and a Compacted entry.
     println!("rollout path: {}", rollout_path.display());
@@ -692,7 +692,7 @@ async fn manual_pre_compact_block_decision_does_not_block_compaction() {
     let request_log = mount_sse_sequence(&server, vec![first_turn, compact_turn]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_pre_build_hook(write_unsupported_blocking_pre_compact_hook)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -700,9 +700,9 @@ async fn manual_pre_compact_block_decision_does_not_block_compaction() {
             set_test_compact_prompt(config);
         });
     let test = builder.build(&server).await.expect("create conversation");
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello before blocked compact".to_string(),
@@ -715,11 +715,11 @@ async fn manual_pre_compact_block_decision_does_not_block_compaction() {
         })
         .await
         .expect("submit first user turn");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.expect("trigger compact");
+    xkodr.submit(Op::Compact).await.expect("trigger compact");
 
-    let completed = wait_for_event_match(&xedoc, |ev| match ev {
+    let completed = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::HookCompleted(completed)
             if completed.run.event_name == HookEventName::PreCompact =>
         {
@@ -729,7 +729,7 @@ async fn manual_pre_compact_block_decision_does_not_block_compaction() {
     })
     .await;
     assert_eq!(completed.run.status, HookRunStatus::Failed);
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(
@@ -738,7 +738,7 @@ async fn manual_pre_compact_block_decision_does_not_block_compaction() {
         "unsupported PreCompact block output should not prevent the compact request"
     );
 
-    let hook_inputs = read_hook_inputs(&test.xedoc_home_path().join("pre_compact_block_log.jsonl"));
+    let hook_inputs = read_hook_inputs(&test.xkodr_home_path().join("pre_compact_block_log.jsonl"));
     assert_eq!(hook_inputs.len(), 1);
     let input = &hook_inputs[0];
     assert_eq!(input["hook_event_name"], "PreCompact");
@@ -764,7 +764,7 @@ async fn compact_hooks_respect_matchers_and_post_runs_after_compaction() {
     let request_log = mount_sse_sequence(&server, vec![first_turn, compact_turn]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_pre_build_hook(write_matching_compact_hooks)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -772,9 +772,9 @@ async fn compact_hooks_respect_matchers_and_post_runs_after_compaction() {
             set_test_compact_prompt(config);
         });
     let test = builder.build(&server).await.expect("create conversation");
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello before matched compact".to_string(),
@@ -787,22 +787,22 @@ async fn compact_hooks_respect_matchers_and_post_runs_after_compaction() {
         })
         .await
         .expect("submit first user turn");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.expect("trigger compact");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.expect("trigger compact");
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(request_log.requests().len(), 2);
     assert!(
         !test
-            .xedoc_home_path()
+            .xkodr_home_path()
             .join("pre_compact_auto_log.jsonl")
             .exists(),
         "auto matcher should not run for manual compaction"
     );
 
     let hook_inputs =
-        read_hook_inputs(&test.xedoc_home_path().join("post_compact_manual_log.jsonl"));
+        read_hook_inputs(&test.xkodr_home_path().join("post_compact_manual_log.jsonl"));
     assert_eq!(hook_inputs.len(), 1);
     let input = &hook_inputs[0];
     assert_eq!(input["hook_event_name"], "PostCompact");
@@ -833,17 +833,17 @@ async fn manual_compact_uses_custom_prompt() {
     let custom_prompt = "Use this compact prompt instead";
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         config.compact_prompt = Some(custom_prompt.to_string());
     });
-    let xedoc = builder
+    let xkodr = builder
         .build(&server)
         .await
         .expect("create conversation")
-        .xedoc;
+        .xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -856,10 +856,10 @@ async fn manual_compact_uses_custom_prompt() {
         })
         .await
         .expect("submit first user turn");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.expect("trigger compact");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.expect("trigger compact");
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(
@@ -925,14 +925,14 @@ async fn manual_compact_reports_single_pass_lifecycle_progress() {
     )
     .await;
     let model_provider = non_openai_model_provider(&server);
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| config.model_provider = model_provider)
         .build(&server)
         .await
         .expect("create conversation")
-        .xedoc;
+        .xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -945,12 +945,12 @@ async fn manual_compact_reports_single_pass_lifecycle_progress() {
         })
         .await
         .expect("submit first user turn");
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.expect("trigger compact");
+    xkodr.submit(Op::Compact).await.expect("trigger compact");
     let mut progress = Vec::new();
     loop {
-        let event = xedoc.next_event().await.expect("next compaction event");
+        let event = xkodr.next_event().await.expect("next compaction event");
         match event.msg {
             EventMsg::Warning(WarningEvent { message }) if message.starts_with("• Compacting") => {
                 progress.push(message);
@@ -988,17 +988,17 @@ async fn manual_compact_emits_api_and_local_token_usage_events() {
     mount_sse_once(&server, sse_compact).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
     // Trigger manual compact and collect TokenCount events for the compact turn.
-    xedoc.submit(Op::Compact).await.unwrap();
+    xkodr.submit(Op::Compact).await.unwrap();
 
     // First TokenCount: from the compact API call (usage.total_tokens = 0).
-    let first = wait_for_event_match(&xedoc, |ev| match ev {
+    let first = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::TokenCount(tc) => tc
             .info
             .as_ref()
@@ -1008,7 +1008,7 @@ async fn manual_compact_emits_api_and_local_token_usage_events() {
     .await;
 
     // Second TokenCount: from the local post-compaction estimate.
-    let last = wait_for_event_match(&xedoc, |ev| match ev {
+    let last = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::TokenCount(tc) => tc
             .info
             .as_ref()
@@ -1018,7 +1018,7 @@ async fn manual_compact_emits_api_and_local_token_usage_events() {
     .await;
 
     // Ensure the compact task itself completes.
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     assert_eq!(
         first, 0,
@@ -1047,13 +1047,13 @@ async fn manual_compact_emits_context_compaction_items() {
     mount_sse_sequence(&server, vec![sse1, sse2]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "manual compact".into(),
@@ -1066,9 +1066,9 @@ async fn manual_compact_emits_context_compaction_items() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
+    xkodr.submit(Op::Compact).await.unwrap();
 
     let mut started_item = None;
     let mut completed_item = None;
@@ -1077,7 +1077,7 @@ async fn manual_compact_emits_context_compaction_items() {
 
     while !saw_turn_complete || started_item.is_none() || completed_item.is_none() || !legacy_event
     {
-        let event = xedoc.next_event().await.unwrap();
+        let event = xkodr.next_event().await.unwrap();
         match event.msg {
             EventMsg::ItemStarted(ItemStartedEvent {
                 item: TurnItem::ContextCompaction(item),
@@ -1114,14 +1114,14 @@ async fn multiple_auto_compact_per_task_runs_after_token_limit_hit() {
     let server = start_mock_server().await;
 
     let non_openai_provider_name = non_openai_model_provider(&server).name;
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| {
             config.model_provider.name = non_openai_provider_name;
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
     // user message
     let user_message = "create an app";
@@ -1219,7 +1219,7 @@ async fn multiple_auto_compact_per_task_runs_after_token_limit_hit() {
     let request_log = mount_sse_sequence(&server, bodies).await;
 
     // Start the conversation with the user message
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: user_message.into(),
@@ -1232,7 +1232,7 @@ async fn multiple_auto_compact_per_task_runs_after_token_limit_hit() {
         })
         .await
         .expect("submit user input");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // collect the requests payloads from the model
     let requests_payloads = request_log.requests();
@@ -1686,14 +1686,14 @@ async fn auto_compact_runs_after_token_limit_hit() {
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: FIRST_AUTO_MSG.into(),
@@ -1707,9 +1707,9 @@ async fn auto_compact_runs_after_token_limit_hit() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: SECOND_AUTO_MSG.into(),
@@ -1723,9 +1723,9 @@ async fn auto_compact_runs_after_token_limit_hit() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: POST_AUTO_USER_MSG.into(),
@@ -1739,7 +1739,7 @@ async fn auto_compact_runs_after_token_limit_hit() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     let request_bodies: Vec<String> = requests
@@ -1884,19 +1884,19 @@ async fn auto_compact_emits_context_compaction_items() {
     mount_sse_sequence(&server, vec![sse1, sse2, sse3, sse4]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
     let mut started_item = None;
     let mut completed_item = None;
     let mut legacy_event = false;
 
     for user in [FIRST_AUTO_MSG, SECOND_AUTO_MSG, POST_AUTO_USER_MSG] {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.into(),
@@ -1911,7 +1911,7 @@ async fn auto_compact_emits_context_compaction_items() {
             .unwrap();
 
         loop {
-            let event = xedoc.next_event().await.unwrap();
+            let event = xkodr.next_event().await.unwrap();
             match event.msg {
                 EventMsg::ItemStarted(ItemStartedEvent {
                     item: TurnItem::ContextCompaction(item),
@@ -1970,14 +1970,14 @@ async fn auto_compact_starts_after_turn_started() {
     mount_sse_sequence(&server, vec![sse1, sse2, sse3, sse4]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: FIRST_AUTO_MSG.into(),
@@ -1990,9 +1990,9 @@ async fn auto_compact_starts_after_turn_started() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: SECOND_AUTO_MSG.into(),
@@ -2005,9 +2005,9 @@ async fn auto_compact_starts_after_turn_started() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: POST_AUTO_USER_MSG.into(),
@@ -2021,7 +2021,7 @@ async fn auto_compact_starts_after_turn_started() {
         .await
         .unwrap();
 
-    let first = wait_for_event_match(&xedoc, |ev| match ev {
+    let first = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::TurnStarted(_) => Some("turn"),
         EventMsg::ItemStarted(ItemStartedEvent {
             item: TurnItem::ContextCompaction(_),
@@ -2032,7 +2032,7 @@ async fn auto_compact_starts_after_turn_started() {
     .await;
     assert_eq!(first, "turn", "compaction started before turn started");
 
-    wait_for_event(&xedoc, |ev| {
+    wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ItemStarted(ItemStartedEvent {
@@ -2043,7 +2043,7 @@ async fn auto_compact_starts_after_turn_started() {
     })
     .await;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2076,7 +2076,7 @@ async fn auto_compact_runs_after_resume_when_token_usage_is_over_limit() {
     let compact_mock =
         mount_compact_json_once(&server, serde_json::json!({ "output": compacted_history })).await;
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(limit);
         let _ = config.features.disable(Feature::RemoteCompactionV2);
@@ -2105,7 +2105,7 @@ async fn auto_compact_runs_after_resume_when_token_usage_is_over_limit() {
         "remote compaction should not run before the next user message"
     );
 
-    let mut resume_builder = test_xedoc().with_config(move |config| {
+    let mut resume_builder = test_xkodr().with_config(move |config| {
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(limit);
         let _ = config.features.disable(Feature::RemoteCompactionV2);
@@ -2128,7 +2128,7 @@ async fn auto_compact_runs_after_resume_when_token_usage_is_over_limit() {
     mount_sse_once_match(&server, follow_up_matcher, sse_follow_up).await;
 
     resumed
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             follow_up_user,
             resumed.cwd.path().to_path_buf(),
@@ -2137,11 +2137,11 @@ async fn auto_compact_runs_after_resume_when_token_usage_is_over_limit() {
         .await
         .unwrap();
 
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::ContextCompacted(_))
     })
     .await;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2195,17 +2195,17 @@ async fn pre_sampling_compact_runs_when_comp_hash_changes() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.model_catalog = Some(model_catalog);
             set_test_compact_prompt(config);
         });
-    let test = builder.build(&server).await.expect("build test xedoc");
+    let test = builder.build(&server).await.expect("build test xkodr");
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "before switch",
             test.cwd.path().to_path_buf(),
@@ -2213,12 +2213,12 @@ async fn pre_sampling_compact_runs_when_comp_hash_changes() {
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "after switch",
             test.cwd.path().to_path_buf(),
@@ -2226,7 +2226,7 @@ async fn pre_sampling_compact_runs_when_comp_hash_changes() {
         ))
         .await
         .expect("submit second user turn");
-    assert_compaction_uses_turn_lifecycle_id(&test.xedoc).await;
+    assert_compaction_uses_turn_lifecycle_id(&test.xkodr).await;
 
     let requests = request_log.requests();
     assert_eq!(models_mock.requests().len(), 0);
@@ -2289,8 +2289,8 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
 
     let model_provider = openai_model_provider(&server);
     let initial_model_catalog = model_catalog.clone();
-    let mut initial_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut initial_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(retired_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2300,7 +2300,7 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
     let initial = initial_builder
         .build(&server)
         .await
-        .expect("build initial test xedoc");
+        .expect("build initial test xkodr");
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -2309,7 +2309,7 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
         .expect("rollout path");
 
     initial
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "before switch",
             initial.cwd.path().to_path_buf(),
@@ -2317,24 +2317,24 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::Shutdown)
         .await
         .expect("shutdown initial session");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::ShutdownComplete)
     })
     .await;
 
     let model_provider = openai_model_provider(&server);
-    let mut resumed_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut resumed_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(retired_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2344,10 +2344,10 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
     let resumed = resumed_builder
         .resume(&server, home, rollout_path)
         .await
-        .expect("resume xedoc");
+        .expect("resume xkodr");
 
     resumed
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "after switch",
             resumed.cwd.path().to_path_buf(),
@@ -2355,7 +2355,7 @@ async fn pre_sampling_compact_uses_target_model_after_previous_model_rename() {
         ))
         .await
         .expect("submit renamed-model turn");
-    assert_compaction_uses_turn_lifecycle_id(&resumed.xedoc).await;
+    assert_compaction_uses_turn_lifecycle_id(&resumed.xkodr).await;
 
     let requests = request_log.requests();
     assert_eq!(models_mock.requests().len(), 0);
@@ -2415,17 +2415,17 @@ async fn pre_sampling_compact_keeps_unknown_previous_model_for_api_key_auth_and_
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::from_api_key("Test API Key"))
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::from_api_key("Test API Key"))
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.model_catalog = Some(model_catalog);
             set_test_compact_prompt(config);
         });
-    let test = builder.build(&server).await.expect("build test xedoc");
+    let test = builder.build(&server).await.expect("build test xkodr");
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "before switch",
             test.cwd.path().to_path_buf(),
@@ -2433,12 +2433,12 @@ async fn pre_sampling_compact_keeps_unknown_previous_model_for_api_key_auth_and_
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "after switch",
             test.cwd.path().to_path_buf(),
@@ -2446,7 +2446,7 @@ async fn pre_sampling_compact_keeps_unknown_previous_model_for_api_key_auth_and_
         ))
         .await
         .expect("submit next-model turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2500,17 +2500,17 @@ async fn pre_sampling_compact_skips_when_either_comp_hash_is_missing() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(model_without_hash)
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.model_catalog = Some(model_catalog);
             set_test_compact_prompt(config);
         });
-    let test = builder.build(&server).await.expect("build test xedoc");
+    let test = builder.build(&server).await.expect("build test xkodr");
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "before hash",
             test.cwd.path().to_path_buf(),
@@ -2518,12 +2518,12 @@ async fn pre_sampling_compact_skips_when_either_comp_hash_is_missing() {
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "hash introduced",
             test.cwd.path().to_path_buf(),
@@ -2531,12 +2531,12 @@ async fn pre_sampling_compact_skips_when_either_comp_hash_is_missing() {
         ))
         .await
         .expect("submit second user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "hash removed",
             test.cwd.path().to_path_buf(),
@@ -2544,7 +2544,7 @@ async fn pre_sampling_compact_skips_when_either_comp_hash_is_missing() {
         ))
         .await
         .expect("submit third user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -2605,8 +2605,8 @@ async fn body_after_prefix_model_switch_budget_compacts_with_next_model() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2617,9 +2617,9 @@ async fn body_after_prefix_model_switch_budget_compacts_with_next_model() {
             config.model_auto_compact_token_limit_scope =
                 AutoCompactTokenLimitScope::BodyAfterPrefix;
         });
-    let test = builder.build(&server).await.expect("build test xedoc");
+    let test = builder.build(&server).await.expect("build test xkodr");
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "before switch",
             test.cwd.path().to_path_buf(),
@@ -2627,12 +2627,12 @@ async fn body_after_prefix_model_switch_budget_compacts_with_next_model() {
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "after switch",
             test.cwd.path().to_path_buf(),
@@ -2640,7 +2640,7 @@ async fn body_after_prefix_model_switch_budget_compacts_with_next_model() {
         ))
         .await
         .expect("submit second user turn");
-    assert_compaction_uses_turn_lifecycle_id(&test.xedoc).await;
+    assert_compaction_uses_turn_lifecycle_id(&test.xkodr).await;
 
     let requests = request_log.requests();
     assert_eq!(models_mock.requests().len(), 0);
@@ -2698,8 +2698,8 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
 
     let model_provider = non_openai_model_provider(&server);
     let initial_model_catalog = model_catalog.clone();
-    let mut initial_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut initial_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2709,7 +2709,7 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
     let initial = initial_builder
         .build(&server)
         .await
-        .expect("build initial test xedoc");
+        .expect("build initial test xkodr");
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -2718,7 +2718,7 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
         .expect("rollout path");
 
     initial
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "before resume",
             initial.cwd.path().to_path_buf(),
@@ -2726,24 +2726,24 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
         ))
         .await
         .expect("submit pre-resume turn");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::Shutdown)
         .await
         .expect("shutdown initial session");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::ShutdownComplete)
     })
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut resumed_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut resumed_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2753,10 +2753,10 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
     let resumed = resumed_builder
         .resume(&server, home, rollout_path)
         .await
-        .expect("resume xedoc");
+        .expect("resume xkodr");
 
     resumed
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "after resume",
             resumed.cwd.path().to_path_buf(),
@@ -2764,7 +2764,7 @@ async fn pre_sampling_compact_runs_after_resume_and_switch_to_smaller_model() {
         ))
         .await
         .expect("submit resumed user turn");
-    assert_compaction_uses_turn_lifecycle_id(&resumed.xedoc).await;
+    assert_compaction_uses_turn_lifecycle_id(&resumed.xkodr).await;
 
     let requests = request_log.requests();
     assert_eq!(models_mock.requests().len(), 0);
@@ -2819,8 +2819,8 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
 
     let model_provider = non_openai_model_provider(&server);
     let initial_model_catalog = model_catalog.clone();
-    let mut initial_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut initial_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2830,7 +2830,7 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
     let initial = initial_builder
         .build(&server)
         .await
-        .expect("build initial test xedoc");
+        .expect("build initial test xkodr");
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -2839,7 +2839,7 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
         .expect("rollout path");
 
     initial
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "before resume",
             initial.cwd.path().to_path_buf(),
@@ -2847,17 +2847,17 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
         ))
         .await
         .expect("submit pre-resume turn");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::Shutdown)
         .await
         .expect("shutdown initial session");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::ShutdownComplete)
     })
     .await;
@@ -2873,8 +2873,8 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
     assert_eq!(persisted_comp_hash.as_deref(), Some("hash-a"));
 
     let model_provider = non_openai_model_provider(&server);
-    let mut resumed_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut resumed_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2884,10 +2884,10 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
     let resumed = resumed_builder
         .resume(&server, home, rollout_path)
         .await
-        .expect("resume xedoc");
+        .expect("resume xkodr");
 
     resumed
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "after resume",
             resumed.cwd.path().to_path_buf(),
@@ -2895,7 +2895,7 @@ async fn pre_sampling_compact_recovers_comp_hash_after_resume() {
         ))
         .await
         .expect("submit resumed user turn");
-    assert_compaction_uses_turn_lifecycle_id(&resumed.xedoc).await;
+    assert_compaction_uses_turn_lifecycle_id(&resumed.xkodr).await;
 
     let requests = request_log.requests();
     assert_eq!(models_mock.requests().len(), 0);
@@ -2946,8 +2946,8 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
 
     let model_provider = non_openai_model_provider(&server);
     let initial_model_catalog = model_catalog.clone();
-    let mut initial_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut initial_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -2957,7 +2957,7 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
     let initial = initial_builder
         .build(&server)
         .await
-        .expect("build initial test xedoc");
+        .expect("build initial test xkodr");
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -2966,7 +2966,7 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
         .expect("rollout path");
 
     initial
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "before resume",
             initial.cwd.path().to_path_buf(),
@@ -2974,17 +2974,17 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
         ))
         .await
         .expect("submit pre-resume turn");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     initial
-        .xedoc
+        .xkodr
         .submit(Op::Shutdown)
         .await
         .expect("shutdown initial session");
-    wait_for_event(&initial.xedoc, |event| {
+    wait_for_event(&initial.xkodr, |event| {
         matches!(event, EventMsg::ShutdownComplete)
     })
     .await;
@@ -2998,8 +2998,8 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
     assert!(persisted_turn_context["payload"].get("comp_hash").is_none());
 
     let model_provider = non_openai_model_provider(&server);
-    let mut resumed_builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut resumed_builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -3009,10 +3009,10 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
     let resumed = resumed_builder
         .resume(&server, home, rollout_path)
         .await
-        .expect("resume xedoc");
+        .expect("resume xkodr");
 
     resumed
-        .xedoc
+        .xkodr
         .submit(disabled_permission_user_turn(
             "after resume",
             resumed.cwd.path().to_path_buf(),
@@ -3020,7 +3020,7 @@ async fn pre_sampling_compact_skips_missing_comp_hash_after_resume() {
         ))
         .await
         .expect("submit resumed user turn");
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -3098,16 +3098,16 @@ async fn auto_compact_persists_rollout_entries() {
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
     let test = builder.build(&server).await.unwrap();
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
     let session_configured = test.session_configured;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: FIRST_AUTO_MSG.into(),
@@ -3120,9 +3120,9 @@ async fn auto_compact_persists_rollout_entries() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: SECOND_AUTO_MSG.into(),
@@ -3135,9 +3135,9 @@ async fn auto_compact_persists_rollout_entries() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: POST_AUTO_USER_MSG.into(),
@@ -3150,10 +3150,10 @@ async fn auto_compact_persists_rollout_entries() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Shutdown).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    xkodr.submit(Op::Shutdown).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
     let rollout_path = session_configured.rollout_path.expect("rollout path");
     let text = std::fs::read_to_string(&rollout_path).expect("failed to read rollout file");
@@ -3214,14 +3214,14 @@ async fn manual_compact_retries_after_context_window_error() {
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(200_000);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first turn".into(),
@@ -3234,10 +3234,10 @@ async fn manual_compact_retries_after_context_window_error() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(
@@ -3309,7 +3309,7 @@ async fn manual_compact_non_context_failure_retries_then_emits_task_error() {
     let mut model_provider = non_openai_model_provider(&server);
     model_provider.stream_max_retries = Some(1);
 
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -3317,10 +3317,10 @@ async fn manual_compact_non_context_failure_retries_then_emits_task_error() {
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first turn".into(),
@@ -3333,11 +3333,11 @@ async fn manual_compact_non_context_failure_retries_then_emits_task_error() {
         })
         .await
         .expect("submit user input");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.expect("trigger compact");
+    xkodr.submit(Op::Compact).await.expect("trigger compact");
 
-    let reconnect_message = wait_for_event_match(&xedoc, |event| match event {
+    let reconnect_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::StreamError(stream_error) => Some(stream_error.message.clone()),
         _ => None,
     })
@@ -3347,7 +3347,7 @@ async fn manual_compact_non_context_failure_retries_then_emits_task_error() {
         "expected reconnect stream error message, got {reconnect_message}"
     );
 
-    let task_error_message = wait_for_event_match(&xedoc, |event| match event {
+    let task_error_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::Error(err) => Some(err.message.clone()),
         _ => None,
     })
@@ -3356,7 +3356,7 @@ async fn manual_compact_non_context_failure_retries_then_emits_task_error() {
         task_error_message.contains("Error running local compact task"),
         "expected local compact task error prefix, got {task_error_message}"
     );
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -3409,13 +3409,13 @@ async fn manual_compact_twice_preserves_latest_user_messages() {
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: first_user_message.into(),
@@ -3428,12 +3428,12 @@ async fn manual_compact_twice_preserves_latest_user_messages() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: second_user_message.into(),
@@ -3446,12 +3446,12 @@ async fn manual_compact_twice_preserves_latest_user_messages() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.unwrap();
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: final_user_message.into(),
@@ -3464,7 +3464,7 @@ async fn manual_compact_twice_preserves_latest_user_messages() {
         })
         .await
         .unwrap();
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = responses_mock.requests();
     assert_eq!(
@@ -3651,16 +3651,16 @@ async fn auto_compact_allows_multiple_attempts_when_interleaved_with_other_turn_
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_auto_compact_token_limit = Some(10_000);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
     let mut auto_compact_lifecycle_events = Vec::new();
     for user in [MULTI_AUTO_MSG, follow_up_user, final_user] {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.into(),
@@ -3675,7 +3675,7 @@ async fn auto_compact_allows_multiple_attempts_when_interleaved_with_other_turn_
             .unwrap();
 
         loop {
-            let event = xedoc.next_event().await.unwrap();
+            let event = xkodr.next_event().await.unwrap();
             if event.id.starts_with("auto-compact-")
                 && matches!(
                     event.msg,
@@ -3758,15 +3758,15 @@ async fn snapshot_request_shape_mid_turn_continuation_compaction() {
 
     let model_provider = non_openai_model_provider(&server);
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_context_window = Some(context_window);
         config.model_auto_compact_token_limit = Some(limit);
     });
-    let xedoc = builder.build(&server).await.unwrap().xedoc;
+    let xkodr = builder.build(&server).await.unwrap().xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: FUNCTION_CALL_LIMIT_MSG.into(),
@@ -3780,7 +3780,7 @@ async fn snapshot_request_shape_mid_turn_continuation_compaction() {
         .await
         .unwrap();
 
-    wait_for_event(&xedoc, |msg| matches!(msg, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |msg| matches!(msg, EventMsg::TurnComplete(_))).await;
 
     // Assert first request captured expected user message that triggers function call.
     let requests = request_log.requests();
@@ -3858,16 +3858,16 @@ async fn auto_compact_clamps_config_limit_to_context_window() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider = model_provider;
         set_test_compact_prompt(config);
         config.model_context_window = Some(context_window);
         config.model_auto_compact_token_limit = Some(config_limit);
     });
-    let xedoc = builder.build(&server).await.unwrap();
+    let xkodr = builder.build(&server).await.unwrap();
 
-    xedoc.submit_turn("OVER_LIMIT_TURN").await.unwrap();
-    xedoc.submit_turn("FOLLOW_UP_AFTER_CLAMP").await.unwrap();
+    xkodr.submit_turn("OVER_LIMIT_TURN").await.unwrap();
+    xkodr.submit_turn("FOLLOW_UP_AFTER_CLAMP").await.unwrap();
     let requests = request_log.requests();
     assert_eq!(requests.len(), 3);
     assert!(
@@ -3922,7 +3922,7 @@ async fn auto_compact_body_after_prefix_ignores_starting_window_prefix() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -3933,7 +3933,7 @@ async fn auto_compact_body_after_prefix_ignores_starting_window_prefix() {
         })
         .build(&server)
         .await
-        .expect("build xedoc");
+        .expect("build xkodr");
 
     for user in ["PREFIX_FREE_ONE", "PREFIX_FREE_TWO"] {
         test.submit_turn(user).await.expect("submit turn");
@@ -4012,7 +4012,7 @@ async fn auto_compact_body_after_prefix_counts_growth_after_compaction() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -4023,7 +4023,7 @@ async fn auto_compact_body_after_prefix_counts_growth_after_compaction() {
         })
         .build(&server)
         .await
-        .expect("build xedoc");
+        .expect("build xkodr");
 
     test.submit_turn("WINDOW_PREFIX")
         .await
@@ -4096,7 +4096,7 @@ async fn auto_compact_body_after_prefix_still_caps_at_context_window() {
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -4107,7 +4107,7 @@ async fn auto_compact_body_after_prefix_still_caps_at_context_window() {
         })
         .build(&server)
         .await
-        .expect("build xedoc");
+        .expect("build xkodr");
 
     for user in ["CONTEXT_CAP_ONE", "CONTEXT_CAP_TWO", "CONTEXT_CAP_THREE"] {
         test.submit_turn(user).await.expect("submit turn");
@@ -4186,8 +4186,8 @@ async fn auto_compact_counts_encrypted_reasoning_before_last_user() {
         mount_compact_json_once(&server, serde_json::json!({ "output": compacted_history })).await;
     let chatgpt_base_url = format!("{}/backend-api", server.uri());
 
-    let xedoc = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let xkodr = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.chatgpt_base_url = chatgpt_base_url;
             set_test_compact_prompt(config);
@@ -4196,14 +4196,14 @@ async fn auto_compact_counts_encrypted_reasoning_before_last_user() {
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
     for (idx, user) in [first_user, second_user, third_user]
         .into_iter()
         .enumerate()
     {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.into(),
@@ -4216,7 +4216,7 @@ async fn auto_compact_counts_encrypted_reasoning_before_last_user() {
             })
             .await
             .unwrap();
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
         if idx < 2 {
             assert!(
@@ -4314,8 +4314,8 @@ async fn auto_compact_runs_when_reasoning_header_clears_between_turns() {
     let compact_mock =
         mount_compact_json_once(&server, serde_json::json!({ "output": compacted_history })).await;
 
-    let xedoc = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let xkodr = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             set_test_compact_prompt(config);
             config.model_auto_compact_token_limit = Some(900);
@@ -4323,11 +4323,11 @@ async fn auto_compact_runs_when_reasoning_header_clears_between_turns() {
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
     for user in [first_user, second_user, third_user] {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.into(),
@@ -4340,7 +4340,7 @@ async fn auto_compact_runs_when_reasoning_header_clears_between_turns() {
             })
             .await
             .unwrap();
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     }
 
     let compact_requests = compact_mock.requests();
@@ -4379,7 +4379,7 @@ async fn snapshot_request_shape_pre_turn_compaction_including_incoming_user_mess
     let request_log = mount_sse_sequence(&server, vec![sse1, sse2, sse3, sse4]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -4388,11 +4388,11 @@ async fn snapshot_request_shape_pre_turn_compaction_including_incoming_user_mess
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
     for user in ["USER_ONE", "USER_TWO"] {
-        xedoc
+        xkodr
             .submit(Op::UserInput {
                 items: vec![UserInput::Text {
                     text: user.to_string(),
@@ -4405,10 +4405,10 @@ async fn snapshot_request_shape_pre_turn_compaction_including_incoming_user_mess
             })
             .await
             .expect("submit user input");
-        wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+        wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     }
     core_test_support::submit_thread_settings(
-        &xedoc,
+        &xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             environments: Some(local_selections(
                 test_path_buf(PRETURN_CONTEXT_DIFF_CWD).abs(),
@@ -4420,7 +4420,7 @@ async fn snapshot_request_shape_pre_turn_compaction_including_incoming_user_mess
     .expect("override thread settings");
     let image_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
         .to_string();
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Image {
@@ -4439,7 +4439,7 @@ async fn snapshot_request_shape_pre_turn_compaction_including_incoming_user_mess
         })
         .await
         .expect("submit user input");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(requests.len(), 4, "expected user, user, compact, follow-up");
@@ -4513,8 +4513,8 @@ async fn snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch
     .await;
 
     let model_provider = non_openai_model_provider(&server);
-    let test = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let test = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model(previous_model)
         .with_config(move |config| {
             config.model_provider = model_provider;
@@ -4525,9 +4525,9 @@ async fn snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch
         })
         .build(&server)
         .await
-        .expect("build xedoc");
+        .expect("build xkodr");
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "BEFORE_SWITCH_USER",
             test.cwd.path().to_path_buf(),
@@ -4535,12 +4535,12 @@ async fn snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch
         ))
         .await
         .expect("submit first user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(disabled_permission_user_turn(
             "AFTER_SWITCH_USER",
             test.cwd.path().to_path_buf(),
@@ -4548,7 +4548,7 @@ async fn snapshot_request_shape_pre_turn_compaction_strips_incoming_model_switch
         ))
         .await
         .expect("submit second user turn");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -4615,7 +4615,7 @@ async fn snapshot_request_shape_pre_turn_compaction_context_window_exceeded() {
 
     let mut model_provider = non_openai_model_provider(&server);
     model_provider.stream_max_retries = Some(0);
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
@@ -4623,10 +4623,10 @@ async fn snapshot_request_shape_pre_turn_compaction_context_window_exceeded() {
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_ONE".to_string(),
@@ -4639,9 +4639,9 @@ async fn snapshot_request_shape_pre_turn_compaction_context_window_exceeded() {
         })
         .await
         .expect("submit first user");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "USER_TWO".to_string(),
@@ -4654,12 +4654,12 @@ async fn snapshot_request_shape_pre_turn_compaction_context_window_exceeded() {
         })
         .await
         .expect("submit second user");
-    let error_message = wait_for_event_match(&xedoc, |event| match event {
+    let error_message = wait_for_event_match(&xkodr, |event| match event {
         EventMsg::Error(err) => Some(err.message.clone()),
         _ => None,
     })
     .await;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert!(
@@ -4701,20 +4701,20 @@ async fn snapshot_request_shape_manual_compact_without_previous_user_messages() 
     let request_log = mount_sse_sequence(&server, vec![compact_turn, follow_up_turn]).await;
 
     let model_provider = non_openai_model_provider(&server);
-    let xedoc = test_xedoc()
+    let xkodr = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             set_test_compact_prompt(config);
         })
         .build(&server)
         .await
-        .expect("build xedoc")
-        .xedoc;
+        .expect("build xkodr")
+        .xkodr;
 
-    xedoc.submit(Op::Compact).await.expect("run /compact");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Compact).await.expect("run /compact");
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "AFTER_MANUAL_EMPTY_COMPACT".to_string(),
@@ -4727,7 +4727,7 @@ async fn snapshot_request_shape_manual_compact_without_previous_user_messages() 
         })
         .await
         .expect("submit follow-up user input");
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(
@@ -4780,7 +4780,7 @@ async fn manual_compaction_keeps_the_creation_time_global_instructions() -> Resu
     let provider = local_compaction_provider(&server);
 
     // Create the thread with the old global source loaded into its instruction snapshot.
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(Arc::clone(&home))
         .with_config(move |config| {
             config.model_provider = provider;
@@ -4789,7 +4789,7 @@ async fn manual_compaction_keeps_the_creation_time_global_instructions() -> Resu
 
     // Assert the pre-compaction source list points at the creation-time file.
     assert_eq!(
-        test.xedoc.instruction_sources().await,
+        test.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "thread reports the creation-time global source before compaction"
     );
@@ -4803,8 +4803,8 @@ async fn manual_compaction_keeps_the_creation_time_global_instructions() -> Resu
     )?;
     assert_eq!(source, rewritten_source);
 
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -4819,7 +4819,7 @@ async fn manual_compaction_keeps_the_creation_time_global_instructions() -> Resu
     assert_single_instruction_fragment(&requests[1], &expected_fragment);
     assert_single_instruction_fragment(&requests[2], &expected_fragment);
     assert_eq!(
-        test.xedoc.instruction_sources().await,
+        test.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "thread retains the creation-time global source after compaction"
     );
@@ -4858,7 +4858,7 @@ async fn mid_turn_compaction_keeps_the_creation_time_global_instructions() -> Re
     let provider = local_compaction_provider(&server);
 
     // Create the thread with the old global source loaded into its instruction snapshot.
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(Arc::clone(&home))
         .with_config(move |config| {
             config.model_provider = provider;
@@ -4869,7 +4869,7 @@ async fn mid_turn_compaction_keeps_the_creation_time_global_instructions() -> Re
 
     // Assert the pre-compaction source list points at the creation-time file.
     assert_eq!(
-        test.xedoc.instruction_sources().await,
+        test.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "thread reports the creation-time global source before mid-turn compaction"
     );
@@ -4891,7 +4891,7 @@ async fn mid_turn_compaction_keeps_the_creation_time_global_instructions() -> Re
     assert_single_instruction_fragment(&requests[1], &expected_fragment);
     assert_single_instruction_fragment(&requests[2], &expected_fragment);
     assert_eq!(
-        test.xedoc.instruction_sources().await,
+        test.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "thread retains the creation-time global source after mid-turn compaction"
     );
@@ -4931,9 +4931,9 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
         GLOBAL_AGENTS_FILENAME,
         OLD_GLOBAL_INSTRUCTIONS,
     )?;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(Arc::clone(&home))
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             let _ = config.features.enable(Feature::RemoteCompactionV2);
         });
@@ -4947,13 +4947,13 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
         NEW_GLOBAL_INSTRUCTIONS,
     )?;
     assert_eq!(source, rewritten_source);
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
     test.submit_turn("after remote v2 compaction").await?;
-    test.xedoc.flush_rollout().await?;
+    test.xkodr.flush_rollout().await?;
 
     // Assert the compact request, installed replacement history, and follow-up all keep the
     // creation-time item despite the file-backed source now containing new text.
@@ -4968,7 +4968,7 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
         Some(&json!({"type": "compaction_trigger"})),
         "remote-v2 compact request should append exactly one compaction trigger"
     );
-    let rollout_path = test.xedoc.rollout_path().expect("rollout path");
+    let rollout_path = test.xkodr.rollout_path().expect("rollout path");
     let replacement_history = replacement_history_from_rollout(&rollout_path)?;
     assert_eq!(
         instruction_fragments_in_items(&replacement_history),
@@ -4976,7 +4976,7 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
         "remote-v2 replacement history currently omits the global-instruction fragment"
     );
     assert_eq!(
-        test.xedoc.instruction_sources().await,
+        test.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "running thread retains the selected same-path source"
     );
@@ -4987,15 +4987,15 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
     );
 
     // Cold-resume the persisted replacement history with freshly loaded same-path configuration.
-    test.xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::ShutdownComplete)
     })
     .await;
     let resumed_cwd = test.config.cwd.clone();
-    let mut resume_builder = test_xedoc()
+    let mut resume_builder = test_xkodr()
         .with_home(Arc::clone(&home))
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.cwd = resumed_cwd;
             let _ = config.features.enable(Feature::RemoteCompactionV2);
@@ -5031,7 +5031,7 @@ async fn remote_v2_compaction_keeps_creation_time_instructions_after_same_path_m
         "remote-v2 cold resume should replay the complete post-compaction structured prefix"
     );
     assert_eq!(
-        resumed.xedoc.instruction_sources().await,
+        resumed.xkodr.instruction_sources().await,
         vec![PathUri::from_abs_path(&source)],
         "cold-resumed thread reports the same rewritten source path"
     );

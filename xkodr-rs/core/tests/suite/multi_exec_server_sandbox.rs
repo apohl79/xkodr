@@ -11,8 +11,8 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event_with_timeout;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -44,7 +44,7 @@ const EXEC_SERVER_START_TIMEOUT: Duration = Duration::from_secs(30);
 const TURN_COMPLETE_TIMEOUT: Duration = Duration::from_secs(30);
 
 struct ExecServerProcess {
-    _xedoc_home: TempDir,
+    _xkodr_home: TempDir,
     child: Child,
     _stdout: BufReader<ChildStdout>,
     websocket_url: String,
@@ -52,10 +52,10 @@ struct ExecServerProcess {
 
 impl ExecServerProcess {
     async fn start() -> Result<Self> {
-        let xedoc_home = TempDir::new()?;
-        let mut child = Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?)
+        let xkodr_home = TempDir::new()?;
+        let mut child = Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?)
             .args(["exec-server", "--listen", "ws://127.0.0.1:0"])
-            .env("XEDOC_HOME", xedoc_home.path())
+            .env("XKODR_HOME", xkodr_home.path())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -85,7 +85,7 @@ impl ExecServerProcess {
         };
 
         Ok(Self {
-            _xedoc_home: xedoc_home,
+            _xkodr_home: xkodr_home,
             child,
             _stdout: stdout,
             websocket_url,
@@ -107,7 +107,7 @@ async fn two_exec_servers_isolate_workspace_write_roots() -> Result<()> {
     let second_workspace = TempDir::new()?;
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         config
             .features
@@ -205,7 +205,7 @@ async fn two_exec_servers_isolate_workspace_write_roots() -> Result<()> {
     );
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "write one file in each environment".into(),
@@ -227,7 +227,7 @@ async fn two_exec_servers_isolate_workspace_write_roots() -> Result<()> {
         })
         .await?;
     wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| matches!(event, EventMsg::TurnComplete(_)),
         TURN_COMPLETE_TIMEOUT,
     )

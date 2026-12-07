@@ -29,10 +29,10 @@ class Args(argparse.Namespace):
 
 
 def _request(url: str) -> bytes:
-    return github_request(url, "xedoc-skill-list")
+    return github_request(url, "xkodr-skill-list")
 
 
-def _xedoc_home() -> str:
+def _xkodr_home() -> str:
     for variable in ("XKODR_HOME", "XEDOC_HOME"):
         value = os.environ.get(variable)
         if value:
@@ -42,7 +42,7 @@ def _xedoc_home() -> str:
 
 
 def _installed_skills() -> set[str]:
-    root = os.path.join(_xedoc_home(), "skills")
+    root = os.path.join(_xkodr_home(), "skills")
     if not os.path.isdir(root):
         return set()
     entries = set()

@@ -20,7 +20,7 @@ const REMOTE_AGENT_DIR: &str = "remote-agent";
 const MANIFEST_NAME: &str = "remote-agent-manifest.json";
 const MANIFEST_VERSION: u64 = 1;
 const TOOLS_SCHEMA_VERSION: u64 = 1;
-const CONTRACT_VERSION: &str = "xedoc.remote-agent/v1";
+const CONTRACT_VERSION: &str = "xkodr.remote-agent/v1";
 const PAYLOAD_VERSION: &str = "0.1.0";
 const PYTHON_VERSION: &str = "3.12.14";
 const DEPENDENCY_LOCK_SHA256: &str =
@@ -244,7 +244,7 @@ fn load_installed_package() -> Result<Arc<RemoteAgentPackage>, String> {
 
 fn create_snapshot(payload: &Path, tools: &Path) -> Result<tempfile::TempDir, String> {
     let snapshot = tempfile::Builder::new()
-        .prefix("xedoc-remote-agent-")
+        .prefix("xkodr-remote-agent-")
         .tempdir()
         .map_err(|_| "remote-agent snapshot could not be created".to_string())?;
     make_snapshot_private(snapshot.path())?;
@@ -383,7 +383,7 @@ fn validate_manifest_identity(
         .and_then(Path::parent)
         .ok_or_else(|| "remote-agent package root is invalid".to_string())?;
     let package_metadata: InstalledPackageMetadata = read_json(
-        &package_root.join("xedoc-package.json"),
+        &package_root.join("xkodr-package.json"),
         MAX_MANIFEST_BYTES,
         "installed package metadata",
     )?;

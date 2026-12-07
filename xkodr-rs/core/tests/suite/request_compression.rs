@@ -6,17 +6,17 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::user_input::UserInput;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn request_body_is_zstd_compressed_for_xedoc_backend_when_enabled() -> anyhow::Result<()> {
+async fn request_body_is_zstd_compressed_for_xkodr_backend_when_enabled() -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
@@ -27,8 +27,8 @@ async fn request_body_is_zstd_compressed_for_xedoc_backend_when_enabled() -> any
     .await;
 
     let base_url = format!("{}/backend-api/codex/v1", server.uri());
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config
                 .features
@@ -36,9 +36,9 @@ async fn request_body_is_zstd_compressed_for_xedoc_backend_when_enabled() -> any
                 .expect("test config should allow feature update");
             config.model_provider.base_url = Some(base_url);
         });
-    let xedoc = builder.build(&server).await?.xedoc;
+    let xkodr = builder.build(&server).await?.xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "compress me".into(),
@@ -52,7 +52,7 @@ async fn request_body_is_zstd_compressed_for_xedoc_backend_when_enabled() -> any
         .await?;
 
     // Wait until the task completes so the request definitely hit the server.
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = request_log.single_request();
     assert_eq!(request.header("content-encoding").as_deref(), Some("zstd"));
@@ -79,16 +79,16 @@ async fn request_body_is_not_compressed_for_api_key_auth_even_when_enabled() -> 
     .await;
 
     let base_url = format!("{}/backend-api/codex/v1", server.uri());
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config
             .features
             .enable(Feature::EnableRequestCompression)
             .expect("test config should allow feature update");
         config.model_provider.base_url = Some(base_url);
     });
-    let xedoc = builder.build(&server).await?.xedoc;
+    let xkodr = builder.build(&server).await?.xkodr;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "do not compress".into(),
@@ -101,7 +101,7 @@ async fn request_body_is_not_compressed_for_api_key_auth_even_when_enabled() -> 
         })
         .await?;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = request_log.single_request();
     assert!(

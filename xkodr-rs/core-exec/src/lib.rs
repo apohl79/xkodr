@@ -1,4 +1,4 @@
-//! Process execution, sandbox adaptation, and child environment construction for Xedoc core.
+//! Process execution, sandbox adaptation, and child environment construction for Xkodr core.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

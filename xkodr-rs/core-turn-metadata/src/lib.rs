@@ -1,4 +1,4 @@
-//! Request metadata and permission telemetry tags for a Xedoc turn.
+//! Request metadata and permission telemetry tags for a Xkodr turn.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

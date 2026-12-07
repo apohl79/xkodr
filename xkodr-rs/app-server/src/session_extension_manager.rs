@@ -41,7 +41,7 @@ use xkodr_app_server_protocol::SessionScriptPromptKind;
 use xkodr_app_server_protocol::SessionScriptPromptRequest;
 use xkodr_app_server_protocol::WarningNotification;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::Config;
 use xkodr_plugin::LoadedPlugin;
 use xkodr_plugin::manifest::PluginManifestExtension;
@@ -146,7 +146,7 @@ impl SessionExtensionManager {
         session_script_host: Arc<Mutex<SessionScriptHost>>,
     ) -> Self {
         let grants_path = config
-            .xedoc_home
+            .xkodr_home
             .join(PERSISTENT_GRANTS_FILE)
             .into_path_buf();
         let persistent_grants = read_persistent_grants(&grants_path);
@@ -242,10 +242,10 @@ impl SessionExtensionManager {
     pub(crate) async fn dispatch_builtin_dynamic_tool(
         &self,
         params: DynamicToolCallParams,
-        conversation: Arc<XedocThread>,
+        conversation: Arc<XkodrThread>,
     ) -> bool {
         if crate::browser_tools::dispatch(
-            self.inner.config.xedoc_home.to_path_buf(),
+            self.inner.config.xkodr_home.to_path_buf(),
             params.clone(),
             conversation.clone(),
             self.inner.thread_manager.environment_manager(),

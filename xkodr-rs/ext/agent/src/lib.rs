@@ -3,11 +3,11 @@ use std::sync::Weak;
 use xkodr_core::NewThread;
 use xkodr_core::StartThreadOptions;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::Config;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::InitialHistory;
 use xkodr_protocol::protocol::W3cTraceContext;
 use xkodr_protocol::user_input::UserInput;
@@ -26,7 +26,7 @@ pub struct AgentInvocation {
 pub struct AgentRun {
     pub thread_id: ThreadId,
     pub turn_id: String,
-    pub thread: Arc<XedocThread>,
+    pub thread: Arc<XkodrThread>,
 }
 
 /// Runs resolved agents in threads forked by the owning [`ThreadManager`].
@@ -45,14 +45,14 @@ impl AgentRunner {
         &self,
         parent_thread_id: ThreadId,
         invocation: AgentInvocation,
-    ) -> XedocResult<AgentRun> {
+    ) -> XkodrResult<AgentRun> {
         let AgentInvocation {
             config,
             prompt,
             parent_trace,
         } = invocation;
         if prompt.trim().is_empty() {
-            return Err(XedocErr::InvalidRequest(
+            return Err(XkodrErr::InvalidRequest(
                 "agent prompt must not be empty".to_string(),
             ));
         }
@@ -60,7 +60,7 @@ impl AgentRunner {
         let thread_manager = self
             .thread_manager
             .upgrade()
-            .ok_or_else(|| XedocErr::UnsupportedOperation("thread manager dropped".to_string()))?;
+            .ok_or_else(|| XkodrErr::UnsupportedOperation("thread manager dropped".to_string()))?;
         let environments =
             thread_manager.default_environment_selections(&config.cwd, &config.workspace_roots);
         let NewThread {

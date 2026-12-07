@@ -1,6 +1,6 @@
 "use strict";
 
-window.XedocMath = {
+window.XkodrMath = {
   render(root) {
     for (const element of root.querySelectorAll(".history-math:not([data-math-rendered])")) {
       const source = element.textContent;

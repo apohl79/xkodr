@@ -30,7 +30,7 @@ use xkodr_app_server_protocol::ThreadVoiceTranscribeParams;
 use xkodr_app_server_protocol::ThreadVoiceTranscribeResponse;
 use xkodr_http_client::ClientRouteClass;
 use xkodr_install_context::InstallContext;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 
 const MAX_INPUT_AUDIO_BYTES: usize = 1_000_000;
 const MAX_TTS_TEXT_BYTES: usize = 1200;
@@ -86,7 +86,7 @@ impl VoiceRequestProcessor {
     ) -> Result<ThreadVoiceStatusResponse, JSONRPCErrorError> {
         self.ensure_thread(&params.thread_id).await?;
         let auth = self.auth_manager.auth().await;
-        let live_available = auth.as_ref().and_then(XedocAuth::api_key).is_some();
+        let live_available = auth.as_ref().and_then(XkodrAuth::api_key).is_some();
         let unavailable_reason = if let Err(reason) = &self.runtime {
             Some(reason.clone())
         } else {
@@ -129,7 +129,7 @@ impl VoiceRequestProcessor {
             .auth()
             .await
             .as_ref()
-            .and_then(XedocAuth::api_key)
+            .and_then(XkodrAuth::api_key)
             .map(str::to_owned)
             .ok_or_else(|| {
                 invalid_request(
@@ -313,7 +313,7 @@ impl VoiceRequestProcessor {
 
     async fn worker_request(&self, request: JsonValue) -> Result<JsonValue, JSONRPCErrorError> {
         let runtime = self.runtime.clone().map_err(invalid_request)?;
-        let xedoc_home = self.config.xedoc_home.to_path_buf();
+        let xkodr_home = self.config.xkodr_home.to_path_buf();
         let worker_state = Arc::clone(if request["action"] == "endOfUtterance" {
             &self.end_of_utterance_worker
         } else {
@@ -346,7 +346,7 @@ impl VoiceRequestProcessor {
                 *worker = None;
             }
             if worker.is_none() {
-                *worker = Some(VoiceWorker::start(&runtime, &xedoc_home)?);
+                *worker = Some(VoiceWorker::start(&runtime, &xkodr_home)?);
             }
             let active_worker = worker
                 .as_mut()
@@ -354,7 +354,7 @@ impl VoiceRequestProcessor {
             let child = Arc::clone(&active_worker.child);
             let (finished_sender, finished_receiver) = mpsc::channel();
             let deadline_monitor = std::thread::Builder::new()
-                .name("xedoc-voice-deadline".to_string())
+                .name("xkodr-voice-deadline".to_string())
                 .spawn(move || {
                     if matches!(
                         finished_receiver
@@ -397,13 +397,13 @@ impl VoiceRequestProcessor {
 }
 
 impl VoiceWorker {
-    fn start(runtime: &VoiceRuntime, xedoc_home: &Path) -> Result<Self, String> {
+    fn start(runtime: &VoiceRuntime, xkodr_home: &Path) -> Result<Self, String> {
         let mut child = Command::new(&runtime.python)
             .arg("-s")
             .arg("-B")
             .arg("-c")
             .arg(include_str!("voice_worker.py"))
-            .env("XEDOC_HOME", xedoc_home)
+            .env("XKODR_HOME", xkodr_home)
             .env("PYTHONPATH", &runtime.site_packages)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

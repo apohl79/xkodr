@@ -5,6 +5,6 @@
 mod test_backend;
 
 #[allow(unused_imports)]
-use xkodr_cli as _; // Keep dev-dep for cargo-shear; tests spawn the xedoc binary.
+use xkodr_cli as _; // Keep dev-dep for cargo-shear; tests spawn the xkodr binary.
 
 mod suite;

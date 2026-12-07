@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay one captured Xedoc Responses request with a prompt variant."""
+"""Replay one captured Xkodr Responses request with a prompt variant."""
 
 import argparse
 import base64

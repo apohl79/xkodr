@@ -1,78 +1,78 @@
 {
   "outputs": {
-    "xedoc": {
+    "xkodr": {
       "platforms": {
         "macos-aarch64": {
           "regex": "^xkodr-package-aarch64-apple-darwin\\.tar\\.zst$",
-          "path": "bin/xedoc"
+          "path": "bin/xkodr"
         },
         "linux-x86_64": {
           "regex": "^xkodr-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
-          "path": "bin/xedoc"
+          "path": "bin/xkodr"
         },
         "linux-aarch64": {
           "regex": "^xkodr-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
-          "path": "bin/xedoc"
+          "path": "bin/xkodr"
         },
         "windows-x86_64": {
           "regex": "^xkodr-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
-          "path": "bin/xedoc.exe"
+          "path": "bin/xkodr.exe"
         },
         "windows-aarch64": {
           "regex": "^xkodr-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
-          "path": "bin/xedoc.exe"
+          "path": "bin/xkodr.exe"
         }
       }
     },
-    "xedoc-app-server": {
+    "xkodr-app-server": {
       "platforms": {
         "macos-aarch64": {
           "regex": "^xkodr-app-server-package-aarch64-apple-darwin\\.tar\\.zst$",
-          "path": "bin/xedoc-app-server"
+          "path": "bin/xkodr-app-server"
         },
         "linux-x86_64": {
           "regex": "^xkodr-app-server-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
-          "path": "bin/xedoc-app-server"
+          "path": "bin/xkodr-app-server"
         },
         "linux-aarch64": {
           "regex": "^xkodr-app-server-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
-          "path": "bin/xedoc-app-server"
+          "path": "bin/xkodr-app-server"
         },
         "windows-x86_64": {
           "regex": "^xkodr-app-server-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
-          "path": "bin/xedoc-app-server.exe"
+          "path": "bin/xkodr-app-server.exe"
         },
         "windows-aarch64": {
           "regex": "^xkodr-app-server-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
-          "path": "bin/xedoc-app-server.exe"
+          "path": "bin/xkodr-app-server.exe"
         }
       }
     },
-    "xedoc-responses-api-proxy": {
+    "xkodr-responses-api-proxy": {
       "platforms": {
         "macos-aarch64": {
           "regex": "^xkodr-responses-api-proxy-aarch64-apple-darwin\\.zst$",
-          "path": "xedoc-responses-api-proxy"
+          "path": "xkodr-responses-api-proxy"
         },
         "macos-x86_64": {
           "regex": "^xkodr-responses-api-proxy-x86_64-apple-darwin\\.zst$",
-          "path": "xedoc-responses-api-proxy"
+          "path": "xkodr-responses-api-proxy"
         },
         "linux-x86_64": {
           "regex": "^xkodr-responses-api-proxy-x86_64-unknown-linux-musl\\.zst$",
-          "path": "xedoc-responses-api-proxy"
+          "path": "xkodr-responses-api-proxy"
         },
         "linux-aarch64": {
           "regex": "^xkodr-responses-api-proxy-aarch64-unknown-linux-musl\\.zst$",
-          "path": "xedoc-responses-api-proxy"
+          "path": "xkodr-responses-api-proxy"
         },
         "windows-x86_64": {
           "regex": "^xkodr-responses-api-proxy-x86_64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-responses-api-proxy.exe"
+          "path": "xkodr-responses-api-proxy.exe"
         },
         "windows-aarch64": {
           "regex": "^xkodr-responses-api-proxy-aarch64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-responses-api-proxy.exe"
+          "path": "xkodr-responses-api-proxy.exe"
         }
       }
     },
@@ -88,27 +88,27 @@
         }
       }
     },
-    "xedoc-command-runner": {
+    "xkodr-command-runner": {
       "platforms": {
         "windows-x86_64": {
           "regex": "^xkodr-command-runner-x86_64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-command-runner.exe"
+          "path": "xkodr-command-runner.exe"
         },
         "windows-aarch64": {
           "regex": "^xkodr-command-runner-aarch64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-command-runner.exe"
+          "path": "xkodr-command-runner.exe"
         }
       }
     },
-    "xedoc-windows-sandbox-setup": {
+    "xkodr-windows-sandbox-setup": {
       "platforms": {
         "windows-x86_64": {
           "regex": "^xkodr-windows-sandbox-setup-x86_64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-windows-sandbox-setup.exe"
+          "path": "xkodr-windows-sandbox-setup.exe"
         },
         "windows-aarch64": {
           "regex": "^xkodr-windows-sandbox-setup-aarch64-pc-windows-msvc\\.exe\\.zst$",
-          "path": "xedoc-windows-sandbox-setup.exe"
+          "path": "xkodr-windows-sandbox-setup.exe"
         }
       }
     }

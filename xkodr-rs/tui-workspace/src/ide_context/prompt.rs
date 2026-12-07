@@ -13,7 +13,7 @@ const MAX_OPEN_TABS_CHARS: usize = 20_000;
 // raw prompt before this marker, then transcript rendering strips back to the request after the last
 // marker. Keeping the same marker and stripping semantics lets threads created with IDE context in
 // one surface replay cleanly in the others.
-const PROMPT_REQUEST_BEGIN: &str = "## My request for Xedoc:";
+const PROMPT_REQUEST_BEGIN: &str = "## My request for Xkodr:";
 
 pub fn apply_ide_context_to_user_input(context: &IdeContext, items: &mut Vec<UserInput>) -> bool {
     let Some(context_text) = render_prompt_context(context) else {

@@ -113,9 +113,9 @@ async fn selected_executor_plugin_exposes_its_mcps_only_to_that_thread() -> Resu
     let http_server_handle = tokio::spawn(async move {
         let _ = axum::serve(http_listener, http_router).await;
     });
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &responses_server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 1024,
@@ -123,21 +123,21 @@ async fn selected_executor_plugin_exposes_its_mcps_only_to_that_thread() -> Resu
         "mock_provider",
         "compact",
     )?;
-    let xedoc_bin = toml::Value::String(
-        xkodr_utils_cargo_bin::cargo_bin("xedoc")?
+    let xkodr_bin = toml::Value::String(
+        xkodr_utils_cargo_bin::cargo_bin("xkodr")?
             .to_string_lossy()
             .into_owned(),
     );
     let http_proxy = toml::Value::String(format!("http://{http_addr}"));
     std::fs::write(
-        xedoc_home.path().join("environments.toml"),
+        xkodr_home.path().join("environments.toml"),
         format!(
             r#"
 include_local = true
 
 [[environments]]
 id = "{EXECUTOR_ID}"
-program = {xedoc_bin}
+program = {xkodr_bin}
 args = ["exec-server", "--listen", "stdio"]
 [environments.env]
 {EXECUTOR_ENV_NAME} = "{EXECUTOR_ENV_VALUE}"
@@ -177,7 +177,7 @@ HTTP_PROXY = {http_proxy}
     )?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         // This suite owns environments.toml to exercise explicit executor selection.
         .without_auto_env()
         .build()
@@ -196,7 +196,7 @@ HTTP_PROXY = {http_proxy}
     )
     .await?;
 
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let mut config = std::fs::read_to_string(&config_path)?;
     config.push_str(&format!(
         r#"

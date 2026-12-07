@@ -77,7 +77,7 @@ class BridgeProxy {
     this.connect = connect;
     this.onIdentityFailure = () => {};
     this.realm = `Xkodr paired host ${crypto.randomUUID()}`;
-    this.username = "xedoc";
+    this.username = "xkodr";
     this.password = crypto.randomBytes(32).toString("hex");
     this.expected = Buffer.from(`Basic ${Buffer.from(`${this.username}:${this.password}`).toString("base64")}`);
     this.certificate = selfSignedCertificate("Xkodr paired host proxy");

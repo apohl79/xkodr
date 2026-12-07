@@ -12,7 +12,7 @@ from urllib.request import url2pathname
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="xedoc-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-test-") as directory:
         events = Path(directory) / "events.json"
         result = subprocess.run(
             [

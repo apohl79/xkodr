@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// The only supported script protocol version.
-pub const SCRIPT_PROTOCOL_V1: &str = "xedoc.script/v1";
+pub const SCRIPT_PROTOCOL_V1: &str = "xkodr.script/v1";
 
 /// Protocol version carried by every request and response.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,7 +203,7 @@ pub enum ScriptResult {
         /// Interaction to render.
         interaction: Interaction,
     },
-    /// A bounded classifier request the host must execute through Xedoc.
+    /// A bounded classifier request the host must execute through Xkodr.
     ClassifierRequest {
         /// Requested classifier invocation.
         classifier: ClassifierRequest,
@@ -447,7 +447,7 @@ pub struct Route {
 pub struct ClassifierRequest {
     /// Opaque continuation returned to the script with the classifier output.
     pub continuation: OpaqueId,
-    /// Eligible Xedoc model route used for the classifier call.
+    /// Eligible Xkodr model route used for the classifier call.
     pub route: Route,
     /// Bounded classifier prompt authored by the router script.
     pub input: String,
@@ -465,9 +465,9 @@ pub struct RouterState {
     pub feedback: bool,
     /// Shared similarity preset selected by the script policy.
     pub similarity_preset: String,
-    /// Xedoc route used for the router's LLM classifier, when configured.
+    /// Xkodr route used for the router's LLM classifier, when configured.
     pub classifier_route: Option<Route>,
-    /// Xedoc route used to normalize reporting, when configured.
+    /// Xkodr route used to normalize reporting, when configured.
     pub reporting_baseline: Option<Route>,
     /// Script-owned policy revision.
     pub policy_revision: String,

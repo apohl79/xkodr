@@ -1,4 +1,4 @@
-//! Approval-policy decisions shared by Xedoc core subsystems.
+//! Approval-policy decisions shared by Xkodr core subsystems.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

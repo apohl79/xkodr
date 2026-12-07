@@ -1,4 +1,4 @@
-# xedoc-utils-pty
+# xkodr-utils-pty
 
 Lightweight helpers for spawning interactive processes either under a PTY (pseudo terminal) or regular pipes. The public API is minimal and mirrors both backends so callers can switch based on their needs (e.g., enabling or disabling TTY).
 

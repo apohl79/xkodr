@@ -20,7 +20,7 @@ CARGO_RS_ROOT = ROOT / "xkodr-rs"
 WORKSPACE_PACKAGE_FIELDS = ("version", "edition", "license")
 TOP_LEVEL_NAME_EXCEPTIONS: dict[str, str] = {}
 UTILITY_NAME_EXCEPTIONS = {
-    "path-utils": "xedoc-utils-path",
+    "path-utils": "xkodr-utils-path",
 }
 MANIFEST_FEATURE_EXCEPTIONS: dict[str, dict[str, tuple[str, ...]]] = {}
 OPTIONAL_DEPENDENCY_EXCEPTIONS = set()
@@ -203,11 +203,11 @@ def expected_package_name(path: Path) -> str | None:
         directory = parts[0]
         return TOP_LEVEL_NAME_EXCEPTIONS.get(
             directory,
-            directory if directory.startswith("xedoc-") else f"xedoc-{directory}",
+            directory if directory.startswith("xkodr-") else f"xkodr-{directory}",
         )
     if len(parts) == 3 and parts[0] == "utils" and parts[2] == "Cargo.toml":
         directory = parts[1]
-        return UTILITY_NAME_EXCEPTIONS.get(directory, f"xedoc-utils-{directory}")
+        return UTILITY_NAME_EXCEPTIONS.get(directory, f"xkodr-utils-{directory}")
     return None
 
 def is_workspace_reference(value: object) -> bool:

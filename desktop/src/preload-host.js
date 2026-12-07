@@ -3,12 +3,12 @@
 // Host window preload. Sandboxed preloads cannot require local files, so the page scripts live here.
 const { contextBridge, ipcRenderer } = require("electron");
 
-// Main-world host page integration, adapted from macos/Xedoc/Native.js. It runs before host scripts.
+// Main-world host page integration, adapted from macos/Xkodr/Native.js. It runs before host scripts.
 // The window controls overlay sits at the top right on Linux and Windows, so the tab strip reserves
 // that area through the standard titlebar-area env() variables and serves as the drag region.
 function hostNativeScript(isMac) {
-  const send = (body) => window.webkit.messageHandlers.xedocDesktop.postMessage(body);
-  window.addEventListener("xedoc-host-view", (event) => send({
+  const send = (body) => window.webkit.messageHandlers.xkodrDesktop.postMessage(body);
+  window.addEventListener("xkodr-host-view", (event) => send({
     kind: "viewState", view: event.detail,
   }));
   const originalFetch = window.fetch;
@@ -19,7 +19,7 @@ function hostNativeScript(isMac) {
     }
     return response;
   };
-  window.addEventListener("xedoc-host-ready", (event) => {
+  window.addEventListener("xkodr-host-ready", (event) => {
     const logout = document.getElementById("logout");
     if (location.protocol === "http:" && logout) logout.hidden = true;
     const username = event.detail?.username || document.getElementById("identity")?.textContent;
@@ -52,16 +52,16 @@ function hostNativeScript(isMac) {
       #notice:not([hidden]) { padding-top: 32px; }
       #session-workspace > .tab-strip { -webkit-app-region: drag; }
     ` : `
-      :root { --xedoc-controls-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+      :root { --xkodr-controls-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
       #session-workspace > .tab-strip {
         padding-left: max(4px, env(titlebar-area-x, 0px));
-        padding-right: max(4px, var(--xedoc-controls-width));
+        padding-right: max(4px, var(--xkodr-controls-width));
         -webkit-app-region: drag;
       }
     `) + `
       #session-workspace > .tab-strip > *, #sidebar .sidebar-brand button { -webkit-app-region: no-drag; }
       #sidebar .sidebar-brand { -webkit-app-region: drag; }
-      #notice:not([hidden]) { padding-right: max(12px, var(--xedoc-controls-width)); }
+      #notice:not([hidden]) { padding-right: max(12px, var(--xkodr-controls-width)); }
       body > :not(#host-view):not(#notice) { -webkit-app-region: no-drag; }
     `;
     document.head.append(style);
@@ -78,10 +78,10 @@ function hostNativeScript(isMac) {
     event.stopImmediatePropagation();
     send(candidate ? { kind: "openHost", url: candidate.href } : { kind: "hosts" });
   }, true);
-  window.addEventListener("xedoc-activity-notification", (event) => send(event.detail));
+  window.addEventListener("xkodr-activity-notification", (event) => send(event.detail));
 }
 
-// Isolated-world link routing for every frame, adapted from macos/Xedoc/WebsiteLinks.js.
+// Isolated-world link routing for every frame, adapted from macos/Xkodr/WebsiteLinks.js.
 // Ctrl (or Meta) opens the link in the external browser, matching Command on macOS.
 function installWebsiteLinks(post) {
   document.addEventListener("click", (event) => {
@@ -103,15 +103,15 @@ function installWebsiteLinks(post) {
 
 const isMainFrame = window === window.top;
 if (isMainFrame) {
-  const restore = ipcRenderer.sendSync("xedoc:host-init");
+  const restore = ipcRenderer.sendSync("xkodr:host-init");
   if (typeof restore === "string") {
     try {
-      if (!sessionStorage.getItem("xedoc-host-view-v1")) sessionStorage.setItem("xedoc-host-view-v1", restore);
+      if (!sessionStorage.getItem("xkodr-host-view-v1")) sessionStorage.setItem("xkodr-host-view-v1", restore);
     } catch {}
   }
   contextBridge.exposeInMainWorld("webkit", {
-    messageHandlers: { xedocDesktop: { postMessage: (body) => ipcRenderer.send("xedoc:desktop", body) } },
+    messageHandlers: { xkodrDesktop: { postMessage: (body) => ipcRenderer.send("xkodr:desktop", body) } },
   });
   contextBridge.executeInMainWorld({ func: hostNativeScript, args: [process.platform === "darwin"] });
 }
-installWebsiteLinks((body) => ipcRenderer.send("xedoc:website", body));
+installWebsiteLinks((body) => ipcRenderer.send("xkodr:website", body));

@@ -52,7 +52,7 @@ impl MarketplaceRequestProcessor {
         params: MarketplaceRemoveParams,
     ) -> Result<MarketplaceRemoveResponse, JSONRPCErrorError> {
         remove_marketplace(
-            self.config.xedoc_home.to_path_buf(),
+            self.config.xkodr_home.to_path_buf(),
             CoreMarketplaceRemoveRequest {
                 marketplace_name: params.marketplace_name,
             },
@@ -106,8 +106,8 @@ impl MarketplaceRequestProcessor {
         params: MarketplaceAddParams,
     ) -> Result<MarketplaceAddResponse, JSONRPCErrorError> {
         let config = self.load_latest_config(/*fallback_cwd*/ None).await?;
-        add_marketplace_to_xedoc_home(
-            self.config.xedoc_home.to_path_buf(),
+        add_marketplace_to_xkodr_home(
+            self.config.xkodr_home.to_path_buf(),
             config.config_layer_stack.requirements().clone(),
             MarketplaceAddRequest {
                 source: params.source,

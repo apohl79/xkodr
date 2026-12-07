@@ -44,7 +44,7 @@ use tracing::error;
 use xkodr_network_proxy::ManagedNetworkSandboxContext;
 use xkodr_network_proxy::NetworkProxy;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::protocol::ReviewDecision;
 use xkodr_sandboxing::SandboxCommand;
@@ -301,7 +301,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
         let (env, managed_network_context, network_proxy_launch) = match managed_network {
             Some(network) if environment_is_remote => {
                 let launch = network.remote_launch_config().await.map_err(|err| {
-                    ToolError::Xedoc(XedocErr::Io(io::Error::other(err.to_string())))
+                    ToolError::Xkodr(XkodrErr::Io(io::Error::other(err.to_string())))
                 })?;
                 if !launch.proxy.enabled {
                     (env, None, None)
@@ -312,7 +312,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
                             .info()
                             .await
                             .map_err(|err| {
-                                ToolError::Xedoc(XedocErr::Io(io::Error::other(format!(
+                                ToolError::Xkodr(XkodrErr::Io(io::Error::other(format!(
                                     "failed to query exec-server capabilities: {err}"
                                 ))))
                             })?;
@@ -332,7 +332,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
                         Some(&req.turn_environment.environment_id),
                     )
                     .map_err(|err| {
-                        ToolError::Xedoc(XedocErr::Io(io::Error::other(format!(
+                        ToolError::Xkodr(XkodrErr::Io(io::Error::other(format!(
                             "failed to prepare network proxy for environment `{}`: {err}",
                             req.turn_environment.environment_id
                         ))))
@@ -394,7 +394,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
                 ToolError::Rejected(_) => {
                     ToolError::Rejected("missing command line for PTY".to_string())
                 }
-                error @ ToolError::Xedoc(_) => error,
+                error @ ToolError::Xkodr(_) => error,
             })?;
             let options = unified_exec_options(attempt.network_denial_cancellation_token.clone());
             let mut exec_env = attempt
@@ -404,7 +404,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
                     managed_network,
                     Some(&req.turn_environment.environment_id),
                 )
-                .map_err(ToolError::Xedoc)?;
+                .map_err(ToolError::Xkodr)?;
             exec_env.exec_server_env_config = req.exec_server_env_config.clone();
             match zsh_fork_backend::maybe_prepare_unified_exec(
                 req,
@@ -434,7 +434,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
                         .await
                         .map_err(|err| match err {
                             UnifiedExecError::SandboxDenied { output, .. } => {
-                                ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+                                ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                                     output: Box::new(output),
                                     network_policy_decision: None,
                                 }))
@@ -460,7 +460,7 @@ impl<'a> ToolRuntime<UnifiedExecRequest, UnifiedExecProcess> for UnifiedExecRunt
             ToolError::Rejected(_) => {
                 ToolError::Rejected("missing command line for PTY".to_string())
             }
-            error @ ToolError::Xedoc(_) => error,
+            error @ ToolError::Xkodr(_) => error,
         })?;
         let options = unified_exec_options(attempt.network_denial_cancellation_token.clone());
         self.manager

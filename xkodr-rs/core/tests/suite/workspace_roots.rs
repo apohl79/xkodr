@@ -14,8 +14,8 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_wine_exec;
 use core_test_support::test_target_os;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
 use serde_json::json;
 use wiremock::MockServer;
 use xkodr_exec_server::RemoveOptions;
@@ -36,8 +36,8 @@ fn workspace_roots_profile() -> PermissionProfile {
     )
 }
 
-async fn workspace_roots_test(server: &MockServer) -> Result<TestXedoc> {
-    let mut builder = test_xedoc().with_config(|config| {
+async fn workspace_roots_test(server: &MockServer) -> Result<TestXkodr> {
+    let mut builder = test_xkodr().with_config(|config| {
         #[cfg(windows)]
         {
             config.cwd = dunce::canonicalize(config.cwd.as_path())
@@ -54,8 +54,8 @@ async fn workspace_roots_test(server: &MockServer) -> Result<TestXedoc> {
     builder.build_with_auto_env(server).await
 }
 
-fn outside_workspace_path(test: &TestXedoc, file_name: &str) -> Result<PathUri> {
-    let file_name = format!("xedoc-workspace-roots-{}-{file_name}", std::process::id());
+fn outside_workspace_path(test: &TestXkodr, file_name: &str) -> Result<PathUri> {
+    let file_name = format!("xkodr-workspace-roots-{}-{file_name}", std::process::id());
     PathUri::from_abs_path(&test.config.cwd)
         .parent()
         .context("test workspace should have a parent")?
@@ -107,18 +107,18 @@ async fn mount_patch_and_command_calls(
     .await)
 }
 
-async fn submit_workspace_turn(test: &TestXedoc, prompt: &str) -> Result<()> {
+async fn submit_workspace_turn(test: &TestXkodr, prompt: &str) -> Result<()> {
     test.submit_turn_with_permission_profile(prompt, workspace_roots_profile())
         .await
 }
 
-async fn read_file(test: &TestXedoc, path: &PathUri) -> Result<String> {
+async fn read_file(test: &TestXkodr, path: &PathUri) -> Result<String> {
     Ok(String::from_utf8(
         test.fs().read_file(path, /*sandbox*/ None).await?,
     )?)
 }
 
-async fn remove_files(test: &TestXedoc, paths: &[&PathUri]) -> Result<()> {
+async fn remove_files(test: &TestXkodr, paths: &[&PathUri]) -> Result<()> {
     for path in paths {
         test.fs()
             .remove(

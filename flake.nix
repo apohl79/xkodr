@@ -1,5 +1,5 @@
 {
-  description = "Development Nix flake for Xedoc CLI";
+  description = "Development Nix flake for Xkodr CLI";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

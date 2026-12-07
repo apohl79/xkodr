@@ -42,7 +42,7 @@ pub(crate) fn exec_bwrap(argv: Vec<String>, preserved_files: Vec<File>) -> ! {
         BubblewrapLauncher::Unavailable => {
             panic!(
                 "bubblewrap is unavailable: no system bwrap was found on PATH and no bundled \
-                 xedoc-resources/bwrap binary was found next to the Xedoc executable"
+                 xkodr-resources/bwrap binary was found next to the Xkodr executable"
             )
         }
     }

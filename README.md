@@ -4,7 +4,7 @@ Xkodr is a personal, experimental coding-agent harness. Work in the terminal or
 browser, choose models across providers, and coordinate agents locally or across
 remote Xkodr hosts.
 
-![Xkodr GUI with live agents, task progress, and model-routing decisions](assets/xedoc-gui.png)
+![Xkodr GUI with live agents, task progress, and model-routing decisions](assets/xkodr-gui.png)
 
 ## Highlights
 
@@ -55,7 +55,7 @@ irm https://raw.githubusercontent.com/apohl79/xkodr/main/scripts/install/install
 
 Both installers offer to install the desktop app too.
 
-The primary command is `xkodr`. The installer also provides `xedoc` as a
+The primary command is `xkodr`. The installer also provides `xkodr` as a
 compatibility command.
 
 The home directory uses `XKODR_HOME`, then the legacy `XEDOC_HOME`. Without

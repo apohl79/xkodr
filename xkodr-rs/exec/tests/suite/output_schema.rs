@@ -2,12 +2,12 @@
 #![allow(clippy::unwrap_used)]
 
 use core_test_support::responses;
-use core_test_support::test_xedoc_exec::test_xedoc_exec;
+use core_test_support::test_xkodr_exec::test_xkodr_exec;
 use serde_json::Value;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn exec_includes_output_schema_in_request() -> anyhow::Result<()> {
-    let test = test_xedoc_exec();
+    let test = test_xkodr_exec();
 
     let schema_contents = serde_json::json!({
         "type": "object",

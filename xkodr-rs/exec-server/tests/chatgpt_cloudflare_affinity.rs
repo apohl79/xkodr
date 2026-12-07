@@ -77,7 +77,7 @@ async fn exec_server_replays_only_chatgpt_cloudflare_cookies() -> anyhow::Result
     let empty = OsString::new();
     let env = vec![
         (
-            OsString::from("XEDOC_CA_CERTIFICATE"),
+            OsString::from("XKODR_CA_CERTIFICATE"),
             ca_path.as_os_str().to_owned(),
         ),
         (OsString::from("HTTPS_PROXY"), proxy_url.clone()),
@@ -201,7 +201,7 @@ fn generate_tls_material() -> anyhow::Result<TlsMaterial> {
     ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     let mut ca_distinguished_name = DistinguishedName::new();
-    ca_distinguished_name.push(DnType::CommonName, "Xedoc affinity test CA");
+    ca_distinguished_name.push(DnType::CommonName, "Xkodr affinity test CA");
     ca_params.distinguished_name = ca_distinguished_name;
     let ca_key_pair = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
     let ca = CertifiedIssuer::self_signed(ca_params, ca_key_pair)?;

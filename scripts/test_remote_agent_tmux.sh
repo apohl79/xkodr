@@ -13,9 +13,9 @@ readonly script_dir
 repo_root="$(cd -- "$script_dir/.." && pwd -P)"
 readonly repo_root
 readonly support="$script_dir/remote_agent_tmux_e2e.py"
-python_bin="${XEDOC_REMOTE_AGENT_E2E_PYTHON:-python3}"
-readonly keep_artifacts="${XEDOC_REMOTE_AGENT_E2E_KEEP_ARTIFACTS:-0}"
-readonly install_zip="${XEDOC_REMOTE_AGENT_E2E_INSTALL_ZIP:-}"
+python_bin="${XKODR_REMOTE_AGENT_E2E_PYTHON:-python3}"
+readonly keep_artifacts="${XKODR_REMOTE_AGENT_E2E_KEEP_ARTIFACTS:-0}"
+readonly install_zip="${XKODR_REMOTE_AGENT_E2E_INSTALL_ZIP:-}"
 install_archive="$install_zip"
 
 case "$(uname -s)" in
@@ -26,8 +26,8 @@ case "$(uname -s)" in
     ;;
 esac
 
-if [[ -n "${XEDOC_REMOTE_AGENT_E2E_TMPDIR:-}" ]]; then
-  tmp_base="$XEDOC_REMOTE_AGENT_E2E_TMPDIR"
+if [[ -n "${XKODR_REMOTE_AGENT_E2E_TMPDIR:-}" ]]; then
+  tmp_base="$XKODR_REMOTE_AGENT_E2E_TMPDIR"
 elif [[ "$(uname -s)" == Darwin ]]; then
   tmp_base="/private/tmp"
 else
@@ -62,21 +62,21 @@ readonly managed_doctor="$artifacts/managed-doctor.json"
 readonly coordinator_audit="$artifacts/coordinator-audit.jsonl"
 readonly managed_audit="$artifacts/managed-audit.jsonl"
 readonly install_home="$tmp_dir/install-home"
-readonly install_xedoc_home="$install_home/.xedoc"
+readonly install_xkodr_home="$install_home/.xkodr"
 readonly install_bin="$install_home/.local/bin"
 readonly install_workspace="$tmp_dir/install-workspace"
-readonly install_experimental_socket="$install_xedoc_home/app-server-control/experimental.sock"
-readonly install_stable_socket="$install_xedoc_home/app-server-control/app-server-control.sock"
-readonly install_broker_pid="$install_xedoc_home/remote-agent/broker.pid"
-readonly install_experimental_bootstrap="$install_xedoc_home/remote-agent/bootstrap-experimental.toml"
-readonly install_stable_bootstrap="$install_xedoc_home/remote-agent/bootstrap.toml"
+readonly install_experimental_socket="$install_xkodr_home/app-server-control/experimental.sock"
+readonly install_stable_socket="$install_xkodr_home/app-server-control/app-server-control.sock"
+readonly install_broker_pid="$install_xkodr_home/remote-agent/broker.pid"
+readonly install_experimental_bootstrap="$install_xkodr_home/remote-agent/bootstrap-experimental.toml"
+readonly install_stable_bootstrap="$install_xkodr_home/remote-agent/bootstrap.toml"
 
 tmux_session=""
 mock_pid=""
 source_controller_pid=""
 target_controller_pid=""
 package_root=""
-package_xedoc=""
+package_xkodr=""
 package_agent=""
 package_session=""
 
@@ -125,17 +125,17 @@ fail() {
 
 cleanup() {
   local status="$1"
-  if [[ -x "$install_bin/xedoc" ]]; then
-    env HOME="$install_home" XKODR_HOME="$install_xedoc_home" XEDOC_HOME="$install_xedoc_home" \
-      "$install_bin/xedoc" app-server daemon stop >/dev/null 2>&1 || true
+  if [[ -x "$install_bin/xkodr" ]]; then
+    env HOME="$install_home" XKODR_HOME="$install_xkodr_home" XEDOC_HOME="$install_xkodr_home" \
+      "$install_bin/xkodr" app-server daemon stop >/dev/null 2>&1 || true
   fi
-  if [[ -x "$install_bin/xedoc-experimental" ]]; then
-    env HOME="$install_home" XKODR_HOME="$install_xedoc_home" XEDOC_HOME="$install_xedoc_home" \
-      "$install_bin/xedoc-experimental" app-server daemon stop >/dev/null 2>&1 || true
+  if [[ -x "$install_bin/xkodr-experimental" ]]; then
+    env HOME="$install_home" XKODR_HOME="$install_xkodr_home" XEDOC_HOME="$install_xkodr_home" \
+      "$install_bin/xkodr-experimental" app-server daemon stop >/dev/null 2>&1 || true
   fi
-  if [[ -x "$install_xedoc_home/packages/standalone/experimental/bin/xedoc-remote-agentd" ]]; then
-    "$install_xedoc_home/packages/standalone/experimental/bin/xedoc-remote-agentd" \
-      shutdown --xedoc-home "$install_xedoc_home" >/dev/null 2>&1 || true
+  if [[ -x "$install_xkodr_home/packages/standalone/experimental/bin/xkodr-remote-agentd" ]]; then
+    "$install_xkodr_home/packages/standalone/experimental/bin/xkodr-remote-agentd" \
+      shutdown --xkodr-home "$install_xkodr_home" >/dev/null 2>&1 || true
   fi
   [[ -n "$tmux_session" ]] &&
     tmux kill-session -t "$tmux_session" >/dev/null 2>&1 || true
@@ -264,7 +264,7 @@ wait_for_broker() {
   local agent="$1"
   local expected_pid="${2:-}"
   for _ in $(seq 1 600); do
-    if "$agent" status --xedoc-home "$install_xedoc_home" \
+    if "$agent" status --xkodr-home "$install_xkodr_home" \
       >"$artifacts/install-broker-status.json" 2>"$artifacts/install-broker-status.stderr.log" &&
       [ -f "$install_broker_pid" ]
     then
@@ -285,7 +285,7 @@ assert_single_broker_owner() {
   local owner_files=()
   while IFS= read -r path; do
     owner_files+=("$path")
-  done < <(find "$install_xedoc_home" -path '*/remote-agent/broker.pid' -type f -print)
+  done < <(find "$install_xkodr_home" -path '*/remote-agent/broker.pid' -type f -print)
   [[ "${#owner_files[@]}" -eq 1 && "${owner_files[0]}" = "$install_broker_pid" ]] ||
     fail "expected exactly one remote-agent broker owner state file"
 }
@@ -295,10 +295,10 @@ run_installer() {
   shift
   env \
     HOME="$install_home" \
-    XKODR_HOME="$install_xedoc_home" \
-    XEDOC_HOME="$install_xedoc_home" \
-    XEDOC_INSTALL_DIR="$install_bin" \
-    XEDOC_NON_INTERACTIVE=1 \
+    XKODR_HOME="$install_xkodr_home" \
+    XKODR_HOME="$install_xkodr_home" \
+    XKODR_INSTALL_DIR="$install_bin" \
+    XKODR_NON_INTERACTIVE=1 \
     PATH="$PATH" \
     /bin/sh "$repo_root/scripts/install/install.sh" "$@" \
     >"$artifacts/install-$channel.stdout.log" \
@@ -309,7 +309,7 @@ run_installer() {
 stage_install_archive() {
   local runtime_asset
   runtime_asset="$(
-    unzip -p "$install_zip" xedoc-package.json | "$python_bin" -c \
+    unzip -p "$install_zip" xkodr-package.json | "$python_bin" -c \
       'import json, sys; print(json.load(sys.stdin)["modelRouterRuntime"]["assetName"])'
   )" || fail "could not read model-router runtime metadata from $install_zip"
   [[ -n "$runtime_asset" ]] || fail "local release ZIP has no model-router runtime asset"
@@ -319,7 +319,7 @@ stage_install_archive() {
   while IFS= read -r candidate; do
     runtime_candidates+=("$candidate")
   done < <(
-    find "$repo_root/dist/xedoc/model-router-runtime" -type f -name "$runtime_asset" \
+    find "$repo_root/dist/xkodr/model-router-runtime" -type f -name "$runtime_asset" \
       -print 2>/dev/null
   )
   [[ "${#runtime_candidates[@]}" -eq 1 ]] || fail \
@@ -344,8 +344,8 @@ run_remote_agent_configuration() {
     printf '#!/usr/bin/env bash\n'
     printf 'set -euo pipefail\n'
     printf 'unset PYTHONPATH\n'
-    printf 'env HOME=%q XKODR_HOME=%q XEDOC_HOME=%q XEDOC_INSTALL_DIR=%q PATH=%q %q remote-agent-configure' \
-      "$install_home" "$install_xedoc_home" "$install_xedoc_home" "$install_bin" "$PATH" "$session_binary"
+    printf 'env HOME=%q XKODR_HOME=%q XEDOC_HOME=%q XKODR_INSTALL_DIR=%q PATH=%q %q remote-agent-configure' \
+      "$install_home" "$install_xkodr_home" "$install_xkodr_home" "$install_bin" "$PATH" "$session_binary"
     if [ "$reconfigure" = true ]; then
       printf ' --reconfigure'
     fi
@@ -353,7 +353,7 @@ run_remote_agent_configuration() {
   } >"$launcher"
   chmod 700 "$launcher"
 
-  tmux_session="xedoc-remote-agent-configure-$channel-$RANDOM-$$"
+  tmux_session="xkodr-remote-agent-configure-$channel-$RANDOM-$$"
   tmux new-session -d -x 160 -y 40 -s "$tmux_session" "$launcher"
   tmux set-option -t "$tmux_session":0 remain-on-exit on
 
@@ -378,29 +378,29 @@ run_remote_agent_configuration() {
 exercise_installed_lifecycle() {
   [[ -n "$install_zip" ]] || return
   [[ -f "$install_zip" ]] || fail \
-    "XEDOC_REMOTE_AGENT_E2E_INSTALL_ZIP does not name a local release ZIP: $install_zip"
+    "XKODR_REMOTE_AGENT_E2E_INSTALL_ZIP does not name a local release ZIP: $install_zip"
 
   mkdir -p "$install_home" "$install_workspace"
   stage_install_archive
   run_installer experimental --experimental --local-zip "$install_archive"
-  [[ -x "$install_bin/xedoc-experimental" ]] ||
-    fail "experimental installer did not expose xedoc-experimental"
-  [[ -x "$install_bin/xedoc-session-experimental" ]] ||
-    fail "experimental installer did not expose xedoc-session-experimental"
+  [[ -x "$install_bin/xkodr-experimental" ]] ||
+    fail "experimental installer did not expose xkodr-experimental"
+  [[ -x "$install_bin/xkodr-session-experimental" ]] ||
+    fail "experimental installer did not expose xkodr-session-experimental"
 
   run_remote_agent_configuration \
     experimental \
-    "$install_bin/xedoc-session-experimental" \
+    "$install_bin/xkodr-session-experimental" \
     false \
     experimental
   wait_for_unix_listener "$install_experimental_socket"
-  local experimental_agent="$install_xedoc_home/packages/standalone/experimental/bin/xedoc-remote-agentd"
-  [[ -x "$experimental_agent" ]] || fail "experimental package lacks xedoc-remote-agentd"
+  local experimental_agent="$install_xkodr_home/packages/standalone/experimental/bin/xkodr-remote-agentd"
+  [[ -x "$experimental_agent" ]] || fail "experimental package lacks xkodr-remote-agentd"
   wait_for_broker "$experimental_agent"
   local broker_before_restart
   broker_before_restart="$(broker_pid)"
-    env HOME="$install_home" XKODR_HOME="$install_xedoc_home" XEDOC_HOME="$install_xedoc_home" \
-    "$install_bin/xedoc-experimental" app-server daemon start \
+    env HOME="$install_home" XKODR_HOME="$install_xkodr_home" XEDOC_HOME="$install_xkodr_home" \
+    "$install_bin/xkodr-experimental" app-server daemon start \
     >"$artifacts/experimental-daemon-start.stdout.log" \
     2>"$artifacts/experimental-daemon-start.stderr.log" ||
     fail "experimental app-server daemon start failed"
@@ -410,8 +410,8 @@ exercise_installed_lifecycle() {
   [[ -f "$install_experimental_bootstrap" ]] ||
     fail "experimental remote-agent bootstrap was not written"
   env \
-    XEDOC_REMOTE_AGENT_BOOTSTRAP="$install_experimental_bootstrap" \
-    "$experimental_agent" doctor --xedoc-home "$install_xedoc_home" \
+    XKODR_REMOTE_AGENT_BOOTSTRAP="$install_experimental_bootstrap" \
+    "$experimental_agent" doctor --xkodr-home "$install_xkodr_home" \
     >"$artifacts/install-experimental-broker-doctor.json" ||
     fail "experimental remote-agent broker doctor failed"
   "$python_bin" - "$artifacts/install-experimental-broker-doctor.json" <<'PY'
@@ -423,15 +423,15 @@ assert json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["ok"] is True
 PY
 
   run_installer stable --local-zip "$install_archive"
-  [[ -x "$install_bin/xedoc" ]] || fail "stable installer did not expose xedoc"
-  [[ -x "$install_bin/xedoc-session" ]] ||
-    fail "stable installer did not expose xedoc-session"
-  run_remote_agent_configuration stable "$install_bin/xedoc-session" true stable
+  [[ -x "$install_bin/xkodr" ]] || fail "stable installer did not expose xkodr"
+  [[ -x "$install_bin/xkodr-session" ]] ||
+    fail "stable installer did not expose xkodr-session"
+  run_remote_agent_configuration stable "$install_bin/xkodr-session" true stable
   wait_for_unix_listener "$install_stable_socket"
-  local stable_agent="$install_xedoc_home/packages/standalone/current/bin/xedoc-remote-agentd"
-  [[ -x "$stable_agent" ]] || fail "stable package lacks xedoc-remote-agentd"
-  env HOME="$install_home" XKODR_HOME="$install_xedoc_home" XEDOC_HOME="$install_xedoc_home" \
-    "$install_bin/xedoc" app-server daemon start \
+  local stable_agent="$install_xkodr_home/packages/standalone/current/bin/xkodr-remote-agentd"
+  [[ -x "$stable_agent" ]] || fail "stable package lacks xkodr-remote-agentd"
+  env HOME="$install_home" XKODR_HOME="$install_xkodr_home" XEDOC_HOME="$install_xkodr_home" \
+    "$install_bin/xkodr" app-server daemon start \
     >"$artifacts/stable-daemon-start.stdout.log" \
     2>"$artifacts/stable-daemon-start.stderr.log" ||
     fail "stable app-server daemon start failed"
@@ -446,7 +446,7 @@ PY
   assert_single_broker_owner
   [[ -f "$install_stable_bootstrap" ]] ||
     fail "stable remote-agent bootstrap was not written"
-  "$stable_agent" doctor --xedoc-home "$install_xedoc_home" \
+  "$stable_agent" doctor --xkodr-home "$install_xkodr_home" \
     >"$artifacts/install-broker-doctor.json" ||
     fail "stable remote-agent broker doctor failed after handoff"
   "$python_bin" - "$artifacts/install-broker-doctor.json" <<'PY'
@@ -457,7 +457,7 @@ import sys
 assert json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["ok"] is True
 PY
 
-  package_root="$install_xedoc_home/packages/standalone/experimental"
+  package_root="$install_xkodr_home/packages/standalone/experimental"
 }
 
 assert_binding_provenance() {
@@ -528,9 +528,9 @@ write_launcher() {
 prepare_package() {
   if [[ -n "$package_root" ]]; then
     :
-  elif [[ -n "${XEDOC_REMOTE_AGENT_E2E_PACKAGE:-}" ]]; then
+  elif [[ -n "${XKODR_REMOTE_AGENT_E2E_PACKAGE:-}" ]]; then
     package_root="$(
-      "$python_bin" - "${XEDOC_REMOTE_AGENT_E2E_PACKAGE}" <<'PY'
+      "$python_bin" - "${XKODR_REMOTE_AGENT_E2E_PACKAGE}" <<'PY'
 from pathlib import Path
 import sys
 
@@ -538,28 +538,28 @@ print(Path(sys.argv[1]).resolve())
 PY
     )"
   else
-    [[ "${XEDOC_REMOTE_AGENT_E2E_BUILD:-0}" == 1 ]] || fail \
-      "set XEDOC_REMOTE_AGENT_E2E_PACKAGE to a package with bin/xedoc and bin/xedoc-remote-agentd, or set XEDOC_REMOTE_AGENT_E2E_BUILD=1 with prebuilt package inputs"
-    local xedoc_bin="${XEDOC_REMOTE_AGENT_E2E_XEDOC_BIN:-}"
-    local runtime_dir="${XEDOC_REMOTE_AGENT_E2E_REMOTE_AGENT_RUNTIME_DIR:-}"
-    local runtime_id="${XEDOC_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_ID:-}"
-    local runtime_asset="${XEDOC_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_ASSET:-}"
-    local runtime_sha256="${XEDOC_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_SHA256:-}"
-    local runtime_tag="${XEDOC_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_SOURCE_RELEASE_TAG:-}"
-    [[ -x "$xedoc_bin" ]] || fail \
-      "XEDOC_REMOTE_AGENT_E2E_XEDOC_BIN must be an executable prebuilt package entrypoint"
+    [[ "${XKODR_REMOTE_AGENT_E2E_BUILD:-0}" == 1 ]] || fail \
+      "set XKODR_REMOTE_AGENT_E2E_PACKAGE to a package with bin/xkodr and bin/xkodr-remote-agentd, or set XKODR_REMOTE_AGENT_E2E_BUILD=1 with prebuilt package inputs"
+    local xkodr_bin="${XKODR_REMOTE_AGENT_E2E_XKODR_BIN:-}"
+    local runtime_dir="${XKODR_REMOTE_AGENT_E2E_REMOTE_AGENT_RUNTIME_DIR:-}"
+    local runtime_id="${XKODR_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_ID:-}"
+    local runtime_asset="${XKODR_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_ASSET:-}"
+    local runtime_sha256="${XKODR_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_SHA256:-}"
+    local runtime_tag="${XKODR_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_SOURCE_RELEASE_TAG:-}"
+    [[ -x "$xkodr_bin" ]] || fail \
+      "XKODR_REMOTE_AGENT_E2E_XKODR_BIN must be an executable prebuilt package entrypoint"
     [[ -n "$runtime_dir" ]] || fail \
-      "XEDOC_REMOTE_AGENT_E2E_REMOTE_AGENT_RUNTIME_DIR must provide a prebuilt Python runtime"
+      "XKODR_REMOTE_AGENT_E2E_REMOTE_AGENT_RUNTIME_DIR must provide a prebuilt Python runtime"
     [[ -n "$runtime_id" && -n "$runtime_asset" && -n "$runtime_sha256" && -n "$runtime_tag" ]] ||
-      fail "set all XEDOC_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_* metadata variables"
+      fail "set all XKODR_REMOTE_AGENT_E2E_MODEL_ROUTER_RUNTIME_* metadata variables"
     package_root="$tmp_dir/package"
     local package_args=(
-      "$python_bin" "$repo_root/scripts/build_xedoc_package.py"
+      "$python_bin" "$repo_root/scripts/build_xkodr_package.py"
       --package-dir "$package_root"
       --force
       --include-session-control
-      --entrypoint-bin "$xedoc_bin"
-      --rg-bin "${XEDOC_REMOTE_AGENT_E2E_RG_BIN:-$(command -v rg)}"
+      --entrypoint-bin "$xkodr_bin"
+      --rg-bin "${XKODR_REMOTE_AGENT_E2E_RG_BIN:-$(command -v rg)}"
       --remote-agent-runtime-dir "$runtime_dir"
       --model-router-runtime-id "$runtime_id"
       --model-router-runtime-asset "$runtime_asset"
@@ -570,13 +570,13 @@ PY
       2>"$artifacts/package-build.stderr.log" ||
       fail "packaged remote-agent build failed"
   fi
-  package_xedoc="$package_root/bin/xedoc"
-  package_agent="$package_root/bin/xedoc-remote-agentd"
-  package_session="$package_root/bin/xedoc-session"
-  [[ -x "$package_xedoc" ]] || fail "missing packaged xedoc binary: $package_xedoc"
+  package_xkodr="$package_root/bin/xkodr"
+  package_agent="$package_root/bin/xkodr-remote-agentd"
+  package_session="$package_root/bin/xkodr-session"
+  [[ -x "$package_xkodr" ]] || fail "missing packaged xkodr binary: $package_xkodr"
   [[ -x "$package_agent" ]] || fail "missing packaged remote-agent daemon: $package_agent"
-  [[ -x "$package_session" ]] || fail "missing packaged xedoc-session: $package_session"
-  [[ -f "$package_root/xedoc-resources/remote-agent/remote-agent.pyz" ]] ||
+  [[ -x "$package_session" ]] || fail "missing packaged xkodr-session: $package_session"
+  [[ -f "$package_root/xkodr-resources/remote-agent/remote-agent.pyz" ]] ||
     fail "package does not contain the remote-agent payload"
 }
 
@@ -760,9 +760,9 @@ main() {
   managed_peer_port="$(free_port)"
 
   env -u PYTHONPATH "$package_agent" certificate export \
-    --xedoc-home "$coordinator_home" --host-id host_coord >"$coordinator_certificate"
+    --xkodr-home "$coordinator_home" --host-id host_coord >"$coordinator_certificate"
   env -u PYTHONPATH "$package_agent" certificate export \
-    --xedoc-home "$managed_home" --host-id host_managed >"$managed_certificate"
+    --xkodr-home "$managed_home" --host-id host_managed >"$managed_certificate"
   grep -q -- 'BEGIN CERTIFICATE' "$coordinator_certificate" ||
     fail "coordinator certificate export was not public PEM"
   grep -q -- 'BEGIN CERTIFICATE' "$managed_certificate" ||
@@ -805,12 +805,12 @@ main() {
 
   local coordinator_app_launcher managed_app_launcher
   coordinator_app_launcher="$(write_launcher coordinator-app-server \
-    env XKODR_HOME="$coordinator_home" XEDOC_HOME="$coordinator_home" RUST_LOG=xedoc_app_server=info \
-    "$package_xedoc" app-server --listen "unix://$coordinator_socket")"
+    env XKODR_HOME="$coordinator_home" XEDOC_HOME="$coordinator_home" RUST_LOG=xkodr_app_server=info \
+    "$package_xkodr" app-server --listen "unix://$coordinator_socket")"
   managed_app_launcher="$(write_launcher managed-app-server \
-    env XKODR_HOME="$managed_home" XEDOC_HOME="$managed_home" RUST_LOG=xedoc_app_server=info \
-    "$package_xedoc" app-server --listen "unix://$managed_socket")"
-  tmux_session="xedoc-remote-agent-e2e-$RANDOM-$$"
+    env XKODR_HOME="$managed_home" XEDOC_HOME="$managed_home" RUST_LOG=xkodr_app_server=info \
+    "$package_xkodr" app-server --listen "unix://$managed_socket")"
+  tmux_session="xkodr-remote-agent-e2e-$RANDOM-$$"
   tmux new-session -d -x 240 -y 60 -s "$tmux_session" "$coordinator_app_launcher"
   tmux set-option -t "$tmux_session":0 remain-on-exit on
   tmux split-window -t "$tmux_session":0 -h "$managed_app_launcher"
@@ -822,10 +822,10 @@ main() {
   local coordinator_daemon_launcher managed_daemon_launcher
   coordinator_daemon_launcher="$(write_launcher coordinator-daemon \
     env XKODR_HOME="$coordinator_home" XEDOC_HOME="$coordinator_home" \
-    "$package_agent" serve --xedoc-home "$coordinator_home" --host-id host_coord)"
+    "$package_agent" serve --xkodr-home "$coordinator_home" --host-id host_coord)"
   managed_daemon_launcher="$(write_launcher managed-daemon \
     env XKODR_HOME="$managed_home" XEDOC_HOME="$managed_home" \
-    "$package_agent" serve --xedoc-home "$managed_home" --host-id host_managed)"
+    "$package_agent" serve --xkodr-home "$managed_home" --host-id host_managed)"
   tmux split-window -t "$tmux_session":0.0 -v "$coordinator_daemon_launcher"
   tmux split-window -t "$tmux_session":0.1 -v "$managed_daemon_launcher"
   tmux select-pane -t "$tmux_session":0.2 -T coordinator-daemon
@@ -833,9 +833,9 @@ main() {
 
   local daemons_running=0
   for _ in $(seq 1 600); do
-    if env -u PYTHONPATH "$package_agent" status --xedoc-home "$coordinator_home" \
+    if env -u PYTHONPATH "$package_agent" status --xkodr-home "$coordinator_home" \
       >"$coordinator_status" 2>"$artifacts/coordinator-status.stderr.log" &&
-      env -u PYTHONPATH "$package_agent" status --xedoc-home "$managed_home" \
+      env -u PYTHONPATH "$package_agent" status --xkodr-home "$managed_home" \
         >"$managed_status" 2>"$artifacts/managed-status.stderr.log"
     then
       if "$python_bin" - "$coordinator_status" "$managed_status" <<'PY'
@@ -886,30 +886,30 @@ PY
   wait_for_process "$target_controller_pid" "target controller"
   target_controller_pid=""
 
-  env -u PYTHONPATH "$package_agent" doctor --xedoc-home "$coordinator_home" \
+  env -u PYTHONPATH "$package_agent" doctor --xkodr-home "$coordinator_home" \
     >"$coordinator_doctor" 2>"$artifacts/coordinator-doctor.stderr.log" ||
     fail "coordinator doctor failed"
-  env -u PYTHONPATH "$package_agent" doctor --xedoc-home "$managed_home" \
+  env -u PYTHONPATH "$package_agent" doctor --xkodr-home "$managed_home" \
     >"$managed_doctor" 2>"$artifacts/managed-doctor.stderr.log" ||
     fail "managed doctor failed"
-  env -u PYTHONPATH "$package_agent" status --xedoc-home "$coordinator_home" \
+  env -u PYTHONPATH "$package_agent" status --xkodr-home "$coordinator_home" \
     >"$coordinator_status"
-  env -u PYTHONPATH "$package_agent" status --xedoc-home "$managed_home" \
+  env -u PYTHONPATH "$package_agent" status --xkodr-home "$managed_home" \
     >"$managed_status"
-  env -u PYTHONPATH "$package_agent" audit export --xedoc-home "$coordinator_home" \
+  env -u PYTHONPATH "$package_agent" audit export --xkodr-home "$coordinator_home" \
     >"$coordinator_audit"
-  env -u PYTHONPATH "$package_agent" audit export --xedoc-home "$managed_home" \
+  env -u PYTHONPATH "$package_agent" audit export --xkodr-home "$managed_home" \
     >"$managed_audit"
   assert_evidence || fail "E2E assertions failed"
 
-  env -u PYTHONPATH "$package_agent" shutdown --xedoc-home "$coordinator_home" \
+  env -u PYTHONPATH "$package_agent" shutdown --xkodr-home "$coordinator_home" \
     >"$artifacts/coordinator-shutdown.json"
-  env -u PYTHONPATH "$package_agent" shutdown --xedoc-home "$managed_home" \
+  env -u PYTHONPATH "$package_agent" shutdown --xkodr-home "$managed_home" \
     >"$artifacts/managed-shutdown.json"
   for _ in $(seq 1 600); do
-    env -u PYTHONPATH "$package_agent" status --xedoc-home "$coordinator_home" \
+    env -u PYTHONPATH "$package_agent" status --xkodr-home "$coordinator_home" \
       >"$coordinator_status" 2>/dev/null || true
-    env -u PYTHONPATH "$package_agent" status --xedoc-home "$managed_home" \
+    env -u PYTHONPATH "$package_agent" status --xkodr-home "$managed_home" \
       >"$managed_status" 2>/dev/null || true
     if "$python_bin" - "$coordinator_status" "$managed_status" <<'PY'
 import json

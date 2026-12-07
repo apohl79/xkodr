@@ -15,7 +15,7 @@ use tracing::error;
 use tracing::warn;
 use xkodr_app_server_protocol::JSONRPCErrorError;
 use xkodr_app_server_protocol::JSONRPCMessage;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 /// Size of the bounded channels used to communicate between tasks. The value
@@ -45,17 +45,17 @@ const APP_SERVER_CONTROL_SOCKET_DIR_NAME: &str = "app-server-control";
 const APP_SERVER_CONTROL_SOCKET_FILE_NAME: &str = "app-server-control.sock";
 const APP_SERVER_STARTUP_LOCK_FILE_NAME: &str = "app-server-startup.lock";
 
-pub fn app_server_control_socket_path(xedoc_home: &Path) -> std::io::Result<AbsolutePathBuf> {
+pub fn app_server_control_socket_path(xkodr_home: &Path) -> std::io::Result<AbsolutePathBuf> {
     AbsolutePathBuf::from_absolute_path(
-        xedoc_home
+        xkodr_home
             .join(APP_SERVER_CONTROL_SOCKET_DIR_NAME)
             .join(APP_SERVER_CONTROL_SOCKET_FILE_NAME),
     )
 }
 
-pub fn app_server_startup_lock_path(xedoc_home: &Path) -> std::io::Result<AbsolutePathBuf> {
+pub fn app_server_startup_lock_path(xkodr_home: &Path) -> std::io::Result<AbsolutePathBuf> {
     AbsolutePathBuf::from_absolute_path(
-        xedoc_home
+        xkodr_home
             .join(APP_SERVER_CONTROL_SOCKET_DIR_NAME)
             .join(APP_SERVER_STARTUP_LOCK_FILE_NAME),
     )
@@ -110,13 +110,13 @@ impl AppServerTransport {
 
         if let Some(raw_socket_path) = listen_url.strip_prefix("unix://") {
             let socket_path = if raw_socket_path.is_empty() {
-                let xedoc_home = find_xedoc_home().map_err(|err| {
+                let xkodr_home = find_xkodr_home().map_err(|err| {
                     AppServerTransportParseError::InvalidUnixSocketPath {
                         listen_url: listen_url.to_string(),
-                        message: format!("failed to resolve XEDOC_HOME: {err}"),
+                        message: format!("failed to resolve XKODR_HOME: {err}"),
                     }
                 })?;
-                app_server_control_socket_path(&xedoc_home).map_err(|err| {
+                app_server_control_socket_path(&xkodr_home).map_err(|err| {
                     AppServerTransportParseError::InvalidUnixSocketPath {
                         listen_url: listen_url.to_string(),
                         message: err.to_string(),

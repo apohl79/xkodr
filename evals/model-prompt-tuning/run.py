@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paired prompt evaluation harness for `xedoc exec --json`."""
+"""Paired prompt evaluation harness for `xkodr exec --json`."""
 
 import argparse
 import json
@@ -352,10 +352,10 @@ def workspace_snapshot(workspace: Path, files: list[Path]) -> str:
 
 
 def build_command(
-    xedoc_binary: str, model: dict, variant: dict, workspace: str
+    xkodr_binary: str, model: dict, variant: dict, workspace: str
 ) -> list[str]:
     command = [
-        xedoc_binary,
+        xkodr_binary,
         "exec",
         "--json",
         "--ephemeral",
@@ -513,7 +513,7 @@ def evaluation_input(
 
 
 def run_judge(
-    xedoc_binary: str,
+    xkodr_binary: str,
     judge_model: dict,
     scenario: dict,
     workspace: Path,
@@ -525,7 +525,7 @@ def run_judge(
     result = {
         "model": judge_model,
         "command": build_command(
-            xedoc_binary, judge_model, {}, "<temporary-judge-workspace>"
+            xkodr_binary, judge_model, {}, "<temporary-judge-workspace>"
         ),
     }
     try:
@@ -575,7 +575,7 @@ def run_judge(
 
 
 def run_one(
-    xedoc_binary: str,
+    xkodr_binary: str,
     judge_model: Optional[dict],
     model: dict,
     variant: dict,
@@ -584,7 +584,7 @@ def run_one(
     repeat: int,
     dry_run: bool,
 ) -> dict:
-    command = build_command(xedoc_binary, model, variant, "<temporary-workspace>")
+    command = build_command(xkodr_binary, model, variant, "<temporary-workspace>")
     record = {
         "model_id": model["id"],
         "variant_id": variant["id"],
@@ -599,7 +599,7 @@ def run_one(
             record["judge"] = {
                 "model": judge_model,
                 "command": build_command(
-                    xedoc_binary, judge_model, {}, "<temporary-judge-workspace>"
+                    xkodr_binary, judge_model, {}, "<temporary-judge-workspace>"
                 ),
             }
         return record
@@ -663,7 +663,7 @@ def run_one(
             if judge_model is None:
                 fail("judge_model is required for judged scenarios")
             record["judge"] = run_judge(
-                xedoc_binary,
+                xkodr_binary,
                 judge_model,
                 scenario,
                 workspace,
@@ -767,15 +767,15 @@ def aggregate(records: list[dict], baseline: str) -> dict:
     return {"groups": summary, "paired_deltas": deltas}
 
 
-def resolve_xedoc_binary(dry_run: bool) -> str:
-    configured = os.environ.get("XEDOC_EVAL_BINARY")
+def resolve_xkodr_binary(dry_run: bool) -> str:
+    configured = os.environ.get("XKODR_EVAL_BINARY")
     if not configured:
         if dry_run:
-            return "xedoc"
-        fail("XEDOC_EVAL_BINARY must name the rebuilt executable for real runs")
+            return "xkodr"
+        fail("XKODR_EVAL_BINARY must name the rebuilt executable for real runs")
     path = Path(configured).expanduser().resolve()
     if not path.is_file() or not os.access(path, os.X_OK):
-        fail(f"XEDOC_EVAL_BINARY must be an executable file: {path}")
+        fail(f"XKODR_EVAL_BINARY must be an executable file: {path}")
     return str(path)
 
 
@@ -808,7 +808,7 @@ def main() -> int:
     if not args.dry_run and not args.output:
         parser.error("--output is required unless --dry-run")
     try:
-        xedoc_binary = resolve_xedoc_binary(args.dry_run)
+        xkodr_binary = resolve_xkodr_binary(args.dry_run)
     except ValueError as exc:
         parser.error(str(exc))
     records = []
@@ -831,7 +831,7 @@ def main() -> int:
                 for variant in ordered_variants:
                     records.append(
                         run_one(
-                            xedoc_binary,
+                            xkodr_binary,
                             manifest["_judge_model"],
                             model,
                             variant,
@@ -844,7 +844,7 @@ def main() -> int:
     result = {
         "schema_version": 1,
         "manifest": str(manifest_path),
-        "xedoc_binary": xedoc_binary,
+        "xkodr_binary": xkodr_binary,
         "dry_run": args.dry_run,
         "runs": records,
         "summary": (

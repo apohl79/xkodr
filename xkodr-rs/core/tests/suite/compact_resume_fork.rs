@@ -2,7 +2,7 @@
 //!
 //! Each test sets up a mocked SSE conversation and drives the conversation through
 //! a specific sequence of operations. After every operation we capture the
-//! request payload that Xedoc would send to the model and assert that the
+//! request payload that Xkodr would send to the model and assert that the
 //! model-visible history matches the expected sequence of messages.
 
 use super::compact::FIRST_REPLY;
@@ -19,8 +19,8 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_with_timeout;
 use pretty_assertions::assert_eq;
@@ -31,7 +31,7 @@ use std::time::Duration;
 use tempfile::TempDir;
 use wiremock::MockServer;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::compact::SUMMARIZATION_PROMPT;
 use xkodr_core::config::Config;
 use xkodr_core::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR;
@@ -757,10 +757,10 @@ async fn mount_second_compact_sequence(server: &MockServer) -> ResponseMock {
 async fn start_test_conversation(
     server: &MockServer,
     model: Option<&str>,
-) -> (Arc<TempDir>, Config, Arc<ThreadManager>, Arc<XedocThread>) {
+) -> (Arc<TempDir>, Config, Arc<ThreadManager>, Arc<XkodrThread>) {
     let base_url = format!("{}/v1", server.uri());
     let model = model.map(str::to_string);
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.model_provider.name = "Non-OpenAI Model provider".to_string();
         config.model_provider.base_url = Some(base_url);
         config.compact_prompt = Some(SUMMARIZATION_PROMPT.to_string());
@@ -771,10 +771,10 @@ async fn start_test_conversation(
     let test = Box::pin(builder.build(server))
         .await
         .expect("create conversation");
-    (test.home, test.config, test.thread_manager, test.xedoc)
+    (test.home, test.config, test.thread_manager, test.xkodr)
 }
 
-async fn user_turn(conversation: &Arc<XedocThread>, text: &str) {
+async fn user_turn(conversation: &Arc<XkodrThread>, text: &str) {
     conversation
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
@@ -791,7 +791,7 @@ async fn user_turn(conversation: &Arc<XedocThread>, text: &str) {
     wait_for_event(conversation, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }
 
-async fn compact_conversation(conversation: &Arc<XedocThread>) {
+async fn compact_conversation(conversation: &Arc<XkodrThread>) {
     conversation
         .submit(Op::Compact)
         .await
@@ -799,11 +799,11 @@ async fn compact_conversation(conversation: &Arc<XedocThread>) {
     wait_for_event(conversation, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 }
 
-fn fetch_conversation_path(conversation: &Arc<XedocThread>) -> std::path::PathBuf {
+fn fetch_conversation_path(conversation: &Arc<XkodrThread>) -> std::path::PathBuf {
     conversation.rollout_path().expect("rollout path")
 }
 
-async fn shutdown_conversation(conversation: &Arc<XedocThread>) {
+async fn shutdown_conversation(conversation: &Arc<XkodrThread>) {
     conversation
         .shutdown_and_wait()
         .await
@@ -814,9 +814,9 @@ async fn resume_conversation(
     manager: &ThreadManager,
     config: &Config,
     path: std::path::PathBuf,
-) -> Arc<XedocThread> {
+) -> Arc<XkodrThread> {
     let auth_manager = xkodr_core::test_support::auth_manager_from_auth(
-        xkodr_login::XedocAuth::from_api_key("dummy"),
+        xkodr_login::XkodrAuth::from_api_key("dummy"),
     );
     Box::pin(manager.resume_thread_from_rollout(
         config.clone(),
@@ -836,7 +836,7 @@ async fn fork_thread(
     config: &Config,
     path: std::path::PathBuf,
     nth_user_message: usize,
-) -> Arc<XedocThread> {
+) -> Arc<XkodrThread> {
     Box::pin(manager.fork_thread(
         nth_user_message,
         config.clone(),

@@ -19,9 +19,9 @@ use xkodr_experimental_api_macros::ExperimentalApi;
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Display, JsonSchema, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum AuthMode {
-    /// OpenAI API key provided by the caller and stored by Xedoc.
+    /// OpenAI API key provided by the caller and stored by Xkodr.
     ApiKey,
-    /// ChatGPT OAuth managed by Xedoc (tokens persisted and refreshed by Xedoc).
+    /// ChatGPT OAuth managed by Xkodr (tokens persisted and refreshed by Xkodr).
     Chatgpt,
     /// [UNSTABLE] FOR OPENAI INTERNAL USE ONLY - DO NOT USE.
     ///
@@ -36,17 +36,17 @@ pub enum AuthMode {
     #[ts(rename = "headers")]
     #[strum(serialize = "headers")]
     Headers,
-    /// Programmatic Xedoc auth backed by a registered Agent Identity.
+    /// Programmatic Xkodr auth backed by a registered Agent Identity.
     #[serde(rename = "agentIdentity")]
     #[ts(rename = "agentIdentity")]
     #[strum(serialize = "agentIdentity")]
     AgentIdentity,
-    /// Programmatic Xedoc auth backed by a personal access token.
+    /// Programmatic Xkodr auth backed by a personal access token.
     #[serde(rename = "personalAccessToken")]
     #[ts(rename = "personalAccessToken")]
     #[strum(serialize = "personalAccessToken")]
     PersonalAccessToken,
-    /// Amazon Bedrock bearer token managed by Xedoc.
+    /// Amazon Bedrock bearer token managed by Xkodr.
     #[serde(rename = "bedrockApiKey")]
     #[ts(rename = "bedrockApiKey")]
     #[strum(serialize = "bedrockApiKey")]
@@ -62,8 +62,8 @@ impl AuthMode {
         }
     }
 
-    /// Returns whether this mode is backed by Xedoc services rather than a direct model API.
-    pub fn uses_xedoc_backend(self) -> bool {
+    /// Returns whether this mode is backed by Xkodr services rather than a direct model API.
+    pub fn uses_xkodr_backend(self) -> bool {
         match self {
             Self::Chatgpt
             | Self::ChatgptAuthTokens
@@ -1129,7 +1129,7 @@ client_request_definitions! {
         response: v2::CommandExecResizeResponse,
     },
     #[experimental("process/spawn")]
-    /// Spawn a standalone process (argv vector) without a Xedoc sandbox.
+    /// Spawn a standalone process (argv vector) without a Xkodr sandbox.
     ProcessSpawn => "process/spawn" {
         params: v2::ProcessSpawnParams,
         serialization: process_handle(params.process_handle),
@@ -1708,7 +1708,7 @@ server_notification_definitions! {
     TurnPlanUpdated => "turn/plan/updated" (v2::TurnPlanUpdatedNotification),
     ItemStarted => "item/started" (v2::ItemStartedNotification),
     ItemCompleted => "item/completed" (v2::ItemCompletedNotification),
-    /// This event is internal-only. Used by Xedoc Cloud.
+    /// This event is internal-only. Used by Xkodr Cloud.
     RawResponseItemCompleted => "rawResponseItem/completed" (v2::RawResponseItemCompletedNotification),
     /// This event is internal-only. Used by clients that need exact upstream usage.
     RawResponseCompleted => "rawResponse/completed" (v2::RawResponseCompletedNotification),

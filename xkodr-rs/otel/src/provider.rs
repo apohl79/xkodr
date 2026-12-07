@@ -170,7 +170,7 @@ impl OtelProvider {
         })
     }
 
-    pub fn xedoc_export_filter(meta: &tracing::Metadata<'_>) -> bool {
+    pub fn xkodr_export_filter(meta: &tracing::Metadata<'_>) -> bool {
         Self::log_export_filter(meta)
     }
 

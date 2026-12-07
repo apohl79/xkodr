@@ -156,7 +156,7 @@ impl ChatWidget {
                     ));
                     self.handle_non_retry_error(
                         notification.error.message,
-                        notification.error.xedoc_error_info,
+                        notification.error.xkodr_error_info,
                     );
                 }
             }
@@ -284,7 +284,7 @@ impl ChatWidget {
                     {
                         self.last_non_retry_error = None;
                     } else {
-                        self.handle_non_retry_error(error.message, error.xedoc_error_info);
+                        self.handle_non_retry_error(error.message, error.xkodr_error_info);
                     }
                 } else {
                     self.last_non_retry_error = None;

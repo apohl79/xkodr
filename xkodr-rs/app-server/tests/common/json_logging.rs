@@ -78,21 +78,21 @@ impl JsonLogCapture {
 pub fn app_server_json_shutdown_event(
     binary: &str,
     args: &[&str],
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> Result<Value> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         "[features]\nplugins = false\n",
     )?;
     let output = Command::new(xkodr_utils_cargo_bin::cargo_bin(binary)?)
         .stdin(Stdio::null())
-        .env("XEDOC_HOME", xedoc_home)
+        .env("XKODR_HOME", xkodr_home)
         .env(
-            "XEDOC_APP_SERVER_MANAGED_CONFIG_PATH",
-            xedoc_home.join("managed_config.toml"),
+            "XKODR_APP_SERVER_MANAGED_CONFIG_PATH",
+            xkodr_home.join("managed_config.toml"),
         )
         .env("LOG_FORMAT", "json")
-        .env("RUST_LOG", "xedoc_app_server=info")
+        .env("RUST_LOG", "xkodr_app_server=info")
         .args(args)
         .output()?;
 

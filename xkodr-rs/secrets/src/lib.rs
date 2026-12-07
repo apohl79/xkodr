@@ -20,7 +20,7 @@ pub use local::LocalSecretsBackend;
 pub use local::LocalSecretsNamespace;
 pub use sanitizer::redact_secrets;
 
-const KEYRING_SERVICE: &str = "xedoc";
+const KEYRING_SERVICE: &str = "xkodr";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SecretName(String);
@@ -100,38 +100,38 @@ pub struct SecretsManager {
 }
 
 impl SecretsManager {
-    pub fn new(xedoc_home: PathBuf, backend_kind: SecretsBackendKind) -> Self {
+    pub fn new(xkodr_home: PathBuf, backend_kind: SecretsBackendKind) -> Self {
         let backend: Arc<dyn SecretsBackend> = match backend_kind {
             SecretsBackendKind::Local => {
                 let keyring_store: Arc<dyn KeyringStore> = Arc::new(DefaultKeyringStore);
-                Arc::new(LocalSecretsBackend::new(xedoc_home, keyring_store))
+                Arc::new(LocalSecretsBackend::new(xkodr_home, keyring_store))
             }
         };
         Self { backend }
     }
 
     pub fn new_with_keyring_store(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         backend_kind: SecretsBackendKind,
         keyring_store: Arc<dyn KeyringStore>,
     ) -> Self {
         let backend: Arc<dyn SecretsBackend> = match backend_kind {
             SecretsBackendKind::Local => {
-                Arc::new(LocalSecretsBackend::new(xedoc_home, keyring_store))
+                Arc::new(LocalSecretsBackend::new(xkodr_home, keyring_store))
             }
         };
         Self { backend }
     }
 
     pub fn new_with_keyring_store_and_namespace(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         backend_kind: SecretsBackendKind,
         keyring_store: Arc<dyn KeyringStore>,
         namespace: LocalSecretsNamespace,
     ) -> Self {
         let backend: Arc<dyn SecretsBackend> = match backend_kind {
             SecretsBackendKind::Local => Arc::new(LocalSecretsBackend::new_with_namespace(
-                xedoc_home,
+                xkodr_home,
                 keyring_store,
                 namespace,
             )),
@@ -180,10 +180,10 @@ pub fn environment_id_from_cwd(cwd: &Path) -> String {
 }
 
 /// Computes the OS keyring account name used to store the local secrets passphrase.
-pub fn compute_keyring_account(xedoc_home: &Path) -> String {
-    let canonical = xedoc_home
+pub fn compute_keyring_account(xkodr_home: &Path) -> String {
+    let canonical = xkodr_home
         .canonicalize()
-        .unwrap_or_else(|_| xedoc_home.to_path_buf())
+        .unwrap_or_else(|_| xkodr_home.to_path_buf())
         .to_string_lossy()
         .into_owned();
     let mut hasher = Sha256::new();

@@ -27,7 +27,7 @@ import type { ThreadResumeInitialTurnsPageParams } from "./ThreadResumeInitialTu
  */
 export type ThreadResumeParams = { threadId: string,
 /**
- * [UNSTABLE] FOR XEDOC CLOUD - DO NOT USE.
+ * [UNSTABLE] FOR XKODR CLOUD - DO NOT USE.
  * If specified, the thread will be resumed with the provided history
  * instead of loaded from disk.
  */

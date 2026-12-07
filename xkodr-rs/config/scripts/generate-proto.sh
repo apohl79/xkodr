@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../../.." && pwd)"
 proto_dir="$repo_root/xkodr-rs/config/src/thread_config/proto"
-generated="$proto_dir/xedoc.thread_config.v1.rs"
+generated="$proto_dir/xkodr.thread_config.v1.rs"
 tmpdir="$(mktemp -d)"
 
 cleanup() {

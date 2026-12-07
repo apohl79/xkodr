@@ -9,9 +9,9 @@ use xkodr_model_provider::is_supported_amazon_bedrock_region;
 const LOGIN_CHATGPT_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 // Login overrides are intentionally available only in debug builds.
 #[cfg(debug_assertions)]
-const LOGIN_ISSUER_OVERRIDE_ENV_VAR: &str = "XEDOC_APP_SERVER_LOGIN_ISSUER";
+const LOGIN_ISSUER_OVERRIDE_ENV_VAR: &str = "XKODR_APP_SERVER_LOGIN_ISSUER";
 #[cfg(debug_assertions)]
-const LOGIN_OPEN_APP_URL_OVERRIDE_ENV_VAR: &str = "XEDOC_APP_SERVER_DEV_OPEN_APP_URL";
+const LOGIN_OPEN_APP_URL_OVERRIDE_ENV_VAR: &str = "XKODR_APP_SERVER_DEV_OPEN_APP_URL";
 
 enum ActiveLogin {
     Browser {
@@ -149,9 +149,9 @@ impl AccountRequestProcessor {
         AccountUpdatedNotification {
             auth_mode: auth
                 .as_ref()
-                .map(XedocAuth::api_auth_mode)
+                .map(XkodrAuth::api_auth_mode)
                 .map(auth_mode_to_api),
-            plan_type: auth.as_ref().and_then(XedocAuth::account_plan_type),
+            plan_type: auth.as_ref().and_then(XkodrAuth::account_plan_type),
         }
     }
 
@@ -171,11 +171,11 @@ impl AccountRequestProcessor {
 
     fn maybe_refresh_plugin_caches_for_current_config(
         thread_manager: &ThreadManager,
-        auth: Option<XedocAuth>,
+        auth: Option<XkodrAuth>,
     ) {
         thread_manager
             .plugins_manager()
-            .set_auth_mode(auth.as_ref().map(XedocAuth::api_auth_mode));
+            .set_auth_mode(auth.as_ref().map(XkodrAuth::api_auth_mode));
     }
 
     async fn login_v2(
@@ -195,12 +195,12 @@ impl AccountRequestProcessor {
             } => {
                 let login_success_page = if use_hosted_login_success_page {
                     let app_brand = match app_brand.unwrap_or_default() {
-                        LoginAppBrand::Xedoc => LoginSuccessPageBrand::Xedoc,
+                        LoginAppBrand::Xkodr => LoginSuccessPageBrand::Xkodr,
                         LoginAppBrand::Chatgpt => LoginSuccessPageBrand::Chatgpt,
                     };
                     LoginSuccessPage::Hosted {
-                        url: XEDOC_OPEN_APP_URL.parse().map_err(|err| {
-                            internal_error(format!("invalid Xedoc open app URL: {err}"))
+                        url: XKODR_OPEN_APP_URL.parse().map_err(|err| {
+                            internal_error(format!("invalid Xkodr open app URL: {err}"))
                         })?,
                         app_brand,
                     }
@@ -266,7 +266,7 @@ impl AccountRequestProcessor {
         }
 
         match login_with_api_key(
-            &self.config.xedoc_home,
+            &self.config.xkodr_home,
             &params.api_key,
             self.config.cli_auth_credentials_store_mode,
             self.config.auth_keyring_backend_kind(),
@@ -332,7 +332,7 @@ impl AccountRequestProcessor {
 
             set_user_model_provider_to_bedrock(&self.config_manager).await?;
             login_with_bedrock_api_key(
-                &self.config.xedoc_home,
+                &self.config.xkodr_home,
                 api_key,
                 region,
                 self.config.cli_auth_credentials_store_mode,
@@ -375,7 +375,7 @@ impl AccountRequestProcessor {
             codex_streamlined_login,
             login_success_page,
             ..LoginServerOptions::new(
-                config.xedoc_home.to_path_buf(),
+                config.xkodr_home.to_path_buf(),
                 oauth_client_id(),
                 config.forced_chatgpt_workspace_id.clone(),
                 config.cli_auth_credentials_store_mode,
@@ -397,7 +397,7 @@ impl AccountRequestProcessor {
             {
                 *url = open_app_url
                     .parse()
-                    .map_err(|err| internal_error(format!("invalid Xedoc open app URL: {err}")))?;
+                    .map_err(|err| internal_error(format!("invalid Xkodr open app URL: {err}")))?;
             }
             opts
         };
@@ -647,7 +647,7 @@ impl AccountRequestProcessor {
             )));
         }
 
-        let auth = XedocAuth::from_external_chatgpt_tokens(
+        let auth = XkodrAuth::from_external_chatgpt_tokens(
             &access_token,
             &chatgpt_account_id,
             chatgpt_plan_type.as_deref(),
@@ -720,9 +720,9 @@ impl AccountRequestProcessor {
             let payload_v2 = AccountUpdatedNotification {
                 auth_mode: auth
                     .as_ref()
-                    .map(XedocAuth::api_auth_mode)
+                    .map(XkodrAuth::api_auth_mode)
                     .map(auth_mode_to_api),
-                plan_type: auth.as_ref().and_then(XedocAuth::account_plan_type),
+                plan_type: auth.as_ref().and_then(XkodrAuth::account_plan_type),
             };
             outgoing
                 .send_server_notification(ServerNotification::AccountUpdated(payload_v2))
@@ -733,12 +733,12 @@ impl AccountRequestProcessor {
     async fn logout_common(&self) -> std::result::Result<Option<AuthMode>, JSONRPCErrorError> {
         let managed_bedrock_auth = matches!(
             self.auth_manager.auth_cached(),
-            Some(XedocAuth::BedrockApiKey(_))
+            Some(XkodrAuth::BedrockApiKey(_))
         );
         let config = self.load_latest_config().await;
         if config.model_provider.is_amazon_bedrock() && !managed_bedrock_auth {
             return Err(invalid_request(
-                "cannot log out while Amazon Bedrock is using AWS-managed credentials; manage those credentials through AWS or switch model providers before logging out Xedoc authentication",
+                "cannot log out while Amazon Bedrock is using AWS-managed credentials; manage those credentials through AWS or switch model providers before logging out Xkodr authentication",
             ));
         }
 
@@ -771,7 +771,7 @@ impl AccountRequestProcessor {
             .auth_manager
             .auth_cached()
             .as_ref()
-            .map(XedocAuth::api_auth_mode)
+            .map(XkodrAuth::api_auth_mode)
             .map(auth_mode_to_api))
     }
 
@@ -847,9 +847,9 @@ impl AccountRequestProcessor {
                     let auth_mode = auth_mode_to_api(auth.api_auth_mode());
                     let (reported_auth_method, token_opt) = if matches!(
                         auth,
-                        XedocAuth::Headers(_)
-                            | XedocAuth::AgentIdentity(_)
-                            | XedocAuth::PersonalAccessToken(_)
+                        XkodrAuth::Headers(_)
+                            | XkodrAuth::AgentIdentity(_)
+                            | XkodrAuth::PersonalAccessToken(_)
                     ) || include_token
                         && permanent_refresh_failure
                     {

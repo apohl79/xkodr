@@ -13,7 +13,7 @@ use xkodr_http_client::RequestCompression;
 use xkodr_login::auth::BedrockApiKeyAuth;
 use xkodr_model_provider_info::ModelProviderAwsAuthInfo;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 
 use crate::BearerAuthProvider;
 
@@ -49,7 +49,7 @@ pub(super) async fn resolve_auth_method(
     let config = aws_auth_config(aws);
     let context = AwsAuthContext::load(config)
         .await
-        .map_err(aws_auth_error_to_xedoc_error)?;
+        .map_err(aws_auth_error_to_xkodr_error)?;
     Ok(BedrockAuthMethod::AwsSdkAuth { context })
 }
 
@@ -88,7 +88,7 @@ pub(super) fn bearer_token_region(
         .or_else(|| non_empty_env_var_from(AWS_REGION_ENV_VAR, env_var))
         .or_else(|| non_empty_env_var_from(AWS_DEFAULT_REGION_ENV_VAR, env_var))
         .ok_or_else(|| {
-            XedocErr::Fatal(
+            XkodrErr::Fatal(
                 "Amazon Bedrock bearer token auth requires \
 `model_providers.amazon-bedrock.aws.region`, `AWS_REGION`, or `AWS_DEFAULT_REGION`"
                     .to_string(),
@@ -96,8 +96,8 @@ pub(super) fn bearer_token_region(
         })
 }
 
-fn aws_auth_error_to_xedoc_error(error: AwsAuthError) -> XedocErr {
-    XedocErr::Fatal(format!("failed to resolve Amazon Bedrock auth: {error}"))
+fn aws_auth_error_to_xkodr_error(error: AwsAuthError) -> XkodrErr {
+    XkodrErr::Fatal(format!("failed to resolve Amazon Bedrock auth: {error}"))
 }
 
 fn aws_auth_error_to_auth_error(error: AwsAuthError) -> AuthError {
@@ -112,7 +112,7 @@ fn remove_headers_not_preserved_by_bedrock_mantle(headers: &mut HeaderMap) {
     // The Bedrock Mantle front door does not preserve legacy OpenAI
     // compatibility headers that use snake_case, such as `session_id` and
     // `thread_id`, before SigV4 verification. Signing that header class makes
-    // richer Xedoc agent requests fail even though raw Responses requests work.
+    // richer Xkodr agent requests fail even though raw Responses requests work.
     let headers_to_remove = headers
         .keys()
         .filter(|name| name.as_str().contains('_'))

@@ -6,10 +6,10 @@ Requires Xcode and XcodeGen (`xcodegen`).
 ```sh
 cd ios
 xcodegen generate
-open Xedoc.xcodeproj
+open Xkodr.xcodeproj
 ```
 
-Select an iPhone or iPad and run the existing `Xedoc` Xcode scheme. The host selector scans on
+Select an iPhone or iPad and run the existing `Xkodr` Xcode scheme. The host selector scans on
 launch and when returning to it. Only paired hosts appear; Direct takes precedence
 when both routes are available. Probes allow 15 seconds and retain recently
 reachable hosts for 90 seconds through brief outages. A paired host can also be
@@ -49,8 +49,8 @@ The app reads its signed profile's APNs environment; Ad Hoc exports must use
 The desktop installer checks local credentials first. If they are ready, it
 never invokes 1Password. Otherwise `apns setup` takes the accounts from
 `op account list`, signs in with `op signin --account` only where `op whoami`
-fails, and retrieves only missing keys from `Private/Xedoc APNs Production`
-and `Private/Xedoc APNs Sandbox` in the first account that has them. It never
+fails, and retrieves only missing keys from `Private/Xkodr APNs Production`
+and `Private/Xkodr APNs Sandbox` in the first account that has them. It never
 asks for a sign-in address or email; the 1Password app integration (or a
 previous `op account add`) must already make the account known to `op`.
 No APNs configuration file, team/key IDs, or separate setup command is required.
@@ -58,13 +58,13 @@ An unavailable sign-in is reported explicitly; it does not enable background
 push or prevent using the desktop app.
 
 Runtime discovers the standard Keychain entries on macOS and owner-private
-`$XEDOC_HOME/host-gui/apns-KEY_ID.p8` files on Linux. Existing `apns.json`
+`$XKODR_HOME/host-gui/apns-KEY_ID.p8` files on Linux. Existing `apns.json`
 overrides remain supported and are never replaced. Defaults match the signed
 app: team `62QZB3NCZR`, topic `org.e47.xedoc.mobile`, production key
 `8277F92N2F`, and sandbox key `G68J93J939`. Other Apple teams still need their
 own app signing and credential overrides.
 
-For diagnostics, `xedoc-remote-agentd apns check` validates local credentials
+For diagnostics, `xkodr-remote-agentd apns check` validates local credentials
 without contacting 1Password or Apple. `apns setup` retries missing-key
 provisioning through the same `op` flow. Keys are
 validated as P-256, never passed in process arguments, and never overwritten.
@@ -72,7 +72,7 @@ The standalone build-host checker remains available for signing prerequisites;
 a build-only Mac does not need APNs sending credentials.
 
 Host TLS, request, and APNs failures are recorded in
-`$XEDOC_HOME/remote-agent/broker-diagnostics.log` (`host-gui-diagnostics.log`
+`$XKODR_HOME/remote-agent/broker-diagnostics.log` (`host-gui-diagnostics.log`
 when running the GUI server separately). These owner-private logs rotate at
 1 MiB with two backups and omit request payloads, tokens, and private keys.
 
@@ -103,8 +103,8 @@ certificates.
 For personal devices, use development signing and a profile covering the device:
 
 ```sh
-xcodebuild -project Xedoc.xcodeproj -scheme Xedoc \
-  -destination 'generic/platform=iOS' -archivePath build/Xedoc.xcarchive \
+xcodebuild -project Xkodr.xcodeproj -scheme Xkodr \
+  -destination 'generic/platform=iOS' -archivePath build/Xkodr.xcarchive \
   -allowProvisioningUpdates archive
 ```
 
@@ -166,7 +166,7 @@ notarization is a separate App Store Connect review, not `notarytool`.
    account, save it in 1Password, then store a local notarytool profile:
 
    ```sh
-   xcrun notarytool store-credentials xedoc-notary
+   xcrun notarytool store-credentials xkodr-notary
    ```
 
    Answer its interactive Apple ID, team, and password prompts; never put the
@@ -174,7 +174,7 @@ notarization is a separate App Store Connect review, not `notarytool`.
    Keychain. Verify the profile and local signing prerequisites:
 
    ```sh
-   python3 scripts/setup_apple_build_host.py --check --notary-profile xedoc-notary
+   python3 scripts/setup_apple_build_host.py --check --notary-profile xkodr-notary
    # Build-only iOS Mac: no desktop identity or notarization required.
    python3 scripts/setup_apple_build_host.py --check --ios-only
    ```
@@ -195,10 +195,10 @@ notarization is a separate App Store Connect review, not `notarytool`.
 From a clean, committed `main` checkout with the intended release version:
 
 ```sh
-scripts/build_xedoc_release.sh \
+scripts/build_xkodr_release.sh \
   --target macos-arm64 --target macos-x86_64 \
   --target linux-arm64 --target linux-x86_64 \
-  --notarytool-keychain-profile xedoc-notary
+  --notarytool-keychain-profile xkodr-notary
 ```
 
 On macOS this builds and uploads all four desktop targets **and** the signed
@@ -212,7 +212,7 @@ desktop packages and uploads it to the same GitHub release. Use `--skip-ios` to
 omit it, or build only the iOS artifact:
 
 ```sh
-python3 scripts/build_xedoc_release.py --ios-only
+python3 scripts/build_xkodr_release.py --ios-only
 ```
 
 After the GitHub upload, the script exports the same archive for App Store

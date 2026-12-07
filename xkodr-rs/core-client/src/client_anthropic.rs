@@ -19,7 +19,7 @@ use super::ModelClientSession;
 use super::PendingUnauthorizedRetry;
 use super::Prompt;
 use super::RequestRouteTelemetry;
-use super::XedocResponsesMetadata;
+use super::XkodrResponsesMetadata;
 use super::handle_unauthorized;
 use super::map_response_stream;
 use super::session_telemetry_for_request;
@@ -50,7 +50,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<super::ResponseStream> {
         let auth_manager = self.client.state.provider.auth_manager();
         let mut auth_recovery = auth_manager

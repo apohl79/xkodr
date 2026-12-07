@@ -31,9 +31,9 @@ const TEST_CURATED_PLUGIN_SHA: &str = "0123456789abcdef0123456789abcdef01234567"
 const ALTERNATE_MARKETPLACE_RELATIVE_PATH: &str = ".claude-plugin/marketplace.json";
 const ALTERNATE_PLUGIN_MANIFEST_RELATIVE_PATH: &str = ".claude-plugin/plugin.json";
 
-fn write_plugins_enabled_config(xedoc_home: &std::path::Path) -> std::io::Result<()> {
+fn write_plugins_enabled_config(xkodr_home: &std::path::Path) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         r#"[features]
 plugins = true
 "#,
@@ -42,18 +42,18 @@ plugins = true
 
 #[tokio::test]
 async fn plugin_list_skips_invalid_marketplace_file_and_reports_error() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    write_plugins_enabled_config(xkodr_home.path())?;
     let marketplace_path =
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
     std::fs::write(marketplace_path.as_path(), "{not json")?;
 
-    let home = xedoc_home.path().to_string_lossy().into_owned();
+    let home = xkodr_home.path().to_string_lossy().into_owned();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("HOME", Some(home.as_str())),
@@ -101,14 +101,14 @@ async fn plugin_list_skips_invalid_marketplace_file_and_reports_error() -> Resul
 #[tokio::test]
 async fn plugin_installed_includes_installed_plugins_and_explicit_install_suggestions() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_openai_curated_marketplace(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &["linear", "computer-use", "not-mentioned"],
     )?;
-    write_installed_plugin(&xedoc_home, "openai-curated", "linear")?;
+    write_installed_plugin(&xkodr_home, "openai-curated", "linear")?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
@@ -118,7 +118,7 @@ enabled = true
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -157,10 +157,10 @@ enabled = true
 
 #[tokio::test]
 async fn plugin_installed_ignores_local_cache_without_catalog() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_installed_plugin(&xedoc_home, "openai-curated", "linear")?;
+    let xkodr_home = TempDir::new()?;
+    write_installed_plugin(&xkodr_home, "openai-curated", "linear")?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
@@ -170,7 +170,7 @@ enabled = true
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -197,9 +197,9 @@ enabled = true
 
 #[tokio::test]
 async fn plugin_list_rejects_relative_cwds() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -228,7 +228,7 @@ async fn plugin_list_rejects_relative_cwds() -> Result<()> {
 #[tokio::test]
 async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_load() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let valid_repo_root = TempDir::new()?;
     let invalid_repo_root = TempDir::new()?;
     std::fs::create_dir_all(valid_repo_root.path().join(".git"))?;
@@ -240,7 +240,7 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
     )?;
     std::fs::create_dir_all(invalid_repo_root.path().join(".git"))?;
     std::fs::create_dir_all(invalid_repo_root.path().join(".agents/plugins"))?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    write_plugins_enabled_config(xkodr_home.path())?;
 
     let valid_marketplace_path = AbsolutePathBuf::try_from(
         valid_repo_root
@@ -278,9 +278,9 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
     )?;
     std::fs::write(invalid_marketplace_path.as_path(), "{not json")?;
 
-    let home = xedoc_home.path().to_string_lossy().into_owned();
+    let home = xkodr_home.path().to_string_lossy().into_owned();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("HOME", Some(home.as_str())),
@@ -346,7 +346,7 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
 #[tokio::test]
 async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverable_plugins()
 -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     let valid_plugin_root = repo_root.path().join("plugins/valid-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
@@ -363,7 +363,7 @@ async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverab
             .parent()
             .unwrap(),
     )?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    write_plugins_enabled_config(xkodr_home.path())?;
 
     let marketplace_path =
         AbsolutePathBuf::try_from(repo_root.path().join(ALTERNATE_MARKETPLACE_RELATIVE_PATH))?;
@@ -395,9 +395,9 @@ async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverab
 }"#,
     )?;
 
-    let home = xedoc_home.path().to_string_lossy().into_owned();
+    let home = xkodr_home.path().to_string_lossy().into_owned();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("HOME", Some(home.as_str())),
@@ -482,13 +482,13 @@ async fn plugin_list_uses_alternate_discoverable_manifest_and_keeps_undiscoverab
 
 #[tokio::test]
 async fn plugin_list_accepts_omitted_cwds() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    std::fs::create_dir_all(xedoc_home.path().join(".agents/plugins"))?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    std::fs::create_dir_all(xkodr_home.path().join(".agents/plugins"))?;
+    write_plugins_enabled_config(xkodr_home.path())?;
     std::fs::write(
-        xedoc_home.path().join(".agents/plugins/marketplace.json"),
+        xkodr_home.path().join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "plugins": [
     {
       "name": "home-plugin",
@@ -500,9 +500,9 @@ async fn plugin_list_accepts_omitted_cwds() -> Result<()> {
   ]
 }"#,
     )?;
-    let home = xedoc_home.path().to_string_lossy().into_owned();
+    let home = xkodr_home.path().to_string_lossy().into_owned();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("HOME", Some(home.as_str())),
@@ -527,16 +527,16 @@ async fn plugin_list_accepts_omitted_cwds() -> Result<()> {
 
 #[tokio::test]
 async fn plugin_list_includes_install_and_enabled_state_from_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    write_installed_plugin(&xedoc_home, "xedoc-curated", "enabled-plugin")?;
-    write_installed_plugin(&xedoc_home, "xedoc-curated", "disabled-plugin")?;
+    write_installed_plugin(&xkodr_home, "xkodr-curated", "enabled-plugin")?;
+    write_installed_plugin(&xkodr_home, "xkodr-curated", "disabled-plugin")?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "interface": {
     "displayName": "ChatGPT Official"
   },
@@ -566,20 +566,20 @@ async fn plugin_list_includes_install_and_enabled_state_from_config() -> Result<
 }"#,
     )?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
-[plugins."enabled-plugin@xedoc-curated"]
+[plugins."enabled-plugin@xkodr-curated"]
 enabled = true
 
-[plugins."disabled-plugin@xedoc-curated"]
+[plugins."disabled-plugin@xkodr-curated"]
 enabled = false
 "#,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -612,7 +612,7 @@ enabled = false
         })
         .expect("expected repo marketplace entry");
 
-    assert_eq!(marketplace.name, "xedoc-curated");
+    assert_eq!(marketplace.name, "xkodr-curated");
     assert_eq!(
         marketplace
             .interface
@@ -621,7 +621,7 @@ enabled = false
         Some("ChatGPT Official")
     );
     assert_eq!(marketplace.plugins.len(), 3);
-    assert_eq!(marketplace.plugins[0].id, "enabled-plugin@xedoc-curated");
+    assert_eq!(marketplace.plugins[0].id, "enabled-plugin@xkodr-curated");
     assert_eq!(marketplace.plugins[0].name, "enabled-plugin");
     assert_eq!(marketplace.plugins[0].installed, true);
     assert_eq!(marketplace.plugins[0].enabled, true);
@@ -633,7 +633,7 @@ enabled = false
         marketplace.plugins[0].auth_policy,
         PluginAuthPolicy::OnInstall
     );
-    assert_eq!(marketplace.plugins[1].id, "disabled-plugin@xedoc-curated");
+    assert_eq!(marketplace.plugins[1].id, "disabled-plugin@xkodr-curated");
     assert_eq!(marketplace.plugins[1].name, "disabled-plugin");
     assert_eq!(marketplace.plugins[1].installed, true);
     assert_eq!(marketplace.plugins[1].enabled, false);
@@ -647,7 +647,7 @@ enabled = false
     );
     assert_eq!(
         marketplace.plugins[2].id,
-        "uninstalled-plugin@xedoc-curated"
+        "uninstalled-plugin@xkodr-curated"
     );
     assert_eq!(marketplace.plugins[2].name, "uninstalled-plugin");
     assert_eq!(marketplace.plugins[2].installed, false);
@@ -665,13 +665,13 @@ enabled = false
 
 #[tokio::test]
 async fn plugin_list_uses_home_config_for_enabled_state() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    std::fs::create_dir_all(xedoc_home.path().join(".agents/plugins"))?;
-    write_installed_plugin(&xedoc_home, "xedoc-curated", "shared-plugin")?;
+    let xkodr_home = TempDir::new()?;
+    std::fs::create_dir_all(xkodr_home.path().join(".agents/plugins"))?;
+    write_installed_plugin(&xkodr_home, "xkodr-curated", "shared-plugin")?;
     std::fs::write(
-        xedoc_home.path().join(".agents/plugins/marketplace.json"),
+        xkodr_home.path().join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "plugins": [
     {
       "name": "shared-plugin",
@@ -684,11 +684,11 @@ async fn plugin_list_uses_home_config_for_enabled_state() -> Result<()> {
 }"#,
     )?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
-[plugins."shared-plugin@xedoc-curated"]
+[plugins."shared-plugin@xkodr-curated"]
 enabled = true
 "#,
     )?;
@@ -701,7 +701,7 @@ enabled = true
             .path()
             .join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "plugins": [
     {
       "name": "shared-plugin",
@@ -716,20 +716,20 @@ enabled = true
     std::fs::create_dir_all(workspace_enabled.path().join(".xedoc"))?;
     std::fs::write(
         workspace_enabled.path().join(".xedoc/config.toml"),
-        r#"[plugins."shared-plugin@xedoc-curated"]
+        r#"[plugins."shared-plugin@xkodr-curated"]
 enabled = false
 "#,
     )?;
     set_project_trust_level(
-        xedoc_home.path(),
+        xkodr_home.path(),
         workspace_enabled.path(),
         TrustLevel::Trusted,
     )?;
 
     let workspace_default = TempDir::new()?;
-    let home = xedoc_home.path().to_string_lossy().into_owned();
+    let home = xkodr_home.path().to_string_lossy().into_owned();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("HOME", Some(home.as_str())),
@@ -761,7 +761,7 @@ enabled = false
         .flat_map(|marketplace| marketplace.plugins.iter())
         .find(|plugin| plugin.name == "shared-plugin")
         .expect("expected shared-plugin entry");
-    assert_eq!(shared_plugin.id, "shared-plugin@xedoc-curated");
+    assert_eq!(shared_plugin.id, "shared-plugin@xkodr-curated");
     assert_eq!(shared_plugin.installed, true);
     assert_eq!(shared_plugin.enabled, true);
     Ok(())
@@ -769,17 +769,17 @@ enabled = false
 
 #[tokio::test]
 async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
     std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    write_plugins_enabled_config(xkodr_home.path())?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "plugins": [
     {
       "name": "demo-plugin",
@@ -823,7 +823,7 @@ async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Res
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -849,7 +849,7 @@ async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Res
         .find(|plugin| plugin.name == "demo-plugin")
         .expect("expected demo-plugin entry");
 
-    assert_eq!(plugin.id, "demo-plugin@xedoc-curated");
+    assert_eq!(plugin.id, "demo-plugin@xkodr-curated");
     assert_eq!(plugin.installed, false);
     assert_eq!(plugin.enabled, false);
     assert_eq!(plugin.install_policy, PluginInstallPolicy::Available);
@@ -906,17 +906,17 @@ async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Res
 
 #[tokio::test]
 async fn plugin_list_accepts_legacy_string_default_prompt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
     std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
-    write_plugins_enabled_config(xedoc_home.path())?;
+    write_plugins_enabled_config(xkodr_home.path())?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
         r#"{
-  "name": "xedoc-curated",
+  "name": "xkodr-curated",
   "plugins": [
     {
       "name": "demo-plugin",
@@ -939,7 +939,7 @@ async fn plugin_list_accepts_legacy_string_default_prompt() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -976,18 +976,18 @@ async fn plugin_list_accepts_legacy_string_default_prompt() -> Result<()> {
 
 #[tokio::test]
 async fn plugin_list_includes_api_curated_marketplace_for_api_auth() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_plugins_enabled_config(xedoc_home.path())?;
-    write_openai_api_curated_marketplace(xedoc_home.path(), &["api-plugin"])?;
+    let xkodr_home = TempDir::new()?;
+    write_plugins_enabled_config(xkodr_home.path())?;
+    write_openai_api_curated_marketplace(xkodr_home.path(), &["api-plugin"])?;
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1026,16 +1026,16 @@ async fn plugin_list_includes_api_curated_marketplace_for_api_auth() -> Result<(
 
 #[tokio::test]
 async fn plugin_list_returns_no_marketplaces_when_plugins_disabled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 [features]
 plugins = false
 "#,
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("chatgpt-token")
             .account_id("account-123")
             .chatgpt_user_id("user-123")
@@ -1044,7 +1044,7 @@ plugins = false
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1067,7 +1067,7 @@ plugins = false
 
 #[tokio::test]
 async fn plugin_list_returns_installed_git_source_interface_from_cache() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     let missing_remote_repo = repo_root.path().join("missing-remote-plugin-repo");
     let missing_remote_repo_url = url::Url::from_directory_path(&missing_remote_repo)
@@ -1094,7 +1094,7 @@ async fn plugin_list_returns_installed_git_source_interface_from_cache() -> Resu
 }}"#
         ),
     )?;
-    let cached_plugin_root = xedoc_home.path().join("plugins/cache/debug/toolkit/local");
+    let cached_plugin_root = xkodr_home.path().join("plugins/cache/debug/toolkit/local");
     std::fs::create_dir_all(cached_plugin_root.join(".xedoc-plugin"))?;
     std::fs::write(
         cached_plugin_root.join(".xedoc-plugin/plugin.json"),
@@ -1111,7 +1111,7 @@ async fn plugin_list_returns_installed_git_source_interface_from_cache() -> Resu
 }"##,
     )?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"[features]
 plugins = true
 
@@ -1121,7 +1121,7 @@ enabled = true
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1187,20 +1187,20 @@ enabled = true
 }
 
 fn write_installed_plugin(
-    xedoc_home: &TempDir,
+    xkodr_home: &TempDir,
     marketplace_name: &str,
     plugin_name: &str,
 ) -> Result<()> {
-    write_installed_plugin_with_version(xedoc_home, marketplace_name, plugin_name, "local")
+    write_installed_plugin_with_version(xkodr_home, marketplace_name, plugin_name, "local")
 }
 
 fn write_installed_plugin_with_version(
-    xedoc_home: &TempDir,
+    xkodr_home: &TempDir,
     marketplace_name: &str,
     plugin_name: &str,
     plugin_version: &str,
 ) -> Result<()> {
-    let plugin_root = xedoc_home
+    let plugin_root = xkodr_home
         .path()
         .join("plugins/cache")
         .join(marketplace_name)
@@ -1216,11 +1216,11 @@ fn write_installed_plugin_with_version(
 }
 
 fn write_openai_curated_marketplace(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     plugin_names: &[&str],
 ) -> std::io::Result<()> {
     write_curated_marketplace(
-        xedoc_home,
+        xkodr_home,
         "marketplace.json",
         "openai-curated",
         /*display_name*/ None,
@@ -1229,11 +1229,11 @@ fn write_openai_curated_marketplace(
 }
 
 fn write_openai_api_curated_marketplace(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     plugin_names: &[&str],
 ) -> std::io::Result<()> {
     write_curated_marketplace(
-        xedoc_home,
+        xkodr_home,
         "api_marketplace.json",
         "openai-api-curated",
         Some("OpenAI Curated"),
@@ -1242,13 +1242,13 @@ fn write_openai_api_curated_marketplace(
 }
 
 fn write_curated_marketplace(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     manifest_name: &str,
     marketplace_name: &str,
     display_name: Option<&str>,
     plugin_names: &[&str],
 ) -> std::io::Result<()> {
-    let curated_root = xedoc_home.join(".tmp/plugins");
+    let curated_root = xkodr_home.join(".tmp/plugins");
     std::fs::create_dir_all(curated_root.join(".git"))?;
     std::fs::create_dir_all(curated_root.join(".agents/plugins"))?;
     let plugins = plugin_names
@@ -1296,9 +1296,9 @@ fn write_curated_marketplace(
             format!(r#"{{"name":"{plugin_name}"}}"#),
         )?;
     }
-    std::fs::create_dir_all(xedoc_home.join(".tmp"))?;
+    std::fs::create_dir_all(xkodr_home.join(".tmp"))?;
     std::fs::write(
-        xedoc_home.join(".tmp/plugins.sha"),
+        xkodr_home.join(".tmp/plugins.sha"),
         format!("{TEST_CURATED_PLUGIN_SHA}\n"),
     )?;
     Ok(())

@@ -57,8 +57,8 @@ async fn turn_start_shell_zsh_fork_executes_command_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
     let release_marker = workspace.join("interrupt-release");
@@ -93,7 +93,7 @@ async fn turn_start_shell_zsh_fork_executes_command_v2() -> Result<()> {
     let server =
         create_mock_responses_server_sequence_unchecked(vec![response, no_op_response]).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "never",
         &BTreeMap::from([
@@ -103,7 +103,7 @@ async fn turn_start_shell_zsh_fork_executes_command_v2() -> Result<()> {
         ]),
     )?;
 
-    let mut mcp = create_zsh_test_mcp_process(&xedoc_home, &workspace, &zsh_path).await?;
+    let mut mcp = create_zsh_test_mcp_process(&xkodr_home, &workspace, &zsh_path).await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let start_id = mcp
@@ -169,7 +169,7 @@ async fn turn_start_shell_zsh_fork_executes_command_v2() -> Result<()> {
     };
     assert_eq!(id, "call-zsh-fork");
     assert_eq!(status, CommandExecutionStatus::InProgress);
-    assert!(command.starts_with(&command_packaged_zsh_path(&xedoc_home).display().to_string()));
+    assert!(command.starts_with(&command_packaged_zsh_path(&xkodr_home).display().to_string()));
     assert!(command.contains("/bin/sh -c"));
     assert!(command.contains("sleep 0.01"));
     assert!(command.contains(&release_marker.display().to_string()));
@@ -191,8 +191,8 @@ async fn turn_start_shell_zsh_fork_exec_approval_decline_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -217,7 +217,7 @@ async fn turn_start_shell_zsh_fork_exec_approval_decline_v2() -> Result<()> {
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::from([
@@ -227,7 +227,7 @@ async fn turn_start_shell_zsh_fork_exec_approval_decline_v2() -> Result<()> {
         ]),
     )?;
 
-    let mut mcp = create_zsh_test_mcp_process(&xedoc_home, &workspace, &zsh_path).await?;
+    let mut mcp = create_zsh_test_mcp_process(&xkodr_home, &workspace, &zsh_path).await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let start_id = mcp
@@ -332,8 +332,8 @@ async fn turn_start_shell_zsh_fork_exec_approval_cancel_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -355,7 +355,7 @@ async fn turn_start_shell_zsh_fork_exec_approval_cancel_v2() -> Result<()> {
     )?];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::from([
@@ -365,7 +365,7 @@ async fn turn_start_shell_zsh_fork_exec_approval_cancel_v2() -> Result<()> {
         ]),
     )?;
 
-    let mut mcp = create_zsh_test_mcp_process(&xedoc_home, &workspace, &zsh_path).await?;
+    let mut mcp = create_zsh_test_mcp_process(&xkodr_home, &workspace, &zsh_path).await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let start_id = mcp
@@ -468,8 +468,8 @@ async fn turn_start_shell_zsh_fork_subcommand_decline_marks_parent_declined_v2()
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -519,7 +519,7 @@ async fn turn_start_shell_zsh_fork_subcommand_decline_marks_parent_declined_v2()
     let server =
         create_mock_responses_server_sequence_unchecked(vec![response, no_op_response]).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::from([
@@ -529,7 +529,7 @@ async fn turn_start_shell_zsh_fork_subcommand_decline_marks_parent_declined_v2()
         ]),
     )?;
 
-    let mut mcp = create_zsh_test_mcp_process(&xedoc_home, &workspace, &zsh_path).await?;
+    let mut mcp = create_zsh_test_mcp_process(&xkodr_home, &workspace, &zsh_path).await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let start_id = mcp
@@ -625,7 +625,7 @@ async fn turn_start_shell_zsh_fork_subcommand_decline_marks_parent_declined_v2()
             approved_subcommand_strings.push(approval_command.to_string());
         }
         let is_parent_approval = approval_command
-            .contains(&command_packaged_zsh_path(&xedoc_home).display().to_string())
+            .contains(&command_packaged_zsh_path(&xkodr_home).display().to_string())
             && (approval_command.contains(&shell_command)
                 || (has_first_file && has_second_file)
                 || approval_command.contains(&parent_shell_hint));
@@ -761,51 +761,51 @@ async fn turn_start_shell_zsh_fork_subcommand_decline_marks_parent_declined_v2()
 }
 
 async fn create_zsh_test_mcp_process(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     zdotdir: &Path,
     zsh_path: &Path,
 ) -> Result<TestAppServer> {
-    let app_server = create_test_package_app_server(xedoc_home, zsh_path)?;
+    let app_server = create_test_package_app_server(xkodr_home, zsh_path)?;
     let zdotdir = zdotdir.to_string_lossy().into_owned();
     TestAppServer::builder()
-        .with_xedoc_home(xedoc_home)
+        .with_xkodr_home(xkodr_home)
         .with_program(&app_server)
         .with_env_overrides(&[("ZDOTDIR", Some(zdotdir.as_str()))])
         .build()
         .await
 }
 
-fn create_test_package_app_server(xedoc_home: &Path, zsh_path: &Path) -> Result<PathBuf> {
-    let package_dir = xedoc_home.join("test-package");
+fn create_test_package_app_server(xkodr_home: &Path, zsh_path: &Path) -> Result<PathBuf> {
+    let package_dir = xkodr_home.join("test-package");
     let bin_dir = package_dir.join("bin");
-    let package_zsh_path = packaged_zsh_path(xedoc_home);
+    let package_zsh_path = packaged_zsh_path(xkodr_home);
     let Some(zsh_bin_dir) = package_zsh_path.parent() else {
         anyhow::bail!("packaged zsh path should have parent");
     };
     std::fs::create_dir_all(&bin_dir)?;
     std::fs::create_dir_all(zsh_bin_dir)?;
-    std::fs::write(package_dir.join("xedoc-package.json"), "{}")?;
+    std::fs::write(package_dir.join("xkodr-package.json"), "{}")?;
 
-    let app_server = bin_dir.join("xedoc-app-server");
+    let app_server = bin_dir.join("xkodr-app-server");
     copy_with_permissions(
-        &xkodr_utils_cargo_bin::cargo_bin("xedoc-app-server")?,
+        &xkodr_utils_cargo_bin::cargo_bin("xkodr-app-server")?,
         &app_server,
     )?;
     copy_with_permissions(zsh_path, &package_zsh_path)?;
     Ok(app_server)
 }
 
-fn packaged_zsh_path(xedoc_home: &Path) -> PathBuf {
-    xedoc_home
+fn packaged_zsh_path(xkodr_home: &Path) -> PathBuf {
+    xkodr_home
         .join("test-package")
-        .join("xedoc-resources")
+        .join("xkodr-resources")
         .join("zsh")
         .join("bin")
         .join("zsh")
 }
 
-fn command_packaged_zsh_path(xedoc_home: &Path) -> PathBuf {
-    let path = packaged_zsh_path(xedoc_home);
+fn command_packaged_zsh_path(xkodr_home: &Path) -> PathBuf {
+    let path = packaged_zsh_path(xkodr_home);
     std::fs::canonicalize(&path).unwrap_or(path)
 }
 
@@ -815,7 +815,7 @@ fn copy_with_permissions(source: &Path, destination: &Path) -> std::io::Result<(
 }
 
 fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
     feature_flags: &BTreeMap<Feature, bool>,
@@ -836,7 +836,7 @@ fn create_config_toml(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

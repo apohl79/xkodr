@@ -6,7 +6,7 @@ Codex that carries its own features, release tooling, and fixes.
 The primary CLI command is `xkodr`; `xedoc` remains available as a
 compatibility command. Home-directory selection uses `XKODR_HOME`, then legacy
 `XEDOC_HOME`; without either, an existing `~/.xedoc` directory is renamed to
-`~/.xkodr`, which is also the default for new installs. Other `XEDOC_*`
+`~/.xkodr`, which is also the default for new installs. Other `XKODR_*`
 environment variables and `~/.xedoc` paths remain compatibility identifiers.
 
 This file is the single source of truth for the fork feature/fix inventory.
@@ -58,7 +58,7 @@ external command mode.
 - The setup flow defaults the command path to `~/.xkodr/statusline.sh`.
 - The TUI runs custom status-line commands asynchronously and sends a
   Claude-compatible JSON payload on stdin.
-- The payload retains `harness: "xedoc"` as a legacy compatibility key; other
+- The payload retains `harness: "xkodr"` as a legacy compatibility key; other
   metadata includes session name, task indicator, context-window usage, token usage, git/project
   details, model/reasoning settings, approval and sandbox status, rate-limit
   information, and current status text.
@@ -363,8 +363,8 @@ Primary files:
 The fork adds opt-in API tracing for debugging inter-agent request and stream
 payload shape without writing full sensitive payloads by default.
 
-- Setting `XEDOC_INTER_AGENT_TRACE` to a file path enables JSONL trace output.
-- Setting `XEDOC_INTER_AGENT_TRACE_FULL=1` alongside the trace path records
+- Setting `XKODR_INTER_AGENT_TRACE` to a file path enables JSONL trace output.
+- Setting `XKODR_INTER_AGENT_TRACE_FULL=1` alongside the trace path records
   complete Responses sampling request bodies as `sampling_request` entries.
   This is opt-in because the bodies include the full prompt and context.
 - The trace records request, websocket request, and stream-event summaries.
@@ -376,10 +376,10 @@ payload shape without writing full sensitive payloads by default.
 
 Primary files:
 
-- `xkodr-rs/xedoc-api/src/inter_agent_trace.rs`
-- `xkodr-rs/xedoc-api/src/endpoint/responses_websocket.rs`
-- `xkodr-rs/xedoc-api/src/endpoint/session.rs`
-- `xkodr-rs/xedoc-api/src/sse/responses.rs`
+- `xkodr-rs/xkodr-api/src/inter_agent_trace.rs`
+- `xkodr-rs/xkodr-api/src/endpoint/responses_websocket.rs`
+- `xkodr-rs/xkodr-api/src/endpoint/session.rs`
+- `xkodr-rs/xkodr-api/src/sse/responses.rs`
 
 ### Provider Stream and Error Handling Fixes
 
@@ -395,8 +395,8 @@ Primary files:
 
 - `xkodr-rs/core/src/session/turn.rs`
 - `xkodr-rs/core/tests/suite/stream_no_completed.rs`
-- `xkodr-rs/xedoc-api/src/api_bridge.rs`
-- `xkodr-rs/xedoc-api/src/api_bridge_tests.rs`
+- `xkodr-rs/xkodr-api/src/api_bridge.rs`
+- `xkodr-rs/xkodr-api/src/api_bridge_tests.rs`
 
 ### Queued Input Recall Cleanup
 
@@ -422,13 +422,13 @@ Primary files:
 
 The fork adds release helpers for building Xkodr packages from `main`.
 
-- `scripts/build_xedoc_release.py` and `scripts/build_xedoc_release.sh` provide
+- `scripts/build_xkodr_release.py` and `scripts/build_xkodr_release.sh` provide
   release entry points.
-- `scripts/xedoc_release.py` contains the shared release implementation.
+- `scripts/xkodr_release.py` contains the shared release implementation.
 - `scripts/install/install.sh` installs the Xkodr binary release for the
   current `v*` tag.
 - The default release ref is `main`.
-- The default output directory is `dist/xedoc`.
+- The default output directory is `dist/xkodr`.
 - The release helper verifies that the current checkout matches the requested
   ref.
 - The helper requires `xkodr-rs/Cargo.toml` and `xkodr-rs/Cargo.lock` to be
@@ -446,9 +446,9 @@ The fork adds release helpers for building Xkodr packages from `main`.
   profile is in the macOS keychain, it is selected automatically; otherwise
   pass the profile with `--notarytool-keychain-profile` or
   `APPLE_NOTARYTOOL_KEYCHAIN_PROFILE`.
-- The helper builds `xedoc-cli` with Bazel by default.
+- The helper builds `xkodr-cli` with Bazel by default.
   Pass `--build-system cargo` to use the previous Cargo `--locked` path.
-- Bazel builds use the `xedoc-release` configuration, which matches the Cargo
+- Bazel builds use the `xkodr-release` configuration, which matches the Cargo
   release profile's optimization, ThinLTO, codegen-unit, and unstripped
   line-table settings. Split debug info is disabled so macOS linking works on
   Linux remote executors. A configured remote executor/cache is used
@@ -462,7 +462,7 @@ The fork adds release helpers for building Xkodr packages from `main`.
 - Cargo fallback builds preserve incremental artifacts by using the current
   checkout and `xkodr-rs/target` as the default target directory. They limit
   default Cargo parallelism while respecting `--cargo-build-jobs`,
-  `XEDOC_CARGO_BUILD_JOBS`, and Cargo's native `CARGO_BUILD_JOBS`.
+  `XKODR_CARGO_BUILD_JOBS`, and Cargo's native `CARGO_BUILD_JOBS`.
 - The helper can auto-repair stale workspace package versions in
   `xkodr-rs/Cargo.lock` before a locked release build.
 - The release version is `[workspace.package].version` in
@@ -475,11 +475,11 @@ The fork adds release helpers for building Xkodr packages from `main`.
   installing.
 - Packages bundle `rg` from the ripgrep DotSlash manifest; the upstream
   `codex-zsh` artifact is not fetched or shipped.
-- Unix packages install the `xedoc-session` control CLI beside `xkodr`; the
+- Unix packages install the `xkodr-session` control CLI beside `xkodr`; the
   `xedoc` compatibility command is also installed. On the
   first interactive install, the installer asks whether `~/.zshrc` should
   start the local app-server daemon; the enabled or disabled choice is saved
-  under `XEDOC_HOME/app-server-daemon/zshrc-start` and reused on updates.
+  under `XKODR_HOME/app-server-daemon/zshrc-start` and reused on updates.
 - The release helper creates the matching GitHub release in `apohl79/codex` if
   it does not already exist.
 - The release helper uploads generated archives to the release with clobbering
@@ -512,12 +512,12 @@ Primary files:
 
 Primary files:
 
-- `scripts/xedoc_release.py`
-- `scripts/build_xedoc_release.py`
-- `scripts/build_xedoc_release.sh`
-- `scripts/xedoc-session`
+- `scripts/xkodr_release.py`
+- `scripts/build_xkodr_release.py`
+- `scripts/build_xkodr_release.sh`
+- `scripts/xkodr-session`
 - `scripts/install/install.sh`
-- `scripts/xedoc_package/cli.py`
+- `scripts/xkodr_package/cli.py`
 
 ### Repository Hygiene
 
@@ -609,19 +609,19 @@ Removed crates (with their `ext/*` and `core-*` companions):
 `analytics`, `backend-client`, `chatgpt`, `cli-doctor`, `cloud-config`,
 `cloud-tasks`, `cloud-tasks-client`, `cloud-tasks-mock-client`,
 `code-mode`, `code-mode-client`, `code-mode-host`, `code-mode-protocol`,
-`xedoc-backend-openapi-models`, `connectors`, `core-connectors-runtime`,
+`xkodr-backend-openapi-models`, `connectors`, `core-connectors-runtime`,
 `core-guardian-approval`, `core-mcp-openai-file`, `core-realtime`,
 `core-realtime-context`, `external-agent-migration`, `feedback`,
 `memories/read`, `memories/write`, `rollout-trace`, `tui-pet`, `tui-pet-ui`,
 `v8-poc`, `windows-sandbox-rs`. The `sdk/python*`, `sdk/typescript`, and
-`xedoc-cli` npm wrapper directories are gone.
+`xkodr-cli` npm wrapper directories are gone.
 
 Removed behavior:
 
 - External agent config migration (`externalAgentConfig/*` app-server methods,
   TUI import flow, `/import`).
-- Windows sandbox (`[windows]` config, `xedoc-windows-sandbox-setup` and
-  `xedoc-command-runner` binaries, `windowsSandbox/*`, `/elevate-sandbox`,
+- Windows sandbox (`[windows]` config, `xkodr-windows-sandbox-setup` and
+  `xkodr-command-runner` binaries, `windowsSandbox/*`, `/elevate-sandbox`,
   `/sandbox-read-root`). Windows now behaves as sandbox-disabled.
 - Remote control and attestation (`xkodr app-server remote-control`,
   `--remote-control`, `remoteControl/*`, `attestation/generate`, daemon
@@ -654,7 +654,7 @@ Removed behavior:
   require `marketplacePath`.
 - Code mode and the embedded V8 runtime (`features.code_mode*`,
   `execute`/`wait` tools, `ToolExposure::DirectModelOnly`, the
-  `xedoc-code-mode-host` binary, `third_party/v8`, the rusty_v8 Bazel layer
+  `xkodr-code-mode-host` binary, `third_party/v8`, the rusty_v8 Bazel layer
   and patches, `v8-canary`/`rusty-v8-release` workflows). `features.code_mode`,
   `code_mode_buffered_exec`, `code_mode_host`, `code_mode_only`, and
   `multi_agent_v2.non_code_mode_only` remain tolerated config keys; the
@@ -665,7 +665,7 @@ Removed behavior:
 
 Upstream release workflows (`rust-release*.yml`,
 `.github/dotslash-config.json`, `.github/actions/windows-code-sign`,
-`.github/scripts/build-xedoc-package-archive.sh`) still reference the removed
+`.github/scripts/build-xkodr-package-archive.sh`) still reference the removed
 Windows sandbox, code-mode host, and upstream installer files; the fork uses
 its own release packaging instead. The upstream `scripts/install/install.sh`
 and `install.ps1` are replaced by the Xkodr installer at

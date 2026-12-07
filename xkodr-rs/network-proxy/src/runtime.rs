@@ -46,7 +46,7 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 const MAX_BLOCKED_EVENTS: usize = 200;
 const DNS_LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
-const NETWORK_POLICY_VIOLATION_PREFIX: &str = "XEDOC_NETWORK_POLICY_VIOLATION";
+const NETWORK_POLICY_VIOLATION_PREFIX: &str = "XKODR_NETWORK_POLICY_VIOLATION";
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -431,7 +431,7 @@ impl NetworkProxyState {
 
     pub async fn current_cfg(&self) -> Result<NetworkProxyConfig> {
         // Callers treat `NetworkProxyState` as a live view of policy. We reload-on-demand so edits to
-        // `config.toml` (including Xedoc-managed writes) take effect without a restart.
+        // `config.toml` (including Xkodr-managed writes) take effect without a restart.
         self.reload_if_needed().await?;
         let guard = self.state.read().await;
         Ok(guard.config.clone())

@@ -15,31 +15,31 @@ use wiremock::matchers::path;
 use xkodr_login::CLIENT_ID;
 use xkodr_login::REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
-fn write_file_auth_config(xedoc_home: &Path) -> Result<()> {
+fn write_file_auth_config(xkodr_home: &Path) -> Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         "cli_auth_credentials_store = \"file\"\n",
     )?;
     Ok(())
 }
 
-fn read_auth_json(xedoc_home: &Path) -> Result<Value> {
-    let auth_json = std::fs::read_to_string(xedoc_home.join("auth.json"))?;
+fn read_auth_json(xkodr_home: &Path) -> Result<Value> {
+    let auth_json = std::fs::read_to_string(xkodr_home.join("auth.json"))?;
     Ok(serde_json::from_str(&auth_json)?)
 }
 
 #[test]
 fn login_with_api_key_reads_stdin_and_writes_auth_json() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_file_auth_config(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_file_auth_config(xkodr_home.path())?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args([
         "-c",
         "forced_login_method=\"api\"",
@@ -51,7 +51,7 @@ fn login_with_api_key_reads_stdin_and_writes_auth_json() -> Result<()> {
     .success()
     .stderr(contains("Successfully logged in"));
 
-    let auth = read_auth_json(xedoc_home.path())?;
+    let auth = read_auth_json(xkodr_home.path())?;
     assert_eq!(auth["OPENAI_API_KEY"], "sk-test");
     assert!(auth.get("tokens").is_none());
     assert!(auth.get("agent_identity").is_none());
@@ -61,10 +61,10 @@ fn login_with_api_key_reads_stdin_and_writes_auth_json() -> Result<()> {
 
 #[test]
 fn login_with_access_token_rejects_invalid_jwt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    write_file_auth_config(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_file_auth_config(xkodr_home.path())?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["login", "--with-access-token"])
         .write_stdin("not-a-jwt\n")
         .assert()
@@ -76,7 +76,7 @@ fn login_with_access_token_rejects_invalid_jwt() -> Result<()> {
 
 #[test]
 fn anthropic_import_migrates_a_legacy_credential() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     std::fs::write(
         source.path().join("claude-user@example.com.json"),
@@ -90,7 +90,7 @@ fn anthropic_import_migrates_a_legacy_credential() -> Result<()> {
         }))?,
     )?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args([
         "login",
         "anthropic",
@@ -105,7 +105,7 @@ fn anthropic_import_migrates_a_legacy_credential() -> Result<()> {
     .stderr(contains("Imported 1 Anthropic account(s)"));
 
     let imported = std::fs::read_to_string(
-        xedoc_home
+        xkodr_home
             .path()
             .join("providers/anthropic/accounts/anthropic-user@example.com.json"),
     )?;
@@ -164,10 +164,10 @@ async fn device_login_revokes_existing_auth_before_requesting_new_tokens() -> Re
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
-    write_file_auth_config(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    write_file_auth_config(xkodr_home.path())?;
     std::fs::write(
-        xedoc_home.path().join("auth.json"),
+        xkodr_home.path().join("auth.json"),
         serde_json::to_vec(&json!({
             "auth_mode": "chatgpt",
             "OPENAI_API_KEY": null,
@@ -181,14 +181,14 @@ async fn device_login_revokes_existing_auth_before_requesting_new_tokens() -> Re
     )?;
 
     let issuer = server.uri();
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.env(
         REVOKE_TOKEN_URL_OVERRIDE_ENV_VAR,
         format!("{issuer}/oauth/revoke"),
     )
     .env("NO_PROXY", "127.0.0.1,localhost")
     .env("no_proxy", "127.0.0.1,localhost")
-    .env_remove("XEDOC_ACCESS_TOKEN")
+    .env_remove("XKODR_ACCESS_TOKEN")
     .env_remove("OPENAI_API_KEY")
     .args(["login", "--device-auth", "--experimental_issuer", &issuer])
     .assert()
@@ -220,7 +220,7 @@ async fn device_login_revokes_existing_auth_before_requesting_new_tokens() -> Re
         })
     );
 
-    let auth = read_auth_json(xedoc_home.path())?;
+    let auth = read_auth_json(xkodr_home.path())?;
     assert_eq!(auth["tokens"]["refresh_token"], "new-refresh");
     Ok(())
 }

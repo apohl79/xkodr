@@ -622,7 +622,7 @@ async fn executor_bundle_parser_matches_the_existing_environment_loader() {
 async fn executor_bundle_preserves_parent_namespace_and_manifest_precedence() {
     let plugin = tempdir().expect("tempdir");
     for (relative_path, name) in [
-        (".xedoc-plugin/plugin.json", "xedoc-name"),
+        (".xedoc-plugin/plugin.json", "xkodr-name"),
         (".claude-plugin/plugin.json", "claude-name"),
         (".cursor-plugin/plugin.json", "cursor-name"),
     ] {
@@ -679,5 +679,5 @@ async fn executor_bundle_preserves_parent_namespace_and_manifest_precedence() {
             .collect::<Vec<_>>(),
         existing.skills
     );
-    assert_eq!(bundled.skills[0].metadata.name, "xedoc-name:search");
+    assert_eq!(bundled.skills[0].metadata.name, "xkodr-name:search");
 }

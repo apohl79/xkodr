@@ -60,8 +60,8 @@ pub trait ModelsEndpointClient: fmt::Debug + Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
-    /// Returns whether the currently resolved auth can use Xedoc backend-only models.
-    fn uses_xedoc_backend(&self) -> ModelsEndpointFuture<'_, bool>;
+    /// Returns whether the currently resolved auth can use Xkodr backend-only models.
+    fn uses_xkodr_backend(&self) -> ModelsEndpointFuture<'_, bool>;
 
     /// Fetches the latest remote model catalog and optional ETag.
     fn list_models<'a>(
@@ -192,10 +192,10 @@ pub trait ModelsManager: fmt::Debug + Send + Sync {
                 preset
             })
             .collect();
-        let uses_xedoc_backend = self
+        let uses_xkodr_backend = self
             .auth_manager()
-            .is_some_and(AuthManager::current_auth_uses_xedoc_backend);
-        presets = ModelPreset::filter_by_auth(presets, uses_xedoc_backend);
+            .is_some_and(AuthManager::current_auth_uses_xkodr_backend);
+        presets = ModelPreset::filter_by_auth(presets, uses_xkodr_backend);
 
         ModelPreset::mark_default_by_picker_visibility(&mut presets);
 
@@ -585,11 +585,11 @@ pub struct StaticModelsManager {
 impl OpenAiModelsManager {
     /// Construct an OpenAI-compatible remote model manager.
     pub fn new(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         endpoint_client: Arc<dyn ModelsEndpointClient>,
         auth_manager: Option<Arc<AuthManager>>,
     ) -> Self {
-        let cache_path = xedoc_home.join(MODEL_CACHE_FILE);
+        let cache_path = xkodr_home.join(MODEL_CACHE_FILE);
         Self::new_with_cache_manager(
             Some(ModelsCacheManager::new(cache_path, DEFAULT_MODEL_CACHE_TTL)),
             endpoint_client,
@@ -868,7 +868,7 @@ impl OpenAiModelsManager {
 
     async fn should_refresh_models(&self) -> bool {
         self.endpoint_client.has_authoritative_remote_catalog()
-            || self.endpoint_client.uses_xedoc_backend().await
+            || self.endpoint_client.uses_xkodr_backend().await
             || self.endpoint_client.has_command_auth()
             || self
                 .auth_manager
@@ -892,7 +892,7 @@ impl OpenAiModelsManager {
             return false;
         };
         let _timer =
-            xkodr_otel::start_global_timer("xedoc.remote_models.load_cache.duration_ms", &[]);
+            xkodr_otel::start_global_timer("xkodr.remote_models.load_cache.duration_ms", &[]);
         let client_version = crate::client_version_to_whole();
         info!(client_version, "models cache: evaluating cache eligibility");
         let cache = match cache_manager.load_fresh(&client_version, scope).await {

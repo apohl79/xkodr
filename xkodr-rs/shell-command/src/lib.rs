@@ -1,4 +1,4 @@
-//! Command parsing and safety utilities shared across Xedoc crates.
+//! Command parsing and safety utilities shared across Xkodr crates.
 
 pub mod shell_detect;
 

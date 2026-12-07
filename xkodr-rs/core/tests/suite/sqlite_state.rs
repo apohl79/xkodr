@@ -5,7 +5,7 @@ use core_test_support::responses::ev_function_call;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::start_mock_server;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -32,7 +32,7 @@ use xkodr_protocol::user_input::UserInput;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn new_thread_is_recorded_in_state_db() -> Result<()> {
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -41,7 +41,7 @@ async fn new_thread_is_recorded_in_state_db() -> Result<()> {
     let test = builder.build(&server).await?;
 
     let thread_id = test.session_configured.thread_id;
-    let rollout_path = test.xedoc.rollout_path().expect("rollout path");
+    let rollout_path = test.xkodr.rollout_path().expect("rollout path");
     let db_path = xkodr_state::state_db_path(test.config.sqlite_home.as_path());
 
     for _ in 0..100 {
@@ -51,7 +51,7 @@ async fn new_thread_is_recorded_in_state_db() -> Result<()> {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 
-    let db = test.xedoc.state_db().expect("state db enabled");
+    let db = test.xkodr.state_db().expect("state db enabled");
     assert!(
         !rollout_path.exists(),
         "fresh thread rollout should not be materialized before first user message"
@@ -119,7 +119,7 @@ async fn resume_restores_dynamic_tools_from_rollout_with_sqlite_enabled() -> Res
             },
         )],
     });
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -154,7 +154,7 @@ async fn resume_restores_dynamic_tools_from_rollout_with_sqlite_enabled() -> Res
     })
     .await;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -216,7 +216,7 @@ async fn resume_restores_legacy_dynamic_tools_from_rollout_with_sqlite_enabled()
         "required": ["query"],
         "additionalProperties": false,
     });
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -274,7 +274,7 @@ async fn resume_restores_legacy_dynamic_tools_from_rollout_with_sqlite_enabled()
         .join("\n");
     fs::write(&rollout_path, format!("{rollout}\n"))?;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -324,9 +324,9 @@ async fn backfill_scans_existing_rollouts() -> Result<()> {
     let rollout_rel_path = format!("sessions/2026/01/27/rollout-2026-01-27T12-00-00-{uuid}.jsonl");
     let rollout_rel_path_for_hook = rollout_rel_path.clone();
 
-    let mut builder = test_xedoc()
-        .with_pre_build_hook(move |xedoc_home| {
-            let rollout_path = xedoc_home.join(&rollout_rel_path_for_hook);
+    let mut builder = test_xkodr()
+        .with_pre_build_hook(move |xkodr_home| {
+            let rollout_path = xkodr_home.join(&rollout_rel_path_for_hook);
             let parent = rollout_path
                 .parent()
                 .expect("rollout path should have parent");
@@ -338,7 +338,7 @@ async fn backfill_scans_existing_rollouts() -> Result<()> {
                     forked_from_id: None,
                     parent_thread_id: None,
                     timestamp: "2026-01-27T12:00:00Z".to_string(),
-                    cwd: xedoc_home.to_path_buf(),
+                    cwd: xkodr_home.to_path_buf(),
                     originator: "test".to_string(),
                     cli_version: "test".to_string(),
                     source: SessionSource::default(),
@@ -396,7 +396,7 @@ async fn backfill_scans_existing_rollouts() -> Result<()> {
     let test = builder.build(&server).await?;
 
     let db_path = xkodr_state::state_db_path(test.config.sqlite_home.as_path());
-    let rollout_path = test.config.xedoc_home.join(&rollout_rel_path);
+    let rollout_path = test.config.xkodr_home.join(&rollout_rel_path);
     let default_provider = test.config.model_provider_id.clone();
 
     for _ in 0..20 {
@@ -406,7 +406,7 @@ async fn backfill_scans_existing_rollouts() -> Result<()> {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
 
-    let db = test.xedoc.state_db().expect("state db enabled");
+    let db = test.xkodr.state_db().expect("state db enabled");
 
     let mut metadata = None;
     for _ in 0..40 {
@@ -438,7 +438,7 @@ async fn user_messages_persist_in_state_db() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
@@ -457,7 +457,7 @@ async fn user_messages_persist_in_state_db() -> Result<()> {
     test.submit_turn("hello from sqlite").await?;
     test.submit_turn("another message").await?;
 
-    let db = test.xedoc.state_db().expect("state db enabled");
+    let db = test.xkodr.state_db().expect("state db enabled");
     let thread_id = test.session_configured.thread_id;
 
     let mut metadata = None;
@@ -502,14 +502,14 @@ async fn tool_call_logs_include_thread_id() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Sqlite)
             .expect("test config should allow feature update");
     });
     let test = builder.build(&server).await?;
-    let db = test.xedoc.state_db().expect("state db enabled");
+    let db = test.xkodr.state_db().expect("state db enabled");
     let expected_thread_id = test.session_configured.thread_id.to_string();
 
     test.submit_turn("run a shell command").await?;

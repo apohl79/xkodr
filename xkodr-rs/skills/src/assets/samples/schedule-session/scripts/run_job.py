@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Submit one scheduled task through the local Xedoc app-server."""
+"""Submit one scheduled task through the local Xkodr app-server."""
 
 import datetime as dt
 import importlib.util
@@ -60,11 +60,11 @@ def due_today(config, state_path):
         return True
 
 
-def load_sdk(xedoc):
-    sdk_path = xedoc.parent / "session_script_sdk.py"
+def load_sdk(xkodr):
+    sdk_path = xkodr.parent / "session_script_sdk.py"
     if not sdk_path.is_file():
-        raise RuntimeError(f"session SDK is missing beside Xedoc: {sdk_path}")
-    spec = importlib.util.spec_from_file_location("xedoc_session_sdk", sdk_path)
+        raise RuntimeError(f"session SDK is missing beside Xkodr: {sdk_path}")
+    spec = importlib.util.spec_from_file_location("xkodr_session_sdk", sdk_path)
     sdk = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sdk)
     return sdk
@@ -128,26 +128,26 @@ def run(config_path):
         state_path = config_path.parent / "state.json"
         if not due_today(config, state_path):
             return 0
-        xedoc = Path(config["xedoc"])
-        if not xedoc.is_file():
-            raise RuntimeError(f"Xedoc binary is missing: {xedoc}")
-        home = Path(config["xedoc_home"])
+        xkodr = Path(config["xkodr"])
+        if not xkodr.is_file():
+            raise RuntimeError(f"Xkodr binary is missing: {xkodr}")
+        home = Path(config["xkodr_home"])
         daemon_env = os.environ.copy()
         daemon_env["XKODR_HOME"] = str(home)
-        daemon_env["XEDOC_HOME"] = str(home)
+        daemon_env["XKODR_HOME"] = str(home)
         result = subprocess.run(
-            [str(xedoc), "app-server", "daemon", "start"],
+            [str(xkodr), "app-server", "daemon", "start"],
             env=daemon_env,
             capture_output=True,
             text=True,
             timeout=45,
         )
         if result.returncode:
-            raise RuntimeError("could not start the Xedoc app-server daemon")
-        sdk = load_sdk(xedoc)
+            raise RuntimeError("could not start the Xkodr app-server daemon")
+        sdk = load_sdk(xkodr)
         client = connect(sdk, home)
         try:
-            client.initialize("xedoc-session-scheduler", "Xedoc session scheduler", "1")
+            client.initialize("xkodr-session-scheduler", "Xkodr session scheduler", "1")
             submit(client, config)
         finally:
             client.close()
@@ -188,5 +188,5 @@ if __name__ == "__main__":
         socket.timeout,
         subprocess.TimeoutExpired,
     ) as error:
-        print(f"Scheduled Xedoc session failed: {error}", file=sys.stderr)
+        print(f"Scheduled Xkodr session failed: {error}", file=sys.stderr)
         raise SystemExit(1)

@@ -2,12 +2,12 @@
 
 const fs = require("node:fs");
 const net = require("node:net");
-const os = require("node:os");
 const path = require("node:path");
+const { xkodrHome } = require("./home-path");
 
 function proxyPort(host, port) {
   if (port !== 443 && (port < 50001 || port > 50010)) return null;
-  const home = process.env.XEDOC_HOME || path.join(os.homedir(), ".xedoc");
+  const home = xkodrHome();
   let descriptor;
   try {
     descriptor = fs.openSync(path.join(home, "bridge", "connector", "connector.json"),

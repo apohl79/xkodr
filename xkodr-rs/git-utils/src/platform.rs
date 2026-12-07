@@ -34,4 +34,4 @@ pub fn create_symlink(
 }
 
 #[cfg(not(any(unix, windows)))]
-compile_error!("xedoc-git symlink support is only implemented for Unix and Windows");
+compile_error!("xkodr-git symlink support is only implemented for Unix and Windows");

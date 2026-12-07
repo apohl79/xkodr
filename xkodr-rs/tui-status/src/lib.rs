@@ -1,4 +1,4 @@
-//! Status models and rendering shared by Xedoc TUI orchestration.
+//! Status models and rendering shared by Xkodr TUI orchestration.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 #![deny(clippy::disallowed_methods)]

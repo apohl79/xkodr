@@ -7,10 +7,10 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use image::ImageBuffer;
 use image::Rgba;
@@ -91,13 +91,13 @@ async fn copy_paste_local_image_persists_rollout_request_shape() -> anyhow::Resu
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         cwd,
         session_configured,
         home: _home,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let rel_path = "images/paste.png";
     let abs_path = cwd.path().join(rel_path);
@@ -114,7 +114,7 @@ async fn copy_paste_local_image_persists_rollout_request_shape() -> anyhow::Resu
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::LocalImage {
@@ -147,11 +147,11 @@ async fn copy_paste_local_image_persists_rollout_request_shape() -> anyhow::Resu
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
-    xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::ShutdownComplete)).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = xedoc.rollout_path().expect("rollout path");
+    let rollout_path = xkodr.rollout_path().expect("rollout path");
     let rollout_text = read_rollout_text(&rollout_path).await?;
     let actual = find_user_message_with_image(&rollout_text)
         .expect("expected user message with input image in rollout");
@@ -192,13 +192,13 @@ async fn drag_drop_image_persists_rollout_request_shape() -> anyhow::Result<()> 
 
     let server = start_mock_server().await;
 
-    let TestXedoc {
-        xedoc,
+    let TestXkodr {
+        xkodr,
         cwd,
         session_configured,
         home: _home,
         ..
-    } = test_xedoc().build(&server).await?;
+    } = test_xkodr().build(&server).await?;
 
     let image_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==".to_string();
 
@@ -213,7 +213,7 @@ async fn drag_drop_image_persists_rollout_request_shape() -> anyhow::Result<()> 
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Image {
@@ -246,11 +246,11 @@ async fn drag_drop_image_persists_rollout_request_shape() -> anyhow::Result<()> 
         })
         .await?;
 
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
-    xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::ShutdownComplete)).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::ShutdownComplete)).await;
 
-    let rollout_path = xedoc.rollout_path().expect("rollout path");
+    let rollout_path = xkodr.rollout_path().expect("rollout path");
     let rollout_text = read_rollout_text(&rollout_path).await?;
     let actual = find_user_message_with_image(&rollout_text)
         .expect("expected user message with input image in rollout");

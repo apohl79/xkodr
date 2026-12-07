@@ -16,10 +16,10 @@ use core_test_support::responses::sse_response;
 use core_test_support::responses::start_mock_server;
 use core_test_support::responses::strip_metadata_from_json;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event_match;
 use core_test_support::wait_for_event_with_timeout;
 use pretty_assertions::assert_eq;
@@ -165,8 +165,8 @@ fn role_block(description: &str, role_name: &str) -> Option<String> {
     Some(block.join("\n"))
 }
 
-fn write_home_skill(xedoc_home: &Path, dir: &str, name: &str, description: &str) -> Result<()> {
-    let skill_dir = xedoc_home.join("skills").join(dir);
+fn write_home_skill(xkodr_home: &Path, dir: &str, name: &str, description: &str) -> Result<()> {
+    let skill_dir = xkodr_home.join("skills").join(dir);
     fs::create_dir_all(&skill_dir)?;
     let contents = format!("---\nname: {name}\ndescription: {description}\n---\n\n# Body\n");
     fs::write(skill_dir.join("SKILL.md"), contents)?;
@@ -349,7 +349,7 @@ async fn wait_for_hook_log(
     }
 }
 
-async fn wait_for_spawned_thread_id(test: &TestXedoc) -> Result<String> {
+async fn wait_for_spawned_thread_id(test: &TestXkodr) -> Result<String> {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         let ids = test.thread_manager.list_thread_ids().await;
@@ -405,7 +405,7 @@ async fn wait_for_request_with_model(
 async fn setup_turn_one_with_spawned_child(
     server: &MockServer,
     child_response_delay: Option<Duration>,
-) -> Result<(TestXedoc, String)> {
+) -> Result<(TestXkodr, String)> {
     let (test, spawned_id, _child_request_log) = setup_turn_one_with_custom_spawned_child(
         server,
         json!({
@@ -425,10 +425,10 @@ async fn setup_turn_one_with_custom_spawned_child(
     child_response_delay: Option<Duration>,
     wait_for_parent_notification: bool,
     configure_test: impl FnOnce(
-        core_test_support::test_xedoc::TestXedocBuilder,
-    ) -> core_test_support::test_xedoc::TestXedocBuilder,
+        core_test_support::test_xkodr::TestXkodrBuilder,
+    ) -> core_test_support::test_xkodr::TestXkodrBuilder,
 ) -> Result<(
-    TestXedoc,
+    TestXkodr,
     String,
     core_test_support::responses::ResponseMock,
 )> {
@@ -486,7 +486,7 @@ async fn setup_turn_one_with_custom_spawned_child(
     )
     .await;
 
-    let mut builder = configure_test(test_xedoc().with_config(|config| {
+    let mut builder = configure_test(test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
@@ -499,7 +499,7 @@ async fn setup_turn_one_with_custom_spawned_child(
     if child_response_delay.is_none() && wait_for_parent_notification {
         let _ = wait_for_requests(&child_request_log).await?;
         let rollout_path = test
-            .xedoc
+            .xkodr
             .rollout_path()
             .ok_or_else(|| anyhow::anyhow!("expected parent rollout path"))?;
         let deadline = Instant::now() + Duration::from_secs(6);
@@ -527,8 +527,8 @@ async fn spawn_child_and_capture_snapshot(
     server: &MockServer,
     spawn_args: serde_json::Value,
     configure_test: impl FnOnce(
-        core_test_support::test_xedoc::TestXedocBuilder,
-    ) -> core_test_support::test_xedoc::TestXedocBuilder,
+        core_test_support::test_xkodr::TestXkodrBuilder,
+    ) -> core_test_support::test_xkodr::TestXkodrBuilder,
 ) -> Result<ThreadConfigSnapshot> {
     let (test, spawned_id, _child_request_log) = setup_turn_one_with_custom_spawned_child(
         server,
@@ -601,7 +601,7 @@ async fn subagent_start_replaces_session_start_and_injects_context() -> Result<(
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_pre_build_hook(|home| {
             write_subagent_lifecycle_hooks(home, /*stop_prompts*/ &[], "worker")
                 .expect("failed to write subagent hook fixture");
@@ -620,7 +620,7 @@ async fn subagent_start_replaces_session_start_and_injects_context() -> Result<(
     let _ = wait_for_requests(&child_request_log).await?;
 
     let start_inputs = wait_for_hook_log(
-        test.xedoc_home_path(),
+        test.xkodr_home_path(),
         "subagent_start_hook_log.jsonl",
         /*expected_len*/ 1,
     )
@@ -634,7 +634,7 @@ async fn subagent_start_replaces_session_start_and_injects_context() -> Result<(
     );
 
     let user_prompt_submit_inputs = wait_for_hook_log(
-        test.xedoc_home_path(),
+        test.xkodr_home_path(),
         "user_prompt_submit_hook_log.jsonl",
         /*expected_len*/ 2,
     )
@@ -657,7 +657,7 @@ async fn subagent_start_replaces_session_start_and_injects_context() -> Result<(
     assert_eq!(child_prompt_input["agent_type"].as_str(), Some("worker"));
 
     let session_start_inputs = wait_for_hook_log(
-        test.xedoc_home_path(),
+        test.xkodr_home_path(),
         "session_start_hook_log.jsonl",
         /*expected_len*/ 1,
     )
@@ -745,7 +745,7 @@ async fn subagent_stop_replaces_stop_and_skips_internal_subagents() -> Result<()
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_pre_build_hook(|home| {
             write_subagent_lifecycle_hooks(
                 home,
@@ -769,7 +769,7 @@ async fn subagent_stop_replaces_stop_and_skips_internal_subagents() -> Result<()
     let _ = wait_for_requests(&second_child_request).await?;
 
     let subagent_stop_inputs = wait_for_hook_log(
-        test.xedoc_home_path(),
+        test.xkodr_home_path(),
         "subagent_stop_hook_log.jsonl",
         /*expected_len*/ 2,
     )
@@ -806,7 +806,7 @@ async fn subagent_stop_replaces_stop_and_skips_internal_subagents() -> Result<()
         Some("child done first")
     );
 
-    let stop_inputs = read_hook_log(test.xedoc_home_path(), "stop_hook_log.jsonl")?;
+    let stop_inputs = read_hook_log(test.xkodr_home_path(), "stop_hook_log.jsonl")?;
     assert!(
         stop_inputs
             .iter()
@@ -871,10 +871,10 @@ async fn subagent_stop_replaces_stop_and_skips_internal_subagents() -> Result<()
     assert_eq!(requests.len(), 1);
 
     let subagent_stop_inputs_after_internal =
-        read_hook_log(test.xedoc_home_path(), "subagent_stop_hook_log.jsonl")?;
+        read_hook_log(test.xkodr_home_path(), "subagent_stop_hook_log.jsonl")?;
     assert_eq!(subagent_stop_inputs_after_internal, subagent_stop_inputs);
 
-    let stop_inputs_after_internal = read_hook_log(test.xedoc_home_path(), "stop_hook_log.jsonl")?;
+    let stop_inputs_after_internal = read_hook_log(test.xkodr_home_path(), "stop_hook_log.jsonl")?;
     assert_eq!(stop_inputs_after_internal.len(), stop_input_count);
 
     Ok(())
@@ -971,7 +971,7 @@ async fn spawned_child_receives_forked_parent_context(
     )
     .await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_history_mode(history_mode)
         .with_config(|config| {
             config
@@ -1092,7 +1092,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
         ]),
     )
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
@@ -1113,7 +1113,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.config.cwd.as_path());
     let session_model = test.session_configured.model.clone();
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: TURN_1_PROMPT.to_string(),
@@ -1138,14 +1138,14 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
             },
         })
         .await?;
-    let turn_id = wait_for_event_match(&test.xedoc, |event| match event {
+    let turn_id = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::TurnStarted(event) => Some(event.turn_id.clone()),
         _ => None,
     })
     .await;
     let _ = wait_for_requests(&spawn_turn).await?;
 
-    let activity_metadata = wait_for_event_match(&test.xedoc, |event| match event {
+    let activity_metadata = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::SubAgentActivity(activity) if activity.kind == SubAgentActivityKind::Started => {
             Some((activity.model.clone(), activity.reasoning_effort.clone()))
         }
@@ -1174,7 +1174,7 @@ async fn spawned_full_history_v2_child_uses_model_precedence_without_dropping_co
         )
     );
     wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| matches!(event, EventMsg::TurnComplete(event) if event.turn_id == turn_id),
         Duration::from_secs(10),
     )
@@ -1401,7 +1401,7 @@ async fn spawned_multi_agent_v2_child_inherits_parent_developer_context() -> Res
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
@@ -1479,7 +1479,7 @@ async fn openai_multi_agent_v2_spawn_sends_plaintext_agent_message_to_child() ->
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("koffing").with_config(|config| {
+    let mut builder = test_xkodr().with_model("koffing").with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
@@ -1607,7 +1607,7 @@ async fn non_openai_multi_agent_v2_spawn_sends_plaintext_agent_message_to_child(
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("koffing").with_config(|config| {
+    let mut builder = test_xkodr().with_model("koffing").with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
@@ -1758,7 +1758,7 @@ async fn plaintext_multi_agent_v2_completion_sends_agent_message(
         ]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model("koffing")
         .with_config(|config| {
             config
@@ -1863,7 +1863,7 @@ async fn multi_agent_v2_parent_activity_timer_summarizes_recent_tool_activity() 
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model("koffing")
         .with_config(|config| {
             config
@@ -1891,7 +1891,7 @@ async fn multi_agent_v2_parent_activity_timer_summarizes_recent_tool_activity() 
 
     test.submit_turn(TURN_1_PROMPT).await?;
     let event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -1984,7 +1984,7 @@ async fn multi_agent_v2_parent_activity_timer_falls_back_when_summary_times_out(
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model("koffing")
         .with_config(|config| {
             config
@@ -2012,7 +2012,7 @@ async fn multi_agent_v2_parent_activity_timer_falls_back_when_summary_times_out(
 
     test.submit_turn(TURN_1_PROMPT).await?;
     let event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -2151,7 +2151,7 @@ async fn multi_agent_v2_followup_restarts_parent_activity_tracking() -> Result<(
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model("koffing")
         .with_config(|config| {
             config
@@ -2179,7 +2179,7 @@ async fn multi_agent_v2_followup_restarts_parent_activity_tracking() -> Result<(
 
     test.submit_turn(TURN_1_PROMPT).await?;
     let completed_event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -2214,7 +2214,7 @@ async fn multi_agent_v2_followup_restarts_parent_activity_tracking() -> Result<(
 
     test.submit_turn(FOLLOWUP_PROMPT).await?;
     let event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -2300,7 +2300,7 @@ async fn skills_toggle_skips_instructions_for_parent_and_spawned_child() -> Resu
     )
     .await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_pre_build_hook(|home| {
             write_home_skill(home, "demo", "demo-skill", "demo skill").expect("write home skill");
         })
@@ -2347,7 +2347,7 @@ async fn spawn_agent_role_overrides_requested_model_and_reasoning_settings() -> 
         }),
         |builder| {
             builder.with_config(|config| {
-                let role_path = config.xedoc_home.join("custom-role.toml");
+                let role_path = config.xkodr_home.join("custom-role.toml");
                 std::fs::write(
                     &role_path,
                     format!(
@@ -2387,7 +2387,7 @@ async fn spawn_agent_preserves_configured_defaults_through_unrelated_role() -> R
         }),
         |builder| {
             builder.with_config(|config| {
-                let role_path = config.xedoc_home.join("instructions-only-role.toml");
+                let role_path = config.xkodr_home.join("instructions-only-role.toml");
                 std::fs::write(&role_path, "developer_instructions = \"Stay focused\"\n")
                     .expect("write role config");
                 config.agent_roles.insert(
@@ -2449,13 +2449,13 @@ async fn spawn_agent_rejects_reasoning_effort_unsupported_by_role_model() -> Res
     )
     .await;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config
                 .features
                 .enable(Feature::Collab)
                 .expect("test config should allow feature update");
-            let role_path = config.xedoc_home.join("model-only-role.toml");
+            let role_path = config.xkodr_home.join("model-only-role.toml");
             std::fs::write(&role_path, format!("model = \"{ROLE_MODEL}\"\n"))
                 .expect("write role config");
             config.agent_roles.insert(
@@ -2516,13 +2516,13 @@ async fn spawn_agent_tool_description_mentions_role_locked_settings() -> Result<
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::Collab)
             .expect("test config should allow feature update");
         config.multi_agent_v2.hide_spawn_agent_metadata = false;
-        let role_path = config.xedoc_home.join("custom-role.toml");
+        let role_path = config.xkodr_home.join("custom-role.toml");
         std::fs::write(
             &role_path,
             format!(

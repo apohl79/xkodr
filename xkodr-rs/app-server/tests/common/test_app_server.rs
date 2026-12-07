@@ -16,8 +16,8 @@ use tokio::process::ChildStdout;
 use anyhow::Context;
 use anyhow::ensure;
 use core_test_support::is_remote_test_environment;
-use core_test_support::test_xedoc::TestEnv;
-use core_test_support::test_xedoc::test_env;
+use core_test_support::test_xkodr::TestEnv;
+use core_test_support::test_xkodr::test_env;
 use tempfile::TempDir;
 use tokio::process::Command;
 use xkodr_app_server_protocol::CancelLoginAccountParams;
@@ -106,12 +106,12 @@ use xkodr_app_server_protocol::TurnStartParams;
 use xkodr_app_server_protocol::TurnStartResponse;
 use xkodr_app_server_protocol::TurnSteerCancelParams;
 use xkodr_app_server_protocol::TurnSteerParams;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_URL_ENV_VAR;
-use xkodr_login::default_client::XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_URL_ENV_VAR;
+use xkodr_login::default_client::XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
 
 use crate::json_logging::JsonLogCapture;
 use crate::local_websocket_exec_server::LocalWebsocketExecServer;
@@ -130,23 +130,23 @@ pub struct TestAppServer {
     auto_env: Option<TestEnv>,
     json_logs: JsonLogCapture,
     // Fields drop in declaration order. Tear down the delayed child before
-    // removing an owned XEDOC_HOME that may still be its cwd on Windows.
+    // removing an owned XKODR_HOME that may still be its cwd on Windows.
     _delayed_exec_server: Option<(LocalWebsocketExecServer, WebsocketDelayInterposer)>,
-    _owned_xedoc_home: Option<TempDir>,
+    _owned_xkodr_home: Option<TempDir>,
 }
 
-pub const DEFAULT_CLIENT_NAME: &str = "xedoc-app-server-tests";
+pub const DEFAULT_CLIENT_NAME: &str = "xkodr-app-server-tests";
 pub const DISABLE_PLUGIN_STARTUP_TASKS_ARG: &str = "--disable-plugin-startup-tasks-for-tests";
-const DISABLE_MANAGED_CONFIG_ENV_VAR: &str = "XEDOC_APP_SERVER_DISABLE_MANAGED_CONFIG";
+const DISABLE_MANAGED_CONFIG_ENV_VAR: &str = "XKODR_APP_SERVER_DISABLE_MANAGED_CONFIG";
 const CONFIG_OVERRIDE_ARG: &str = "-c";
 const DISABLE_AUTO_SESSION_NAME_OVERRIDE: &str = "auto_session_name=false";
 
 impl TestAppServer {
-    /// Starts building a server with a temporary XEDOC_HOME and the standard
+    /// Starts building a server with a temporary XKODR_HOME and the standard
     /// automatic test environment.
     pub fn builder() -> TestAppServerBuilder {
         TestAppServerBuilder {
-            xedoc_home: None,
+            xkodr_home: None,
             environment: TestAppServerEnvironment::Auto,
             program: None,
             env_overrides: Vec::new(),
@@ -196,7 +196,7 @@ impl TestAppServer {
     }
 
     async fn new_with_program_env_and_args(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         program: &Path,
         env_overrides: &[(&str, Option<&str>)],
         args: &[&str],
@@ -206,15 +206,15 @@ impl TestAppServer {
         cmd.stdin(Stdio::piped());
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
-        cmd.current_dir(xedoc_home);
-        cmd.env("XEDOC_HOME", xedoc_home);
+        cmd.current_dir(xkodr_home);
+        cmd.env("XKODR_HOME", xkodr_home);
         cmd.env("RUST_LOG", "warn");
         // Keep integration tests isolated from host managed configuration.
         cmd.env(
-            "XEDOC_APP_SERVER_MANAGED_CONFIG_PATH",
-            xedoc_home.join("managed_config.toml"),
+            "XKODR_APP_SERVER_MANAGED_CONFIG_PATH",
+            xkodr_home.join("managed_config.toml"),
         );
-        cmd.env_remove(XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR);
+        cmd.env_remove(XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR);
         let args = args_with_auto_session_name_disabled_by_default(args);
         cmd.args(args);
 
@@ -232,7 +232,7 @@ impl TestAppServer {
         let mut process = cmd
             .kill_on_drop(true)
             .spawn()
-            .context("xedoc-mcp-server proc should start")?;
+            .context("xkodr-mcp-server proc should start")?;
         let stdin = process
             .stdin
             .take()
@@ -265,7 +265,7 @@ impl TestAppServer {
             auto_env: None,
             json_logs,
             _delayed_exec_server: None,
-            _owned_xedoc_home: None,
+            _owned_xkodr_home: None,
         })
     }
 
@@ -1500,7 +1500,7 @@ impl TestAppServer {
 
 /// Builder for TestAppServer.
 pub struct TestAppServerBuilder {
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
     environment: TestAppServerEnvironment,
     program: Option<PathBuf>,
     env_overrides: Vec<(String, Option<String>)>,
@@ -1514,9 +1514,9 @@ enum TestAppServerEnvironment {
 }
 
 impl TestAppServerBuilder {
-    /// Uses this existing XEDOC_HOME instead of a temporary one.
-    pub fn with_xedoc_home(mut self, xedoc_home: &Path) -> Self {
-        self.xedoc_home = Some(xedoc_home.to_path_buf());
+    /// Uses this existing XKODR_HOME instead of a temporary one.
+    pub fn with_xkodr_home(mut self, xkodr_home: &Path) -> Self {
+        self.xkodr_home = Some(xkodr_home.to_path_buf());
         self
     }
 
@@ -1582,30 +1582,30 @@ impl TestAppServerBuilder {
         self
     }
 
-    /// Builds a server with a temporary XEDOC_HOME and automatic environment
+    /// Builds a server with a temporary XKODR_HOME and automatic environment
     /// by default.
     pub async fn build(self) -> anyhow::Result<TestAppServer> {
         let Self {
-            xedoc_home,
+            xkodr_home,
             environment,
             program,
             mut env_overrides,
             args,
             exec_server_delay,
         } = self;
-        let (xedoc_home, owned_xedoc_home) = match xedoc_home {
-            Some(xedoc_home) => (xedoc_home, None),
+        let (xkodr_home, owned_xkodr_home) = match xkodr_home {
+            Some(xkodr_home) => (xkodr_home, None),
             None => {
-                let owned_xedoc_home = TempDir::new()?;
+                let owned_xkodr_home = TempDir::new()?;
                 (
-                    owned_xedoc_home.path().to_path_buf(),
-                    Some(owned_xedoc_home),
+                    owned_xkodr_home.path().to_path_buf(),
+                    Some(owned_xkodr_home),
                 )
             }
         };
         let (auto_env, delayed_exec_server) = match environment {
             TestAppServerEnvironment::Auto => {
-                let environments_toml = xedoc_home.join("environments.toml");
+                let environments_toml = xkodr_home.join("environments.toml");
                 ensure!(
                     !environments_toml.try_exists().with_context(|| format!(
                         "check whether {} exists",
@@ -1627,7 +1627,7 @@ impl TestAppServerBuilder {
                         // host-local WebSocket fixture so the delay interposer has a
                         // socket stream to wrap.
                         let local_websocket_exec_server =
-                            LocalWebsocketExecServer::start(&xedoc_home, &exec_server_program)
+                            LocalWebsocketExecServer::start(&xkodr_home, &exec_server_program)
                                 .await?;
                         let interposer = WebsocketDelayInterposer::start(
                             local_websocket_exec_server.websocket_url(),
@@ -1646,20 +1646,20 @@ impl TestAppServerBuilder {
                 // provider, so clear inherited values to keep the selection hermetic.
                 let mut auto_env_overrides = vec![
                     (
-                        XEDOC_EXEC_SERVER_URL_ENV_VAR.to_string(),
+                        XKODR_EXEC_SERVER_URL_ENV_VAR.to_string(),
                         auto_env.exec_server_url().map(str::to_string),
                     ),
                     (
-                        XEDOC_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR.to_string(),
+                        XKODR_EXEC_SERVER_NOISE_REGISTRY_URL_ENV_VAR.to_string(),
                         None,
                     ),
                     (
-                        XEDOC_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR.to_string(),
+                        XKODR_EXEC_SERVER_NOISE_ENVIRONMENT_ID_ENV_VAR.to_string(),
                         None,
                     ),
-                    (XEDOC_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR.to_string(), None),
+                    (XKODR_EXEC_SERVER_NOISE_AUTH_TOKEN_ENV_VAR.to_string(), None),
                     (
-                        XEDOC_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR.to_string(),
+                        XKODR_EXEC_SERVER_NOISE_CHATGPT_ACCOUNT_ID_ENV_VAR.to_string(),
                         None,
                     ),
                 ];
@@ -1677,8 +1677,8 @@ impl TestAppServerBuilder {
         };
         let program = match program {
             Some(program) => program,
-            None => xkodr_utils_cargo_bin::cargo_bin("xedoc-app-server")
-                .context("should find binary for xedoc-app-server")?,
+            None => xkodr_utils_cargo_bin::cargo_bin("xkodr-app-server")
+                .context("should find binary for xkodr-app-server")?,
         };
         let env_overrides = env_overrides
             .iter()
@@ -1686,14 +1686,14 @@ impl TestAppServerBuilder {
             .collect::<Vec<_>>();
         let args = args.iter().map(String::as_str).collect::<Vec<_>>();
         let mut app_server = TestAppServer::new_with_program_env_and_args(
-            &xedoc_home,
+            &xkodr_home,
             &program,
             &env_overrides,
             &args,
         )
         .await?;
         app_server.auto_env = auto_env;
-        app_server._owned_xedoc_home = owned_xedoc_home;
+        app_server._owned_xkodr_home = owned_xkodr_home;
         app_server._delayed_exec_server = delayed_exec_server;
         Ok(app_server)
     }
@@ -1725,7 +1725,7 @@ fn is_auto_session_name_override(value: &str) -> bool {
 
 impl Drop for TestAppServer {
     fn drop(&mut self) {
-        // These tests spawn a `xedoc-app-server` child process.
+        // These tests spawn a `xkodr-app-server` child process.
         //
         // We keep that child alive for the test and rely on Tokio's `kill_on_drop(true)` when this
         // helper is dropped. Tokio documents kill-on-drop as best-effort: dropping requests

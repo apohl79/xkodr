@@ -14,7 +14,7 @@
 //! keystore that always encrypts secrets when they are transferred across the bus. If DBus isn't installed the keystore will fall back to the json
 //! file because we don't use the "vendored" feature.
 //!
-//! If the keyring is not available or fails, we fall back to XEDOC_HOME/.credentials.json which is consistent with other coding CLI agents.
+//! If the keyring is not available or fails, we fall back to XKODR_HOME/.credentials.json which is consistent with other coding CLI agents.
 
 mod refresh_lock;
 mod refresh_transaction;
@@ -63,13 +63,13 @@ use tokio::sync::Mutex;
 use xkodr_keyring_store::DefaultKeyringStore;
 use xkodr_keyring_store::KeyringStore;
 
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 pub(crate) use self::resolved_store::ResolvedOAuthCredentialStore;
 pub(crate) use self::resolved_store::ResolvedOAuthTokens;
 pub(crate) use self::resolved_store::resolve_oauth_tokens_from_store_policy;
 
-const KEYRING_SERVICE: &str = "Xedoc MCP Credentials";
+const KEYRING_SERVICE: &str = "Xkodr MCP Credentials";
 const MCP_OAUTH_SECRET_PREFIX: &str = "MCP_OAUTH";
 const REFRESH_SKEW_MILLIS: u64 = 30_000;
 
@@ -201,9 +201,9 @@ fn load_oauth_tokens_from_secrets_keyring<K: KeyringStore + Clone + 'static>(
     url: &str,
 ) -> std::result::Result<Option<StoredOAuthTokens>, OAuthKeyringLoadError> {
     let _store_lock = OAuthStoreLock::acquire(OAuthStore::Secrets)?;
-    let xedoc_home = find_xedoc_home().map_err(anyhow::Error::from)?;
+    let xkodr_home = find_xkodr_home().map_err(anyhow::Error::from)?;
     let manager = SecretsManager::new_with_keyring_store_and_namespace(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         SecretsBackendKind::Local,
         Arc::new(keyring_store.clone()),
         LocalSecretsNamespace::McpOAuth,
@@ -320,9 +320,9 @@ fn save_oauth_tokens_to_secrets_keyring_with_lock_held<K: KeyringStore + Clone +
     tokens: &StoredOAuthTokens,
     serialized: &str,
 ) -> Result<()> {
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     let manager = SecretsManager::new_with_keyring_store_and_namespace(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         SecretsBackendKind::Local,
         Arc::new(keyring_store.clone()),
         LocalSecretsNamespace::McpOAuth,
@@ -460,9 +460,9 @@ fn delete_oauth_tokens_from_secrets_keyring<K: KeyringStore + Clone + 'static>(
     url: &str,
 ) -> Result<bool> {
     let _store_lock = OAuthStoreLock::acquire(OAuthStore::Secrets)?;
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     let manager = SecretsManager::new_with_keyring_store_and_namespace(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         SecretsBackendKind::Local,
         Arc::new(keyring_store.clone()),
         LocalSecretsNamespace::McpOAuth,
@@ -756,7 +756,7 @@ fn compute_secret_name(server_name: &str, server_url: &str) -> Result<SecretName
 }
 
 fn fallback_file_path() -> Result<PathBuf> {
-    Ok(find_xedoc_home()?.join(FALLBACK_FILENAME).to_path_buf())
+    Ok(find_xkodr_home()?.join(FALLBACK_FILENAME).to_path_buf())
 }
 
 fn read_fallback_file_unlocked() -> Result<Option<FallbackFile>> {

@@ -1,4 +1,4 @@
-use xkodr_protocol::error::Result as XedocResult;
+use xkodr_protocol::error::Result as XkodrResult;
 
 use crate::session::session::Session;
 use crate::session::turn::generate_sub_agent_activity_summary;
@@ -11,7 +11,7 @@ impl Session {
     pub(crate) async fn generate_remote_session_activity_summary(
         &self,
         recent_output: &str,
-    ) -> XedocResult<Option<String>> {
+    ) -> XkodrResult<Option<String>> {
         let words = recent_output.split_whitespace().collect::<Vec<_>>();
         let tail = words[words.len().saturating_sub(MAX_RECENT_ACTIVITY_WORDS)..].join(" ");
         let session_configuration = {

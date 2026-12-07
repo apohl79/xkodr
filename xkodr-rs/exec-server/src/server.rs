@@ -22,7 +22,7 @@ pub async fn run_main(
 }
 
 #[tracing::instrument(
-    name = "xedoc.exec_server",
+    name = "xkodr.exec_server",
     skip_all,
     fields(otel.kind = "internal")
 )]

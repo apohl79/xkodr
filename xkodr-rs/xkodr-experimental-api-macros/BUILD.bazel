@@ -1,0 +1,7 @@
+load("//:defs.bzl", "xkodr_rust_crate")
+
+xkodr_rust_crate(
+    name = "xkodr-experimental-api-macros",
+    crate_name = "xkodr_experimental_api_macros",
+    proc_macro = True,
+)

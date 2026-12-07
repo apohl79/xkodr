@@ -16,7 +16,7 @@ impl ThreadRequestProcessor {
         if params.ephemeral == Some(true) {
             return Err(invalid_request("creationId requires a persistent thread"));
         }
-        let store = PromptDeliveryStore::open(&self.config.xedoc_home)
+        let store = PromptDeliveryStore::open(&self.config.xkodr_home)
             .await
             .map_err(|err| internal_error(err.to_string()))?;
         let mut payload =
@@ -54,13 +54,13 @@ impl ThreadRequestProcessor {
         }
         for rollout in [
             xkodr_rollout::find_thread_path_by_id_str(
-                &self.config.xedoc_home,
+                &self.config.xkodr_home,
                 key,
                 self.state_db.as_deref(),
             )
             .await,
             xkodr_rollout::find_archived_thread_path_by_id_str(
-                &self.config.xedoc_home,
+                &self.config.xkodr_home,
                 key,
                 self.state_db.as_deref(),
             )

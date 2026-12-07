@@ -9,9 +9,9 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_with_timeout;
 use core_test_support::zsh_fork::build_unified_exec_zsh_fork_test;
@@ -218,7 +218,7 @@ async fn unified_exec_zsh_fork_parent_approval_keeps_explicit_prompt_rule() -> R
     approve_expected_exec(&test, &command).await?;
 
     let approval_event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -272,7 +272,7 @@ async fn build_unified_exec_zsh_fork_test_or_skip<F>(
     approval_policy: AskForApproval,
     permission_profile: PermissionProfile,
     pre_build_hook: F,
-) -> Result<Option<(MockServer, TestXedoc)>>
+) -> Result<Option<(MockServer, TestXkodr)>>
 where
     F: FnOnce(&Path) + Send + 'static,
 {
@@ -391,7 +391,7 @@ async fn mount_unified_exec_command(
 }
 
 async fn submit_turn_with_session_permissions(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     approval_policy: AskForApproval,
 ) -> Result<()> {
@@ -400,7 +400,7 @@ async fn submit_turn_with_session_permissions(
         test.session_configured.permission_profile.clone(),
         test.cwd.path(),
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -430,13 +430,13 @@ async fn submit_turn_with_session_permissions(
     Ok(())
 }
 
-async fn approve_expected_exec(test: &TestXedoc, expected_command: &str) -> Result<()> {
+async fn approve_expected_exec(test: &TestXkodr, expected_command: &str) -> Result<()> {
     let approval = expect_exec_approval(test, expected_command).await;
     approve_exec(test, approval.effective_approval_id()).await
 }
 
-async fn approve_exec(test: &TestXedoc, approval_id: String) -> Result<()> {
-    test.xedoc
+async fn approve_exec(test: &TestXkodr, approval_id: String) -> Result<()> {
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval_id,
             turn_id: None,
@@ -510,10 +510,10 @@ fn parsed_regex_result(pattern: &str, output_str: &str) -> Option<CommandResult>
 }
 
 async fn expect_exec_approval(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_command: &str,
 ) -> ExecApprovalRequestEvent {
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -539,8 +539,8 @@ async fn expect_exec_approval(
     }
 }
 
-async fn wait_for_completion_without_approval(test: &TestXedoc) {
-    let event = wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion_without_approval(test: &TestXkodr) {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -557,8 +557,8 @@ async fn wait_for_completion_without_approval(test: &TestXedoc) {
     }
 }
 
-async fn wait_for_completion(test: &TestXedoc) {
-    wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion(test: &TestXkodr) {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

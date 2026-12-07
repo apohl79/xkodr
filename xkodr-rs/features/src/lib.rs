@@ -87,7 +87,7 @@ pub enum Feature {
     /// Enable the default shell tool.
     ShellTool,
     /// Enable Claude-style lifecycle hooks loaded from hooks.json files.
-    XedocHooks,
+    XkodrHooks,
     /// Store CLI auth in the encrypted local secrets backend when keyring storage is selected.
     SecretAuthStorage,
 
@@ -144,11 +144,11 @@ pub enum Feature {
     LocalThreadStoreCompression,
     /// Enable the Chronicle sidecar for passive screen-context memories.
     Chronicle,
-    /// Compress request bodies (zstd) when sending streaming requests to xedoc-backend.
+    /// Compress request bodies (zstd) when sending streaming requests to xkodr-backend.
     EnableRequestCompression,
     /// Start the managed network proxy for sandboxed sessions.
     NetworkProxy,
-    /// Respect host system proxy settings for Xedoc-owned network clients.
+    /// Respect host system proxy settings for Xkodr-owned network clients.
     RespectSystemProxy,
     /// Enable collab tools.
     Collab,
@@ -158,7 +158,7 @@ pub enum Feature {
     MultiAgentMode,
     /// Removed compatibility flag for the deleted agent-job tools.
     SpawnCsv,
-    /// Removed compatibility flag for the deleted Xedoc Apps (connectors) integration.
+    /// Removed compatibility flag for the deleted Xkodr Apps (connectors) integration.
     Apps,
     /// Enable MCP apps.
     EnableMcpApps,
@@ -196,7 +196,7 @@ pub enum Feature {
     ///
     /// Requirements-only gate: this should be set from requirements, not user config.
     BrowserUseExternal,
-    /// Allow Xedoc Computer Use.
+    /// Allow Xkodr Computer Use.
     ///
     /// Requirements-only gate: this should be set from requirements, not user config.
     ComputerUse,
@@ -238,7 +238,7 @@ pub enum Feature {
     CurrentTimeReminder,
     /// Route MCP tool approval prompts through the MCP elicitation request path.
     ToolCallMcpElicitation,
-    /// Prompt Xedoc Apps connector auth failures through MCP URL elicitations.
+    /// Prompt Xkodr Apps connector auth failures through MCP URL elicitations.
     AuthElicitation,
     /// Enable personality selection in the TUI.
     Personality,
@@ -281,7 +281,7 @@ pub enum Feature {
     /// Legacy remote models flag kept for backward compatibility.
     RemoteModels,
     /// Removed legacy git commit attribution guidance flag.
-    XedocGitCommit,
+    XkodrGitCommit,
     /// Persist rollout metadata to a local SQLite database.
     Sqlite,
     /// Removed compatibility flag for the deleted apply_patch fallback feature.
@@ -439,7 +439,7 @@ impl Features {
             }
             if self.enabled(feature.id) != feature.default_enabled {
                 otel.counter(
-                    "xedoc.feature.state",
+                    "xkodr.feature.state",
                     /*inc*/ 1,
                     &[
                         ("feature", feature.key),
@@ -927,8 +927,8 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: false,
     },
     FeatureSpec {
-        id: Feature::XedocGitCommit,
-        key: "xedoc_git_commit",
+        id: Feature::XkodrGitCommit,
+        key: "xkodr_git_commit",
         stage: Stage::Removed,
         default_enabled: false,
     },
@@ -987,7 +987,7 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: false,
     },
     FeatureSpec {
-        id: Feature::XedocHooks,
+        id: Feature::XkodrHooks,
         key: "hooks",
         stage: Stage::Stable,
         default_enabled: true,
@@ -1046,7 +1046,7 @@ pub const FEATURES: &[FeatureSpec] = &[
         stage: Stage::Experimental {
             name: "Network proxy",
             menu_description: "Apply network proxy restrictions to sandboxed sessions that already have network access.",
-            announcement: "NEW: Network proxy can now be enabled from /experimental. Restart Xedoc after enabling it.",
+            announcement: "NEW: Network proxy can now be enabled from /experimental. Restart Xkodr after enabling it.",
         },
         default_enabled: false,
     },
@@ -1372,7 +1372,7 @@ pub const FEATURES: &[FeatureSpec] = &[
         )) {
             Stage::Experimental {
                 name: "Prevent sleep while running",
-                menu_description: "Keep your computer awake while Xedoc is running a thread.",
+                menu_description: "Keep your computer awake while Xkodr is running a thread.",
                 announcement: "NEW: Prevent sleep while running is now available in /experimental.",
             }
         } else {

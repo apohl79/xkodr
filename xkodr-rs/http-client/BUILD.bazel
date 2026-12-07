@@ -1,6 +1,6 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "http-client",
     compile_data = glob(["tests/fixtures/**"]),
     crate_name = "xkodr_http_client",

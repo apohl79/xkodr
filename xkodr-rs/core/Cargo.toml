@@ -11,7 +11,7 @@ test = false
 doctest = false
 
 [[bin]]
-name = "xedoc-write-config-schema"
+name = "xkodr-write-config-schema"
 path = "src/bin/config_schema.rs"
 test = false
 

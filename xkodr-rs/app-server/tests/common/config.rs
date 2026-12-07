@@ -4,7 +4,7 @@ use xkodr_features::FEATURES;
 use xkodr_features::Feature;
 
 pub fn write_mock_responses_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     feature_flags: &BTreeMap<Feature, bool>,
     auto_compact_limit: i64,
@@ -57,7 +57,7 @@ supports_websockets = false
         String::new()
     };
     // Phase 3: write the final config file.
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(
@@ -80,11 +80,11 @@ model_provider = "{model_provider_id}"
 }
 
 pub fn write_mock_responses_config_toml_with_chatgpt_base_url(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     chatgpt_base_url: &str,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

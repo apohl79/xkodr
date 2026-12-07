@@ -66,15 +66,15 @@ use xkodr_core::build_models_manager;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::ConfigOverrides;
 use xkodr_core::config::edit::ConfigEditsBuilder;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_core::config::resolve_profile_v2_config_path;
 use xkodr_features::FEATURES;
 use xkodr_features::Stage;
 use xkodr_features::is_known_feature_key;
-use xkodr_home::XedocHomeUserInstructionsProvider;
+use xkodr_home::XkodrHomeUserInstructionsProvider;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
-use xkodr_login::read_xedoc_access_token_from_env;
+use xkodr_login::XkodrAuth;
+use xkodr_login::read_xkodr_access_token_from_env;
 use xkodr_models_manager::bundled_models_response;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_protocol::protocol::AskForApproval;
@@ -88,7 +88,7 @@ use xkodr_terminal_detection::TerminalName;
 #[clap(
     author,
     name = "xkodr",
-    version = crate::version::xedoc_cli_version(),
+    version = crate::version::xkodr_cli_version(),
     // If a sub‑command is given, ignore requirements of the default args.
     subcommand_negates_reqs = true,
     // The executable is sometimes invoked via a platform-specific target name,
@@ -435,7 +435,7 @@ type HostSandboxArgs = UnsupportedSandboxArgs;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[derive(Debug, Parser)]
 struct UnsupportedSandboxArgs {
-    /// Layer $XEDOC_HOME/<name>.config.toml on top of the base user config.
+    /// Layer $XKODR_HOME/<name>.config.toml on top of the base user config.
     #[arg(long = "profile", short = 'p')]
     pub config_profile: Option<ProfileV2Name>,
 
@@ -473,7 +473,7 @@ struct LoginCommand {
 
     #[arg(
         long = "with-access-token",
-        help = "Read the access token from stdin (e.g. `printenv XEDOC_ACCESS_TOKEN | xkodr login --with-access-token`)"
+        help = "Read the access token from stdin (e.g. `printenv XKODR_ACCESS_TOKEN | xkodr login --with-access-token`)"
     )]
     with_access_token: bool,
 
@@ -591,7 +591,7 @@ struct ExecServerCommand {
     #[arg(long = "name", value_name = "NAME")]
     name: Option<String>,
 
-    /// Use Agent Identity auth from XEDOC_ACCESS_TOKEN for remote registration.
+    /// Use Agent Identity auth from XKODR_ACCESS_TOKEN for remote registration.
     #[arg(long = "use-agent-identity-auth", requires = "remote")]
     use_agent_identity_auth: bool,
 }
@@ -768,8 +768,8 @@ fn run_update_action(action: UpdateAction) -> anyhow::Result<()> {
 fn relaunch_xkodr() -> anyhow::Result<()> {
     #[cfg(windows)]
     {
-        let xedoc_home = find_xedoc_home()?;
-        let binary = xedoc_home
+        let xkodr_home = find_xkodr_home()?;
+        let binary = xkodr_home
             .join("packages/standalone/current/bin/xkodr.exe")
             .to_path_buf();
         let status = std::process::Command::new(binary)
@@ -779,7 +779,7 @@ fn relaunch_xkodr() -> anyhow::Result<()> {
     }
     #[cfg(not(windows))]
     {
-        let install_dir = std::env::var_os("XEDOC_INSTALL_DIR")
+        let install_dir = std::env::var_os("XKODR_INSTALL_DIR")
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/bin")))
             .ok_or_else(|| anyhow::anyhow!("cannot locate the Xkodr install directory"))?;
@@ -874,8 +874,8 @@ fn delete_action(target: &str, force: bool) -> anyhow::Result<xkodr_tui::Session
 async fn run_debug_app_server_command(cmd: DebugAppServerCommand) -> anyhow::Result<()> {
     match cmd.subcommand {
         DebugAppServerSubcommand::SendMessageV2(cmd) => {
-            let xedoc_bin = std::env::current_exe()?;
-            xkodr_app_server_test_client::send_message_v2(&xedoc_bin, &[], cmd.user_message, &None)
+            let xkodr_bin = std::env::current_exe()?;
+            xkodr_app_server_test_client::send_message_v2(&xkodr_bin, &[], cmd.user_message, &None)
                 .await
         }
     }
@@ -961,9 +961,9 @@ fn stage_str(stage: Stage) -> &'static str {
     }
 }
 
-pub fn run(xedoc_version: &'static str) -> anyhow::Result<()> {
-    version::set_xedoc_cli_version(xedoc_version);
-    xkodr_tui::set_xedoc_cli_version(xedoc_version);
+pub fn run(xkodr_version: &'static str) -> anyhow::Result<()> {
+    version::set_xkodr_cli_version(xkodr_version);
+    xkodr_tui::set_xkodr_cli_version(xkodr_version);
     arg0_dispatch_or_else(move |arg0_paths: Arg0DispatchPaths| async move {
         cli_main(arg0_paths).await?;
         Ok(())
@@ -1203,16 +1203,16 @@ async fn cli_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
                     let socket_path = match proxy_cli.socket_path {
                         Some(socket_path) => socket_path,
                         None if experimental_invocation => {
-                            let xedoc_home = find_xedoc_home()?;
+                            let xkodr_home = find_xkodr_home()?;
                             AbsolutePathBuf::from_absolute_path(
                                 xkodr_app_server_daemon::experimental_socket_path(
-                                    xedoc_home.as_path(),
+                                    xkodr_home.as_path(),
                                 )?,
                             )?
                         }
                         None => {
-                            let xedoc_home = find_xedoc_home()?;
-                            xkodr_app_server::app_server_control_socket_path(&xedoc_home)?
+                            let xkodr_home = find_xkodr_home()?;
+                            xkodr_app_server::app_server_control_socket_path(&xkodr_home)?
                         }
                     };
                     xkodr_stdio_to_uds::run(socket_path.as_path()).await?;
@@ -1442,14 +1442,14 @@ async fn cli_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
             #[cfg(target_os = "macos")]
             crate::run_command_under_seatbelt(
                 sandbox_cli,
-                arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                arg0_paths.xkodr_linux_sandbox_exe.clone(),
                 loader_overrides,
             )
             .await?;
             #[cfg(target_os = "linux")]
             crate::run_command_under_landlock(
                 sandbox_cli,
-                arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                arg0_paths.xkodr_linux_sandbox_exe.clone(),
                 loader_overrides,
             )
             .await?;
@@ -1647,13 +1647,13 @@ async fn run_exec_server_command(
     root_config_overrides: &CliConfigOverrides,
     strict_config: bool,
 ) -> anyhow::Result<()> {
-    let xedoc_self_exe = arg0_paths
-        .xedoc_self_exe
+    let xkodr_self_exe = arg0_paths
+        .xkodr_self_exe
         .clone()
         .ok_or_else(|| anyhow::anyhow!("Xkodr executable path is not configured"))?;
     let runtime_paths = xkodr_exec_server::ExecServerRuntimePaths::new(
-        xedoc_self_exe,
-        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        xkodr_self_exe,
+        arg0_paths.xkodr_linux_sandbox_exe.clone(),
     )?;
     if let Some(base_url) = cmd.remote {
         let environment_id = cmd
@@ -1703,11 +1703,11 @@ async fn load_exec_server_remote_auth_provider(
     use_agent_identity_auth: bool,
 ) -> anyhow::Result<xkodr_api::SharedAuthProvider> {
     if use_agent_identity_auth {
-        let agent_identity_jwt = read_xedoc_access_token_from_env().ok_or_else(|| {
-            anyhow::anyhow!("XEDOC_ACCESS_TOKEN is required when --use-agent-identity-auth is set")
+        let agent_identity_jwt = read_xkodr_access_token_from_env().ok_or_else(|| {
+            anyhow::anyhow!("XKODR_ACCESS_TOKEN is required when --use-agent-identity-auth is set")
         })?;
         let auth_route_config = config.auth_route_config();
-        let auth = XedocAuth::from_agent_identity_jwt(
+        let auth = XkodrAuth::from_agent_identity_jwt(
             &agent_identity_jwt,
             Some(&config.chatgpt_base_url),
             auth_route_config.as_ref(),
@@ -1718,7 +1718,7 @@ async fn load_exec_server_remote_auth_provider(
 
     let auth = load_exec_server_remote_auth(
         config,
-        "remote exec-server registration requires ChatGPT authentication or API key authentication; run `xkodr login` or set XEDOC_API_KEY",
+        "remote exec-server registration requires ChatGPT authentication or API key authentication; run `xkodr login` or set XKODR_API_KEY",
     )
     .await?;
 
@@ -1735,7 +1735,7 @@ async fn load_exec_server_remote_auth_provider(
     Ok(xkodr_model_provider::auth_provider_from_auth(&auth))
 }
 
-fn is_supported_exec_server_remote_auth(auth: &XedocAuth) -> bool {
+fn is_supported_exec_server_remote_auth(auth: &XkodrAuth) -> bool {
     auth.is_chatgpt_auth() || auth.is_api_key_auth()
 }
 
@@ -1790,9 +1790,9 @@ async fn load_exec_server_config(
 async fn load_exec_server_remote_auth(
     config: &xkodr_core::config::Config,
     missing_auth_error: &'static str,
-) -> anyhow::Result<xkodr_login::XedocAuth> {
+) -> anyhow::Result<xkodr_login::XkodrAuth> {
     let auth_manager =
-        AuthManager::shared_from_config(config, /*enable_xedoc_api_key_env*/ true).await;
+        AuthManager::shared_from_config(config, /*enable_xkodr_api_key_env*/ true).await;
 
     let auth = match auth_manager.auth().await {
         Some(auth) => auth,
@@ -1810,20 +1810,20 @@ async fn load_exec_server_remote_auth(
 
 async fn enable_feature_in_config(feature: &str) -> anyhow::Result<()> {
     FeatureToggles::validate_feature(feature)?;
-    let xedoc_home = find_xedoc_home()?;
-    ConfigEditsBuilder::new(&xedoc_home)
+    let xkodr_home = find_xkodr_home()?;
+    ConfigEditsBuilder::new(&xkodr_home)
         .set_feature_enabled(feature, /*enabled*/ true)
         .apply()
         .await?;
     println!("Enabled feature `{feature}` in config.toml.");
-    maybe_print_under_development_feature_warning(&xedoc_home, feature);
+    maybe_print_under_development_feature_warning(&xkodr_home, feature);
     Ok(())
 }
 
 async fn disable_feature_in_config(feature: &str) -> anyhow::Result<()> {
     FeatureToggles::validate_feature(feature)?;
-    let xedoc_home = find_xedoc_home()?;
-    ConfigEditsBuilder::new(&xedoc_home)
+    let xkodr_home = find_xkodr_home()?;
+    ConfigEditsBuilder::new(&xkodr_home)
         .set_feature_enabled(feature, /*enabled*/ false)
         .apply()
         .await?;
@@ -1836,9 +1836,9 @@ fn loader_overrides_for_profile(
 ) -> anyhow::Result<LoaderOverrides> {
     match profile_v2 {
         Some(profile_v2) => {
-            let xedoc_home = find_xedoc_home()?;
+            let xkodr_home = find_xkodr_home()?;
             Ok(LoaderOverrides {
-                user_config_path: Some(resolve_profile_v2_config_path(&xedoc_home, profile_v2)),
+                user_config_path: Some(resolve_profile_v2_config_path(&xkodr_home, profile_v2)),
                 user_config_profile: Some(profile_v2.clone()),
                 ..Default::default()
             })
@@ -1847,7 +1847,7 @@ fn loader_overrides_for_profile(
     }
 }
 
-fn maybe_print_under_development_feature_warning(xedoc_home: &std::path::Path, feature: &str) {
+fn maybe_print_under_development_feature_warning(xkodr_home: &std::path::Path, feature: &str) {
     let Some(spec) = FEATURES.iter().find(|spec| spec.key == feature) else {
         return;
     };
@@ -1855,7 +1855,7 @@ fn maybe_print_under_development_feature_warning(xedoc_home: &std::path::Path, f
         return;
     }
 
-    let config_path = xedoc_home.join(xkodr_config::CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(xkodr_config::CONFIG_TOML_FILE);
     eprintln!(
         "Under-development features enabled: {feature}. Under-development features are incomplete and may behave unpredictably. To suppress this warning, set `suppress_unstable_features_warning = true` in {}.",
         config_path.display()
@@ -1895,8 +1895,8 @@ async fn run_debug_prompt_input_command(
         approval_policy,
         sandbox_mode,
         cwd: shared.cwd,
-        xedoc_self_exe: arg0_paths.xedoc_self_exe,
-        xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe,
+        xkodr_self_exe: arg0_paths.xkodr_self_exe,
+        xkodr_linux_sandbox_exe: arg0_paths.xkodr_linux_sandbox_exe,
         main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe,
         show_raw_agent_reasoning: shared.oss.then_some(true),
         ephemeral: Some(true),
@@ -1924,8 +1924,8 @@ async fn run_debug_prompt_input_command(
         });
     }
 
-    let user_instructions_provider = Arc::new(XedocHomeUserInstructionsProvider::new(
-        config.xedoc_home.clone(),
+    let user_instructions_provider = Arc::new(XkodrHomeUserInstructionsProvider::new(
+        config.xkodr_home.clone(),
     ));
     let prompt_input = xkodr_core::build_prompt_input(
         config,
@@ -1954,7 +1954,7 @@ async fn run_debug_models_command(
             .build()
             .await?;
         let auth_manager =
-            AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ true).await;
+            AuthManager::shared_from_config(&config, /*enable_xkodr_api_key_env*/ true).await;
         let models_manager = build_models_manager(&config, auth_manager);
         models_manager
             .raw_model_catalog(
@@ -1975,9 +1975,9 @@ async fn run_debug_token_optimizer_export(
     if !cmd.json {
         anyhow::bail!("`xkodr debug token-optimizer export` requires --json");
     }
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     let runtime =
-        xkodr_state::StateRuntime::init(xedoc_home.into_path_buf(), "openai".to_owned()).await?;
+        xkodr_state::StateRuntime::init(xkodr_home.into_path_buf(), "openai".to_owned()).await?;
     let insights = runtime
         .tool_output_reduction_insights(cmd.thread_id.as_deref())
         .await?;
@@ -2027,9 +2027,9 @@ async fn run_report_token_savings(cmd: ReportTokenSavingsCommand) -> anyhow::Res
     if since > until {
         anyhow::bail!("--since must not be after --until");
     }
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     let runtime =
-        xkodr_state::StateRuntime::init(xedoc_home.into_path_buf(), "openai".to_owned()).await?;
+        xkodr_state::StateRuntime::init(xkodr_home.into_path_buf(), "openai".to_owned()).await?;
     if cmd.purge {
         runtime.reset_tool_output_reduction_report().await?;
         println!("Token optimizer report reset.");
@@ -2373,14 +2373,14 @@ fn is_experimental_invocation() -> bool {
     std::env::args_os().next().is_some_and(|arg0| {
         Path::new(&arg0)
             .file_name()
-            .is_some_and(|file_name| file_name == "xedoc-experimental")
+            .is_some_and(|file_name| file_name == "xkodr-experimental")
     })
 }
 
 fn experimental_app_server_socket() -> anyhow::Result<AbsolutePathBuf> {
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     Ok(AbsolutePathBuf::from_absolute_path(
-        xkodr_app_server_daemon::experimental_socket_path(xedoc_home.as_path())?,
+        xkodr_app_server_daemon::experimental_socket_path(xkodr_home.as_path())?,
     )?)
 }
 

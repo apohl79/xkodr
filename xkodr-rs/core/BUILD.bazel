@@ -1,8 +1,8 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
 exports_files(["config.schema.json"])
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "core",
     compile_data = glob(
         include = ["**"],
@@ -16,10 +16,10 @@ xedoc_rust_crate(
     crate_name = "xkodr_core",
     extra_binaries = [
         "//xkodr-rs/bwrap:bwrap",
-        "//xkodr-rs/linux-sandbox:xedoc-linux-sandbox",
+        "//xkodr-rs/linux-sandbox:xkodr-linux-sandbox",
         "//xkodr-rs/rmcp-client:test_stdio_server",
         "//xkodr-rs/rmcp-client:test_streamable_http_server",
-        "//xkodr-rs/cli:xedoc",
+        "//xkodr-rs/cli:xkodr",
     ],
     integration_test_timeout = "long",
     run_tests_with_wine_exec = True,

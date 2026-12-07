@@ -2,7 +2,7 @@
 //!
 //! This crate is intentionally small and focused: it extracts rollout metadata
 //! from JSONL rollouts and mirrors it into a local SQLite database. Backfill
-//! orchestration and rollout scanning live in `xedoc-core`.
+//! orchestration and rollout scanning live in `xkodr-core`.
 
 const _: () = assert!(
     libsqlite3_sys::SQLITE_VERSION_NUMBER >= 3_051_003,
@@ -91,7 +91,7 @@ pub use telemetry::record_backfill_gate;
 pub use telemetry::record_fallback;
 
 /// Environment variable for overriding the SQLite state database home directory.
-pub const SQLITE_HOME_ENV: &str = "XEDOC_SQLITE_HOME";
+pub const SQLITE_HOME_ENV: &str = "XKODR_SQLITE_HOME";
 
 pub const LOGS_DB_FILENAME: &str = "logs_2.sqlite";
 pub const GOALS_DB_FILENAME: &str = "goals_1.sqlite";
@@ -99,14 +99,14 @@ pub const STATE_DB_FILENAME: &str = "state_5.sqlite";
 pub const THREAD_HISTORY_DB_FILENAME: &str = "thread_history_1.sqlite";
 
 /// Errors encountered during DB operations. Tags: [stage]
-pub const DB_ERROR_METRIC: &str = "xedoc.db.error";
+pub const DB_ERROR_METRIC: &str = "xkodr.db.error";
 /// Metrics on backfill process. Tags: [status]
-pub const DB_METRIC_BACKFILL: &str = "xedoc.db.backfill";
+pub const DB_METRIC_BACKFILL: &str = "xkodr.db.backfill";
 /// Metrics on backfill duration. Tags: [status]
-pub const DB_METRIC_BACKFILL_DURATION_MS: &str = "xedoc.db.backfill.duration_ms";
+pub const DB_METRIC_BACKFILL_DURATION_MS: &str = "xkodr.db.backfill.duration_ms";
 /// SQLite initialization attempts. Tags: [status, phase, db, error]
-pub const DB_INIT_METRIC: &str = "xedoc.sqlite.init.count";
+pub const DB_INIT_METRIC: &str = "xkodr.sqlite.init.count";
 /// SQLite initialization latency. Tags: [status, phase, db, error]
-pub const DB_INIT_DURATION_METRIC: &str = "xedoc.sqlite.init.duration_ms";
+pub const DB_INIT_DURATION_METRIC: &str = "xkodr.sqlite.init.duration_ms";
 /// Rollout fallback attempts. Tags: [caller, reason]
-pub const DB_FALLBACK_METRIC: &str = "xedoc.sqlite.fallback.count";
+pub const DB_FALLBACK_METRIC: &str = "xkodr.sqlite.fallback.count";

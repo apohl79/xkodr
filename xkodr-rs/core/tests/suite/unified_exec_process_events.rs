@@ -9,8 +9,8 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use futures::SinkExt;
 use futures::StreamExt;
 use pretty_assertions::assert_eq;
@@ -403,7 +403,7 @@ async fn exec_command_consumes_pushed_remote_process_events(
     .await;
     let exec_server_url = format!("ws://{}", listener.local_addr()?);
     let exec_server = tokio::spawn(serve_exec_with_pushed_events(listener, scenario));
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_exec_server_url(exec_server_url)
         .with_config(|config| {
             config.project_doc_max_bytes = 0;
@@ -419,7 +419,7 @@ async fn exec_command_consumes_pushed_remote_process_events(
 
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run a one-shot remote command".into(),
@@ -446,7 +446,7 @@ async fn exec_command_consumes_pushed_remote_process_events(
         .await?;
     let mut saw_exec_command_begin = false;
     loop {
-        let event = timeout(Duration::from_secs(5), test.xedoc.next_event())
+        let event = timeout(Duration::from_secs(5), test.xkodr.next_event())
             .await
             .context("turn should complete")??
             .msg;

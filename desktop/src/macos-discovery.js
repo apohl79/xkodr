@@ -11,8 +11,8 @@ class MacOSDiscovery extends EventEmitter {
     this.services = [];
     this.stopped = false;
     const executable = app.isPackaged
-      ? path.join(process.resourcesPath, "bin/xedoc-macos-discovery")
-      : path.join(__dirname, "../build/macos", process.arch, "xedoc-macos-discovery");
+      ? path.join(process.resourcesPath, "bin/xkodr-macos-discovery")
+      : path.join(__dirname, "../build/macos", process.arch, "xkodr-macos-discovery");
     this.child = spawn(executable, [], { stdio: ["pipe", "pipe", "pipe"] });
     let buffer = "";
     let diagnostic = "";

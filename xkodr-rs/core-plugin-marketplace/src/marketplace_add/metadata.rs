@@ -30,7 +30,7 @@ enum InstalledMarketplaceSource {
 }
 
 pub(super) fn record_added_marketplace_entry(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace_name: &str,
     install_metadata: &MarketplaceInstallMetadata,
 ) -> Result<(), MarketplaceAddError> {
@@ -45,7 +45,7 @@ pub(super) fn record_added_marketplace_entry(
         sparse_paths: install_metadata.sparse_paths(),
     };
 
-    record_user_marketplace(xedoc_home, marketplace_name, &update).map_err(|err| {
+    record_user_marketplace(xkodr_home, marketplace_name, &update).map_err(|err| {
         MarketplaceAddError::Internal(format!(
             "failed to add marketplace '{marketplace_name}' to user config.toml: {err}"
         ))
@@ -53,11 +53,11 @@ pub(super) fn record_added_marketplace_entry(
 }
 
 pub(super) fn installed_marketplace_root_for_source(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     install_root: &Path,
     install_metadata: &MarketplaceInstallMetadata,
 ) -> Result<Option<PathBuf>, MarketplaceAddError> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let config = match fs::read_to_string(&config_path) {
         Ok(config) => config,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
@@ -96,11 +96,11 @@ pub(super) fn installed_marketplace_root_for_source(
 }
 
 pub(super) fn find_marketplace_root_by_name(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     install_root: &Path,
     marketplace_name: &str,
 ) -> Result<Option<PathBuf>, MarketplaceAddError> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let config = match fs::read_to_string(&config_path) {
         Ok(config) => config,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),

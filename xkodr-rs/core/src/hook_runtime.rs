@@ -34,7 +34,7 @@ use xkodr_protocol::protocol::HookSource;
 use xkodr_protocol::protocol::HookStartedEvent;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::SubAgentSource;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_thread_store::ReadThreadParams;
 
 use crate::context::ContextualUserFragment;
@@ -543,7 +543,7 @@ pub(crate) async fn run_legacy_after_agent_hook(
     };
     let event = EventMsg::Error(xkodr_protocol::protocol::ErrorEvent {
         message,
-        xedoc_error_info: Some(XedocErrorInfo::Other),
+        xkodr_error_info: Some(XkodrErrorInfo::Other),
     });
     sess.send_event(turn_context, event).await;
     true

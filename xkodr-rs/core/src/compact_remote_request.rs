@@ -7,7 +7,7 @@ use crate::client::CompactConversationRequestSettings;
 use crate::compact::RemoteCompactionHistoryEncryption;
 use crate::compact::ensure_fixed_instructions_fit;
 use crate::responses_metadata::CompactionTurnMetadata;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::responses_retry::wait_for_network_retry;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
@@ -15,8 +15,8 @@ use crate::session::turn::built_tools;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 use xkodr_protocol::auth::AuthMode;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::ResponseItem;
 
 pub(super) async fn run_remote_compact_attempt(
@@ -25,7 +25,7 @@ pub(super) async fn run_remote_compact_attempt(
     turn_state: Option<Arc<OnceLock<String>>>,
     history_encryption: RemoteCompactionHistoryEncryption,
     compaction_metadata: CompactionTurnMetadata,
-) -> XedocResult<Vec<ResponseItem>> {
+) -> XkodrResult<Vec<ResponseItem>> {
     let turn_context = &step_context.turn;
     let base_instructions = Session::base_instructions_for_turn(turn_context.as_ref());
     ensure_fixed_instructions_fit(turn_context.as_ref(), &base_instructions)?;
@@ -68,7 +68,7 @@ pub(super) async fn run_remote_compact_attempt(
     let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
         sess.installation_id.clone(),
         window_id,
-        XedocResponsesRequestKind::Compaction(compaction_metadata),
+        XkodrResponsesRequestKind::Compaction(compaction_metadata),
     );
     loop {
         let result = sess
@@ -95,7 +95,7 @@ pub(super) async fn run_remote_compact_attempt(
             )
             .await;
         match result {
-            Err(err @ XedocErr::NetworkDisconnected(_)) => {
+            Err(err @ XkodrErr::NetworkDisconnected(_)) => {
                 wait_for_network_retry(sess, turn_context, err).await;
             }
             result => return result,

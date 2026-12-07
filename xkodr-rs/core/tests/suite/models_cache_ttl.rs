@@ -1,4 +1,4 @@
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,14 +13,14 @@ use core_test_support::responses::ev_completed;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::sse;
 use core_test_support::responses::sse_response;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde::Deserialize;
 use serde::Serialize;
 use wiremock::MockServer;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_models_manager::client_version_to_whole;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_protocol::config_types::ReasoningSummary;
@@ -40,10 +40,10 @@ use xkodr_protocol::user_input::UserInput;
 const ETAG: &str = "\"models-etag-ttl\"";
 const CACHE_FILE: &str = "models_cache_v2.json";
 const OPENAI_PROVIDER_ID: &str = "openai";
-const REMOTE_MODEL: &str = "xedoc-test-ttl";
-const VERSIONED_MODEL: &str = "xedoc-test-versioned";
-const MISSING_VERSION_MODEL: &str = "xedoc-test-missing-version";
-const DIFFERENT_VERSION_MODEL: &str = "xedoc-test-different-version";
+const REMOTE_MODEL: &str = "xkodr-test-ttl";
+const VERSIONED_MODEL: &str = "xkodr-test-versioned";
+const MISSING_VERSION_MODEL: &str = "xkodr-test-missing-version";
+const DIFFERENT_VERSION_MODEL: &str = "xkodr-test-different-version";
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
@@ -59,7 +59,7 @@ async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing());
+    let mut builder = test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing());
     builder = builder.with_config(|config| {
         config.model = Some("gpt-5.2".to_string());
         config.model_provider.request_max_retries = Some(0);
@@ -71,7 +71,7 @@ async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
     });
 
     let test = builder.build(&server).await?;
-    let xedoc = Arc::clone(&test.xedoc);
+    let xkodr = Arc::clone(&test.xkodr);
     let config = test.config.clone();
 
     // Populate cache via initial refresh.
@@ -83,7 +83,7 @@ async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
         )
         .await;
 
-    let cache_path = cache_path(config.xedoc_home.as_path());
+    let cache_path = cache_path(config.xkodr_home.as_path());
     let stale_time = Utc.timestamp_opt(0, 0).single().expect("valid epoch");
     rewrite_cache_timestamp(&cache_path, stale_time).await?;
 
@@ -101,7 +101,7 @@ async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.cwd_path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hi".into(),
@@ -128,7 +128,7 @@ async fn renews_cache_ttl_on_matching_models_etag() -> Result<()> {
         })
         .await?;
 
-    let _ = wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    let _ = wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let refreshed_cache = read_cache(&cache_path).await?;
     assert!(
@@ -171,7 +171,7 @@ async fn uses_cache_when_version_matches() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing());
+    let mut builder = test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing());
     builder = builder
         .with_pre_build_hook(move |home| {
             let cache = ModelsCache {
@@ -226,7 +226,7 @@ async fn refreshes_when_cache_version_missing() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing());
+    let mut builder = test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing());
     builder = builder
         .with_pre_build_hook(move |home| {
             let cache = ModelsCache {
@@ -281,7 +281,7 @@ async fn refreshes_when_cache_version_differs() -> Result<()> {
         models_mocks.push(responses::mount_models_once(&server, models_response.clone()).await);
     }
 
-    let mut builder = test_xedoc().with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing());
+    let mut builder = test_xkodr().with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing());
     builder = builder
         .with_pre_build_hook(move |home| {
             let client_version = client_version_to_whole();

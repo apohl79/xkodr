@@ -7,7 +7,7 @@ use std::path::Path;
 
 use xkodr_protocol::error::Result;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::protocol::NetworkSandboxPolicy;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
@@ -70,7 +70,7 @@ pub(crate) fn apply_permission_profile_to_current_thread(
 
     if apply_landlock_fs && !file_system_sandbox_policy.has_full_disk_write_access() {
         if !file_system_sandbox_policy.has_full_disk_read_access() {
-            return Err(XedocErr::UnsupportedOperation(
+            return Err(XkodrErr::UnsupportedOperation(
                 "Restricted read-only access is not supported by the legacy Linux Landlock filesystem backend."
                     .to_string(),
             ));
@@ -130,7 +130,7 @@ fn set_no_new_privs() -> Result<()> {
 /// `/dev/null` and the provided list of `writable_roots`.
 ///
 /// # Errors
-/// Returns [`XedocErr::Sandbox`] variants when the ruleset fails to apply.
+/// Returns [`XkodrErr::Sandbox`] variants when the ruleset fails to apply.
 ///
 /// Note: this is currently unused because filesystem sandboxing is performed
 /// via bubblewrap. It is kept for reference and potential fallback use.
@@ -156,7 +156,7 @@ fn install_filesystem_landlock_rules_on_current_thread(
     let status = ruleset.restrict_self()?;
 
     if status.ruleset == landlock::RulesetStatus::NotEnforced {
-        return Err(XedocErr::Sandbox(SandboxErr::LandlockRestrict));
+        return Err(XkodrErr::Sandbox(SandboxErr::LandlockRestrict));
     }
 
     Ok(())

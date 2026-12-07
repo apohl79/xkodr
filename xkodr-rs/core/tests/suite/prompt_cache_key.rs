@@ -9,12 +9,12 @@ use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use serde_json::json;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 
 const ROOT_PROMPT: &str = "delegate the cache audit";
 const CHILD_TASK: &str = "inspect the repository";
@@ -85,8 +85,8 @@ async fn api_key_subagent_uses_session_id_as_prompt_cache_key() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::from_api_key("dummy"))
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::from_api_key("dummy"))
         .with_config(|config| {
             config
                 .features

@@ -220,7 +220,7 @@ impl AdditionalPermissionProfile {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum SandboxEnforcement {
-    /// Xedoc owns sandbox construction for this profile.
+    /// Xkodr owns sandbox construction for this profile.
     #[default]
     Managed,
     /// No outer filesystem sandbox should be applied.
@@ -239,7 +239,7 @@ impl SandboxEnforcement {
     }
 }
 
-/// Filesystem permissions for profiles where Xedoc owns sandbox construction.
+/// Filesystem permissions for profiles where Xkodr owns sandbox construction.
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(tag = "type")]
@@ -302,7 +302,7 @@ pub const BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS: &str = ":danger-full-a
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(tag = "type")]
 pub enum PermissionProfile {
-    /// Xedoc owns sandbox construction for this profile.
+    /// Xkodr owns sandbox construction for this profile.
     #[serde(rename_all = "snake_case")]
     #[ts(rename_all = "snake_case")]
     Managed {
@@ -1402,7 +1402,7 @@ fn local_media_error_placeholder(
     let media_name = media_kind.name();
     let path = path.display();
     ContentItem::InputText {
-        text: format!("Xedoc could not read the local {media_name} at `{path}`: {error}"),
+        text: format!("Xkodr could not read the local {media_name} at `{path}`: {error}"),
     }
 }
 
@@ -1505,7 +1505,7 @@ fn invalid_image_error_placeholder(
 fn unsupported_image_error_placeholder(path: &std::path::Path, mime: &str) -> ContentItem {
     ContentItem::InputText {
         text: format!(
-            "Xedoc cannot attach image at `{}`: unsupported image `{}`.",
+            "Xkodr cannot attach image at `{}`: unsupported image `{}`.",
             path.display(),
             mime
         ),
@@ -1579,7 +1579,7 @@ fn audio_mime_for_path(path: &std::path::Path) -> Option<&'static str> {
 fn unsupported_audio_error_placeholder(path: &std::path::Path) -> ContentItem {
     ContentItem::InputText {
         text: format!(
-            "Xedoc cannot attach audio at `{}`: unsupported audio format; use wav, mp3, m4a, webm, or ogg.",
+            "Xkodr cannot attach audio at `{}`: unsupported audio format; use wav, mp3, m4a, webm, or ogg.",
             path.display()
         ),
     }
@@ -2136,8 +2136,8 @@ impl CallToolResult {
 fn convert_mcp_content_to_items(
     contents: &[serde_json::Value],
 ) -> Option<Vec<FunctionCallOutputContentItem>> {
-    const XEDOC_ENCRYPTED_CONTENT_META_KEY: &str = "xedoc/encryptedContent";
-    const XEDOC_IMAGE_DETAIL_META_KEY: &str = "xedoc/imageDetail";
+    const XKODR_ENCRYPTED_CONTENT_META_KEY: &str = "xkodr/encryptedContent";
+    const XKODR_IMAGE_DETAIL_META_KEY: &str = "xkodr/imageDetail";
 
     #[derive(serde::Deserialize)]
     #[serde(tag = "type")]
@@ -2176,7 +2176,7 @@ fn convert_mcp_content_to_items(
             Ok(McpContent::Text { text, meta }) => {
                 if meta
                     .as_ref()
-                    .and_then(|meta| meta.get(XEDOC_ENCRYPTED_CONTENT_META_KEY))
+                    .and_then(|meta| meta.get(XKODR_ENCRYPTED_CONTENT_META_KEY))
                     .and_then(serde_json::Value::as_bool)
                     == Some(true)
                 {
@@ -2205,7 +2205,7 @@ fn convert_mcp_content_to_items(
                     detail: meta
                         .as_ref()
                         .and_then(serde_json::Value::as_object)
-                        .and_then(|meta| meta.get(XEDOC_IMAGE_DETAIL_META_KEY))
+                        .and_then(|meta| meta.get(XKODR_IMAGE_DETAIL_META_KEY))
                         .and_then(serde_json::Value::as_str)
                         .and_then(|detail| match detail {
                             "auto" => Some(ImageDetail::Auto),
@@ -2255,4 +2255,4 @@ impl std::fmt::Display for FunctionCallOutputPayload {
     }
 }
 
-// (Moved event mapping logic into xedoc-core to avoid coupling protocol to UI-facing events.)
+// (Moved event mapping logic into xkodr-core to avoid coupling protocol to UI-facing events.)

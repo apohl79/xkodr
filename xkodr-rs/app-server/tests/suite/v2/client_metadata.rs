@@ -52,15 +52,15 @@ async fn turn_start_forwards_client_metadata_to_responses_request_v2() -> Result
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         /*supports_websockets*/ false,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -142,15 +142,15 @@ async fn turn_start_sends_fork_lineage_in_turn_metadata_for_thread_fork_v2() -> 
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         /*supports_websockets*/ false,
     )?;
 
     let source_thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -159,7 +159,7 @@ async fn turn_start_sends_fork_lineage_in_turn_metadata_for_thread_fork_v2() -> 
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -230,15 +230,15 @@ async fn review_start_sends_parent_lineage_in_turn_metadata_for_thread_fork_v2()
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         /*supports_websockets*/ false,
     )?;
 
     let source_thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -247,7 +247,7 @@ async fn review_start_sends_parent_lineage_in_turn_metadata_for_thread_fork_v2()
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -327,9 +327,9 @@ async fn turn_start_sends_nested_subagent_lineage_after_cold_thread_resume_v2() 
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         /*supports_websockets*/ false,
     )?;
@@ -339,7 +339,7 @@ async fn turn_start_sends_nested_subagent_lineage_after_cold_thread_resume_v2() 
     let parent_thread_id = CoreThreadId::new();
     let parent_thread_id_str = parent_thread_id.to_string();
     let subagent_thread_id = create_fake_parented_rollout_with_source(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved subagent message",
@@ -351,7 +351,7 @@ async fn turn_start_sends_nested_subagent_lineage_after_cold_thread_resume_v2() 
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -426,7 +426,7 @@ async fn turn_start_sends_nested_subagent_lineage_after_cold_thread_resume_v2() 
 async fn turn_steer_updates_client_metadata_on_follow_up_responses_request_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
     let server = responses::start_mock_server().await;
     let first_response = responses::sse_response(responses::sse(vec![
@@ -444,13 +444,13 @@ async fn turn_steer_updates_client_metadata_on_follow_up_responses_request_v2() 
         responses::mount_response_sequence(&server, vec![first_response, second_response]).await;
 
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         /*supports_websockets*/ false,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -570,15 +570,15 @@ async fn turn_start_forwards_client_metadata_to_responses_websocket_request_body
     ]])
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &websocket_server.uri().replacen("ws://", "http://", 1),
         /*supports_websockets*/ true,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -658,11 +658,11 @@ async fn turn_start_forwards_client_metadata_to_responses_websocket_request_body
 }
 
 fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     supports_websockets: bool,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

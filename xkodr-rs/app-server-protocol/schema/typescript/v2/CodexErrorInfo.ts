@@ -4,7 +4,7 @@
 import type { NonSteerableTurnKind } from "./NonSteerableTurnKind";
 
 /**
- * This translation layer make sure that we expose xedoc error code in camel case.
+ * This translation layer make sure that we expose xkodr error code in camel case.
  * The wire name stays `CodexErrorInfo` / `codexErrorInfo` for client compatibility.
  *
  * When an upstream HTTP status is available (for example, from the Responses API or a provider),

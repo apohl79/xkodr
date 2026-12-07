@@ -3,7 +3,7 @@ use tokio::sync::oneshot;
 use tracing::error;
 use xkodr_app_server_protocol::DynamicToolCallOutputContentItem;
 use xkodr_app_server_protocol::DynamicToolCallResponse;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::dynamic_tools::DynamicToolCallOutputContentItem as CoreDynamicToolCallOutputContentItem;
 use xkodr_protocol::dynamic_tools::DynamicToolResponse as CoreDynamicToolResponse;
 use xkodr_protocol::protocol::Op;
@@ -18,7 +18,7 @@ const INVALID_AUDIO_URL_ERROR: &str = "audio URLs must use an inline data URL";
 pub(crate) async fn on_call_response(
     call_id: String,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     on_call_response_with_failure(
         call_id,
@@ -32,7 +32,7 @@ pub(crate) async fn on_call_response(
 pub(crate) async fn on_targeted_call_response(
     call_id: String,
     response: ClientRequestResult,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     on_resolved_call_response(
         call_id,
@@ -46,7 +46,7 @@ pub(crate) async fn on_targeted_call_response(
 async fn on_call_response_with_failure(
     call_id: String,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     failure_message: &str,
 ) {
     match receiver.await {
@@ -64,7 +64,7 @@ async fn on_call_response_with_failure(
 async fn on_resolved_call_response(
     call_id: String,
     response: ClientRequestResult,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     failure_message: &str,
 ) {
     let (response, _error) = match response {
@@ -82,7 +82,7 @@ async fn on_resolved_call_response(
 pub(crate) async fn submit_dynamic_tool_response(
     call_id: String,
     response: DynamicToolCallResponse,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     let DynamicToolCallResponse {
         content_items,
@@ -101,7 +101,7 @@ pub(crate) async fn submit_dynamic_tool_response(
 pub(crate) async fn submit_unavailable_response(
     call_id: String,
     message: String,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     submit_core_response(
         call_id,
@@ -117,7 +117,7 @@ pub(crate) async fn submit_unavailable_response(
 async fn submit_core_response(
     call_id: String,
     response: CoreDynamicToolResponse,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     if let Err(err) = conversation
         .submit(Op::DynamicToolResponse {

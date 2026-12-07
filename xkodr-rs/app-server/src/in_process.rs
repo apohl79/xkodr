@@ -31,10 +31,10 @@
 //! `MessageProcessor` with overload or internal errors so approval flows do
 //! not hang indefinitely.
 //!
-//! # Relationship to `xedoc-app-server-client`
+//! # Relationship to `xkodr-app-server-client`
 //!
 //! This module provides the low-level runtime handle ([`InProcessClientHandle`]).
-//! Higher-level callers (TUI, exec) should go through `xedoc-app-server-client`,
+//! Higher-level callers (TUI, exec) should go through `xkodr-app-server-client`,
 //! which wraps this module behind a worker task with async request/response
 //! helpers, surface-specific startup policy, and bounded shutdown.
 
@@ -144,8 +144,8 @@ pub struct InProcessStartArgs {
     pub config_warnings: Vec<ConfigWarningNotification>,
     /// Session source stamped into thread/session metadata.
     pub session_source: SessionSource,
-    /// Whether auth loading should honor the `XEDOC_API_KEY` environment variable.
-    pub enable_xedoc_api_key_env: bool,
+    /// Whether auth loading should honor the `XKODR_API_KEY` environment variable.
+    pub enable_xkodr_api_key_env: bool,
     /// Initialize params used for initial handshake.
     pub initialize: InitializeParams,
     /// Capacity used for all runtime queues (clamped to at least 1).
@@ -273,7 +273,7 @@ impl InProcessClientSender {
 /// Handle used by an in-process client to call app-server and consume events.
 ///
 /// This is the low-level runtime handle. Higher-level callers should usually go
-/// through `xedoc-app-server-client`, which adds worker-task buffering,
+/// through `xkodr-app-server-client`, which adds worker-task buffering,
 /// request/response helpers, and surface-specific startup policy.
 pub struct InProcessClientHandle {
     client: InProcessClientSender,
@@ -419,7 +419,7 @@ async fn start_uninitialized(
     auth_manager: Option<Arc<AuthManager>>,
 ) -> IoResult<InProcessClientHandle> {
     let channel_capacity = args.channel_capacity.max(1);
-    let installation_id = resolve_installation_id(&args.config.xedoc_home).await?;
+    let installation_id = resolve_installation_id(&args.config.xkodr_home).await?;
     let (client_tx, mut client_rx) = mpsc::channel::<InProcessClientMessage>(channel_capacity);
     let (event_tx, event_rx) = mpsc::channel::<InProcessServerEvent>(channel_capacity);
     let (transport_event_tx, mut transport_event_rx) =
@@ -432,7 +432,7 @@ async fn start_uninitialized(
         let auth_manager = match auth_manager {
             Some(auth_manager) => auth_manager,
             None => {
-                AuthManager::shared_from_config(args.config.as_ref(), args.enable_xedoc_api_key_env)
+                AuthManager::shared_from_config(args.config.as_ref(), args.enable_xkodr_api_key_env)
                     .await
             }
         };
@@ -502,7 +502,7 @@ async fn start_uninitialized(
 
         let processor_outgoing = Arc::clone(&outgoing_message_sender);
         let config_manager = ConfigManager::new(
-            args.config.xedoc_home.to_path_buf(),
+            args.config.xkodr_home.to_path_buf(),
             args.cli_overrides,
             args.loader_overrides,
             args.strict_config,

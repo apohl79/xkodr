@@ -41,9 +41,9 @@ async fn selected_executor_root_exposes_plugin_skill() -> Result<()> {
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 model = "mock-model"
@@ -64,7 +64,7 @@ stream_max_retries = 0
             server.uri()
         ),
     )?;
-    let local_skill_dir = xedoc_home.path().join("skills/local-deploy");
+    let local_skill_dir = xkodr_home.path().join("skills/local-deploy");
     std::fs::create_dir_all(&local_skill_dir)?;
     std::fs::write(
         local_skill_dir.join("SKILL.md"),
@@ -89,7 +89,7 @@ stream_max_retries = 0
     )?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(READ_TIMEOUT, app_server.initialize()).await??;

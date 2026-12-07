@@ -5,8 +5,8 @@ use xkodr_exec_server::EnvironmentManager;
 use xkodr_exec_server::ExecServerRuntimePaths;
 use xkodr_extension_api::UserInstructionsProvider;
 use xkodr_login::AuthManager;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::ResponseItem;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::user_input::UserInput;
@@ -28,31 +28,31 @@ pub async fn build_prompt_input(
     input: Vec<UserInput>,
     state_db: Option<StateDbHandle>,
     user_instructions_provider: Arc<dyn UserInstructionsProvider>,
-) -> XedocResult<Vec<ResponseItem>> {
+) -> XkodrResult<Vec<ResponseItem>> {
     config.ephemeral = true;
 
     let auth_manager =
-        AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ false).await;
+        AuthManager::shared_from_config(&config, /*enable_xkodr_api_key_env*/ false).await;
 
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        config.xedoc_self_exe.clone(),
-        config.xedoc_linux_sandbox_exe.clone(),
+        config.xkodr_self_exe.clone(),
+        config.xkodr_linux_sandbox_exe.clone(),
     )?;
 
     let thread_store = thread_store_from_config(&config, state_db.clone());
-    let installation_id = resolve_installation_id(&config.xedoc_home).await?;
+    let installation_id = resolve_installation_id(&config.xkodr_home).await?;
     let thread_manager = ThreadManager::new(
         &config,
         Arc::clone(&auth_manager),
         crate::thread_manager::build_models_manager(&config, Arc::clone(&auth_manager)),
         SessionSource::Exec,
         Arc::new(
-            EnvironmentManager::from_xedoc_home(
-                config.xedoc_home.clone(),
+            EnvironmentManager::from_xkodr_home(
+                config.xkodr_home.clone(),
                 Some(local_runtime_paths),
             )
             .await
-            .map_err(|err| XedocErr::Fatal(err.to_string()))?,
+            .map_err(|err| XkodrErr::Fatal(err.to_string()))?,
         ),
         empty_extension_registry(),
         user_instructions_provider,
@@ -74,7 +74,7 @@ pub async fn build_prompt_input(
 pub(crate) async fn build_prompt_input_from_session(
     sess: &Arc<Session>,
     input: Vec<UserInput>,
-) -> XedocResult<Vec<ResponseItem>> {
+) -> XkodrResult<Vec<ResponseItem>> {
     let turn_context = sess.new_default_turn().await;
     // Prompt debugging builds a standalone request without entering run_turn.
     let step_context = sess.capture_step_context(Arc::clone(&turn_context)).await;

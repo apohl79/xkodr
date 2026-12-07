@@ -28,8 +28,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
 fn standalone_app_server_emits_json_info_events() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let event = app_server_json_shutdown_event("xedoc-app-server", &[], xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    let event = app_server_json_shutdown_event("xkodr-app-server", &[], xkodr_home.path())?;
 
     assert_eq!(
         event,
@@ -41,7 +41,7 @@ fn standalone_app_server_emits_json_info_events() -> Result<()> {
                 "remaining_connection_count": 0,
                 "shutdown_forced": false,
             },
-            "target": "xedoc_app_server",
+            "target": "xkodr_app_server",
         })
     );
 
@@ -57,9 +57,9 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
         create_final_assistant_message_sse_response("done")?,
     ])
     .await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::from([(Feature::UnifiedExec, true)]),
         /*auto_compact_limit*/ 100_000,
@@ -69,7 +69,7 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
     )?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_json_logging("warn,xkodr_core::tools::parallel=info")
         .build()
         .await?;
@@ -112,7 +112,7 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
     .await??;
 
     let mut tool_call = app_server
-        .wait_for_json_log_event("xedoc.tool_call")
+        .wait_for_json_log_event("xkodr.tool_call")
         .await?;
     let tool_call_object = tool_call
         .as_object_mut()
@@ -156,7 +156,7 @@ async fn app_server_emits_structured_tool_call_timing_event() -> Result<()> {
             "level": "INFO",
             "fields": {
                 "message": "tool call completed",
-                "event.name": "xedoc.tool_call",
+                "event.name": "xkodr.tool_call",
                 "conversation.id": thread.id,
                 "turn_id": turn.id,
                 "tool_name": "exec_command",

@@ -23,13 +23,13 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn thread_status_changed_emits_runtime_updates() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let responses = vec![create_final_assistant_message_sse_response("done")?];
     let server = create_mock_responses_server_sequence(responses).await;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("RUST_LOG", Some("info"))])
         .build()
         .await?;
@@ -134,13 +134,13 @@ async fn thread_status_changed_emits_runtime_updates() -> Result<()> {
 
 #[tokio::test]
 async fn thread_status_changed_can_be_opted_out() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let responses = vec![create_final_assistant_message_sse_response("done")?];
     let server = create_mock_responses_server_sequence(responses).await;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     let message = timeout(
@@ -148,7 +148,7 @@ async fn thread_status_changed_can_be_opted_out() -> Result<()> {
         mcp.initialize_with_capabilities(
             ClientInfo {
                 name: "codex_vscode".to_string(),
-                title: Some("Xedoc VS Code Extension".to_string()),
+                title: Some("Xkodr VS Code Extension".to_string()),
                 version: "0.1.0".to_string(),
             },
             Some(InitializeCapabilities {
@@ -223,8 +223,8 @@ async fn thread_status_changed_can_be_opted_out() -> Result<()> {
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

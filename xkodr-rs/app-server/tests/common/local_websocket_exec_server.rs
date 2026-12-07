@@ -12,7 +12,7 @@ use tokio::process::Command;
 
 const START_TIMEOUT: Duration = Duration::from_secs(10);
 #[cfg(target_os = "linux")]
-const XEDOC_LINUX_SANDBOX_EXE_ENV_VAR: &str = "XEDOC_TEST_LINUX_SANDBOX_EXE";
+const XKODR_LINUX_SANDBOX_EXE_ENV_VAR: &str = "XKODR_TEST_LINUX_SANDBOX_EXE";
 
 /// Host-local exec-server fixture that exposes a WebSocket URL.
 ///
@@ -24,17 +24,17 @@ pub(crate) struct LocalWebsocketExecServer {
 }
 
 impl LocalWebsocketExecServer {
-    pub(crate) async fn start(xedoc_home: &Path, exec_server_program: &Path) -> Result<Self> {
+    pub(crate) async fn start(xkodr_home: &Path, exec_server_program: &Path) -> Result<Self> {
         let mut command = Command::new(exec_server_program);
         command.stdin(Stdio::null());
         command.stdout(Stdio::piped());
         command.stderr(Stdio::inherit());
-        command.current_dir(xedoc_home);
-        command.env("XEDOC_HOME", xedoc_home);
+        command.current_dir(xkodr_home);
+        command.env("XKODR_HOME", xkodr_home);
         #[cfg(target_os = "linux")]
         command.env(
-            XEDOC_LINUX_SANDBOX_EXE_ENV_VAR,
-            core_test_support::find_xedoc_linux_sandbox_exe()
+            XKODR_LINUX_SANDBOX_EXE_ENV_VAR,
+            core_test_support::find_xkodr_linux_sandbox_exe()
                 .context("should find binary for delayed exec-server Linux sandbox helper")?,
         );
         command.kill_on_drop(true);

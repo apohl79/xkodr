@@ -1,3 +1,3 @@
-# Xedoc CLI
+# Xkodr CLI
 
-[**Xedoc CLI Documentation**](https://developers.openai.com/codex/cli)
+[**Xkodr CLI Documentation**](https://developers.openai.com/codex/cli)

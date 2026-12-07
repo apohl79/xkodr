@@ -8,15 +8,15 @@ use xkodr_core_session_name::normalize_generated_session_name;
 use xkodr_core_session_name::select_session_name_model;
 use xkodr_core_session_name::session_name_prompt;
 use xkodr_core_session_name::transcript_excerpt_with_partial_response;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::BaseInstructions;
 use xkodr_protocol::models::ContentItem;
 use xkodr_protocol::models::ResponseItem;
 
 use crate::Prompt;
 use crate::client_common::ResponseEvent;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnMultiAgentRuntime;
 
@@ -25,7 +25,7 @@ impl Session {
     pub(crate) async fn generate_session_name(
         &self,
         current_name: Option<&str>,
-    ) -> XedocResult<Option<String>> {
+    ) -> XkodrResult<Option<String>> {
         self.generate_session_name_with_partial_response(current_name, None)
             .await
     }
@@ -35,7 +35,7 @@ impl Session {
         &self,
         current_name: Option<&str>,
         partial_response: Option<&str>,
-    ) -> XedocResult<Option<String>> {
+    ) -> XkodrResult<Option<String>> {
         let history = self.clone_history().await;
         let conversation_items = history
             .raw_items()
@@ -113,7 +113,7 @@ impl Session {
         let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
             self.installation_id.clone(),
             window_id,
-            XedocResponsesRequestKind::SessionName,
+            XkodrResponsesRequestKind::SessionName,
         );
         let mut client_session = self
             .model_client_session_for_turn(turn_context.as_ref())
@@ -171,7 +171,7 @@ impl Session {
             generated_chars = generated.chars().count(),
             "generated session name stream closed before completion"
         );
-        Err(XedocErr::Stream(
+        Err(XkodrErr::Stream(
             "stream closed before response.completed".into(),
             None,
         ))

@@ -1,6 +1,6 @@
 "use strict";
 
-const api = window.xedoc;
+const api = window.xkodr;
 const $ = (id) => document.getElementById(id);
 
 function render(value) {

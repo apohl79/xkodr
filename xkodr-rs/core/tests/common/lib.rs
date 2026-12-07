@@ -14,11 +14,11 @@ use std::path::PathBuf;
 use xkodr_config::CloudConfigBundleLoader;
 use xkodr_config::LoaderOverrides;
 use xkodr_config::test_support::CloudConfigBundleFixture;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::Config;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::ConfigOverrides;
-pub use xkodr_core::test_support::TestXedocResponsesRequestKind;
+pub use xkodr_core::test_support::TestXkodrResponsesRequestKind;
 pub use xkodr_core::test_support::responses_metadata;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 pub use xkodr_utils_absolute_path::test_support::PathBufExt;
@@ -30,8 +30,8 @@ pub mod process;
 pub mod responses;
 pub mod streaming_sse;
 mod test_environment;
-pub mod test_xedoc;
-pub mod test_xedoc_exec;
+pub mod test_xkodr;
+pub mod test_xkodr_exec;
 pub mod tracing;
 pub mod zsh_fork;
 
@@ -146,7 +146,7 @@ impl TempDirExt for TempDir {
 }
 
 pub fn test_tmp_path() -> AbsolutePathBuf {
-    test_absolute_path_with_windows("/tmp", Some(r"C:\Users\xedoc\AppData\Local\Temp"))
+    test_absolute_path_with_windows("/tmp", Some(r"C:\Users\xkodr\AppData\Local\Temp"))
 }
 
 pub fn test_tmp_path_buf() -> PathBuf {
@@ -192,9 +192,9 @@ pub fn fetch_dotslash_file(
 /// Returns a default `Config` whose on-disk state is confined to the provided
 /// temporary directory. Using a per-test directory keeps tests hermetic and
 /// avoids clobbering a developer’s real `~/.xedoc`.
-pub async fn load_default_config_for_test(xedoc_home: &TempDir) -> Config {
+pub async fn load_default_config_for_test(xkodr_home: &TempDir) -> Config {
     load_default_config_for_test_with_cloud_config_bundle(
-        xedoc_home,
+        xkodr_home,
         CloudConfigBundleLoader::default(),
     )
     .await
@@ -203,12 +203,12 @@ pub async fn load_default_config_for_test(xedoc_home: &TempDir) -> Config {
 /// Returns a default `Config` with test-provided cloud bundle requirements applied.
 /// during config construction.
 pub async fn load_default_config_for_test_with_cloud_config_bundle(
-    xedoc_home: &TempDir,
+    xkodr_home: &TempDir,
     cloud_config_bundle: CloudConfigBundleLoader,
 ) -> Config {
     ConfigBuilder::default()
         .loader_overrides(LoaderOverrides::without_managed_config_for_tests())
-        .xedoc_home(xedoc_home.path().to_path_buf())
+        .xkodr_home(xkodr_home.path().to_path_buf())
         .harness_overrides(default_test_overrides())
         .cloud_config_bundle(cloud_config_bundle)
         .build()
@@ -229,8 +229,8 @@ allow_local_binding = true
 #[cfg(target_os = "linux")]
 fn default_test_overrides() -> ConfigOverrides {
     ConfigOverrides {
-        xedoc_linux_sandbox_exe: Some(
-            find_xedoc_linux_sandbox_exe().expect("should find binary for xedoc-linux-sandbox"),
+        xkodr_linux_sandbox_exe: Some(
+            find_xkodr_linux_sandbox_exe().expect("should find binary for xkodr-linux-sandbox"),
         ),
         ..ConfigOverrides::default()
     }
@@ -242,11 +242,11 @@ fn default_test_overrides() -> ConfigOverrides {
 }
 
 #[cfg(target_os = "linux")]
-pub fn find_xedoc_linux_sandbox_exe() -> Result<PathBuf, CargoBinError> {
+pub fn find_xkodr_linux_sandbox_exe() -> Result<PathBuf, CargoBinError> {
     if let Some(path) = TEST_ARG0_PATH_ENTRY
         .get()
         .and_then(Option::as_ref)
-        .and_then(|path_entry| path_entry.paths().xedoc_linux_sandbox_exe.clone())
+        .and_then(|path_entry| path_entry.paths().xkodr_linux_sandbox_exe.clone())
     {
         return Ok(path);
     }
@@ -255,28 +255,28 @@ pub fn find_xedoc_linux_sandbox_exe() -> Result<PathBuf, CargoBinError> {
         return Ok(path);
     }
 
-    xkodr_utils_cargo_bin::cargo_bin("xedoc-linux-sandbox")
+    xkodr_utils_cargo_bin::cargo_bin("xkodr-linux-sandbox")
 }
 
 pub async fn wait_for_event<F>(
-    xedoc: &XedocThread,
+    xkodr: &XkodrThread,
     predicate: F,
 ) -> xkodr_protocol::protocol::EventMsg
 where
     F: FnMut(&xkodr_protocol::protocol::EventMsg) -> bool,
 {
     use tokio::time::Duration;
-    wait_for_event_with_timeout(xedoc, predicate, Duration::from_secs(1)).await
+    wait_for_event_with_timeout(xkodr, predicate, Duration::from_secs(1)).await
 }
 
 /// Waits for a configured MCP server to finish startup and requires it to be ready.
-pub async fn wait_for_mcp_server(xedoc: &XedocThread, server_name: &str) -> anyhow::Result<()> {
+pub async fn wait_for_mcp_server(xkodr: &XkodrThread, server_name: &str) -> anyhow::Result<()> {
     use xkodr_protocol::protocol::EventMsg;
 
     // Wait for the startup summary regardless of outcome, then interpret the
     // requested server's ready, failed, or cancelled entry below.
     let summary = loop {
-        let event = xedoc
+        let event = xkodr
             .next_event()
             .await
             .expect("stream ended unexpectedly while waiting for MCP startup");
@@ -303,7 +303,7 @@ pub async fn wait_for_mcp_server(xedoc: &XedocThread, server_name: &str) -> anyh
 }
 
 pub async fn submit_thread_settings(
-    xedoc: &XedocThread,
+    xkodr: &XkodrThread,
     thread_settings: xkodr_protocol::protocol::ThreadSettingsOverrides,
 ) -> anyhow::Result<()> {
     use tokio::time::Duration;
@@ -311,9 +311,9 @@ pub async fn submit_thread_settings(
     use xkodr_protocol::protocol::EventMsg;
     use xkodr_protocol::protocol::Op;
 
-    let submission_id = xedoc.submit(Op::ThreadSettings { thread_settings }).await?;
+    let submission_id = xkodr.submit(Op::ThreadSettings { thread_settings }).await?;
     loop {
-        let ev = timeout(Duration::from_secs(10), xedoc.next_event())
+        let ev = timeout(Duration::from_secs(10), xkodr.next_event())
             .await
             .expect("timeout waiting for thread settings update")
             .expect("stream ended unexpectedly");
@@ -328,16 +328,16 @@ pub async fn submit_thread_settings(
     }
 }
 
-pub async fn wait_for_event_match<T, F>(xedoc: &XedocThread, matcher: F) -> T
+pub async fn wait_for_event_match<T, F>(xkodr: &XkodrThread, matcher: F) -> T
 where
     F: Fn(&xkodr_protocol::protocol::EventMsg) -> Option<T>,
 {
-    let ev = wait_for_event(xedoc, |ev| matcher(ev).is_some()).await;
+    let ev = wait_for_event(xkodr, |ev| matcher(ev).is_some()).await;
     matcher(&ev).expect("EventMsg should match matcher predicate")
 }
 
 pub async fn wait_for_event_with_timeout<F>(
-    xedoc: &XedocThread,
+    xkodr: &XkodrThread,
     mut predicate: F,
     wait_time: tokio::time::Duration,
 ) -> xkodr_protocol::protocol::EventMsg
@@ -348,7 +348,7 @@ where
     use tokio::time::timeout;
     loop {
         // Allow a bit more time to accommodate async startup work (e.g. config IO, tool discovery)
-        let ev = timeout(wait_time.max(Duration::from_secs(10)), xedoc.next_event())
+        let ev = timeout(wait_time.max(Duration::from_secs(10)), xkodr.next_event())
             .await
             .expect("timeout waiting for event")
             .expect("stream ended unexpectedly");
@@ -564,7 +564,7 @@ macro_rules! skip_if_no_network {
     () => {{
         if ::std::env::var($crate::sandbox_network_env_var()).is_ok() {
             println!(
-                "Skipping test because it cannot execute when network is disabled in a Xedoc sandbox."
+                "Skipping test because it cannot execute when network is disabled in a Xkodr sandbox."
             );
             return;
         }
@@ -572,7 +572,7 @@ macro_rules! skip_if_no_network {
     ($return_value:expr $(,)?) => {{
         if ::std::env::var($crate::sandbox_network_env_var()).is_ok() {
             println!(
-                "Skipping test because it cannot execute when network is disabled in a Xedoc sandbox."
+                "Skipping test because it cannot execute when network is disabled in a Xkodr sandbox."
             );
             return $return_value;
         }
@@ -671,14 +671,14 @@ macro_rules! skip_if_target_windows {
 }
 
 #[macro_export]
-macro_rules! xedoc_linux_sandbox_exe_or_skip {
+macro_rules! xkodr_linux_sandbox_exe_or_skip {
     () => {{
         #[cfg(target_os = "linux")]
         {
-            match $crate::find_xedoc_linux_sandbox_exe() {
+            match $crate::find_xkodr_linux_sandbox_exe() {
                 Ok(path) => Some(path),
                 Err(err) => {
-                    eprintln!("xedoc-linux-sandbox binary not available, skipping test: {err}");
+                    eprintln!("xkodr-linux-sandbox binary not available, skipping test: {err}");
                     return;
                 }
             }
@@ -691,10 +691,10 @@ macro_rules! xedoc_linux_sandbox_exe_or_skip {
     ($return_value:expr $(,)?) => {{
         #[cfg(target_os = "linux")]
         {
-            match $crate::find_xedoc_linux_sandbox_exe() {
+            match $crate::find_xkodr_linux_sandbox_exe() {
                 Ok(path) => Some(path),
                 Err(err) => {
-                    eprintln!("xedoc-linux-sandbox binary not available, skipping test: {err}");
+                    eprintln!("xkodr-linux-sandbox binary not available, skipping test: {err}");
                     return $return_value;
                 }
             }

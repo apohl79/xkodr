@@ -59,8 +59,8 @@ pub(super) fn scoped_rollout_path(
     }
 }
 
-pub(super) fn rollout_path_is_archived(xedoc_home: &Path, path: &Path) -> bool {
-    path.starts_with(xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR))
+pub(super) fn rollout_path_is_archived(xkodr_home: &Path, path: &Path) -> bool {
+    path.starts_with(xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR))
         || path
             .components()
             .any(|component| component.as_os_str() == OsStr::new(ARCHIVED_SESSIONS_SUBDIR))
@@ -220,7 +220,7 @@ pub(super) async fn resolve_thread_names(
         }
     }
     if let Ok(legacy_names) =
-        find_thread_names_by_ids(store.config.xedoc_home.as_path(), &legacy_thread_ids).await
+        find_thread_names_by_ids(store.config.xkodr_home.as_path(), &legacy_thread_ids).await
     {
         // Legacy titles remain authoritative when present; the index only fills
         // names for threads whose SQLite title is still derived from the preview.

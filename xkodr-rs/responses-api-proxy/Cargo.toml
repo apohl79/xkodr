@@ -11,7 +11,7 @@ doctest = false
 test = false
 
 [[bin]]
-name = "xedoc-responses-api-proxy"
+name = "xkodr-responses-api-proxy"
 path = "src/main.rs"
 test = false
 

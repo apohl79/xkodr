@@ -5,10 +5,10 @@ window per host, paired-device access, notifications, and Chromium website panel
 
 ```sh
 pnpm install
-pnpm --filter xedoc-desktop start
-pnpm --filter xedoc-desktop run dist:mac     # universal macOS ZIP
-pnpm --filter xedoc-desktop run dist:linux   # dist/*.AppImage and dist/*.deb
-pnpm --filter xedoc-desktop run dist:win     # dist/*.exe (NSIS) and dist/*-win.zip
+pnpm --filter xkodr-desktop start
+pnpm --filter xkodr-desktop run dist:mac     # universal macOS ZIP
+pnpm --filter xkodr-desktop run dist:linux   # dist/*.AppImage and dist/*.deb
+pnpm --filter xkodr-desktop run dist:win     # dist/*.exe (NSIS) and dist/*-win.zip
 ```
 
 Choose a host or enter its HTTPS origin (HTTP only for localhost). Hosts…
@@ -47,7 +47,7 @@ when available; otherwise it is stored unencrypted with mode `0600`. Paired
 hosts must use a non-loopback hostname.
 Pair Device defaults to Local network when LAN HTTPS is available; it does not
 need a bridge. Choose Across networks for a sendnix invitation. Enable LAN HTTPS
-with `xedoc-remote-agentd host-gui setup` on both computers for agents to reach
+with `xkodr-remote-agentd host-gui setup` on both computers for agents to reach
 each other directly. Direct and bridge access both use device pairing, with no
 account sign-in. The host list shows paired hosts only, prefers Direct when both
 routes are available, and tolerates brief outages for up to 90 seconds.
@@ -85,12 +85,12 @@ The standard release script builds and uploads
 them, and `--desktop-app-only` builds only them:
 
 ```sh
-python3 scripts/build_xedoc_release.py --ref HEAD --desktop-app-only \
+python3 scripts/build_xkodr_release.py --ref HEAD --desktop-app-only \
   --skip-github-release --allow-dirty
 ```
 
 On Linux, `scripts/install/install.sh` offers to install the app after the CLI.
 It uses the `.deb` through `apt-get` when available and otherwise installs the
-AppImage as `~/.local/bin/xedoc-desktop` with a launcher entry. On Windows,
+AppImage as `~/.local/bin/xkodr-desktop` with a launcher entry. On Windows,
 `scripts/install/install_windows_app.ps1` installs the latest release for the
 current user.

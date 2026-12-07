@@ -1,4 +1,4 @@
-//! Errors returned by the shared Xedoc HTTP transport.
+//! Errors returned by the shared Xkodr HTTP transport.
 
 use http::HeaderMap;
 use http::StatusCode;

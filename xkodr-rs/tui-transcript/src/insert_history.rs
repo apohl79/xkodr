@@ -1,6 +1,6 @@
 //! Inserts finalized history rows into terminal scrollback.
 //!
-//! Xedoc uses the terminal scrollback itself for finalized chat history, so inserting a history
+//! Xkodr uses the terminal scrollback itself for finalized chat history, so inserting a history
 //! cell is an escape-sequence operation rather than a normal ratatui render.
 
 #![allow(clippy::disallowed_methods)]
@@ -50,7 +50,7 @@ pub enum HistoryLineWrapPolicy {
 /// Selects the terminal escape strategy used when writing history above the viewport.
 ///
 /// Raw lines intentionally remain unbroken so terminal selection copies their source faithfully.
-/// Zellij does not constrain soft-wrapped continuation rows to Xedoc's scroll region, so its raw
+/// Zellij does not constrain soft-wrapped continuation rows to Xkodr's scroll region, so its raw
 /// path appends history through the terminal and reserves blank rows for the next viewport draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InsertHistoryMode {

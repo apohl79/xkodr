@@ -5,7 +5,7 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly script_dir
 router="$script_dir/model-router/reference-router"
-request_file="$(mktemp "${TMPDIR:-/tmp}/xedoc-model-router-report.XXXXXX")"
+request_file="$(mktemp "${TMPDIR:-/tmp}/xkodr-model-router-report.XXXXXX")"
 readonly request_file
 
 cleanup() {
@@ -21,7 +21,7 @@ import sys
 day = 1_790_380_800
 json.dump(
     {
-        "protocol": "xedoc.script/v1",
+        "protocol": "xkodr.script/v1",
         "extension": "model-router",
         "requestId": "report-coverage-regression",
         "method": "report.render",

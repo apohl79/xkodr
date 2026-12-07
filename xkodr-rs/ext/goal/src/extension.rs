@@ -29,7 +29,7 @@ use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::SubAgentSource;
 use xkodr_protocol::protocol::ThreadGoalStatus;
 use xkodr_protocol::protocol::TokenUsageInfo;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 
 use crate::accounting::BudgetLimitedGoalDisposition;
 use crate::accounting::GoalAccountingState;
@@ -306,7 +306,7 @@ where
             };
 
             let reason = match input.error {
-                XedocErrorInfo::UsageLimitExceeded => ActiveGoalStopReason::UsageLimit,
+                XkodrErrorInfo::UsageLimitExceeded => ActiveGoalStopReason::UsageLimit,
                 // The turn has ended because the error was non-retryable or its
                 // retries were exhausted. Block the goal to prevent automatic
                 // continuation from looping and consuming tokens, as can happen

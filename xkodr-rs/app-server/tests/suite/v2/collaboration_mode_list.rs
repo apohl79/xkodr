@@ -27,9 +27,9 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 /// Confirms the server returns the default collaboration mode presets in a stable order.
 #[tokio::test]
 async fn list_collaboration_modes_returns_presets() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

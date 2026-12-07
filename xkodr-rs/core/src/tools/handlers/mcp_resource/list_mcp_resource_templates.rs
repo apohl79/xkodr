@@ -75,7 +75,7 @@ impl ListMcpResourceTemplatesHandler {
         let cursor = normalize_optional_string(cursor);
 
         let invocation = McpInvocation {
-            server: server.clone().unwrap_or_else(|| "xedoc".to_string()),
+            server: server.clone().unwrap_or_else(|| "xkodr".to_string()),
             tool: "list_mcp_resource_templates".to_string(),
             arguments: arguments.clone(),
         };

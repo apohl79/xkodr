@@ -60,11 +60,11 @@ fn preset_to_info(preset: &ModelPreset, priority: i32) -> ModelInfo {
     }
 }
 
-/// Write a models_cache.json file to the xedoc home directory.
+/// Write a models_cache.json file to the xkodr home directory.
 /// This prevents ModelsManager from making network requests to refresh models.
 /// The cache will be treated as fresh (within TTL) and used instead of fetching from the network.
 /// Uses bundled-catalog-derived presets, converted to ModelInfo format.
-pub fn write_models_cache(xedoc_home: &Path) -> std::io::Result<()> {
+pub fn write_models_cache(xkodr_home: &Path) -> std::io::Result<()> {
     // Get a stable bundled-catalog-derived preset list and filter for picker-visible entries.
     let presets: Vec<&ModelPreset> = all_model_presets()
         .iter()
@@ -82,16 +82,16 @@ pub fn write_models_cache(xedoc_home: &Path) -> std::io::Result<()> {
         })
         .collect();
 
-    write_models_cache_with_models(xedoc_home, models)
+    write_models_cache_with_models(xkodr_home, models)
 }
 
 /// Write a models_cache.json file with specific models.
 /// Useful when tests need specific models to be available.
 pub fn write_models_cache_with_models(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     models: Vec<ModelInfo>,
 ) -> std::io::Result<()> {
-    let cache_path = xedoc_home.join("models_cache.json");
+    let cache_path = xkodr_home.join("models_cache.json");
     // DateTime<Utc> serializes to RFC3339 format by default with serde
     let fetched_at: DateTime<Utc> = Utc::now();
     let client_version = client_version_to_whole();

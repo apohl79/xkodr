@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 use xkodr_core::config::Config;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_core_plugins::PluginMarketplaceUpgradeOutcome;
 use xkodr_core_plugins::PluginsConfigInput;
 use xkodr_core_plugins::PluginsManager;
@@ -154,7 +154,7 @@ async fn run_add(overrides: Vec<(String, toml::Value)>, args: AddMarketplaceArgs
         .await
         .context("failed to load configuration")?;
     let outcome = add_marketplace(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
         config.config_layer_stack.requirements().clone(),
         MarketplaceAddRequest {
             source,
@@ -211,14 +211,14 @@ async fn run_list(overrides: Vec<(String, toml::Value)>, args: ListMarketplaceAr
     let config = Config::load_with_cli_overrides(overrides)
         .await
         .context("failed to load configuration")?;
-    let manager = PluginsManager::new(config.xedoc_home.to_path_buf());
+    let manager = PluginsManager::new(config.xkodr_home.to_path_buf());
     manager.set_auth_mode(load_cli_auth_mode(&config).await);
     let plugins_input = config.plugins_config_input();
     let marketplace_listing = manager
         .discover_marketplaces_for_config(&plugins_input, &[])
         .context("failed to list plugin marketplaces")?;
     let mut load_issues = configured_marketplace_snapshot_issues(
-        config.xedoc_home.as_path(),
+        config.xkodr_home.as_path(),
         &plugins_input,
         &marketplace_listing.errors,
         /*marketplace_name*/ None,
@@ -254,7 +254,7 @@ async fn run_list(overrides: Vec<(String, toml::Value)>, args: ListMarketplaceAr
     let marketplaces = marketplace_listing.marketplaces;
     if args.json {
         let marketplace_sources =
-            configured_marketplace_sources_by_root(config.xedoc_home.as_path(), &plugins_input);
+            configured_marketplace_sources_by_root(config.xkodr_home.as_path(), &plugins_input);
         let output =
             JsonMarketplaceListOutput::from_marketplaces(marketplaces, &marketplace_sources);
         println!("{}", serde_json::to_string_pretty(&output)?);
@@ -338,10 +338,10 @@ struct JsonMarketplaceListEntry {
 }
 
 fn configured_marketplace_sources_by_root(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     plugins_input: &PluginsConfigInput,
 ) -> HashMap<PathBuf, JsonMarketplaceSource> {
-    let marketplace_sources = configured_marketplace_sources(plugins_input, xedoc_home);
+    let marketplace_sources = configured_marketplace_sources(plugins_input, xkodr_home);
     let Some(user_config) = plugins_input.config_layer_stack.effective_user_config() else {
         return HashMap::new();
     };
@@ -352,7 +352,7 @@ fn configured_marketplace_sources_by_root(
         return HashMap::new();
     };
 
-    let default_install_root = marketplace_install_root(xedoc_home);
+    let default_install_root = marketplace_install_root(xkodr_home);
     marketplaces
         .iter()
         .filter_map(|(marketplace_name, marketplace)| {
@@ -378,8 +378,8 @@ async fn run_upgrade(
     let config = Config::load_with_cli_overrides(overrides)
         .await
         .context("failed to load configuration")?;
-    let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
-    let manager = PluginsManager::new(xedoc_home.to_path_buf());
+    let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
+    let manager = PluginsManager::new(xkodr_home.to_path_buf());
     let plugins_input = config.plugins_config_input();
     let outcome = manager
         .upgrade_configured_marketplaces_for_config(&plugins_input, marketplace_name.as_deref())
@@ -396,9 +396,9 @@ async fn run_remove(args: RemoveMarketplaceArgs) -> Result<()> {
         marketplace_name,
         json,
     } = args;
-    let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
+    let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
     let outcome = remove_marketplace(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         MarketplaceRemoveRequest { marketplace_name },
     )
     .await?;

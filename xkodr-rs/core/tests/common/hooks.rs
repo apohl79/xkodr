@@ -9,7 +9,7 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 pub fn trust_discovered_hooks(config: &mut Config) {
     config
         .features
-        .enable(Feature::XedocHooks)
+        .enable(Feature::XkodrHooks)
         .expect("test config should allow feature update");
 
     let listed = xkodr_hooks::list_hooks(xkodr_hooks::HooksConfig {
@@ -26,12 +26,12 @@ pub fn trust_discovered_hooks(config: &mut Config) {
 
 pub fn trust_hooks(config: &mut Config, hooks: Vec<HookListEntry>) {
     config.config_layer_stack =
-        trusted_config_layer_stack(&config.config_layer_stack, &config.xedoc_home, hooks);
+        trusted_config_layer_stack(&config.config_layer_stack, &config.xkodr_home, hooks);
 }
 
 pub fn trusted_config_layer_stack(
     config_layer_stack: &ConfigLayerStack,
-    xedoc_home: &AbsolutePathBuf,
+    xkodr_home: &AbsolutePathBuf,
     hooks: Vec<HookListEntry>,
 ) -> ConfigLayerStack {
     let mut user_config = config_layer_stack
@@ -63,5 +63,5 @@ pub fn trusted_config_layer_stack(
         state_table.insert(hook.key, hook_state);
     }
 
-    config_layer_stack.with_user_config(&xedoc_home.join(CONFIG_TOML_FILE), user_config)
+    config_layer_stack.with_user_config(&xkodr_home.join(CONFIG_TOML_FILE), user_config)
 }

@@ -39,18 +39,18 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn turn_steer_requires_active_turn() -> Result<()> {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
 
     let server = create_mock_responses_server_sequence(vec![]).await;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         &server.uri(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_managed_config()
         .build()
         .await?;
@@ -110,8 +110,8 @@ async fn turn_steer_rejects_oversized_text_input() -> Result<()> {
     let shell_command = vec!["sleep".to_string(), "10".to_string()];
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let working_directory = tmp.path().join("workdir");
     std::fs::create_dir(&working_directory)?;
 
@@ -124,13 +124,13 @@ async fn turn_steer_rejects_oversized_text_input() -> Result<()> {
         )?])
         .await;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         &server.uri(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_managed_config()
         .build()
         .await?;
@@ -231,8 +231,8 @@ async fn turn_steer_can_be_canceled_while_pending() -> Result<()> {
     let shell_command = vec!["sleep".to_string(), "2".to_string()];
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let working_directory = tmp.path().join("workdir");
     std::fs::create_dir(&working_directory)?;
 
@@ -247,13 +247,13 @@ async fn turn_steer_can_be_canceled_while_pending() -> Result<()> {
     ])
     .await;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         &server.uri(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_managed_config()
         .build()
         .await?;
@@ -384,8 +384,8 @@ async fn turn_steer_rejects_context_only_input_without_merging_context() -> Resu
     );
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let working_directory = tmp.path().join("workdir");
     std::fs::create_dir(&working_directory)?;
 
@@ -400,13 +400,13 @@ async fn turn_steer_rejects_context_only_input_without_merging_context() -> Resu
     ])
     .await;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         &server.uri(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .without_managed_config()
         .build()
         .await?;

@@ -476,7 +476,7 @@ async fn handle_spawn_agent(
         .await;
     let role_tag = role_name.unwrap_or(DEFAULT_ROLE_NAME);
     turn.session_telemetry.counter(
-        "xedoc.multi_agent.spawn",
+        "xkodr.multi_agent.spawn",
         /*inc*/ 1,
         &[("role", role_tag), ("version", "v2")],
     );

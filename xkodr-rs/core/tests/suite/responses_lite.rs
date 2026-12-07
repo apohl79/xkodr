@@ -5,7 +5,7 @@ use anyhow::Context;
 use anyhow::Result;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -14,7 +14,7 @@ use xkodr_extension_api::ExtensionRegistry;
 use xkodr_extension_api::ExtensionRegistryBuilder;
 use xkodr_features::Feature;
 use xkodr_image_generation_extension::install as install_image_generation_extension;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::config_types::WebSearchMode;
 use xkodr_protocol::models::ImageDetail;
 use xkodr_protocol::openai_models::InputModality;
@@ -25,12 +25,12 @@ use xkodr_web_search_extension::install as install_web_search_extension;
 
 const RESPONSES_LITE_HEADER: &str = "x-openai-internal-codex-responses-lite";
 
-fn responses_extensions(auth: &XedocAuth) -> Arc<ExtensionRegistry<Config>> {
+fn responses_extensions(auth: &XkodrAuth) -> Arc<ExtensionRegistry<Config>> {
     let auth_manager = xkodr_core::test_support::auth_manager_from_auth(auth.clone());
     let mut extension_builder = ExtensionRegistryBuilder::<Config>::new();
     install_web_search_extension(&mut extension_builder, Arc::clone(&auth_manager));
     install_image_generation_extension(&mut extension_builder, auth_manager, |config| {
-        Some(config.xedoc_home.clone())
+        Some(config.xkodr_home.clone())
     });
     Arc::new(extension_builder.build())
 }
@@ -94,13 +94,13 @@ async fn responses_lite_prepares_images() -> Result<()> {
     .await;
     let image_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
     let remote_image_url = "https://example.com/image.png";
-    let mut builder = test_xedoc().with_model_info_override("gpt-5.4", |model_info| {
+    let mut builder = test_xkodr().with_model_info_override("gpt-5.4", |model_info| {
         model_info.use_responses_lite = true;
         configure_image_capable_model(model_info);
     });
     let test = builder.build(&server).await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Image {
@@ -118,7 +118,7 @@ async fn responses_lite_prepares_images() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -163,10 +163,10 @@ async fn responses_lite_uses_standalone_web_search_and_image_generation() -> Res
     )
     .await;
 
-    let auth = XedocAuth::create_dummy_chatgpt_auth_for_testing();
+    let auth = XkodrAuth::create_dummy_chatgpt_auth_for_testing();
     let extensions = responses_extensions(&auth);
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_extensions(extensions)
         .with_model_info_override("gpt-5.4", |model_info| {
@@ -208,9 +208,9 @@ async fn responses_lite_exposes_standalone_tools_for_actor_authorized_provider()
     )
     .await;
 
-    let auth = XedocAuth::from_api_key("dummy");
+    let auth = XkodrAuth::from_api_key("dummy");
     let extensions = responses_extensions(&auth);
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_extensions(extensions)
         .with_model_info_override("gpt-5.4", |model_info| {
@@ -252,8 +252,8 @@ async fn responses_lite_omits_hosted_tools_without_standalone_extensions() -> Re
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model_info_override("gpt-5.4", |model_info| {
             model_info.use_responses_lite = true;
             configure_image_capable_model(model_info);
@@ -286,9 +286,9 @@ async fn non_lite_uses_standalone_image_generation_by_default() -> Result<()> {
     )
     .await;
 
-    let auth = XedocAuth::create_dummy_chatgpt_auth_for_testing();
+    let auth = XkodrAuth::create_dummy_chatgpt_auth_for_testing();
     let extensions = responses_extensions(&auth);
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_extensions(extensions)
         .with_model_info_override("gpt-5.4", configure_image_capable_model)

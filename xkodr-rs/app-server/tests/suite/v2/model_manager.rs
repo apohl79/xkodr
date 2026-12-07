@@ -53,7 +53,7 @@ use xkodr_exec_server::EnvironmentManager;
 use xkodr_keyring_store::tests::MockKeyringStore;
 use xkodr_login::AuthManager;
 use xkodr_login::ProviderCredentialStore;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ANTHROPIC_PROVIDER_ID;
 use xkodr_model_provider_info::GEMINI_PROVIDER_ID;
 use xkodr_protocol::protocol::SessionSource;
@@ -85,9 +85,9 @@ async fn setting_anthropic_api_key_authenticates_an_existing_thread() -> Result<
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut client =
-        start_in_process_client(&xedoc_home, &server, ActiveTestProvider::Anthropic).await?;
+        start_in_process_client(&xkodr_home, &server, ActiveTestProvider::Anthropic).await?;
     let thread_id = start_ephemeral_thread(&client, /*request_id*/ 1).await?;
 
     let set_key_response = request(
@@ -138,15 +138,15 @@ async fn existing_thread_follows_anthropic_oauth_and_api_key_removal() -> Result
         .mount(&server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
-    let accounts_directory = xedoc_home
+    let xkodr_home = TempDir::new()?;
+    let accounts_directory = xkodr_home
         .path()
         .join("providers")
         .join("anthropic")
         .join("accounts");
     store_anthropic_oauth_credential(&accounts_directory, &anthropic_credential())?;
     let mut client =
-        start_in_process_client(&xedoc_home, &server, ActiveTestProvider::Anthropic).await?;
+        start_in_process_client(&xkodr_home, &server, ActiveTestProvider::Anthropic).await?;
     let thread_id = start_ephemeral_thread(&client, /*request_id*/ 30).await?;
     assert_eq!(
         run_turn(&mut client, /*request_id*/ 31, &thread_id)
@@ -242,8 +242,8 @@ async fn provider_api_key_changes_model_visibility_without_restarting_app_server
         .expect(/*requests*/ 1)
         .mount(&server)
         .await;
-    let xedoc_home = TempDir::new()?;
-    let client = start_in_process_client(&xedoc_home, &server, ActiveTestProvider::OpenAi).await?;
+    let xkodr_home = TempDir::new()?;
+    let client = start_in_process_client(&xkodr_home, &server, ActiveTestProvider::OpenAi).await?;
 
     let initial = list_models(&client, /*request_id*/ 10).await?;
     assert!(
@@ -313,7 +313,7 @@ async fn provider_api_key_changes_model_visibility_without_restarting_app_server
             .any(|model| model.provider_id == GEMINI_PROVIDER_ID)
     );
 
-    std::fs::remove_file(xedoc_home.path().join("secrets").join("local.age"))?;
+    std::fs::remove_file(xkodr_home.path().join("secrets").join("local.age"))?;
     let externally_deleted = list_models(&client, /*request_id*/ 17).await?;
     assert!(
         externally_deleted
@@ -328,8 +328,8 @@ async fn provider_api_key_changes_model_visibility_without_restarting_app_server
 #[tokio::test]
 async fn anthropic_oauth_changes_model_visibility_without_restarting_app_server() -> Result<()> {
     let server = MockServer::start().await;
-    let xedoc_home = TempDir::new()?;
-    let client = start_in_process_client(&xedoc_home, &server, ActiveTestProvider::OpenAi).await?;
+    let xkodr_home = TempDir::new()?;
+    let client = start_in_process_client(&xkodr_home, &server, ActiveTestProvider::OpenAi).await?;
 
     let initial = list_models(&client, /*request_id*/ 20).await?;
     assert!(
@@ -339,7 +339,7 @@ async fn anthropic_oauth_changes_model_visibility_without_restarting_app_server(
             .all(|model| model.provider_id != ANTHROPIC_PROVIDER_ID)
     );
 
-    let accounts_directory = xedoc_home
+    let accounts_directory = xkodr_home
         .path()
         .join("providers")
         .join("anthropic")
@@ -379,7 +379,7 @@ async fn anthropic_oauth_changes_model_visibility_without_restarting_app_server(
 }
 
 async fn start_in_process_client(
-    xedoc_home: &TempDir,
+    xkodr_home: &TempDir,
     server: &MockServer,
     active_provider: ActiveTestProvider,
 ) -> Result<InProcessClientHandle> {
@@ -412,11 +412,11 @@ http_headers = {{ "anthropic-version" = "2023-06-01" }}
             server.uri()
         ),
     };
-    std::fs::write(xedoc_home.path().join("config.toml"), config_toml)?;
+    std::fs::write(xkodr_home.path().join("config.toml"), config_toml)?;
     let loader_overrides = LoaderOverrides::without_managed_config_for_tests();
     let mut config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .loader_overrides(loader_overrides.clone())
         .build()
         .await?;
@@ -426,12 +426,12 @@ http_headers = {{ "anthropic-version" = "2023-06-01" }}
         .context("built-in Gemini provider missing")?
         .base_url = Some(server.uri());
     let credentials = ProviderCredentialStore::new_with_keyring_store(
-        xedoc_home.path().to_path_buf(),
+        xkodr_home.path().to_path_buf(),
         Arc::new(MockKeyringStore::default()),
     );
     let auth_manager = AuthManager::from_auth_for_testing_with_provider_credentials(
-        XedocAuth::from_api_key("unused-openai-api-key"),
-        xedoc_home.path().to_path_buf(),
+        XkodrAuth::from_api_key("unused-openai-api-key"),
+        xkodr_home.path().to_path_buf(),
         credentials,
     );
     Ok(in_process::start_with_auth_manager(
@@ -448,10 +448,10 @@ http_headers = {{ "anthropic-version" = "2023-06-01" }}
             environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
             config_warnings: Vec::new(),
             session_source: SessionSource::Cli,
-            enable_xedoc_api_key_env: false,
+            enable_xkodr_api_key_env: false,
             initialize: InitializeParams {
                 client_info: ClientInfo {
-                    name: "xedoc-app-server-tests".to_string(),
+                    name: "xkodr-app-server-tests".to_string(),
                     title: None,
                     version: "0.1.0".to_string(),
                 },
@@ -566,9 +566,9 @@ fn anthropic_credential() -> AnthropicOAuthCredential {
 
 #[tokio::test]
 async fn model_settings_update_is_persisted_and_returned() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -622,14 +622,14 @@ async fn model_settings_update_is_persisted_and_returned() -> Result<()> {
     let mut expected: ManagedModelSettings = model.clone();
     expected.auto_compact_token_limit = compact_limit;
     assert_eq!(actual, &expected);
-    assert!(xedoc_home.path().join("models.json").is_file());
+    assert!(xkodr_home.path().join("models.json").is_file());
     Ok(())
 }
 
 #[tokio::test]
 async fn anthropic_oauth_login_can_be_removed() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let accounts_directory = xedoc_home
+    let xkodr_home = TempDir::new()?;
+    let accounts_directory = xkodr_home
         .path()
         .join("providers")
         .join("anthropic")
@@ -637,7 +637,7 @@ async fn anthropic_oauth_login_can_be_removed() -> Result<()> {
     let credential = anthropic_credential();
     store_anthropic_oauth_credential(&accounts_directory, &credential)?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

@@ -175,7 +175,7 @@ pub async fn respond(
         .await
         .map_err(settings_error)?;
     if let Some(api_key) = jev_api_key {
-        store_jev_api_key(config.xedoc_home.as_path(), &api_key)
+        store_jev_api_key(config.xkodr_home.as_path(), &api_key)
             .map_err(|_| "could not store the Jev API key".to_string())?;
     }
     let session_update =

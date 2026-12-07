@@ -16,7 +16,7 @@ use xkodr_app_server_protocol::DynamicToolCallResponse;
 use xkodr_app_server_protocol::DynamicToolFunctionSpec;
 use xkodr_app_server_protocol::DynamicToolNamespaceTool;
 use xkodr_app_server_protocol::DynamicToolSpec;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_exec_server::EnvironmentManager;
 use xkodr_protocol::dynamic_tools::DynamicToolNamespaceSpec;
 
@@ -108,7 +108,7 @@ const ACTIONS: &[(&str, &str)] = &[
     ),
     (
         "save_download",
-        "Retrieve a completed panel download, up to 32 MiB, into .xedoc-downloads/<unique directory>/ under the selected execution environment's cwd. Returns a file URI and metadata, never file contents. environmentId is required when this thread selects multiple execution environments. File writes obey session permissions.",
+        "Retrieve a completed panel download, up to 32 MiB, into .xkodr-downloads/<unique directory>/ under the selected execution environment's cwd. Returns a file URI and metadata, never file contents. environmentId is required when this thread selects multiple execution environments. File writes obey session permissions.",
     ),
     (
         "cdp",
@@ -244,7 +244,7 @@ pub(crate) fn augment(
 pub(crate) fn dispatch(
     home: PathBuf,
     params: DynamicToolCallParams,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     environments: Arc<EnvironmentManager>,
 ) -> bool {
     let action = match params.namespace.as_deref() {

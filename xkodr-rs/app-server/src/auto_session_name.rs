@@ -16,7 +16,7 @@ use xkodr_app_server_protocol::ThreadNameUpdateSource;
 use xkodr_app_server_protocol::ThreadNameUpdatedNotification;
 use xkodr_app_server_protocol::TurnStatus;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_state::ThreadTitleSource;
 use xkodr_thread_store::ThreadMetadataPatch;
@@ -123,7 +123,7 @@ impl AutoSessionNameUpdate {
 
 pub(crate) fn maybe_spawn_auto_session_name_update(
     thread_id: ThreadId,
-    thread: Arc<XedocThread>,
+    thread: Arc<XkodrThread>,
     thread_manager: Arc<ThreadManager>,
     outgoing: ThreadScopedOutgoingMessageSender,
     session_script_registry: SessionScriptRegistry,
@@ -161,7 +161,7 @@ pub(crate) fn maybe_spawn_auto_session_name_update(
 
 async fn maybe_update_auto_session_name(
     thread_id: ThreadId,
-    thread: Arc<XedocThread>,
+    thread: Arc<XkodrThread>,
     thread_manager: Arc<ThreadManager>,
     outgoing: ThreadScopedOutgoingMessageSender,
     session_script_registry: SessionScriptRegistry,
@@ -411,7 +411,7 @@ async fn maybe_update_auto_session_name(
 }
 
 async fn read_title_state(
-    thread: &XedocThread,
+    thread: &XkodrThread,
     thread_id: ThreadId,
 ) -> anyhow::Result<Option<(String, ThreadTitleSource)>> {
     let Some(state_db) = thread.state_db() else {

@@ -1,6 +1,6 @@
 #![cfg(not(target_os = "windows"))]
 
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,12 +14,12 @@ use core_test_support::responses::ev_shell_command_call;
 use core_test_support::responses::sse;
 use core_test_support::responses::sse_response;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event_with_timeout;
 use pretty_assertions::assert_eq;
 use wiremock::MockServer;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::openai_models::ModelsResponse;
 use xkodr_protocol::protocol::AskForApproval;
@@ -37,7 +37,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
 
     let server = MockServer::start().await;
 
-    // 1) On spawn, Xedoc fetches /models and stores the ETag.
+    // 1) On spawn, Xkodr fetches /models and stores the ETag.
     let spawn_models_mock = responses::mount_models_once_with_etag(
         &server,
         ModelsResponse { models: Vec::new() },
@@ -45,8 +45,8 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
     )
     .await;
 
-    let auth = XedocAuth::create_dummy_chatgpt_auth_for_testing();
-    let mut builder = test_xedoc()
+    let auth = XkodrAuth::create_dummy_chatgpt_auth_for_testing();
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_model("gpt-5.2")
         .with_config(|config| {
@@ -56,7 +56,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
         });
 
     let test = builder.build(&server).await?;
-    let xedoc = Arc::clone(&test.xedoc);
+    let xkodr = Arc::clone(&test.xkodr);
     let cwd = Arc::clone(&test.cwd);
     let session_model = test.session_configured.model.clone();
     let cwd_path = cwd.abs();
@@ -66,7 +66,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
     assert_eq!(spawn_models_mock.requests().len(), 1);
     assert_eq!(spawn_models_mock.single_request_path(), "/v1/models");
 
-    // 2) If the server sends a different X-Models-Etag on /responses, Xedoc refreshes /models.
+    // 2) If the server sends a different X-Models-Etag on /responses, Xkodr refreshes /models.
     let refresh_models_mock = responses::mount_models_once_with_etag(
         &server,
         ModelsResponse { models: Vec::new() },
@@ -87,7 +87,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
     )
     .await;
 
-    // Second /responses request (tool output) includes the same X-Models-Etag; Xedoc should not
+    // Second /responses request (tool output) includes the same X-Models-Etag; Xkodr should not
     // refetch /models again after it has already refreshed the catalog.
     let completion_response_body = sse(vec![
         ev_response_created("resp-2"),
@@ -100,7 +100,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
     )
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "please run a tool".into(),
@@ -128,7 +128,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
         .await?;
 
     let _ = wait_for_event_with_timeout(
-        &xedoc,
+        &xkodr,
         |ev| matches!(ev, EventMsg::TurnComplete(_)),
         Duration::from_secs(30),
     )
@@ -142,7 +142,7 @@ async fn refresh_models_on_models_etag_mismatch_and_avoid_duplicate_models_fetch
         .into_iter()
         .next()
         .expect("one request");
-    // Ensure Xedoc includes client_version on refresh. (This is a stable signal that we're using the /models client.)
+    // Ensure Xkodr includes client_version on refresh. (This is a stable signal that we're using the /models client.)
     assert!(
         refresh_req
             .url

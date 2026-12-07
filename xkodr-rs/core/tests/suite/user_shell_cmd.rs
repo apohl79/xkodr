@@ -11,9 +11,9 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::submit_thread_settings;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use core_test_support::wait_for_event_with_timeout;
@@ -49,22 +49,22 @@ async fn user_shell_cmd_ls_and_cat_in_temp_dir() {
     // Pin cwd to the temp dir so ls/cat operate there.
     let server = start_mock_server().await;
     let cwd_path = cwd.path().to_path_buf();
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.cwd = cwd_path.abs();
     });
-    let xedoc = builder
+    let xkodr = builder
         .build(&server)
         .await
         .expect("create new conversation")
-        .xedoc;
+        .xkodr;
 
     // 1) shell command should list the file
     let list_cmd = "ls".to_string();
-    xedoc
+    xkodr
         .submit(Op::RunUserShellCommand { command: list_cmd })
         .await
         .unwrap();
-    let msg = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ExecCommandEnd(_))).await;
+    let msg = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ExecCommandEnd(_))).await;
     let EventMsg::ExecCommandEnd(ExecCommandEndEvent {
         stdout, exit_code, ..
     }) = msg
@@ -79,11 +79,11 @@ async fn user_shell_cmd_ls_and_cat_in_temp_dir() {
 
     // 2) shell command should print the file contents verbatim
     let cat_cmd = format!("cat {file_name}");
-    xedoc
+    xkodr
         .submit(Op::RunUserShellCommand { command: cat_cmd })
         .await
         .unwrap();
-    let msg = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ExecCommandEnd(_))).await;
+    let msg = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ExecCommandEnd(_))).await;
     let EventMsg::ExecCommandEnd(ExecCommandEndEvent {
         mut stdout,
         exit_code,
@@ -103,10 +103,10 @@ async fn user_shell_cmd_ls_and_cat_in_temp_dir() {
 #[tokio::test]
 async fn user_shell_command_without_local_environment_emits_error() -> anyhow::Result<()> {
     let server = start_mock_server().await;
-    let mut builder = test_xedoc();
+    let mut builder = test_xkodr();
     let test = builder.build(&server).await?;
     submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             environments: Some(xkodr_protocol::protocol::TurnEnvironmentSelections::new(
                 test.config.cwd.clone(),
@@ -117,19 +117,19 @@ async fn user_shell_command_without_local_environment_emits_error() -> anyhow::R
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::RunUserShellCommand {
             command: "echo shell".to_string(),
         })
         .await?;
 
     let EventMsg::Error(error) =
-        wait_for_event(&test.xedoc, |event| matches!(event, EventMsg::Error(_))).await
+        wait_for_event(&test.xkodr, |event| matches!(event, EventMsg::Error(_))).await
     else {
         unreachable!()
     };
     assert_eq!(error.message, "shell is unavailable in this session");
-    assert_eq!(error.xedoc_error_info, None);
+    assert_eq!(error.xkodr_error_info, None);
 
     Ok(())
 }
@@ -138,33 +138,33 @@ async fn user_shell_command_without_local_environment_emits_error() -> anyhow::R
 async fn user_shell_cmd_can_be_interrupted() {
     // Set up isolated config and conversation.
     let server = start_mock_server().await;
-    let mut builder = test_xedoc();
+    let mut builder = test_xkodr();
     let fixture = builder
         .build(&server)
         .await
         .expect("create new conversation");
-    let xedoc = &fixture.xedoc;
+    let xkodr = &fixture.xkodr;
 
     // Start a long-running command and then interrupt it.
     let sleep_cmd = "sleep 5".to_string();
-    xedoc
+    xkodr
         .submit(Op::RunUserShellCommand { command: sleep_cmd })
         .await
         .unwrap();
 
     // Wait until it has started (ExecCommandBegin), then interrupt.
-    let _begin = wait_for_event_match(xedoc, |ev| match ev {
+    let _begin = wait_for_event_match(xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(event) if event.source == ExecCommandSource::UserShell => {
             Some(event.clone())
         }
         _ => None,
     })
     .await;
-    xedoc.submit(Op::Interrupt).await.unwrap();
+    xkodr.submit(Op::Interrupt).await.unwrap();
 
     // Expect a TurnAborted(Interrupted) notification.
     let msg = wait_for_event_with_timeout(
-        xedoc,
+        xkodr,
         |ev| matches!(ev, EventMsg::TurnAborted(_)),
         Duration::from_secs(60),
     )
@@ -178,7 +178,7 @@ async fn user_shell_cmd_can_be_interrupted() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()> {
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_model("gpt-5.4");
+    let mut builder = test_xkodr().with_model("gpt-5.4");
     let fixture = builder.build(&server).await?;
 
     let call_id = "active-turn-shell-call";
@@ -209,7 +209,7 @@ async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()>
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
 
     fixture
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run model shell command".to_string(),
@@ -236,7 +236,7 @@ async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()>
         })
         .await?;
 
-    let _ = wait_for_event_match(&fixture.xedoc, |ev| match ev {
+    let _ = wait_for_event_match(&fixture.xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(event) if event.source == ExecCommandSource::Agent => {
             Some(event.clone())
         }
@@ -249,7 +249,7 @@ async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()>
     #[cfg(not(windows))]
     let user_shell_command = "printf user-shell".to_string();
     fixture
-        .xedoc
+        .xkodr
         .submit(Op::RunUserShellCommand {
             command: user_shell_command,
         })
@@ -259,7 +259,7 @@ async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()>
     let mut saw_user_shell_end = false;
     let mut saw_turn_complete = false;
     for _ in 0..200 {
-        let event = timeout(Duration::from_secs(20), fixture.xedoc.next_event())
+        let event = timeout(Duration::from_secs(20), fixture.xkodr.next_event())
             .await
             .context("timed out waiting for event")?
             .context("event stream ended unexpectedly")?;
@@ -301,7 +301,7 @@ async fn user_shell_command_does_not_replace_active_turn() -> anyhow::Result<()>
 async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyhow::Result<()> {
     let server = responses::start_mock_server().await;
     // Disable it to ease command matching.
-    let mut builder = core_test_support::test_xedoc::test_xedoc().with_config(move |config| {
+    let mut builder = core_test_support::test_xkodr::test_xkodr().with_config(move |config| {
         config
             .features
             .disable(Feature::ShellSnapshot)
@@ -314,13 +314,13 @@ async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyh
     #[cfg(not(windows))]
     let command = r#"sh -c "printf '%s' \"${CODEX_SANDBOX:-not-set}\"""#.to_string();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::RunUserShellCommand {
             command: command.clone(),
         })
         .await?;
 
-    let begin_event = wait_for_event_match(&test.xedoc, |ev| match ev {
+    let begin_event = wait_for_event_match(&test.xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(event) => Some(event.clone()),
         _ => None,
     })
@@ -334,7 +334,7 @@ async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyh
         begin_event.command
     );
 
-    let delta_event = wait_for_event_match(&test.xedoc, |ev| match ev {
+    let delta_event = wait_for_event_match(&test.xkodr, |ev| match ev {
         EventMsg::ExecCommandOutputDelta(event) => Some(event.clone()),
         _ => None,
     })
@@ -344,7 +344,7 @@ async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyh
         String::from_utf8(delta_event.chunk.clone()).expect("user command chunk is valid utf-8");
     assert_eq!(chunk_text.trim(), "not-set");
 
-    let end_event = wait_for_event_match(&test.xedoc, |ev| match ev {
+    let end_event = wait_for_event_match(&test.xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(event) => Some(event.clone()),
         _ => None,
     })
@@ -352,7 +352,7 @@ async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyh
     assert_eq!(end_event.exit_code, 0);
     assert_eq!(end_event.stdout.trim(), "not-set");
 
-    let _ = wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _ = wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let responses = vec![responses::sse(vec![
         responses::ev_response_created("resp-1"),
@@ -383,7 +383,7 @@ async fn user_shell_command_history_is_persisted_and_shared_with_model() -> anyh
 #[tokio::test]
 async fn user_shell_command_does_not_set_network_sandbox_env_var() -> anyhow::Result<()> {
     let server = responses::start_mock_server().await;
-    let mut builder = core_test_support::test_xedoc::test_xedoc().with_config(|config| {
+    let mut builder = core_test_support::test_xkodr::test_xkodr().with_config(|config| {
         let file_system_sandbox_policy = config.permissions.file_system_sandbox_policy();
         config
             .permissions
@@ -401,7 +401,7 @@ async fn user_shell_command_does_not_set_network_sandbox_env_var() -> anyhow::Re
     let command =
         r#"sh -c "printf '%s' \"${CODEX_SANDBOX_NETWORK_DISABLED:-not-set}\"""#.to_string();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::RunUserShellCommand { command })
         .await?;
 
@@ -410,7 +410,7 @@ async fn user_shell_command_does_not_set_network_sandbox_env_var() -> anyhow::Re
         stdout,
         stderr,
         ..
-    } = wait_for_event_match(&test.xedoc, |ev| match ev {
+    } = wait_for_event_match(&test.xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(event) => Some(event.clone()),
         _ => None,
     })
@@ -429,7 +429,7 @@ async fn user_shell_command_does_not_set_network_sandbox_env_var() -> anyhow::Re
 #[cfg(not(target_os = "windows"))] // TODO: unignore on windows
 async fn user_shell_command_output_is_truncated_in_history() -> anyhow::Result<()> {
     let server = responses::start_mock_server().await;
-    let builder = core_test_support::test_xedoc::test_xedoc();
+    let builder = core_test_support::test_xkodr::test_xkodr();
     let test = builder
         .with_config(|config| {
             config.tool_output_token_limit = Some(100);
@@ -442,20 +442,20 @@ async fn user_shell_command_output_is_truncated_in_history() -> anyhow::Result<(
     #[cfg(not(windows))]
     let command = "seq 1 400".to_string();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::RunUserShellCommand {
             command: command.clone(),
         })
         .await?;
 
-    let end_event = wait_for_event_match(&test.xedoc, |ev| match ev {
+    let end_event = wait_for_event_match(&test.xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(event) => Some(event.clone()),
         _ => None,
     })
     .await;
     assert_eq!(end_event.exit_code, 0);
 
-    let _ = wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _ = wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let responses = vec![responses::sse(vec![
         responses::ev_response_created("resp-1"),
@@ -495,7 +495,7 @@ async fn user_shell_command_is_truncated_only_once() -> anyhow::Result<()> {
 
     let server = start_mock_server().await;
 
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config.tool_output_token_limit = Some(100);
     });
     let fixture = builder.build(&server).await?;

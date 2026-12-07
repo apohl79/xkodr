@@ -12,7 +12,7 @@ from session_script_sdk import RpcError
 from session_script_sdk import SessionScriptClient
 
 
-PROTOCOL = "xedoc.script/v1"
+PROTOCOL = "xkodr.script/v1"
 SETUP_CONTINUATION = "session-extension-setup"
 COMMAND_CONTINUATION = "session-extension-command"
 
@@ -281,8 +281,8 @@ def main() -> int:
     parser.add_argument("--log", type=Path, required=True)
     args = parser.parse_args()
     recorder = Recorder(args.log)
-    script_id = os.environ.get("XEDOC_SESSION_SCRIPT_ID")
-    thread_id = os.environ.get("XEDOC_SESSION_SCRIPT_THREAD_ID")
+    script_id = os.environ.get("XKODR_SESSION_SCRIPT_ID")
+    thread_id = os.environ.get("XKODR_SESSION_SCRIPT_THREAD_ID")
     try:
         if script_id and thread_id:
             return run_persistent(recorder, script_id, thread_id)

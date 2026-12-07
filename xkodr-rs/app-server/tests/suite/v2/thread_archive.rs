@@ -35,11 +35,11 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn thread_archive_requires_materialized_rollout() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -66,7 +66,7 @@ async fn thread_archive_requires_materialized_rollout() -> Result<()> {
         rollout_path.display()
     );
     assert!(
-        find_thread_path_by_id_str(xedoc_home.path(), &thread.id, /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(xkodr_home.path(), &thread.id, /*state_db_ctx*/ None)
             .await?
             .is_none(),
         "thread id should not be discoverable before rollout materialization"
@@ -123,7 +123,7 @@ async fn thread_archive_requires_materialized_rollout() -> Result<()> {
     );
 
     let discovered_path =
-        find_thread_path_by_id_str(xedoc_home.path(), &thread.id, /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(xkodr_home.path(), &thread.id, /*state_db_ctx*/ None)
             .await?
             .expect("expected rollout path for thread id to exist after materialization");
     assert_paths_match_on_disk(&discovered_path, &rollout_path)?;
@@ -152,7 +152,7 @@ async fn thread_archive_requires_materialized_rollout() -> Result<()> {
     assert_eq!(archived_notification.thread_id, thread.id);
 
     // Verify file moved.
-    let archived_directory = xedoc_home.path().join(ARCHIVED_SESSIONS_SUBDIR);
+    let archived_directory = xkodr_home.path().join(ARCHIVED_SESSIONS_SUBDIR);
     // The archived file keeps the original filename (rollout-...-<id>.jsonl).
     let archived_rollout_path =
         archived_directory.join(rollout_path.file_name().expect("rollout file name"));
@@ -173,11 +173,11 @@ async fn thread_archive_requires_materialized_rollout() -> Result<()> {
 #[tokio::test]
 async fn thread_archive_archives_spawned_descendants() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let parent_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-00-00",
         "2025-01-01T00:00:00Z",
         "parent",
@@ -185,7 +185,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
         /*git_info*/ None,
     )?;
     let child_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-01-00",
         "2025-01-01T00:01:00Z",
         "child",
@@ -193,7 +193,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
         /*git_info*/ None,
     )?;
     let grandchild_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-02-00",
         "2025-01-01T00:02:00Z",
         "grandchild",
@@ -205,7 +205,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
     let child_thread_id = ThreadId::from_string(&child_id)?;
     let grandchild_thread_id = ThreadId::from_string(&grandchild_id)?;
     let state_db =
-        StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into()).await?;
+        StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into()).await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
@@ -225,7 +225,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
         .await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -262,7 +262,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
     for thread_id in [parent_thread_id, child_thread_id, grandchild_thread_id] {
         assert!(
             find_thread_path_by_id_str(
-                xedoc_home.path(),
+                xkodr_home.path(),
                 &thread_id.to_string(),
                 /*state_db_ctx*/ None,
             )
@@ -272,7 +272,7 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
         );
         assert!(
             find_archived_thread_path_by_id_str(
-                xedoc_home.path(),
+                xkodr_home.path(),
                 &thread_id.to_string(),
                 /*state_db_ctx*/ None,
             )
@@ -288,11 +288,11 @@ async fn thread_archive_archives_spawned_descendants() -> Result<()> {
 #[tokio::test]
 async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let parent_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-00-00",
         "2025-01-01T00:00:00Z",
         "parent",
@@ -300,7 +300,7 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
         /*git_info*/ None,
     )?;
     let child_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-01-00",
         "2025-01-01T00:01:00Z",
         "child",
@@ -308,7 +308,7 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
         /*git_info*/ None,
     )?;
     let grandchild_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-02-00",
         "2025-01-01T00:02:00Z",
         "grandchild",
@@ -320,7 +320,7 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
     let child_thread_id = ThreadId::from_string(&child_id)?;
     let grandchild_thread_id = ThreadId::from_string(&grandchild_id)?;
     let state_db =
-        StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into()).await?;
+        StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into()).await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
@@ -340,17 +340,17 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
         .await?;
 
     let child_rollout_path =
-        find_thread_path_by_id_str(xedoc_home.path(), &child_id, /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(xkodr_home.path(), &child_id, /*state_db_ctx*/ None)
             .await?
             .expect("child rollout path");
-    let archived_child_path = xedoc_home
+    let archived_child_path = xkodr_home
         .path()
         .join(ARCHIVED_SESSIONS_SUBDIR)
         .join(child_rollout_path.file_name().expect("rollout file name"));
     std::fs::create_dir_all(&archived_child_path)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -404,7 +404,7 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
     for thread_id in [parent_thread_id, grandchild_thread_id] {
         assert!(
             find_thread_path_by_id_str(
-                xedoc_home.path(),
+                xkodr_home.path(),
                 &thread_id.to_string(),
                 /*state_db_ctx*/ None,
             )
@@ -414,7 +414,7 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
         );
         assert!(
             find_archived_thread_path_by_id_str(
-                xedoc_home.path(),
+                xkodr_home.path(),
                 &thread_id.to_string(),
                 /*state_db_ctx*/ None,
             )
@@ -430,11 +430,11 @@ async fn thread_archive_succeeds_when_descendant_archive_fails() -> Result<()> {
 #[tokio::test]
 async fn thread_archive_succeeds_when_spawned_descendant_is_missing() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let parent_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-01T00-00-00",
         "2025-01-01T00:00:00Z",
         "parent",
@@ -445,7 +445,7 @@ async fn thread_archive_succeeds_when_spawned_descendant_is_missing() -> Result<
     let missing_child_thread_id = ThreadId::from_string("00000000-0000-0000-0000-000000000901")?;
 
     let state_db =
-        StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into()).await?;
+        StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into()).await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
@@ -458,7 +458,7 @@ async fn thread_archive_succeeds_when_spawned_descendant_is_missing() -> Result<
         .await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -489,14 +489,14 @@ async fn thread_archive_succeeds_when_spawned_descendant_is_missing() -> Result<
     assert_eq!(archived_notification.thread_id, parent_id);
 
     assert!(
-        find_thread_path_by_id_str(xedoc_home.path(), &parent_id, /*state_db_ctx*/ None)
+        find_thread_path_by_id_str(xkodr_home.path(), &parent_id, /*state_db_ctx*/ None)
             .await?
             .is_none(),
         "parent should be archived even when a descendant is missing"
     );
     assert!(
         find_archived_thread_path_by_id_str(
-            xedoc_home.path(),
+            xkodr_home.path(),
             &parent_id,
             /*state_db_ctx*/ None,
         )
@@ -511,11 +511,11 @@ async fn thread_archive_succeeds_when_spawned_descendant_is_missing() -> Result<
 #[tokio::test]
 async fn thread_archive_clears_stale_subscriptions_before_resume() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut primary = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, primary.initialize()).await??;
@@ -558,7 +558,7 @@ async fn thread_archive_clears_stale_subscriptions_before_resume() -> Result<()>
     primary.clear_message_buffer();
 
     let mut secondary = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, secondary.initialize()).await??;
@@ -650,8 +650,8 @@ async fn thread_archive_clears_stale_subscriptions_before_resume() -> Result<()>
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(config_toml, config_contents(server_uri))
 }
 

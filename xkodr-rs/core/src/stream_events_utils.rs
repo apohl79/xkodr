@@ -23,7 +23,7 @@ pub(crate) use xkodr_core_response_items::raw_assistant_output_text_from_item;
 use xkodr_core_response_items::response_input_to_response_item;
 use xkodr_core_response_items::sanitize_agent_message;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::FunctionCallOutputBody;
 use xkodr_protocol::models::FunctionCallOutputPayload;
 use xkodr_protocol::models::MessagePhase;
@@ -174,7 +174,7 @@ pub(crate) async fn handle_output_item_done(
     previously_active_item: Option<TurnItem>,
 ) -> Result<OutputItemResult> {
     crate::context_manager::validate_assistant_image_message(&item)
-        .map_err(XedocErr::InvalidRequest)?;
+        .map_err(XkodrErr::InvalidRequest)?;
     let mut output = OutputItemResult::default();
     let plan_mode = ctx.turn_context.mode == ModeKind::Plan;
 
@@ -267,7 +267,7 @@ pub(crate) async fn handle_output_item_done(
         }
         // A fatal error occurred; surface it back into history.
         Err(FunctionCallError::Fatal(message)) => {
-            return Err(XedocErr::Fatal(message));
+            return Err(XkodrErr::Fatal(message));
         }
     }
 

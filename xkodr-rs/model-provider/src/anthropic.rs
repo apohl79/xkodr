@@ -9,7 +9,7 @@ use xkodr_api::Provider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_http_client::HttpClientFactory;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_models_manager::manager::ModelsEndpointClient;
 use xkodr_models_manager::manager::ModelsEndpointFuture;
@@ -18,7 +18,7 @@ use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_protocol::account::ProviderAccount;
 use xkodr_protocol::error::EnvVarError;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelInfo;
 use xkodr_protocol::openai_models::ModelsResponse;
 use xkodr_provider_anthropic::ANTHROPIC_OAUTH_TOKEN_ENDPOINT;
@@ -27,7 +27,7 @@ use xkodr_provider_anthropic::AnthropicCredentialLoad;
 use xkodr_provider_anthropic::AnthropicOAuthAuthProvider;
 use xkodr_provider_anthropic::ClaudeCodeVersionCache;
 use xkodr_provider_anthropic::load_anthropic_oauth_credentials;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 use crate::anthropic_api_key_auth_provider::AnthropicApiKeyAuthProvider;
 use crate::provider::ConfiguredModelProvider;
@@ -207,13 +207,13 @@ impl AnthropicModelProvider {
         cached.accounts.clone()
     }
 
-    fn missing_credentials_error(&self, oauth_accounts: &OAuthAccounts) -> XedocErr {
+    fn missing_credentials_error(&self, oauth_accounts: &OAuthAccounts) -> XkodrErr {
         match oauth_accounts {
-            OAuthAccounts::Unavailable(kind) => XedocErr::Io(io::Error::new(
+            OAuthAccounts::Unavailable(kind) => XkodrErr::Io(io::Error::new(
                 *kind,
                 "failed to load Anthropic OAuth credentials",
             )),
-            OAuthAccounts::Ready(_) => XedocErr::EnvVar(EnvVarError {
+            OAuthAccounts::Ready(_) => XkodrErr::EnvVar(EnvVarError {
                 var: ANTHROPIC_API_KEY_ENV.to_string(),
                 instructions: Some(match self.credential_directory.as_ref() {
                     Some(directory) => format!(
@@ -246,7 +246,7 @@ impl ModelProvider for AnthropicModelProvider {
         None
     }
 
-    fn auth(&self) -> ModelProviderFuture<'_, Option<XedocAuth>> {
+    fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>> {
         Box::pin(async { None })
     }
 
@@ -293,16 +293,16 @@ impl ModelProvider for AnthropicModelProvider {
 
     fn models_manager(
         &self,
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         config_model_catalog: Option<ModelsResponse>,
     ) -> SharedModelsManager {
         if config_model_catalog.is_some() {
             return self
                 .configured
-                .models_manager(xedoc_home, config_model_catalog);
+                .models_manager(xkodr_home, config_model_catalog);
         }
         Arc::new(OpenAiModelsManager::new(
-            xedoc_home,
+            xkodr_home,
             self.models_endpoint(),
             self.configured.auth_manager(),
         ))
@@ -366,8 +366,8 @@ impl ModelsEndpointClient for AnthropicModelsEndpoint {
         self.configured_endpoint.has_authoritative_remote_catalog()
     }
 
-    fn uses_xedoc_backend(&self) -> ModelsEndpointFuture<'_, bool> {
-        Box::pin(async move { self.endpoint().await.uses_xedoc_backend().await })
+    fn uses_xkodr_backend(&self) -> ModelsEndpointFuture<'_, bool> {
+        Box::pin(async move { self.endpoint().await.uses_xkodr_backend().await })
     }
 
     fn list_models<'a>(
@@ -386,8 +386,8 @@ impl ModelsEndpointClient for AnthropicModelsEndpoint {
 
 fn credential_directory(auth_manager: Option<&Arc<AuthManager>>) -> io::Result<PathBuf> {
     let home = match auth_manager {
-        Some(auth_manager) => auth_manager.xedoc_home().to_path_buf(),
-        None => find_xedoc_home()?.into_path_buf(),
+        Some(auth_manager) => auth_manager.xkodr_home().to_path_buf(),
+        None => find_xkodr_home()?.into_path_buf(),
     };
     Ok(ANTHROPIC_ACCOUNTS_PATH
         .into_iter()

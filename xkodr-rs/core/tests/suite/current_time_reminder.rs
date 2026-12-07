@@ -20,7 +20,7 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -36,7 +36,7 @@ use xkodr_protocol::ThreadId;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 
 const FIRST_REMINDER: &str = "It is 2026-06-17 17:34:15 UTC.";
@@ -141,7 +141,7 @@ async fn current_time_reminders_follow_time_interval_and_persist_in_history() ->
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(config, /*interval*/ 120, CurrentTimeSource::External)
         })
@@ -178,7 +178,7 @@ async fn zero_current_time_reminder_interval_delivers_when_time_moves_backward()
     )
     .await;
     let time_provider = Arc::new(TestTimeProvider::default());
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(config, /*interval*/ 0, CurrentTimeSource::External)
         })
@@ -235,7 +235,7 @@ async fn current_time_reminders_can_follow_only_user_or_tool_outputs() -> Result
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(config, /*interval*/ 0, CurrentTimeSource::External);
             config
@@ -275,7 +275,7 @@ async fn system_time_source_adds_current_time_reminder() -> Result<()> {
         sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(config, /*interval*/ 1, CurrentTimeSource::System)
         })
@@ -316,7 +316,7 @@ async fn current_time_reminder_is_refreshed_after_compaction() -> Result<()> {
     model_provider.name = "OpenAI-compatible test provider".to_string();
     model_provider.base_url = Some(format!("{}/v1", server.uri()));
     model_provider.supports_websockets = false;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             enable_current_time_reminder(
@@ -335,8 +335,8 @@ async fn current_time_reminder_is_refreshed_after_compaction() -> Result<()> {
         .await?;
 
     test.submit_turn("before compact").await?;
-    test.xedoc.submit(Op::Compact).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Compact).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -366,7 +366,7 @@ async fn time_provider_failure_stops_before_inference() -> Result<()> {
         ]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(config, /*interval*/ 1, CurrentTimeSource::External)
         })
@@ -374,7 +374,7 @@ async fn time_provider_failure_stops_before_inference() -> Result<()> {
         .build(&server)
         .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "fail before inference".into(),
@@ -388,7 +388,7 @@ async fn time_provider_failure_stops_before_inference() -> Result<()> {
         .await?;
 
     let EventMsg::Error(error) =
-        wait_for_event(&test.xedoc, |event| matches!(event, EventMsg::Error(_))).await
+        wait_for_event(&test.xkodr, |event| matches!(event, EventMsg::Error(_))).await
     else {
         unreachable!();
     };
@@ -396,9 +396,9 @@ async fn time_provider_failure_stops_before_inference() -> Result<()> {
         error.message,
         "Fatal error: failed to read current time: test clock unavailable"
     );
-    assert_eq!(error.xedoc_error_info, Some(XedocErrorInfo::Other));
+    assert_eq!(error.xkodr_error_info, Some(XkodrErrorInfo::Other));
 
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -426,7 +426,7 @@ async fn current_time_tool_returns_the_latest_time() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(
                 config,
@@ -483,7 +483,7 @@ async fn sleep_tool_uses_configured_time_provider() -> Result<()> {
     )
     .await;
     let time_provider = Arc::new(TestTimeProvider::default());
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             enable_current_time_reminder(
                 config,

@@ -84,7 +84,7 @@ where
     let decision = fetch().await;
 
     services.session_telemetry.counter(
-        "xedoc.approval.requested",
+        "xkodr.approval.requested",
         /*inc*/ 1,
         &[
             ("tool", tool_name),

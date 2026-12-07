@@ -44,7 +44,7 @@ pub(crate) fn upload_document(name: String, data_url: String) -> io::Result<Uplo
     } else {
         filename
     };
-    let directory = tempfile::Builder::new().prefix("xedoc-webui-").tempdir()?;
+    let directory = tempfile::Builder::new().prefix("xkodr-webui-").tempdir()?;
     let path = directory.path().join(format!("file-{filename}"));
     std::fs::write(&path, &bytes)?;
     let mime_type = if bytes.starts_with(b"%PDF-") {

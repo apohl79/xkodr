@@ -3,7 +3,7 @@ use crate::config_types::ShellEnvironmentPolicy;
 use crate::config_types::ShellEnvironmentPolicyInherit;
 use std::collections::HashMap;
 
-pub const XEDOC_THREAD_ID_ENV_VAR: &str = "XEDOC_THREAD_ID";
+pub const XKODR_THREAD_ID_ENV_VAR: &str = "XKODR_THREAD_ID";
 
 /// Construct a shell environment from the supplied process environment and
 /// shell-environment policy.
@@ -113,7 +113,7 @@ where
 
     // Step 6 - Populate the thread ID environment variable when provided.
     if let Some(thread_id) = thread_id {
-        env_map.insert(XEDOC_THREAD_ID_ENV_VAR.to_string(), thread_id.to_string());
+        env_map.insert(XKODR_THREAD_ID_ENV_VAR.to_string(), thread_id.to_string());
     }
 
     env_map

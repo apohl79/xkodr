@@ -513,7 +513,7 @@ impl App {
         }
 
         self.session_telemetry.counter(
-            "xedoc.thread.side",
+            "xkodr.thread.side",
             /*inc*/ 1,
             &[("source", "slash_command")],
         );

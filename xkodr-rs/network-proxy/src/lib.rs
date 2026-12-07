@@ -65,7 +65,7 @@ pub use proxy::PROXY_GIT_SSH_COMMAND_ENV_KEY;
 pub use proxy::PROXY_URL_ENV_KEYS;
 pub use proxy::PreparedManagedNetwork;
 #[cfg(target_os = "macos")]
-pub use proxy::XEDOC_PROXY_GIT_SSH_COMMAND_MARKER;
+pub use proxy::XKODR_PROXY_GIT_SSH_COMMAND_MARKER;
 pub use proxy::has_proxy_url_env_vars;
 pub use proxy::proxy_url_env_value;
 pub use remote_config::RemoteNetworkProxyConfig;

@@ -95,7 +95,7 @@ impl App {
         overrides.cwd = Some(cwd.clone());
         let cwd_display = cwd.display().to_string();
         let builder = ConfigBuilder::default()
-            .xedoc_home(self.config.xedoc_home.to_path_buf())
+            .xkodr_home(self.config.xkodr_home.to_path_buf())
             .cli_overrides(self.cli_kv_overrides.clone())
             .harness_overrides(overrides)
             .loader_overrides(self.loader_overrides.clone())
@@ -117,7 +117,7 @@ impl App {
         overrides.permission_profile = None;
         overrides.default_permissions = Some(profile_id.to_string());
         let builder = ConfigBuilder::default()
-            .xedoc_home(self.config.xedoc_home.to_path_buf())
+            .xkodr_home(self.config.xkodr_home.to_path_buf())
             .cli_overrides(self.cli_kv_overrides.clone())
             .harness_overrides(overrides)
             .loader_overrides(self.loader_overrides.clone())
@@ -216,7 +216,7 @@ impl App {
         self.sync_active_thread_permission_settings_to_cached_session()
             .await;
         self.app_event_tx
-            .send(AppEvent::XedocOp(AppCommand::override_turn_context(
+            .send(AppEvent::XkodrOp(AppCommand::override_turn_context(
                 /*cwd*/ None,
                 approval_policy,
                 Some(permission_profile.clone()),
@@ -599,7 +599,7 @@ impl App {
         model: &str,
         reasoning_effort: Option<&ReasoningEffortConfig>,
     ) -> Option<String> {
-        (!model.starts_with("xedoc-auto-")).then(|| Self::reasoning_label(reasoning_effort))
+        (!model.starts_with("xkodr-auto-")).then(|| Self::reasoning_label(reasoning_effort))
     }
 
     pub(crate) fn token_usage(&self) -> crate::token_usage::TokenUsage {
@@ -705,7 +705,7 @@ impl App {
     pub(super) fn restore_runtime_theme_from_config(&self) {
         if let Some(name) = self.config.tui_theme.as_deref()
             && let Some(theme) =
-                crate::render::highlight::resolve_theme_by_name(name, Some(&self.config.xedoc_home))
+                crate::render::highlight::resolve_theme_by_name(name, Some(&self.config.xkodr_home))
         {
             crate::render::highlight::set_syntax_theme(theme);
             return;
@@ -714,7 +714,7 @@ impl App {
         let auto_theme_name = crate::render::highlight::adaptive_default_theme_name();
         if let Some(theme) = crate::render::highlight::resolve_theme_by_name(
             auto_theme_name,
-            Some(&self.config.xedoc_home),
+            Some(&self.config.xkodr_home),
         ) {
             crate::render::highlight::set_syntax_theme(theme);
         }

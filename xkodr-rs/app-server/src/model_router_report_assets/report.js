@@ -357,7 +357,7 @@ const loadReport = (params = {}) => {
   Object.entries(params).forEach(([key, value]) => query.set(key, String(value)));
   const queryString = query.toString();
   fetch(`/api/report${queryString ? `?${queryString}` : ""}`, {
-    headers: { "X-Xedoc-Report-Capability": capability },
+    headers: { "X-Xkodr-Report-Capability": capability },
   })
     .then((response) => response.ok ? response.json() : Promise.reject(response.status))
     .then(({ document: reportDocument }) => {

@@ -54,7 +54,7 @@ pub enum ConfigLayerSource {
         name: String,
     },
 
-    /// User config layer from $XEDOC_HOME/config.toml. This layer is special
+    /// User config layer from $XKODR_HOME/config.toml. This layer is special
     /// in that it is expected to be:
     /// - writable by the user
     /// - generally outside the workspace directory
@@ -77,7 +77,7 @@ pub enum ConfigLayerSource {
     Project {
         #[serde(rename = "dotCodexFolder")]
         #[ts(rename = "dotCodexFolder")]
-        dot_xedoc_folder: AbsolutePathBuf,
+        dot_xkodr_folder: AbsolutePathBuf,
     },
 
     /// Session-layer overrides supplied via `-c`/`--config`.

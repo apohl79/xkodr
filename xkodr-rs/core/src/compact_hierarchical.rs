@@ -7,7 +7,7 @@ use crate::client_common::ResponseEvent;
 use crate::compact::without_reasoning_items;
 use crate::compact_progress::CompactionStage;
 use crate::compact_progress::send_progress;
-use crate::responses_metadata::XedocResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesMetadata;
 use crate::session::session::Session;
 use crate::session::turn::get_last_assistant_message_from_turn;
 use crate::session::turn_context::TurnContext;
@@ -15,8 +15,8 @@ use futures::FutureExt;
 use futures::StreamExt;
 use futures::stream;
 use tracing::debug;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::BaseInstructions;
 use xkodr_protocol::models::ContentItem;
 use xkodr_protocol::models::ResponseItem;
@@ -73,11 +73,11 @@ pub(crate) async fn summarize_history(
     history: Vec<ResponseItem>,
     compaction_prompt: ResponseItem,
     base_instructions: BaseInstructions,
-    responses_metadata: XedocResponsesMetadata,
+    responses_metadata: XkodrResponsesMetadata,
     turn_state: Arc<OnceLock<String>>,
-) -> XedocResult<String> {
+) -> XkodrResult<String> {
     let item_budget = compaction_item_budget(&turn_context, &base_instructions, &compaction_prompt)
-        .ok_or(XedocErr::ContextWindowExceeded)?;
+        .ok_or(XkodrErr::ContextWindowExceeded)?;
     let map_chunks = chunk_history(&without_reasoning_items(history), item_budget);
     send_progress(
         &sess,
@@ -184,7 +184,7 @@ pub(crate) async fn summarize_history(
         .into_iter()
         .next()
         .and_then(|item| get_last_assistant_message_from_turn(&[item]))
-        .ok_or_else(|| XedocErr::Stream("compaction produced no summary".to_string(), None))?;
+        .ok_or_else(|| XkodrErr::Stream("compaction produced no summary".to_string(), None))?;
     Ok(summary)
 }
 
@@ -209,9 +209,9 @@ async fn summarize_chunk(
     mut items: Vec<ResponseItem>,
     compaction_prompt: ResponseItem,
     base_instructions: BaseInstructions,
-    responses_metadata: XedocResponsesMetadata,
+    responses_metadata: XkodrResponsesMetadata,
     turn_state: Arc<OnceLock<String>>,
-) -> XedocResult<String> {
+) -> XkodrResult<String> {
     items.push(compaction_prompt);
     let prompt = Prompt {
         input: items,
@@ -247,7 +247,7 @@ async fn summarize_chunk(
                 )
                 .await;
                 return get_last_assistant_message_from_turn(&output_items).ok_or_else(|| {
-                    XedocErr::Stream("compaction produced no assistant summary".to_string(), None)
+                    XkodrErr::Stream("compaction produced no assistant summary".to_string(), None)
                 });
             }
             ResponseEvent::Created
@@ -268,7 +268,7 @@ async fn summarize_chunk(
             | ResponseEvent::ModelsEtag(_) => {}
         }
     }
-    Err(XedocErr::Stream(
+    Err(XkodrErr::Stream(
         "stream closed before response.completed".to_string(),
         None,
     ))

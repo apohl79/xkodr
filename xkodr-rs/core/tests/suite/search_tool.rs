@@ -15,8 +15,8 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::stdio_server_bin;
-use core_test_support::test_xedoc::configure_search_capable_model;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::configure_search_capable_model;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_mcp_server;
 use pretty_assertions::assert_eq;
@@ -97,7 +97,7 @@ async fn search_tool_enabled_by_default_adds_tool_search() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(configure_search_capable_model);
+    let mut builder = test_xkodr().with_config(configure_search_capable_model);
     let test = builder.build(&server).await?;
 
     test.submit_turn_with_approval_and_permission_profile(
@@ -168,7 +168,7 @@ async fn tool_search_returns_deferred_v1_multi_agent_tools() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(configure_search_capable_model);
+    let mut builder = test_xkodr().with_config(configure_search_capable_model);
     let test = builder.build(&server).await?;
     test.submit_turn_with_approval_and_permission_profile(
         "Find the spawn agent tool",
@@ -274,7 +274,7 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
                     "item": {
                         "type": "function_call",
                         "call_id": dynamic_call_id,
-                        "namespace": "xedoc_app",
+                        "namespace": "xkodr_app",
                         "name": tool_name,
                         "arguments": tool_call_arguments,
                     }
@@ -299,7 +299,7 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         "additionalProperties": false,
     });
     let dynamic_tool = DynamicToolSpec::Namespace(DynamicToolNamespaceSpec {
-        name: "xedoc_app".to_string(),
+        name: "xkodr_app".to_string(),
         description: "Automation tools.".to_string(),
         tools: vec![DynamicToolNamespaceTool::Function(
             DynamicToolFunctionSpec {
@@ -311,17 +311,17 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         )],
     });
 
-    let mut builder = test_xedoc().with_config(configure_search_capable_model);
+    let mut builder = test_xkodr().with_config(configure_search_capable_model);
     let base_test = builder.build(&server).await?;
     let new_thread = base_test
         .thread_manager
         .start_thread_with_tools(base_test.config.clone(), vec![dynamic_tool])
         .await?;
     let mut test = base_test;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Use the automation tool".to_string(),
@@ -334,7 +334,7 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         })
         .await?;
 
-    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xedoc, |event| {
+    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::DynamicToolCallRequest(_))
     })
     .await
@@ -342,11 +342,11 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         unreachable!("event guard guarantees DynamicToolCallRequest");
     };
     assert_eq!(request.call_id, dynamic_call_id);
-    assert_eq!(request.namespace.as_deref(), Some("xedoc_app"));
+    assert_eq!(request.namespace.as_deref(), Some("xkodr_app"));
     assert_eq!(request.tool, tool_name);
     assert_eq!(request.arguments, tool_args);
 
-    test.xedoc
+    test.xkodr
         .submit(Op::DynamicToolResponse {
             id: request.call_id,
             response: DynamicToolResponse {
@@ -358,7 +358,7 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         })
         .await?;
 
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -384,7 +384,7 @@ async fn tool_search_returns_deferred_dynamic_tool_and_routes_follow_up_call() -
         tools,
         vec![json!({
             "type": "namespace",
-            "name": "xedoc_app",
+            "name": "xkodr_app",
             "description": "Automation tools.",
             "tools": [{
                 "type": "function",
@@ -463,7 +463,7 @@ async fn tool_search_indexes_only_enabled_mcp_tools() -> Result<()> {
     .await;
 
     let rmcp_test_server_bin = stdio_server_bin()?;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_config(configure_search_capable_model)
         .with_config(move |config| {
             let mut servers = config.mcp_servers.get().clone();
@@ -500,7 +500,7 @@ async fn tool_search_indexes_only_enabled_mcp_tools() -> Result<()> {
                 .expect("test mcp servers should accept any configuration");
         });
     let test = builder.build(&server).await?;
-    wait_for_mcp_server(&test.xedoc, "rmcp").await?;
+    wait_for_mcp_server(&test.xkodr, "rmcp").await?;
 
     test.submit_turn_with_approval_and_permission_profile(
         "Find the rmcp echo and image tools.",
@@ -590,7 +590,7 @@ async fn tool_search_surfaced_mcp_tool_errors_are_returned_to_model() -> Result<
     .await;
 
     let rmcp_test_server_bin = stdio_server_bin()?;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_config(configure_search_capable_model)
         .with_config(move |config| {
             let mut servers = config.mcp_servers.get().clone();
@@ -627,9 +627,9 @@ async fn tool_search_surfaced_mcp_tool_errors_are_returned_to_model() -> Result<
                 .expect("test mcp servers should accept any configuration");
         });
     let test = builder.build(&server).await?;
-    wait_for_mcp_server(&test.xedoc, "rmcp").await?;
+    wait_for_mcp_server(&test.xkodr, "rmcp").await?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Find the rmcp echo tool and call it.".to_string(),
@@ -642,7 +642,7 @@ async fn tool_search_surfaced_mcp_tool_errors_are_returned_to_model() -> Result<
         })
         .await?;
 
-    let EventMsg::McpToolCallEnd(end) = wait_for_event(&test.xedoc, |event| {
+    let EventMsg::McpToolCallEnd(end) = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::McpToolCallEnd(_))
     })
     .await
@@ -662,7 +662,7 @@ async fn tool_search_surfaced_mcp_tool_errors_are_returned_to_model() -> Result<
         "MCP invocation should report the execution failure: {tool_error}"
     );
 
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -739,7 +739,7 @@ async fn tool_search_uses_mcp_server_instructions_as_namespace_description() -> 
     .await;
 
     let rmcp_test_server_bin = stdio_server_bin()?;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_config(configure_search_capable_model)
         .with_config(move |config| {
             let mut servers = config.mcp_servers.get().clone();
@@ -776,7 +776,7 @@ async fn tool_search_uses_mcp_server_instructions_as_namespace_description() -> 
                 .expect("test mcp servers should accept any configuration");
         });
     let test = builder.build(&server).await?;
-    wait_for_mcp_server(&test.xedoc, "rmcp").await?;
+    wait_for_mcp_server(&test.xkodr, "rmcp").await?;
 
     test.submit_turn_with_approval_and_permission_profile(
         "Find the rmcp echo tool.",
@@ -860,17 +860,17 @@ async fn tool_search_matches_dynamic_tools_by_name_description_namespace_and_sch
         )],
     });
 
-    let mut builder = test_xedoc().with_config(configure_search_capable_model);
+    let mut builder = test_xkodr().with_config(configure_search_capable_model);
     let base_test = builder.build(&server).await?;
     let new_thread = base_test
         .thread_manager
         .start_thread_with_tools(base_test.config.clone(), vec![dynamic_tool])
         .await?;
     let mut test = base_test;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Search for the dynamic tool".to_string(),
@@ -883,7 +883,7 @@ async fn tool_search_matches_dynamic_tools_by_name_description_namespace_and_sch
         })
         .await?;
 
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

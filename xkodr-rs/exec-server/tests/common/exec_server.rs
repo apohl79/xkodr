@@ -32,8 +32,8 @@ const CONNECT_RETRY_INTERVAL: Duration = Duration::from_millis(25);
 const EVENT_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) struct ExecServerHarness {
-    _xedoc_home: TempDir,
-    _helper_paths: TestXedocHelperPaths,
+    _xkodr_home: TempDir,
+    _helper_paths: TestXkodrHelperPaths,
     child: Child,
     websocket_url: String,
     websocket: tokio_tungstenite::WebSocketStream<
@@ -48,9 +48,9 @@ impl Drop for ExecServerHarness {
     }
 }
 
-pub(crate) struct TestXedocHelperPaths {
-    pub(crate) xedoc_exe: PathBuf,
-    pub(crate) xedoc_linux_sandbox_exe: Option<PathBuf>,
+pub(crate) struct TestXkodrHelperPaths {
+    pub(crate) xkodr_exe: PathBuf,
+    pub(crate) xkodr_linux_sandbox_exe: Option<PathBuf>,
 }
 
 pub(crate) struct DisconnectableWebSocketProxy {
@@ -67,11 +67,11 @@ impl Drop for DisconnectableWebSocketProxy {
     }
 }
 
-pub(crate) fn test_xedoc_helper_paths() -> anyhow::Result<TestXedocHelperPaths> {
-    let (helper_binary, xedoc_linux_sandbox_exe) = super::current_test_binary_helper_paths()?;
-    Ok(TestXedocHelperPaths {
-        xedoc_exe: helper_binary,
-        xedoc_linux_sandbox_exe,
+pub(crate) fn test_xkodr_helper_paths() -> anyhow::Result<TestXkodrHelperPaths> {
+    let (helper_binary, xkodr_linux_sandbox_exe) = super::current_test_binary_helper_paths()?;
+    Ok(TestXkodrHelperPaths {
+        xkodr_exe: helper_binary,
+        xkodr_linux_sandbox_exe,
     })
 }
 
@@ -85,22 +85,22 @@ where
     K: AsRef<std::ffi::OsStr>,
     V: AsRef<std::ffi::OsStr>,
 {
-    let helper_paths = test_xedoc_helper_paths()?;
-    let xedoc_home = TempDir::new()?;
-    let mut child = Command::new(&helper_paths.xedoc_exe);
+    let helper_paths = test_xkodr_helper_paths()?;
+    let xkodr_home = TempDir::new()?;
+    let mut child = Command::new(&helper_paths.xkodr_exe);
     child.args(["exec-server", "--listen", "ws://127.0.0.1:0"]);
     child.stdin(Stdio::null());
     child.stdout(Stdio::piped());
     child.stderr(Stdio::inherit());
     child.kill_on_drop(true);
-    child.env("XEDOC_HOME", xedoc_home.path());
+    child.env("XKODR_HOME", xkodr_home.path());
     child.envs(env);
     let mut child = child.spawn()?;
 
     let websocket_url = read_listen_url_from_stdout(&mut child).await?;
     let (websocket, _) = connect_websocket_when_ready(&websocket_url).await?;
     Ok(ExecServerHarness {
-        _xedoc_home: xedoc_home,
+        _xkodr_home: xkodr_home,
         _helper_paths: helper_paths,
         child,
         websocket_url,

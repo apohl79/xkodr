@@ -1,6 +1,6 @@
-pub(crate) const OTEL_TARGET_PREFIX: &str = "xedoc_otel";
-pub(crate) const OTEL_LOG_ONLY_TARGET: &str = "xedoc_otel.log_only";
-pub(crate) const OTEL_TRACE_SAFE_TARGET: &str = "xedoc_otel.trace_safe";
+pub(crate) const OTEL_TARGET_PREFIX: &str = "xkodr_otel";
+pub(crate) const OTEL_LOG_ONLY_TARGET: &str = "xkodr_otel.log_only";
+pub(crate) const OTEL_TRACE_SAFE_TARGET: &str = "xkodr_otel.trace_safe";
 
 pub(crate) fn is_log_export_target(target: &str) -> bool {
     target.starts_with(OTEL_TARGET_PREFIX) && !is_trace_safe_target(target)

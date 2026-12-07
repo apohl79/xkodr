@@ -1,6 +1,6 @@
 "use strict";
 
-window.XedocQuestion = class {
+window.XkodrQuestion = class {
   constructor(element, send, editor) {
     this.element = element;
     this.send = send;
@@ -91,7 +91,7 @@ window.XedocQuestion = class {
     const heading = document.createElement("h2");
     heading.id = "question-heading";
     heading.className = "prompt-markdown";
-    heading.append(window.XedocPromptMarkdown.render(
+    heading.append(window.XkodrPromptMarkdown.render(
       state.confirming ? "Submit with unanswered questions?" : state.question));
     this.element.append(meta, heading);
     const footer = document.createElement("div");
@@ -115,12 +115,12 @@ window.XedocQuestion = class {
         const text = document.createElement("span");
         const label = document.createElement("div");
         label.className = "prompt-markdown";
-        label.append(window.XedocPromptMarkdown.render(option.label));
+        label.append(window.XkodrPromptMarkdown.render(option.label));
         text.append(label);
         if (option.description) {
           const description = document.createElement("span");
           description.className = "question-description prompt-markdown";
-          description.append(window.XedocPromptMarkdown.render(option.description));
+          description.append(window.XkodrPromptMarkdown.render(option.description));
           text.append(description);
         }
         button.append(marker, text);
@@ -185,7 +185,7 @@ window.XedocQuestion = class {
           this.insert("\n");
         }
       });
-      window.XedocPromptMarkdown.bindSelectionWrapping(this.notes, this.editor, () => this.changed());
+      window.XkodrPromptMarkdown.bindSelectionWrapping(this.notes, this.editor, () => this.changed());
       this.notes.addEventListener("keydown", (event) => {
         if (event.defaultPrevented) return;
         if (event.isComposing || this.composing) return;

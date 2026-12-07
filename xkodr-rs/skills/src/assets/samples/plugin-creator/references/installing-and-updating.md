@@ -12,14 +12,14 @@ Use this flow when all of the following are true:
 
 - the plugin already exists locally
 - the marketplace entry already points at the plugin source you are editing
-- the user wants Xedoc to see the updated plugin without manually editing marketplace files
+- the user wants Xkodr to see the updated plugin without manually editing marketplace files
 
 If the user still needs the initial plugin entry or marketplace structure created, use the scaffold
 flow first and only then switch to this reinstall flow.
 
 ## Update Loop
 
-1. Update the plugin manifest to a single Xedoc cachebuster suffix:
+1. Update the plugin manifest to a single Xkodr cachebuster suffix:
 
 ```bash
 python3 scripts/update_plugin_cachebuster.py \
@@ -30,7 +30,7 @@ Prefer the default helper behavior here. If you omit `--cachebuster`, the helper
 timestamp down to seconds, which is the recommended path for routine local iteration.
 
 Only use a manual cachebuster override when the user explicitly asks for one or when a workflow
-outside Xedoc depends on a specific token:
+outside Xkodr depends on a specific token:
 
 ```bash
 python3 scripts/update_plugin_cachebuster.py \
@@ -58,19 +58,19 @@ python3 scripts/read_marketplace_name.py --marketplace-path <path-to-marketplace
 3. Reinstall from that marketplace name:
 
 ```bash
-xedoc plugin add <plugin-name>@<marketplace-name-from-marketplace-json>
+xkodr plugin add <plugin-name>@<marketplace-name-from-marketplace-json>
 ```
 
 The default personal marketplace is discovered implicitly from
-`~/.agents/plugins/marketplace.json`. You do not need `xedoc plugin marketplace add` for that
-path, and `xedoc plugin marketplace list` is not the right check for whether that default
+`~/.agents/plugins/marketplace.json`. You do not need `xkodr plugin marketplace add` for that
+path, and `xkodr plugin marketplace list` is not the right check for whether that default
 marketplace exists.
 
 4. If the plugin is not using the personal marketplace file, check which configured local
    marketplace is actually surfacing that plugin:
 
 ```bash
-xedoc plugin list
+xkodr plugin list
 ```
 
 If the plugin is not in the personal marketplace file, confirm which marketplace entry points at
@@ -83,10 +83,10 @@ continuing.
    name:
 
 ```bash
-xedoc plugin add <plugin-name>@<local-marketplace>
+xkodr plugin add <plugin-name>@<local-marketplace>
 ```
 
-6. Prompt the user to use a new thread to try the updated plugin, so that Xedoc picks up new skills
+6. Prompt the user to use a new thread to try the updated plugin, so that Xkodr picks up new skills
    and tools.
 
 ## Cachebuster Policy
@@ -96,17 +96,17 @@ xedoc plugin add <plugin-name>@<local-marketplace>
 - Use the format:
 
 ```text
-<base-version>+xedoc.<cachebuster>
+<base-version>+xkodr.<cachebuster>
 ```
 
 Examples:
 
-- `0.1.0` → `0.1.0+xedoc.local-20260519-184516`
-- `0.1.0+xedoc.old-token` → `0.1.0+xedoc.local-20260519-184516`
-- `1.2.3-beta.1+xedoc.prev` → `1.2.3-beta.1+xedoc.local-20260519-184516`
-- `dev-build+other-tag` → `dev-build+xedoc.local-20260519-184516`
+- `0.1.0` → `0.1.0+xkodr.local-20260519-184516`
+- `0.1.0+xkodr.old-token` → `0.1.0+xkodr.local-20260519-184516`
+- `1.2.3-beta.1+xkodr.prev` → `1.2.3-beta.1+xkodr.local-20260519-184516`
+- `dev-build+other-tag` → `dev-build+xkodr.local-20260519-184516`
 
-Replace the existing Xedoc cachebuster instead of appending another one. Do not keep incrementing
+Replace the existing Xkodr cachebuster instead of appending another one. Do not keep incrementing
 numeric version components just to trigger reinstall behavior.
 
 ## Marketplace Rules
@@ -116,20 +116,20 @@ numeric version components just to trigger reinstall behavior.
 - Prefer the personal marketplace file for the default scaffolded flow.
 - Read the personal marketplace name with
   `python3 scripts/read_marketplace_name.py` and use the printed value when constructing
-  `xedoc plugin add <plugin-name>@<marketplace-name>`.
+  `xkodr plugin add <plugin-name>@<marketplace-name>`.
 - For non-default marketplace files, use
   `python3 scripts/read_marketplace_name.py --marketplace-path <path-to-marketplace.json>` to read
   the name before constructing reinstall commands.
-- Do not tell the user to run `xedoc plugin marketplace add` for the default personal-marketplace
-  flow. That marketplace is discovered implicitly by Xedoc.
+- Do not tell the user to run `xkodr plugin marketplace add` for the default personal-marketplace
+  flow. That marketplace is discovered implicitly by Xkodr.
 - If the user specified a different marketplace path, make sure that marketplace is installed
   before giving install or reinstall instructions. Non-default marketplace paths are not
   discovered implicitly.
-- Use `xedoc plugin list` when the plugin lives in a different configured marketplace and you need
+- Use `xkodr plugin list` when the plugin lives in a different configured marketplace and you need
   to confirm which marketplace is surfacing that plugin.
 - If a non-default local marketplace has not been configured yet, install it with
-  `xedoc plugin marketplace add <path-to-marketplace-root>` before telling the user to run
-  `xedoc plugin add <plugin-name>@<marketplace-name>`.
+  `xkodr plugin marketplace add <path-to-marketplace-root>` before telling the user to run
+  `xkodr plugin add <plugin-name>@<marketplace-name>`.
 - If the plugin is not in the personal marketplace file, confirm that the selected marketplace is
   local before telling the user to reinstall from it.
 - If the selected marketplace is not local, stop and help the user resolve that mismatch rather

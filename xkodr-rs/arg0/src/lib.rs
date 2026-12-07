@@ -7,28 +7,28 @@ use std::path::PathBuf;
 #[cfg(unix)]
 use std::os::unix::fs::symlink;
 use tempfile::TempDir;
-use xkodr_apply_patch::XEDOC_CORE_APPLY_PATCH_ARG1;
-use xkodr_exec_server::XEDOC_FS_HELPER_ARG1;
+use xkodr_apply_patch::XKODR_CORE_APPLY_PATCH_ARG1;
+use xkodr_exec_server::XKODR_FS_HELPER_ARG1;
 use xkodr_install_context::InstallContext;
-use xkodr_sandboxing::landlock::XEDOC_LINUX_SANDBOX_ARG0;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_sandboxing::landlock::XKODR_LINUX_SANDBOX_ARG0;
+use xkodr_utils_home_dir::find_xkodr_home;
 
 const APPLY_PATCH_ARG0: &str = "apply_patch";
 const MISSPELLED_APPLY_PATCH_ARG0: &str = "applypatch";
 #[cfg(unix)]
-const EXECVE_WRAPPER_ARG0: &str = "xedoc-execve-wrapper";
+const EXECVE_WRAPPER_ARG0: &str = "xkodr-execve-wrapper";
 const LOCK_FILENAME: &str = ".lock";
 const TOKIO_WORKER_STACK_SIZE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Arg0DispatchPaths {
-    /// Stable path to the current Xedoc executable for child re-execs.
+    /// Stable path to the current Xkodr executable for child re-execs.
     ///
     /// Prefer this over [`std::env::current_exe()`] in code that may run under
     /// a test harness, where `current_exe()` can point at the harness binary
-    /// instead of the real Xedoc CLI.
-    pub xedoc_self_exe: Option<PathBuf>,
-    pub xedoc_linux_sandbox_exe: Option<PathBuf>,
+    /// instead of the real Xkodr CLI.
+    pub xkodr_self_exe: Option<PathBuf>,
+    pub xkodr_linux_sandbox_exe: Option<PathBuf>,
     pub main_execve_wrapper_exe: Option<PathBuf>,
 }
 
@@ -88,7 +88,7 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
         }
     }
 
-    if exe_name == XEDOC_LINUX_SANDBOX_ARG0 {
+    if exe_name == XKODR_LINUX_SANDBOX_ARG0 {
         // Safety: [`run_main`] never returns.
         xkodr_linux_sandbox::run_main();
     } else if exe_name == APPLY_PATCH_ARG0 || exe_name == MISSPELLED_APPLY_PATCH_ARG0 {
@@ -96,10 +96,10 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
     }
 
     let argv1 = args.next().unwrap_or_default();
-    if argv1 == XEDOC_FS_HELPER_ARG1 {
+    if argv1 == XKODR_FS_HELPER_ARG1 {
         xkodr_exec_server::run_fs_helper_main();
     }
-    if argv1 == XEDOC_CORE_APPLY_PATCH_ARG1 {
+    if argv1 == XKODR_CORE_APPLY_PATCH_ARG1 {
         let patch_arg = args.next().and_then(|s| s.to_str().map(str::to_owned));
         let exit_code = match patch_arg {
             Some(patch_arg) => {
@@ -130,7 +130,7 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
                 }
             }
             None => {
-                eprintln!("Error: {XEDOC_CORE_APPLY_PATCH_ARG1} requires a UTF-8 PATCH argument.");
+                eprintln!("Error: {XKODR_CORE_APPLY_PATCH_ARG1} requires a UTF-8 PATCH argument.");
                 1
             }
         };
@@ -144,7 +144,7 @@ pub fn arg0_dispatch() -> Option<Arg0PathEntryGuard> {
     let (path_entry_guard, updated_path_env_var) = prepare_path_env_var_with_aliases(
         InstallContext::current(),
         std::env::var_os("PATH"),
-        prepare_path_entry_for_xedoc_aliases,
+        prepare_path_entry_for_xkodr_aliases,
     );
     if let Some(updated_path_env_var) = updated_path_env_var {
         // It is safe to call set_var() because our process is single-threaded at
@@ -167,7 +167,7 @@ fn prepare_path_env_var_with_aliases(
     match prepare_aliases(path_for_aliases) {
         Ok((path_entry, updated_path_env_var)) => (Some(path_entry), Some(updated_path_env_var)),
         Err(err) => {
-            // It is possible that Xedoc will proceed successfully even if
+            // It is possible that Xkodr will proceed successfully even if
             // creating helper aliases fails, so warn the user and move on.
             eprintln!("WARNING: proceeding, even though we could not create PATH aliases: {err}");
             (None, package_path)
@@ -175,21 +175,21 @@ fn prepare_path_env_var_with_aliases(
     }
 }
 
-/// While we want to deploy the Xedoc CLI as a single executable for simplicity,
+/// While we want to deploy the Xkodr CLI as a single executable for simplicity,
 /// we also want to expose some of its functionality as distinct CLIs, so we use
 /// the "arg0 trick" to determine which CLI to dispatch. This effectively allows
 /// us to simulate deploying multiple executables as a single binary on Mac and
 /// Linux (but not Windows).
 ///
 /// When the current executable is invoked through the hard-link or alias named
-/// `xedoc-linux-sandbox` we *directly* execute
+/// `xkodr-linux-sandbox` we *directly* execute
 /// [`xkodr_linux_sandbox::run_main`] (which never returns). Otherwise we:
 ///
 /// 1.  Load `.env` values from `~/.xedoc/.env` before creating any threads.
 /// 2.  Spawn a main runtime thread with a controlled stack size.
 /// 3.  Construct a Tokio multi-thread runtime.
 /// 4.  Capture the current executable path and derive the
-///     `xedoc-linux-sandbox` helper path (falling back to the current
+///     `xkodr-linux-sandbox` helper path (falling back to the current
 ///     executable if needed) so children can re-invoke the sandbox when running
 ///     on Linux.
 /// 5.  Execute the provided async `main_fn` inside that runtime, forwarding any
@@ -214,7 +214,7 @@ where
     // stack budget as Tokio workers; `Runtime::block_on` otherwise runs the
     // top-level future on the caller's OS stack.
     let handle = std::thread::Builder::new()
-        .name("xedoc-main".to_string())
+        .name("xkodr-main".to_string())
         .stack_size(TOKIO_WORKER_STACK_SIZE_BYTES)
         .spawn(move || {
             let runtime = build_runtime()?;
@@ -240,8 +240,8 @@ where
     Fut: Future<Output = anyhow::Result<()>>,
 {
     let paths = Arg0DispatchPaths {
-        xedoc_self_exe: current_exe.clone(),
-        xedoc_linux_sandbox_exe: if cfg!(target_os = "linux") {
+        xkodr_self_exe: current_exe.clone(),
+        xkodr_linux_sandbox_exe: if cfg!(target_os = "linux") {
             linux_sandbox_exe_path(path_entry_guard.as_ref(), current_exe)
         } else {
             None
@@ -262,11 +262,11 @@ fn linux_sandbox_exe_path(
     path_entry_guard: Option<&Arg0PathEntryGuard>,
     current_exe: Option<PathBuf>,
 ) -> Option<PathBuf> {
-    // Prefer the `xedoc-linux-sandbox` alias when available so callers can
+    // Prefer the `xkodr-linux-sandbox` alias when available so callers can
     // re-exec through a path whose basename still triggers arg0 dispatch on
     // bubblewrap builds that do not support `--argv0`.
     path_entry_guard
-        .and_then(|path_entry| path_entry.paths().xedoc_linux_sandbox_exe.clone())
+        .and_then(|path_entry| path_entry.paths().xkodr_linux_sandbox_exe.clone())
         .or(current_exe)
 }
 
@@ -277,15 +277,15 @@ fn build_runtime() -> anyhow::Result<tokio::runtime::Runtime> {
     Ok(builder.build()?)
 }
 
-const ILLEGAL_ENV_VAR_PREFIXES: [&str; 2] = ["XEDOC_", "XKODR_"];
+const ILLEGAL_ENV_VAR_PREFIXES: [&str; 2] = ["XKODR_", "XKODR_"];
 
 /// Load env vars from ~/.xedoc/.env.
 ///
 /// Security: Do not allow `.env` files to create or modify home override
 /// variables.
 fn load_dotenv() {
-    if let Ok(xedoc_home) = find_xedoc_home()
-        && let Ok(iter) = dotenvy::from_path_iter(xedoc_home.join(".env"))
+    if let Ok(xkodr_home) = find_xkodr_home()
+        && let Ok(iter) = dotenvy::from_path_iter(xkodr_home.join(".env"))
     {
         set_filtered(iter);
     }
@@ -313,36 +313,36 @@ where
 ///
 /// - UNIX: `apply_patch` symlink to the current executable
 /// - WINDOWS: `apply_patch.bat` batch script to invoke the current executable
-///   with the hidden `--xedoc-run-as-apply-patch` flag.
+///   with the hidden `--xkodr-run-as-apply-patch` flag.
 ///
 /// Returns the temporary directory guard and the PATH value that prepends the
 /// temporary directory so `apply_patch` can be on the PATH without requiring the
-/// user to install a separate executable, simplifying the deployment of Xedoc
+/// user to install a separate executable, simplifying the deployment of Xkodr
 /// CLI.
 /// Note: In debug builds the temp-dir guard is disabled to ease local testing.
 ///
 /// IMPORTANT: Callers must update PATH before multiple threads are spawned.
-fn prepare_path_entry_for_xedoc_aliases(
+fn prepare_path_entry_for_xkodr_aliases(
     existing_path: Option<OsString>,
 ) -> std::io::Result<(Arg0PathEntryGuard, OsString)> {
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     #[cfg(not(debug_assertions))]
     {
         // Guard against placing helpers in system temp directories outside debug builds.
         let temp_root = std::env::temp_dir();
-        if xedoc_home.starts_with(&temp_root) {
+        if xkodr_home.starts_with(&temp_root) {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!(
-                    "Refusing to create helper binaries under temporary dir {temp_root:?} (xedoc_home: {xedoc_home:?})"
+                    "Refusing to create helper binaries under temporary dir {temp_root:?} (xkodr_home: {xkodr_home:?})"
                 ),
             ));
         }
     }
 
-    std::fs::create_dir_all(&xedoc_home)?;
-    // Use a XEDOC_HOME-scoped temp root to avoid cluttering the top-level directory.
-    let temp_root = xedoc_home.join("tmp").join("arg0");
+    std::fs::create_dir_all(&xkodr_home)?;
+    // Use a XKODR_HOME-scoped temp root to avoid cluttering the top-level directory.
+    let temp_root = xkodr_home.join("tmp").join("arg0");
     std::fs::create_dir_all(&temp_root)?;
     #[cfg(unix)]
     {
@@ -358,7 +358,7 @@ fn prepare_path_entry_for_xedoc_aliases(
     }
 
     let temp_dir = tempfile::Builder::new()
-        .prefix("xedoc-arg0")
+        .prefix("xkodr-arg0")
         .tempdir_in(&temp_root)?;
     let path = temp_dir.path();
 
@@ -375,7 +375,7 @@ fn prepare_path_entry_for_xedoc_aliases(
         APPLY_PATCH_ARG0,
         MISSPELLED_APPLY_PATCH_ARG0,
         #[cfg(target_os = "linux")]
-        XEDOC_LINUX_SANDBOX_ARG0,
+        XKODR_LINUX_SANDBOX_ARG0,
         #[cfg(unix)]
         EXECVE_WRAPPER_ARG0,
     ] {
@@ -395,7 +395,7 @@ fn prepare_path_entry_for_xedoc_aliases(
                 &batch_script,
                 format!(
                     r#"@echo off
-"{exe}" {XEDOC_CORE_APPLY_PATCH_ARG1} %*
+"{exe}" {XKODR_CORE_APPLY_PATCH_ARG1} %*
 "#,
                 ),
             )?;
@@ -405,11 +405,11 @@ fn prepare_path_entry_for_xedoc_aliases(
     let updated_path_env_var = path_env_with_entry(path, existing_path);
 
     let paths = Arg0DispatchPaths {
-        xedoc_self_exe: std::env::current_exe().ok(),
-        xedoc_linux_sandbox_exe: {
+        xkodr_self_exe: std::env::current_exe().ok(),
+        xkodr_linux_sandbox_exe: {
             #[cfg(target_os = "linux")]
             {
-                Some(path.join(XEDOC_LINUX_SANDBOX_ARG0))
+                Some(path.join(XKODR_LINUX_SANDBOX_ARG0))
             }
             #[cfg(not(target_os = "linux"))]
             {

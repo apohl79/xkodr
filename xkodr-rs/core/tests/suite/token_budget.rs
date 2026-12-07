@@ -17,8 +17,8 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::stdio_server_bin;
-use core_test_support::test_xedoc::local;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::local;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use core_test_support::wait_for_mcp_server;
@@ -141,12 +141,12 @@ fn write_token_budget_compact_hooks(home: &Path) {
     std::fs::write(home.join("hooks.json"), hooks.to_string()).expect("write hooks.json");
 }
 
-async fn assert_context_compaction_item_lifecycle(xedoc: &std::sync::Arc<xkodr_core::XedocThread>) {
+async fn assert_context_compaction_item_lifecycle(xkodr: &std::sync::Arc<xkodr_core::XkodrThread>) {
     let mut saw_compaction_started = false;
     let mut saw_compaction_completed = false;
 
     loop {
-        let event = xedoc.next_event().await.expect("next event");
+        let event = xkodr.next_event().await.expect("next event");
         match event.msg {
             EventMsg::ItemStarted(ItemStartedEvent {
                 item: TurnItem::ContextCompaction(_),
@@ -178,7 +178,7 @@ async fn token_budget_context_is_only_emitted_with_full_context() -> Result<()> 
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(CONFIGURED_CONTEXT_WINDOW);
             config
@@ -229,7 +229,7 @@ async fn token_budget_guidance_follows_context_window() -> Result<()> {
     )
     .await;
     let guidance_message = "Preserve important state before compaction.";
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_context_window = Some(CONFIGURED_CONTEXT_WINDOW);
             config.token_budget = Some(TokenBudgetConfig {
@@ -267,7 +267,7 @@ async fn token_budget_context_injects_plain_thread_hint_text() -> Result<()> {
 
     let server = start_mock_server().await;
     let rmcp_test_server_bin = stdio_server_bin()?;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_context_window = Some(CONFIGURED_CONTEXT_WINDOW);
             config
@@ -309,7 +309,7 @@ async fn token_budget_context_injects_plain_thread_hint_text() -> Result<()> {
         })
         .build(&server)
         .await?;
-    wait_for_mcp_server(&test.xedoc, "notes").await?;
+    wait_for_mcp_server(&test.xkodr, "notes").await?;
     let responses = mount_sse_sequence(
         &server,
         vec![sse(vec![
@@ -361,7 +361,7 @@ async fn token_budget_reminder_emits_after_crossing_compaction_threshold() -> Re
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(10_000);
             config.token_budget = Some(TokenBudgetConfig {
@@ -417,7 +417,7 @@ async fn token_budget_reminder_uses_body_after_prefix_window() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(10_000);
             config.model_auto_compact_token_limit = Some(1_000);
@@ -488,7 +488,7 @@ async fn get_context_remaining_returns_token_budget_remaining_fragment() -> Resu
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(10_000);
             config
@@ -553,7 +553,7 @@ async fn get_context_remaining_uses_body_after_prefix_window() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(10_000);
             config.model_auto_compact_token_limit = Some(7_000);
@@ -611,7 +611,7 @@ async fn token_budget_context_uses_new_window_after_compaction() -> Result<()> {
     model_provider.base_url = Some(format!("{}/v1", server.uri()));
     model_provider.supports_websockets = false;
 
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.model_context_window = Some(CONFIGURED_CONTEXT_WINDOW);
@@ -624,8 +624,8 @@ async fn token_budget_context_uses_new_window_after_compaction() -> Result<()> {
         .await?;
 
     test.submit_turn("before compact").await?;
-    test.xedoc.submit(Op::Compact).await?;
-    assert_context_compaction_item_lifecycle(&test.xedoc).await;
+    test.xkodr.submit(Op::Compact).await?;
+    assert_context_compaction_item_lifecycle(&test.xkodr).await;
     test.submit_turn("after compact").await?;
 
     let requests = responses.requests();
@@ -676,7 +676,7 @@ async fn token_budget_compaction_runs_compact_hooks() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_pre_build_hook(write_token_budget_compact_hooks)
         .with_config(|config| {
             config.model_context_window = Some(CONFIGURED_CONTEXT_WINDOW);
@@ -689,9 +689,9 @@ async fn token_budget_compaction_runs_compact_hooks() -> Result<()> {
         .build(&server)
         .await?;
 
-    test.xedoc.submit(Op::Compact).await?;
+    test.xkodr.submit(Op::Compact).await?;
 
-    let pre_compact = wait_for_event_match(&test.xedoc, |event| match event {
+    let pre_compact = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::HookCompleted(completed)
             if completed.run.event_name == HookEventName::PreCompact =>
         {
@@ -702,7 +702,7 @@ async fn token_budget_compaction_runs_compact_hooks() -> Result<()> {
     .await;
     assert_eq!(pre_compact.run.status, HookRunStatus::Completed);
 
-    let post_compact = wait_for_event_match(&test.xedoc, |event| match event {
+    let post_compact = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::HookCompleted(completed)
             if completed.run.event_name == HookEventName::PostCompact =>
         {
@@ -712,7 +712,7 @@ async fn token_budget_compaction_runs_compact_hooks() -> Result<()> {
     })
     .await;
     assert_eq!(post_compact.run.status, HookRunStatus::Completed);
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -746,7 +746,7 @@ async fn token_budget_mid_turn_auto_compaction_resets_before_active_follow_up() 
     model_provider.name = "OpenAI (test)".into();
     model_provider.base_url = Some(format!("{}/v1", server.uri()));
     model_provider.supports_websockets = false;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config.model_provider = model_provider;
             config.model_context_window = Some(10_000);
@@ -834,7 +834,7 @@ async fn token_budget_auto_compact_fallback_uses_buffer_until_new_context() -> R
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_provider.name = "OpenAI (test)".into();
             config.model_context_window = Some(50_000);
@@ -928,7 +928,7 @@ async fn token_budget_auto_compact_fallback_rolls_over_after_buffer() -> Result<
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_provider.name = "OpenAI (test)".into();
             config.model_context_window = Some(50_000);
@@ -998,7 +998,7 @@ async fn new_context_tool_skips_auto_compact_fallback() -> Result<()> {
         ],
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             config.model_context_window = Some(10_000);
             config.token_budget = Some(TokenBudgetConfig {

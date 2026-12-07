@@ -9,7 +9,7 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::namespace_child_tool;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use serde_json::Value;
 use std::time::Duration;
 use std::time::Instant;
@@ -17,7 +17,7 @@ use test_case::test_case;
 use tokio::time::sleep;
 use xkodr_core::config::AgentRoleConfig;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_protocol::config_types::ReasoningSummary;
@@ -172,8 +172,8 @@ async fn spawn_agent_description_lists_visible_models_and_reasoning_efforts() ->
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_model("visible-model")
         .with_config(|config| {
             config
@@ -264,7 +264,7 @@ async fn configured_agent_roles_control_spawn_agent_type(
         sse(vec![ev_response_created("resp1"), ev_completed("resp1")]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(move |config| {
             config
                 .features

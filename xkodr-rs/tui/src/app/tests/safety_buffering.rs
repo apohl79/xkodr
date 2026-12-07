@@ -70,7 +70,7 @@ fn next_user_turn_event(
     app_event_rx: &mut tokio::sync::mpsc::UnboundedReceiver<AppEvent>,
 ) -> AppCommand {
     while let Ok(event) = app_event_rx.try_recv() {
-        if let AppEvent::XedocOp(turn @ AppCommand::UserTurn { .. }) = event {
+        if let AppEvent::XkodrOp(turn @ AppCommand::UserTurn { .. }) = event {
             return turn;
         }
     }
@@ -246,9 +246,9 @@ async fn run_safety_retry(
     let (server, _completions) = start_streaming_sse_server(response_sequences).await;
 
     let (mut app, mut app_event_rx, _op_rx) = make_test_app_with_channels().await;
-    let xedoc_home = tempdir()?;
+    let xkodr_home = tempdir()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         format!(
             r#"
 model = "{CURRENT_MODEL}"
@@ -268,8 +268,8 @@ goals = true
             server.uri()
         ),
     )?;
-    app.config.xedoc_home = xedoc_home.path().to_path_buf().abs();
-    app.config.sqlite_home = xedoc_home.path().to_path_buf();
+    app.config.xkodr_home = xkodr_home.path().to_path_buf().abs();
+    app.config.sqlite_home = xkodr_home.path().to_path_buf();
     app.config.model = Some(CURRENT_MODEL.to_string());
     app.config.model_provider_id = MODEL_PROVIDER_ID.to_string();
     app.config.auto_session_name = false;

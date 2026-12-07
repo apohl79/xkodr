@@ -18,7 +18,7 @@ use xkodr_app_server_protocol::SkillsExtraRootsSetResponse;
 use xkodr_app_server_protocol::SkillsListParams;
 use xkodr_app_server_protocol::SkillsListResponse;
 use xkodr_app_server_protocol::ThreadStartParams;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_URL_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_URL_ENV_VAR;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -51,9 +51,9 @@ async fn expect_skills_changed_notification(
 
 #[tokio::test]
 async fn skills_list_skips_cwd_roots_when_environment_disabled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
-    write_skill(&xedoc_home, "home-skill")?;
+    write_skill(&xkodr_home, "home-skill")?;
     let repo_skill_dir = cwd.path().join(".xedoc/skills/repo-skill");
     std::fs::create_dir_all(&repo_skill_dir)?;
     std::fs::write(
@@ -62,9 +62,9 @@ async fn skills_list_skips_cwd_roots_when_environment_disabled() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
-        .with_env_overrides(&[(XEDOC_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
+        .with_env_overrides(&[(XKODR_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
@@ -102,12 +102,12 @@ async fn skills_list_skips_cwd_roots_when_environment_disabled() -> Result<()> {
 
 #[tokio::test]
 async fn skills_list_accepts_relative_cwds() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let relative_cwd = std::path::PathBuf::from("relative-cwd");
-    std::fs::create_dir_all(xedoc_home.path().join(&relative_cwd))?;
+    std::fs::create_dir_all(xkodr_home.path().join(&relative_cwd))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -134,12 +134,12 @@ async fn skills_list_accepts_relative_cwds() -> Result<()> {
 
 #[tokio::test]
 async fn skills_list_preserves_requested_cwd_order() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let first_cwd = TempDir::new()?;
     let second_cwd = TempDir::new()?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -175,11 +175,11 @@ async fn skills_list_preserves_requested_cwd_order() -> Result<()> {
 
 #[tokio::test]
 async fn skills_list_uses_cached_result_until_force_reload() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -257,7 +257,7 @@ async fn skills_list_uses_cached_result_until_force_reload() -> Result<()> {
 
 #[tokio::test]
 async fn skills_extra_roots_set_updates_process_runtime_roots() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
     let extra_root = TempDir::new()?;
     let extra_skills_root = extra_root.path().join("skills");
@@ -269,7 +269,7 @@ async fn skills_extra_roots_set_updates_process_runtime_roots() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -379,7 +379,7 @@ async fn skills_extra_roots_set_updates_process_runtime_roots() -> Result<()> {
 
     drop(mcp);
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -416,22 +416,22 @@ async fn skills_changed_notification_is_emitted_after_skill_change() -> Result<(
     );
 
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &server.uri(),
     )?;
-    write_skill(&xedoc_home, "demo")?;
+    write_skill(&xkodr_home, "demo")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_TIMEOUT, mcp.initialize()).await??;
     let initial_skills_request_id = mcp
         .send_skills_list_request(SkillsListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
             force_reload: true,
         })
         .await?;
@@ -483,7 +483,7 @@ async fn skills_changed_notification_is_emitted_after_skill_change() -> Result<(
     )
     .await??;
 
-    let skill_path = xedoc_home
+    let skill_path = xkodr_home
         .path()
         .join("skills")
         .join("demo")
@@ -506,7 +506,7 @@ async fn skills_changed_notification_is_emitted_after_skill_change() -> Result<(
     assert_eq!(notification, SkillsChangedNotification {});
     let updated_skills_request_id = mcp
         .send_skills_list_request(SkillsListParams {
-            cwds: vec![xedoc_home.path().to_path_buf()],
+            cwds: vec![xkodr_home.path().to_path_buf()],
             force_reload: false,
         })
         .await?;

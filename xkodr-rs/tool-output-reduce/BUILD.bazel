@@ -1,6 +1,6 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "tool-output-reduce",
     crate_name = "xkodr_tool_output_reduce",
     deps_extra = [

@@ -1,4 +1,4 @@
-//! Configuration loading and platform configuration for Xedoc core.
+//! Configuration loading and platform configuration for Xkodr core.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
@@ -21,8 +21,8 @@ mod unified_exec {
 }
 
 impl xkodr_rollout::RolloutConfigView for config::Config {
-    fn xedoc_home(&self) -> &std::path::Path {
-        self.xedoc_home.as_path()
+    fn xkodr_home(&self) -> &std::path::Path {
+        self.xkodr_home.as_path()
     }
 
     fn sqlite_home(&self) -> &std::path::Path {

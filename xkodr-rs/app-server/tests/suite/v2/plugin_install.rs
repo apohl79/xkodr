@@ -26,9 +26,9 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[tokio::test]
 async fn plugin_install_rejects_relative_marketplace_paths() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -57,9 +57,9 @@ async fn plugin_install_rejects_relative_marketplace_paths() -> Result<()> {
 
 #[tokio::test]
 async fn plugin_install_returns_invalid_request_for_missing_marketplace_file() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -68,7 +68,7 @@ async fn plugin_install_returns_invalid_request_for_missing_marketplace_file() -
     let request_id = mcp
         .send_plugin_install_request(PluginInstallParams {
             marketplace_path: AbsolutePathBuf::try_from(
-                xedoc_home.path().join("missing-marketplace.json"),
+                xkodr_home.path().join("missing-marketplace.json"),
             )?,
             plugin_name: "missing-plugin".to_string(),
         })
@@ -88,7 +88,7 @@ async fn plugin_install_returns_invalid_request_for_missing_marketplace_file() -
 
 #[tokio::test]
 async fn plugin_install_returns_invalid_request_for_not_available_plugin() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     write_plugin_marketplace(
         repo_root.path(),
@@ -103,7 +103,7 @@ async fn plugin_install_returns_invalid_request_for_not_available_plugin() -> Re
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -129,7 +129,7 @@ async fn plugin_install_returns_invalid_request_for_not_available_plugin() -> Re
 
 #[tokio::test]
 async fn plugin_install_returns_invalid_request_for_disallowed_product_plugin() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let repo_root = TempDir::new()?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
     std::fs::write(
@@ -155,7 +155,7 @@ async fn plugin_install_returns_invalid_request_for_disallowed_product_plugin() 
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_args(&["--session-source", "atlas"])
         .build()
@@ -218,9 +218,9 @@ async fn plugin_install_starts_mcp_oauth_through_protected_resource_metadata() -
         .mount(&authorization_server)
         .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         "[features]\nplugins = true\n",
     )?;
     let repo_root = TempDir::new()?;
@@ -238,7 +238,7 @@ async fn plugin_install_starts_mcp_oauth_through_protected_resource_metadata() -
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -277,9 +277,9 @@ async fn plugin_install_starts_mcp_oauth_through_protected_resource_metadata() -
 #[tokio::test]
 async fn plugin_install_starts_mcp_oauth_for_api_key_dual_surface_plugin() -> Result<()> {
     let oauth_server = MockServer::start().await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 mcp_oauth_credentials_store = "file"
 
@@ -303,7 +303,7 @@ plugins = true
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", Some("test-api-key"))])
         .build()
@@ -330,9 +330,9 @@ plugins = true
 
 #[tokio::test]
 async fn plugin_install_makes_bundled_mcp_servers_available_to_followup_requests() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         "[features]\nplugins = true\n",
     )?;
     let repo_root = TempDir::new()?;
@@ -359,7 +359,7 @@ async fn plugin_install_makes_bundled_mcp_servers_available_to_followup_requests
         AbsolutePathBuf::try_from(repo_root.path().join(".agents/plugins/marketplace.json"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -377,7 +377,7 @@ async fn plugin_install_makes_bundled_mcp_servers_available_to_followup_requests
     )
     .await??;
     let _response: PluginInstallResponse = to_response(response)?;
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(!config.contains("[mcp_servers.sample-mcp]"));
     assert!(!config.contains("command = \"echo\""));
 

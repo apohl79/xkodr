@@ -54,7 +54,7 @@
     }, 240000);
     pending = { requestId, button, declaration, timer, selecting: target !== undefined };
     window.parent.postMessage({
-      type: "xedoc-plugin-composer", requestId, pluginId: declaration.pluginId,
+      type: "xkodr-plugin-composer", requestId, pluginId: declaration.pluginId,
       panelId: declaration.panelId, buttonId: declaration.buttonId,
       ...(target === undefined ? {} : { target }),
     }, location.origin);
@@ -103,7 +103,7 @@
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin || event.source !== window.parent) return;
     const data = event.data;
-    if (data?.type === "xedoc-plugin-actions") {
+    if (data?.type === "xkodr-plugin-actions") {
       const buttons = Array.isArray(data.composerButtons) ? data.composerButtons : [];
       const signature = JSON.stringify(buttons);
       if (signature === declarations) return;
@@ -124,7 +124,7 @@
         button.addEventListener("click", () => {
           if (activeButton === button) { close(); return; }
           if (pending) return;
-          document.dispatchEvent(new Event("xedoc-plugin-menu"));
+          document.dispatchEvent(new Event("xkodr-plugin-menu"));
           close();
           activeButton = button;
           if (declaration.mode === "menu") {
@@ -139,7 +139,7 @@
         tools.append(button);
       }
     }
-    if (data?.type !== "xedoc-plugin-composer-result" || data.requestId !== pending?.requestId) return;
+    if (data?.type !== "xkodr-plugin-composer-result" || data.requestId !== pending?.requestId) return;
     const { button, declaration, selecting } = pending;
     finish();
     if (activeButton !== button) return;

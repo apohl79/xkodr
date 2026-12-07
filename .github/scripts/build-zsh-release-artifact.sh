@@ -34,8 +34,8 @@ make -j"${cores}"
 cat > "$wrapper_path" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-: "${XEDOC_WRAPPER_LOG:?missing XEDOC_WRAPPER_LOG}"
-printf '%s\n' "$@" > "$XEDOC_WRAPPER_LOG"
+: "${XKODR_WRAPPER_LOG:?missing XKODR_WRAPPER_LOG}"
+printf '%s\n' "$@" > "$XKODR_WRAPPER_LOG"
 file="$1"
 shift
 if [[ "$#" -eq 0 ]]; then
@@ -47,7 +47,7 @@ exec -a "$arg0" "$file" "$@"
 EOF
 chmod +x "$wrapper_path"
 
-XEDOC_WRAPPER_LOG="$wrapper_log_path" \
+XKODR_WRAPPER_LOG="$wrapper_log_path" \
 EXEC_WRAPPER="$wrapper_path" \
 "${source_root}/Src/zsh" -fc '/bin/echo smoke-zsh' > "$stdout_path"
 

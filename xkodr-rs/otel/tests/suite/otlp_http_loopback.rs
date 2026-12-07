@@ -175,7 +175,7 @@ fn otlp_http_exporter_sends_metrics_to_collector() -> Result<()> {
 
     let metrics = MetricsClient::new(MetricsConfig::otlp(
         "test",
-        "xedoc-cli",
+        "xkodr-cli",
         env!("CARGO_PKG_VERSION"),
         OtelExporter::OtlpHttp {
             endpoint: format!("http://{addr}/v1/metrics"),
@@ -185,10 +185,10 @@ fn otlp_http_exporter_sends_metrics_to_collector() -> Result<()> {
         },
     ))?;
 
-    metrics.counter("xedoc.turns", /*inc*/ 1, &[("source", "test")])?;
+    metrics.counter("xkodr.turns", /*inc*/ 1, &[("source", "test")])?;
     metrics.gauge_with_description(
-        "xedoc.active",
-        "Number of active Xedoc operations.",
+        "xkodr.active",
+        "Number of active Xkodr operations.",
         /*value*/ 1,
         &[("component", "test")],
     )?;
@@ -212,12 +212,12 @@ fn otlp_http_exporter_sends_metrics_to_collector() -> Result<()> {
 
     let body = String::from_utf8_lossy(&request.body);
     assert!(
-        body.contains("xedoc.turns"),
+        body.contains("xkodr.turns"),
         "expected metric name not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
     assert!(
-        body.contains("xedoc.active"),
+        body.contains("xkodr.active"),
         "expected gauge not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
@@ -267,9 +267,9 @@ fn otlp_http_exporter_sends_logs_to_collector()
 
     let otel = OtelProvider::from(&OtelSettings {
         environment: "test".to_string(),
-        service_name: "xedoc-cli".to_string(),
+        service_name: "xkodr-cli".to_string(),
         service_version: env!("CARGO_PKG_VERSION").to_string(),
-        xedoc_home: PathBuf::from("."),
+        xkodr_home: PathBuf::from("."),
         exporter: OtelExporter::OtlpHttp {
             endpoint: format!("http://{addr}/v1/logs"),
             headers: HashMap::new(),
@@ -289,9 +289,9 @@ fn otlp_http_exporter_sends_logs_to_collector()
     tracing::subscriber::with_default(subscriber, || {
         tracing::callsite::rebuild_interest_cache();
         tracing::event!(
-            target: "xedoc_otel.log_only",
+            target: "xkodr_otel.log_only",
             tracing::Level::INFO,
-            event.name = "xedoc.test.log_exported",
+            event.name = "xkodr.test.log_exported",
             "test OTEL log export"
         );
     });
@@ -315,7 +315,7 @@ fn otlp_http_exporter_sends_logs_to_collector()
 
     let body = String::from_utf8_lossy(&request.body);
     assert!(
-        body.contains("xedoc.test.log_exported"),
+        body.contains("xkodr.test.log_exported"),
         "expected exported log event not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
@@ -326,9 +326,9 @@ fn otlp_http_exporter_sends_logs_to_collector()
 fn otel_provider_rejects_header_unsafe_configured_tracestate() {
     let result = OtelProvider::from(&OtelSettings {
         environment: "test".to_string(),
-        service_name: "xedoc-cli".to_string(),
+        service_name: "xkodr-cli".to_string(),
         service_version: env!("CARGO_PKG_VERSION").to_string(),
-        xedoc_home: PathBuf::from("."),
+        xkodr_home: PathBuf::from("."),
         exporter: OtelExporter::None,
         trace_exporter: OtelExporter::OtlpHttp {
             endpoint: "http://127.0.0.1:1/v1/traces".to_string(),
@@ -391,9 +391,9 @@ fn otlp_http_exporter_sends_traces_to_collector()
 
     let otel = OtelProvider::from(&OtelSettings {
         environment: "test".to_string(),
-        service_name: "xedoc-cli".to_string(),
+        service_name: "xkodr-cli".to_string(),
         service_version: env!("CARGO_PKG_VERSION").to_string(),
-        xedoc_home: PathBuf::from("."),
+        xkodr_home: PathBuf::from("."),
         exporter: OtelExporter::None,
         trace_exporter: OtelExporter::OtlpHttp {
             endpoint: format!("http://{addr}/v1/traces"),
@@ -440,9 +440,9 @@ fn otlp_http_exporter_sends_traces_to_collector()
         let propagated_trace =
             current_span_w3c_trace_context().expect("current span should have trace context");
         tracing::event!(
-            target: "xedoc_otel.trace_safe",
+            target: "xkodr_otel.trace_safe",
             tracing::Level::INFO,
-            event.name = "xedoc.test.trace_event",
+            event.name = "xkodr.test.trace_event",
             "test OTEL trace event"
         );
         tracing::info!("trace loopback event");
@@ -478,7 +478,7 @@ fn otlp_http_exporter_sends_traces_to_collector()
         &body.chars().take(2000).collect::<String>()
     );
     assert!(
-        body.contains("xedoc-cli"),
+        body.contains("xkodr-cli"),
         "expected service name not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
@@ -488,7 +488,7 @@ fn otlp_http_exporter_sends_traces_to_collector()
         &body.chars().take(2000).collect::<String>()
     );
     assert!(
-        body.contains("xedoc.test.trace_event"),
+        body.contains("xkodr.test.trace_event"),
         "expected trace event not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
@@ -536,9 +536,9 @@ async fn otlp_http_exporter_sends_traces_to_collector_in_tokio_runtime()
 
     let otel = OtelProvider::from(&OtelSettings {
         environment: "test".to_string(),
-        service_name: "xedoc-cli".to_string(),
+        service_name: "xkodr-cli".to_string(),
         service_version: env!("CARGO_PKG_VERSION").to_string(),
-        xedoc_home: PathBuf::from("."),
+        xkodr_home: PathBuf::from("."),
         exporter: OtelExporter::None,
         trace_exporter: OtelExporter::OtlpHttp {
             endpoint: format!("http://{addr}/v1/traces"),
@@ -591,7 +591,7 @@ async fn otlp_http_exporter_sends_traces_to_collector_in_tokio_runtime()
         &body.chars().take(2000).collect::<String>()
     );
     assert!(
-        body.contains("xedoc-cli"),
+        body.contains("xkodr-cli"),
         "expected service name not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );
@@ -647,9 +647,9 @@ fn otlp_http_exporter_sends_traces_to_collector_in_current_thread_tokio_runtime(
         let result = runtime.block_on(async move {
             let otel = OtelProvider::from(&OtelSettings {
                 environment: "test".to_string(),
-                service_name: "xedoc-cli".to_string(),
+                service_name: "xkodr-cli".to_string(),
                 service_version: env!("CARGO_PKG_VERSION").to_string(),
-                xedoc_home: PathBuf::from("."),
+                xkodr_home: PathBuf::from("."),
                 exporter: OtelExporter::None,
                 trace_exporter: OtelExporter::OtlpHttp {
                     endpoint: format!("http://{addr}/v1/traces"),
@@ -713,7 +713,7 @@ fn otlp_http_exporter_sends_traces_to_collector_in_current_thread_tokio_runtime(
         &body.chars().take(2000).collect::<String>()
     );
     assert!(
-        body.contains("xedoc-cli"),
+        body.contains("xkodr-cli"),
         "expected service name not found; body prefix: {}",
         &body.chars().take(2000).collect::<String>()
     );

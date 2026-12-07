@@ -65,8 +65,8 @@ def build_plugin_json(plugin_name: str, *, with_mcp: bool, with_apps: bool) -> d
         "skills": "./skills/",
         "interface": {
             "displayName": display_name,
-            "shortDescription": f"Use {display_name} in Xedoc.",
-            "longDescription": f"{display_name} adds a local Xedoc plugin scaffold.",
+            "shortDescription": f"Use {display_name} in Xkodr.",
+            "longDescription": f"{display_name} adds a local Xkodr plugin scaffold.",
             "developerName": "Local developer",
             "category": DEFAULT_CATEGORY,
             "capabilities": [],

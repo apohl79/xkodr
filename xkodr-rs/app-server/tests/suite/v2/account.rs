@@ -65,8 +65,8 @@ use xkodr_protocol::account::PlanType as AccountPlanType;
 use xkodr_protocol::auth::AuthMode as DomainAuthMode;
 
 const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
-const LOGIN_ISSUER_ENV_VAR: &str = "XEDOC_APP_SERVER_LOGIN_ISSUER";
-const LOGIN_OPEN_APP_URL_ENV_VAR: &str = "XEDOC_APP_SERVER_DEV_OPEN_APP_URL";
+const LOGIN_ISSUER_ENV_VAR: &str = "XKODR_APP_SERVER_LOGIN_ISSUER";
+const LOGIN_OPEN_APP_URL_ENV_VAR: &str = "XKODR_APP_SERVER_DEV_OPEN_APP_URL";
 const WORKSPACE_ID_ALLOWED: &str = "123e4567-e89b-42d3-a456-426614174000";
 const WORKSPACE_ID_SECOND_ALLOWED: &str = "123e4567-e89b-42d3-a456-426614174001";
 const WORKSPACE_ID_DISALLOWED: &str = "123e4567-e89b-42d3-a456-426614174002";
@@ -88,8 +88,8 @@ struct CreateConfigTomlParams {
     extra_provider_config: Option<String>,
 }
 
-fn create_config_toml(xedoc_home: &Path, params: CreateConfigTomlParams) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, params: CreateConfigTomlParams) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     let base_url = params
         .base_url
         .unwrap_or_else(|| "http://127.0.0.1:0/v1".to_string());
@@ -151,15 +151,15 @@ shell_snapshot = false
     std::fs::write(config_toml, contents)
 }
 
-fn read_config_toml(xedoc_home: &Path) -> Result<toml::Value> {
+fn read_config_toml(xkodr_home: &Path) -> Result<toml::Value> {
     Ok(toml::from_str(&std::fs::read_to_string(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
     )?)?)
 }
 
-fn load_file_auth(xedoc_home: &Path) -> Result<Option<AuthDotJson>> {
+fn load_file_auth(xkodr_home: &Path) -> Result<Option<AuthDotJson>> {
     Ok(load_auth_dot_json(
-        xedoc_home,
+        xkodr_home,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?)
@@ -170,7 +170,7 @@ fn aws_managed_bedrock_config() -> CreateConfigTomlParams {
         model_provider_id: Some("amazon-bedrock".to_string()),
         extra_provider_config: Some(
             r#"[model_providers.amazon-bedrock.aws]
-profile = "xedoc-bedrock"
+profile = "xkodr-bedrock"
 region = "us-west-2"
 "#
             .to_string(),
@@ -269,19 +269,19 @@ async fn mock_oauth_token(server: &MockServer, id_token: &str) {
 
 #[tokio::test]
 async fn logout_account_removes_auth_and_notifies() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
-    assert!(xedoc_home.path().join("auth.json").exists());
+    assert!(xkodr_home.path().join("auth.json").exists());
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -312,7 +312,7 @@ async fn logout_account_removes_auth_and_notifies() -> Result<()> {
     assert_eq!(payload.plan_type, None);
 
     assert!(
-        !xedoc_home.path().join("auth.json").exists(),
+        !xkodr_home.path().join("auth.json").exists(),
         "auth.json should be deleted"
     );
 
@@ -333,24 +333,24 @@ async fn logout_account_removes_auth_and_notifies() -> Result<()> {
 
 #[tokio::test]
 async fn logout_account_succeeds_when_config_reload_fails() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
-    std::fs::write(xedoc_home.path().join("config.toml"), "invalid = [")?;
+    std::fs::write(xkodr_home.path().join("config.toml"), "invalid = [")?;
 
     let request_id = mcp.send_logout_account_request().await?;
     let response = timeout(
@@ -362,7 +362,7 @@ async fn logout_account_succeeds_when_config_reload_fails() -> Result<()> {
         to_response::<LogoutAccountResponse>(response)?,
         LogoutAccountResponse {}
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
     assert_account_updated(&mut mcp, /*auth_mode*/ None).await?;
 
     Ok(())
@@ -370,17 +370,17 @@ async fn logout_account_succeeds_when_config_reload_fails() -> Result<()> {
 
 #[tokio::test]
 async fn set_auth_token_updates_account_and_notifies() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let access_token = encode_id_token(
         &ChatGptIdTokenClaims::new()
@@ -390,7 +390,7 @@ async fn set_auth_token_updates_account_and_notifies() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -472,15 +472,15 @@ async fn set_auth_token_updates_account_and_notifies() -> Result<()> {
 
 #[tokio::test]
 async fn account_read_refresh_token_is_noop_in_external_mode() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let access_token = encode_id_token(
         &ChatGptIdTokenClaims::new()
@@ -490,7 +490,7 @@ async fn account_read_refresh_token_is_noop_in_external_mode() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -580,17 +580,17 @@ async fn respond_to_refresh_request(
 #[tokio::test]
 // 401 response triggers account/chatgptAuthTokens/refresh and retries with new tokens.
 async fn external_auth_refreshes_on_unauthorized() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let success_sse = responses::sse(vec![
         responses::ev_response_created("resp-turn"),
@@ -620,7 +620,7 @@ async fn external_auth_refreshes_on_unauthorized() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -705,17 +705,17 @@ async fn external_auth_refreshes_on_unauthorized() -> Result<()> {
 #[tokio::test]
 // Client returns JSON-RPC error to refresh; turn fails.
 async fn external_auth_refresh_error_fails_turn() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let unauthorized = ResponseTemplate::new(401).set_body_json(json!({
         "error": { "message": "unauthorized" }
@@ -731,7 +731,7 @@ async fn external_auth_refresh_error_fails_turn() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -825,10 +825,10 @@ async fn external_auth_refresh_error_fails_turn() -> Result<()> {
 #[tokio::test]
 // Refresh returns tokens for the wrong workspace; turn fails.
 async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_workspace_id: Some(WORKSPACE_ID_ALLOWED.to_string()),
             requires_openai_auth: Some(true),
@@ -836,7 +836,7 @@ async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let unauthorized = ResponseTemplate::new(401).set_body_json(json!({
         "error": { "message": "unauthorized" }
@@ -858,7 +858,7 @@ async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -952,17 +952,17 @@ async fn external_auth_refresh_mismatched_workspace_fails_turn() -> Result<()> {
 #[tokio::test]
 // Refresh returns a malformed access token; turn fails.
 async fn external_auth_refresh_invalid_access_token_fails_turn() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let unauthorized = ResponseTemplate::new(401).set_body_json(json!({
         "error": { "message": "unauthorized" }
@@ -978,7 +978,7 @@ async fn external_auth_refresh_invalid_access_token_fails_turn() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -1071,11 +1071,11 @@ async fn external_auth_refresh_invalid_access_token_fails_turn() -> Result<()> {
 
 #[tokio::test]
 async fn login_account_api_key_succeeds_and_notifies() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1117,28 +1117,28 @@ async fn login_account_api_key_succeeds_and_notifies() -> Result<()> {
     pretty_assertions::assert_eq!(payload.auth_mode, Some(AuthMode::ApiKey));
     pretty_assertions::assert_eq!(payload.plan_type, None);
 
-    assert!(xedoc_home.path().join("auth.json").exists());
+    assert!(xkodr_home.path().join("auth.json").exists());
     Ok(())
 }
 
 #[tokio::test]
 async fn login_amazon_bedrock_replaces_primary_auth_and_persists_provider() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
-    let mut expected_config = read_config_toml(xedoc_home.path())?;
+    let mut expected_config = read_config_toml(xkodr_home.path())?;
     expected_config
         .as_table_mut()
         .expect("config should be a table")
@@ -1160,7 +1160,7 @@ async fn login_amazon_bedrock_replaces_primary_auth_and_persists_provider() -> R
     );
 
     assert_eq!(
-        load_file_auth(xedoc_home.path())?,
+        load_file_auth(xkodr_home.path())?,
         Some(AuthDotJson {
             auth_mode: Some(DomainAuthMode::BedrockApiKey),
             openai_api_key: None,
@@ -1174,7 +1174,7 @@ async fn login_amazon_bedrock_replaces_primary_auth_and_persists_provider() -> R
             }),
         })
     );
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
 
     let notification = timeout(
         DEFAULT_READ_TIMEOUT,
@@ -1200,19 +1200,19 @@ async fn login_amazon_bedrock_replaces_primary_auth_and_persists_provider() -> R
 #[tokio::test]
 async fn login_amazon_bedrock_rejects_non_bedrock_provider_override_without_changes() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
-    let expected_auth = load_file_auth(xedoc_home.path())?;
-    let expected_config = read_config_toml(xedoc_home.path())?;
+    let expected_auth = load_file_auth(xkodr_home.path())?;
+    let expected_config = read_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .with_args(&["-c", "model_provider=\"mock_provider\""])
@@ -1232,8 +1232,8 @@ async fn login_amazon_bedrock_rejects_non_bedrock_provider_override_without_chan
         error.error.message,
         "Amazon Bedrock login cannot select `amazon-bedrock` because session-flags sets `model_provider` to \"mock_provider\""
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, expected_auth);
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(load_file_auth(xkodr_home.path())?, expected_auth);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
 
     let maybe_completed = timeout(
         Duration::from_millis(500),
@@ -1259,9 +1259,9 @@ async fn login_amazon_bedrock_rejects_non_bedrock_provider_override_without_chan
 
 #[tokio::test]
 async fn login_amazon_bedrock_allows_bedrock_provider_override() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
-    let mut expected_config = read_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
+    let mut expected_config = read_config_toml(xkodr_home.path())?;
     expected_config
         .as_table_mut()
         .expect("config should be a table")
@@ -1271,7 +1271,7 @@ async fn login_amazon_bedrock_allows_bedrock_provider_override() -> Result<()> {
         );
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .with_args(&["-c", "model_provider=\"amazon-bedrock\""])
@@ -1292,7 +1292,7 @@ async fn login_amazon_bedrock_allows_bedrock_provider_override() -> Result<()> {
         LoginAccountResponse::AmazonBedrock {}
     );
     assert_eq!(
-        load_file_auth(xedoc_home.path())?,
+        load_file_auth(xkodr_home.path())?,
         Some(AuthDotJson {
             auth_mode: Some(DomainAuthMode::BedrockApiKey),
             openai_api_key: None,
@@ -1306,7 +1306,7 @@ async fn login_amazon_bedrock_allows_bedrock_provider_override() -> Result<()> {
             }),
         })
     );
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
     timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.read_stream_until_notification_message("account/login/completed"),
@@ -1319,16 +1319,16 @@ async fn login_amazon_bedrock_allows_bedrock_provider_override() -> Result<()> {
 
 #[tokio::test]
 async fn logout_managed_bedrock_restores_default_account() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
-    let mut expected_config = read_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
+    let mut expected_config = read_config_toml(xkodr_home.path())?;
     expected_config
         .as_table_mut()
         .expect("config should be a table")
         .remove("model_provider");
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -1356,7 +1356,7 @@ async fn logout_managed_bedrock_restores_default_account() -> Result<()> {
         read_account(&mut mcp).await?,
         GetAccountResponse {
             account: Some(Account::AmazonBedrock {
-                uses_xedoc_managed_credentials: true,
+                uses_xkodr_managed_credentials: true,
             }),
             requires_openai_auth: false,
         }
@@ -1372,8 +1372,8 @@ async fn logout_managed_bedrock_restores_default_account() -> Result<()> {
         to_response::<LogoutAccountResponse>(response)?,
         LogoutAccountResponse {}
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
     assert_account_updated(&mut mcp, /*auth_mode*/ None).await?;
     assert_eq!(
         read_account(&mut mcp).await?,
@@ -1387,19 +1387,19 @@ async fn logout_managed_bedrock_restores_default_account() -> Result<()> {
 
 #[tokio::test]
 async fn logout_aws_managed_bedrock_errors_without_changing_auth_or_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), aws_managed_bedrock_config())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), aws_managed_bedrock_config())?;
     login_with_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "sk-test-key",
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
     )?;
-    let expected_auth = load_file_auth(xedoc_home.path())?;
-    let expected_config = read_config_toml(xedoc_home.path())?;
+    let expected_auth = load_file_auth(xkodr_home.path())?;
+    let expected_config = read_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -1414,20 +1414,20 @@ async fn logout_aws_managed_bedrock_errors_without_changing_auth_or_config() -> 
     assert_eq!(error.error.code, -32600);
     assert_eq!(
         error.error.message,
-        "cannot log out while Amazon Bedrock is using AWS-managed credentials; manage those credentials through AWS or switch model providers before logging out Xedoc authentication"
+        "cannot log out while Amazon Bedrock is using AWS-managed credentials; manage those credentials through AWS or switch model providers before logging out Xkodr authentication"
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, expected_auth);
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(load_file_auth(xkodr_home.path())?, expected_auth);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
     Ok(())
 }
 
 #[tokio::test]
 async fn logout_managed_bedrock_preserves_changed_provider_without_experimental_api() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), aws_managed_bedrock_config())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), aws_managed_bedrock_config())?;
     login_with_bedrock_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "managed-bedrock-api-key",
         "us-west-2",
         AuthCredentialsStoreMode::File,
@@ -1435,7 +1435,7 @@ async fn logout_managed_bedrock_preserves_changed_provider_without_experimental_
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1454,8 +1454,8 @@ async fn logout_managed_bedrock_preserves_changed_provider_without_experimental_
         .await?;
     assert!(matches!(initialized, JSONRPCMessage::Response(_)));
 
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
-    let expected_config = read_config_toml(xedoc_home.path())?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
+    let expected_config = read_config_toml(xkodr_home.path())?;
 
     let request_id = mcp.send_logout_account_request().await?;
     let response = timeout(
@@ -1467,8 +1467,8 @@ async fn logout_managed_bedrock_preserves_changed_provider_without_experimental_
         to_response::<LogoutAccountResponse>(response)?,
         LogoutAccountResponse {}
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
     assert_account_updated(&mut mcp, /*auth_mode*/ None).await?;
     assert_eq!(
         read_account(&mut mcp).await?,
@@ -1482,10 +1482,10 @@ async fn logout_managed_bedrock_preserves_changed_provider_without_experimental_
 
 #[tokio::test]
 async fn managed_bedrock_login_requires_experimental_api() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1516,17 +1516,17 @@ async fn managed_bedrock_login_requires_experimental_api() -> Result<()> {
         error.error.message,
         "account/login/start.amazonBedrock requires experimentalApi capability"
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
     Ok(())
 }
 
 #[tokio::test]
 async fn login_managed_bedrock_updates_active_bedrock_account() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -1554,29 +1554,29 @@ async fn login_managed_bedrock_updates_active_bedrock_account() -> Result<()> {
         read_account(&mut mcp).await?,
         GetAccountResponse {
             account: Some(Account::AmazonBedrock {
-                uses_xedoc_managed_credentials: true,
+                uses_xkodr_managed_credentials: true,
             }),
             requires_openai_auth: false,
         }
     );
 
-    assert!(xedoc_home.path().join("auth.json").exists());
+    assert!(xkodr_home.path().join("auth.json").exists());
     Ok(())
 }
 
 #[tokio::test]
 async fn login_account_amazon_bedrock_rejects_invalid_credentials_without_changes() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
-    let expected_config = read_config_toml(xedoc_home.path())?;
+    let expected_config = read_config_toml(xkodr_home.path())?;
 
     let request_id = mcp
         .send_login_account_amazon_bedrock_request("  ", "us-west-2")
@@ -1603,17 +1603,17 @@ async fn login_account_amazon_bedrock_rejects_invalid_credentials_without_change
         error.error.message,
         "Amazon Bedrock Mantle does not support region `us-west-1`"
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
-    assert_eq!(read_config_toml(xedoc_home.path())?, expected_config);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
+    assert_eq!(read_config_toml(xkodr_home.path())?, expected_config);
 
     Ok(())
 }
 
 #[tokio::test]
 async fn login_account_amazon_bedrock_rejected_when_forced_chatgpt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_method: Some("chatgpt".to_string()),
             ..Default::default()
@@ -1621,7 +1621,7 @@ async fn login_account_amazon_bedrock_rejected_when_forced_chatgpt() -> Result<(
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1639,14 +1639,14 @@ async fn login_account_amazon_bedrock_rejected_when_forced_chatgpt() -> Result<(
         error.error.message,
         "Amazon Bedrock login is disabled. Use ChatGPT login instead."
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
     Ok(())
 }
 
 #[tokio::test]
 async fn login_account_amazon_bedrock_rejected_with_external_chatgpt_auth() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     let access_token = encode_id_token(
         &ChatGptIdTokenClaims::new()
             .email("embedded@example.com")
@@ -1655,7 +1655,7 @@ async fn login_account_amazon_bedrock_rejected_with_external_chatgpt_auth() -> R
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1694,15 +1694,15 @@ async fn login_account_amazon_bedrock_rejected_with_external_chatgpt_auth() -> R
         error.error.message,
         "External auth is active. Use account/login/start (chatgptAuthTokens) to update it or account/logout to clear it."
     );
-    assert_eq!(load_file_auth(xedoc_home.path())?, None);
+    assert_eq!(load_file_auth(xkodr_home.path())?, None);
     Ok(())
 }
 
 #[tokio::test]
 async fn login_account_api_key_rejected_when_forced_chatgpt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_method: Some("chatgpt".to_string()),
             ..Default::default()
@@ -1710,7 +1710,7 @@ async fn login_account_api_key_rejected_when_forced_chatgpt() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1734,9 +1734,9 @@ async fn login_account_api_key_rejected_when_forced_chatgpt() -> Result<()> {
 
 #[tokio::test]
 async fn login_account_chatgpt_rejected_when_forced_api() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_method: Some("api".to_string()),
             ..Default::default()
@@ -1744,7 +1744,7 @@ async fn login_account_chatgpt_rejected_when_forced_api() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1766,22 +1766,22 @@ async fn login_account_chatgpt_rejected_when_forced_api() -> Result<()> {
 
 #[tokio::test]
 async fn login_account_chatgpt_device_code_returns_error_when_disabled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
     mock_device_code_usercode_failure(&mock_server, /*status*/ 404).await;
 
     let issuer = mock_server.uri();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -1815,7 +1815,7 @@ async fn login_account_chatgpt_device_code_returns_error_when_disabled() -> Resu
         "account/login/completed should not be emitted when device code start fails"
     );
     assert!(
-        !xedoc_home.path().join("auth.json").exists(),
+        !xkodr_home.path().join("auth.json").exists(),
         "auth.json should not be created when device code start fails"
     );
     Ok(())
@@ -1823,17 +1823,17 @@ async fn login_account_chatgpt_device_code_returns_error_when_disabled() -> Resu
 
 #[tokio::test]
 async fn login_account_chatgpt_device_code_succeeds_and_notifies() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     mock_device_code_usercode(&mock_server, /*interval_seconds*/ 0).await;
     mock_device_code_token_success(&mock_server).await;
@@ -1847,7 +1847,7 @@ async fn login_account_chatgpt_device_code_succeeds_and_notifies() -> Result<()>
 
     let issuer = mock_server.uri();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -1900,7 +1900,7 @@ async fn login_account_chatgpt_device_code_succeeds_and_notifies() -> Result<()>
     assert_eq!(payload.auth_mode, Some(AuthMode::Chatgpt));
     assert_eq!(payload.plan_type, Some(AccountPlanType::Pro));
     assert!(
-        xedoc_home.path().join("auth.json").exists(),
+        xkodr_home.path().join("auth.json").exists(),
         "auth.json should be created when device code login succeeds"
     );
     Ok(())
@@ -1908,24 +1908,24 @@ async fn login_account_chatgpt_device_code_succeeds_and_notifies() -> Result<()>
 
 #[tokio::test]
 async fn login_account_chatgpt_device_code_failure_notifies_without_account_update() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     mock_device_code_usercode(&mock_server, /*interval_seconds*/ 0).await;
     mock_device_code_token_failure(&mock_server, /*status*/ 500).await;
 
     let issuer = mock_server.uri();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -1976,7 +1976,7 @@ async fn login_account_chatgpt_device_code_failure_notifies_without_account_upda
         "account/updated should not be emitted when device code login fails"
     );
     assert!(
-        !xedoc_home.path().join("auth.json").exists(),
+        !xkodr_home.path().join("auth.json").exists(),
         "auth.json should not be created when device code login fails"
     );
     Ok(())
@@ -1984,24 +1984,24 @@ async fn login_account_chatgpt_device_code_failure_notifies_without_account_upda
 
 #[tokio::test]
 async fn login_account_chatgpt_device_code_can_be_cancelled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let mock_server = MockServer::start().await;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             base_url: Some(format!("{}/v1", mock_server.uri())),
             ..Default::default()
         },
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     mock_device_code_usercode(&mock_server, /*interval_seconds*/ 1).await;
     mock_device_code_token_failure(&mock_server, /*status*/ 404).await;
 
     let issuer = mock_server.uri();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -2061,7 +2061,7 @@ async fn login_account_chatgpt_device_code_can_be_cancelled() -> Result<()> {
         "account/updated should not be emitted when device code login is cancelled"
     );
     assert!(
-        !xedoc_home.path().join("auth.json").exists(),
+        !xkodr_home.path().join("auth.json").exists(),
         "auth.json should not be created when device code login is cancelled"
     );
     Ok(())
@@ -2071,11 +2071,11 @@ async fn login_account_chatgpt_device_code_can_be_cancelled() -> Result<()> {
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn login_account_chatgpt_start_can_be_cancelled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2141,11 +2141,11 @@ async fn login_account_chatgpt_start_can_be_cancelled() -> Result<()> {
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn login_account_chatgpt_uses_debug_oauth_overrides() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             (CLIENT_ID_OVERRIDE_ENV_VAR, Some("staging-client")),
@@ -2194,8 +2194,8 @@ async fn login_account_chatgpt_uses_debug_oauth_overrides() -> Result<()> {
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn login_account_chatgpt_redirects_to_hosted_success_page() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
     let mock_server = MockServer::start().await;
     let id_token = encode_id_token(
         &ChatGptIdTokenClaims::new()
@@ -2207,7 +2207,7 @@ async fn login_account_chatgpt_redirects_to_hosted_success_page() -> Result<()> 
     let issuer = mock_server.uri();
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             (LOGIN_ISSUER_ENV_VAR, Some(issuer.as_str())),
@@ -2266,11 +2266,11 @@ async fn login_account_chatgpt_redirects_to_hosted_success_page() -> Result<()> 
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn set_auth_token_cancels_active_chatgpt_login() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), CreateConfigTomlParams::default())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), CreateConfigTomlParams::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2339,9 +2339,9 @@ async fn set_auth_token_cancels_active_chatgpt_login() -> Result<()> {
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn login_account_chatgpt_includes_forced_workspace_query_param() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_workspace_id: Some(WORKSPACE_ID_ALLOWED.to_string()),
             ..Default::default()
@@ -2349,7 +2349,7 @@ async fn login_account_chatgpt_includes_forced_workspace_query_param() -> Result
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2377,9 +2377,9 @@ async fn login_account_chatgpt_includes_forced_workspace_query_param() -> Result
 // Serialize tests that launch the login server since it binds to a fixed port.
 #[serial(login_port)]
 async fn login_account_chatgpt_includes_forced_workspace_allowlist_query_param() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             forced_workspace_ids: Some(vec![
                 WORKSPACE_ID_ALLOWED.to_string(),
@@ -2390,7 +2390,7 @@ async fn login_account_chatgpt_includes_forced_workspace_allowlist_query_param()
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2423,9 +2423,9 @@ async fn login_account_chatgpt_includes_forced_workspace_allowlist_query_param()
 
 #[tokio::test]
 async fn get_account_no_auth() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
@@ -2433,7 +2433,7 @@ async fn get_account_no_auth() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -2459,9 +2459,9 @@ async fn get_account_no_auth() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_with_api_key() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
@@ -2469,7 +2469,7 @@ async fn get_account_with_api_key() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2507,9 +2507,9 @@ async fn get_account_with_api_key() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_when_auth_not_required() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(false),
             ..Default::default()
@@ -2517,7 +2517,7 @@ async fn get_account_when_auth_not_required() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2545,14 +2545,14 @@ async fn get_account_when_auth_not_required() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_with_aws_provider() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             model_provider_id: Some("amazon-bedrock".to_string()),
             extra_provider_config: Some(
                 r#"[model_providers.amazon-bedrock.aws]
-profile = "xedoc-bedrock"
+profile = "xkodr-bedrock"
 region = "us-west-2"
 "#
                 .to_string(),
@@ -2562,7 +2562,7 @@ region = "us-west-2"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2582,7 +2582,7 @@ region = "us-west-2"
 
     let expected = GetAccountResponse {
         account: Some(Account::AmazonBedrock {
-            uses_xedoc_managed_credentials: false,
+            uses_xkodr_managed_credentials: false,
         }),
         requires_openai_auth: false,
     };
@@ -2592,9 +2592,9 @@ region = "us-west-2"
 
 #[tokio::test]
 async fn get_account_with_user_managed_bedrock_provider() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             model_provider_id: Some("amazon-bedrock".to_string()),
             extra_provider_config: Some(
@@ -2611,7 +2611,7 @@ command = "print-token"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2621,7 +2621,7 @@ command = "print-token"
         read_account(&mut mcp).await?,
         GetAccountResponse {
             account: Some(Account::AmazonBedrock {
-                uses_xedoc_managed_credentials: false,
+                uses_xkodr_managed_credentials: false,
             }),
             requires_openai_auth: false,
         }
@@ -2631,14 +2631,14 @@ command = "print-token"
 
 #[tokio::test]
 async fn account_reads_use_startup_config_when_config_reload_fails() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             model_provider_id: Some("amazon-bedrock".to_string()),
             extra_provider_config: Some(
                 r#"[model_providers.amazon-bedrock.aws]
-profile = "xedoc-bedrock"
+profile = "xkodr-bedrock"
 region = "us-west-2"
 "#
                 .to_string(),
@@ -2648,19 +2648,19 @@ region = "us-west-2"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
-    std::fs::write(xedoc_home.path().join("config.toml"), "invalid = [")?;
+    std::fs::write(xkodr_home.path().join("config.toml"), "invalid = [")?;
 
     assert_eq!(
         read_account(&mut mcp).await?,
         GetAccountResponse {
             account: Some(Account::AmazonBedrock {
-                uses_xedoc_managed_credentials: false,
+                uses_xkodr_managed_credentials: false,
             }),
             requires_openai_auth: false,
         }
@@ -2691,16 +2691,16 @@ region = "us-west-2"
 
 #[tokio::test]
 async fn get_account_with_managed_bedrock_provider() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             model_provider_id: Some("amazon-bedrock".to_string()),
             ..Default::default()
         },
     )?;
     login_with_bedrock_api_key(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "managed-bedrock-api-key",
         "us-west-2",
         AuthCredentialsStoreMode::File,
@@ -2708,7 +2708,7 @@ async fn get_account_with_managed_bedrock_provider() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -2730,7 +2730,7 @@ async fn get_account_with_managed_bedrock_provider() -> Result<()> {
         received,
         GetAccountResponse {
             account: Some(Account::AmazonBedrock {
-                uses_xedoc_managed_credentials: true,
+                uses_xkodr_managed_credentials: true,
             }),
             requires_openai_auth: false,
         }
@@ -2740,16 +2740,16 @@ async fn get_account_with_managed_bedrock_provider() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_with_chatgpt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
         },
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt")
             .email("user@example.com")
             .plan_type("pro"),
@@ -2757,7 +2757,7 @@ async fn get_account_with_chatgpt() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -2789,22 +2789,22 @@ async fn get_account_with_chatgpt() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_with_chatgpt_without_email() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
         },
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt").plan_type("pro"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -2838,16 +2838,16 @@ async fn get_account_with_chatgpt_without_email() -> Result<()> {
 
 #[tokio::test]
 async fn get_account_omits_chatgpt_after_permanent_refresh_failure() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
         },
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("stale-access-token")
             .refresh_token("stale-refresh-token")
             .account_id(WORKSPACE_ID_STALE)
@@ -2871,7 +2871,7 @@ async fn get_account_omits_chatgpt_after_permanent_refresh_failure() -> Result<(
 
     let refresh_url = format!("{}/oauth/token", server.uri());
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -2923,22 +2923,22 @@ async fn get_account_omits_chatgpt_after_permanent_refresh_failure() -> Result<(
 
 #[tokio::test]
 async fn get_account_with_chatgpt_missing_plan_claim_returns_unknown() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         CreateConfigTomlParams {
             requires_openai_auth: Some(true),
             ..Default::default()
         },
     )?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt").email("user@example.com"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()

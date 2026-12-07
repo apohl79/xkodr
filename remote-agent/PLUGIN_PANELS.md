@@ -1,6 +1,6 @@
 # Host GUI plugin panels
 
-This optional Xedoc-only contribution lives in `.xedoc-plugin/plugin.json`.
+This optional Xkodr-only contribution lives in `.xedoc-plugin/plugin.json`.
 Other harness manifests and skill commands remain independent.
 
 ```json
@@ -9,7 +9,7 @@ Other harness manifests and skill commands remain independent.
     "panels": [{
       "id": "discussion",
       "title": "Inline Discussion",
-      "entrypoint": "./runtime/bin/xedoc-panel",
+      "entrypoint": "./runtime/bin/xkodr-panel",
       "interpreter": "python",
       "linkHandlers": [{
         "id": "discuss-markdown",
@@ -37,7 +37,7 @@ Plugins may declare `gui.prepare` alongside `gui.panels`:
 {"entrypoint":"./runtime/bin/prepare-runtime.mjs","interpreter":"node"}
 ```
 
-Xedoc runs this trusted command without a shell during explicit plugin installation
+Xkodr runs this trusted command without a shell during explicit plugin installation
 and when enabled installed plugins are refreshed after a configured marketplace
 upgrade. It runs from the plugin root before replacing the installed cache, so a
 failed preparation leaves the previous installed plugin intact. Disabled plugins
@@ -68,7 +68,7 @@ left of the composer router/model controls:
     "title": "Discuss a document",
     "icon": "▤",
     "mode": "menu",
-    "entrypoint": "./runtime/bin/xedoc-composer",
+    "entrypoint": "./runtime/bin/xkodr-composer",
     "interpreter": "python"
   }]
 }
@@ -87,7 +87,7 @@ rechecks enabled-plugin status and runs the declared command without a shell,
 with the project as working directory and one JSON line on stdin:
 
 ```json
-{"protocol":"xedoc.plugin-composer/v1","pluginId":"inline-discussion@e47","panelId":"discussion","buttonId":"documents","threadId":"the-open-main-thread","projectRoot":"/absolute/project"}
+{"protocol":"xkodr.plugin-composer/v1","pluginId":"inline-discussion@e47","panelId":"discussion","buttonId":"documents","threadId":"the-open-main-thread","projectRoot":"/absolute/project"}
 ```
 
 This input contains no inference snapshot, socket credentials, or session
@@ -130,13 +130,13 @@ The host passes one bounded JSON line on stdin:
 
 ```json
 {
-  "protocol": "xedoc.plugin-panel/v1",
+  "protocol": "xkodr.plugin-panel/v1",
   "pluginId": "inline-discussion@e47",
   "panelId": "discussion",
   "threadId": "the-open-main-thread",
   "projectRoot": "/absolute/project",
   "target": "/absolute/project/document.md",
-  "home": "/absolute/xedoc-home",
+  "home": "/absolute/xkodr-home",
   "sessionSocket": "/absolute/controller.sock",
   "sessionDir": "/absolute/private-panel-state",
   "mainJsonlPath": null,
@@ -183,7 +183,7 @@ Standalone plugin launches may retain their own discovery path.
 The host reads a private capability-protected loopback snapshot from the existing
 session server. This reads only the current thread state and in-memory catalog:
 it does not refresh providers, reload configuration, or wait for model discovery.
-Catalog freshness follows Xedoc's existing refresh worker. Both browser actions
+Catalog freshness follows Xkodr's existing refresh worker. Both browser actions
 and local skill launches receive the same snapshot. Main-thread changes are
 validated independently of the selected child thread in the browser.
 
@@ -216,11 +216,11 @@ Both sandbox policies allow `allow-top-navigation-to-custom-protocols` so native
 Slack links can reach the browser's external-protocol handler without navigating
 the panel away. The host page's `frame-src` also permits `slack:` alongside
 `'self'`; other external frame schemes remain blocked. Browser user-activation,
-confirmation, and installed handler requirements still apply; Xedoc does not
+confirmation, and installed handler requirements still apply; Xkodr does not
 launch external applications. This does not allow popups, ordinary top-level
 navigation, or same-origin access.
 Clients must support mounting below the prefix: the frame URL includes
-`xedocBase=/plugin-ui/<capability>/`; an HTML `<base href="/">` is replaced with
+`xkodrBase=/plugin-ui/<capability>/`; an HTML `<base href="/">` is replaced with
 the mount prefix. Use the prefix for requests, assets, navigation, and SSE.
 Standalone servers retain their original origin and framing policy.
 
@@ -238,11 +238,11 @@ without supplying a document or waiting for imports. Catalog listing, hover, and
 focus never start a runtime. A failed speculative warmup does not prevent opening
 the main session GUI.
 
-The host sets `XEDOC_PLUGIN_PANEL_REUSE=session` and keeps stdin open. After
+The host sets `XKODR_PLUGIN_PANEL_REUSE=session` and keeps stdin open. After
 imports, the runtime prints:
 
 ```json
-{"protocol":"xedoc.plugin-panel-runtime/v1","ready":true}
+{"protocol":"xkodr.plugin-panel-runtime/v1","ready":true}
 ```
 
 It then handles serialized JSON-line commands. Every command and response carries
@@ -250,7 +250,7 @@ that protocol. Opening an instance supplies the unchanged panel context describe
 above, including a fresh inference snapshot and its own private `sessionDir`:
 
 ```json
-{"protocol":"xedoc.plugin-panel-runtime/v1","op":"open","instanceId":"opaque-panel-id","context":{"protocol":"xedoc.plugin-panel/v1"}}
+{"protocol":"xkodr.plugin-panel-runtime/v1","op":"open","instanceId":"opaque-panel-id","context":{"protocol":"xkodr.plugin-panel/v1"}}
 ```
 
 The `context` example is abbreviated. Success returns `instanceId`, `url`, and an
@@ -260,7 +260,7 @@ stopping sibling instances. Every instance owns its HTTP server, document watche
 inference settings, discussions, and Apply/Pause/Finish lifecycle. Sharing imports
 does not share document state or public capability URLs.
 
-`{"protocol":"xedoc.plugin-panel-runtime/v1","op":"close","instanceId":"opaque-panel-id"}`
+`{"protocol":"xkodr.plugin-panel-runtime/v1","op":"close","instanceId":"opaque-panel-id"}`
 closes only that instance and returns the protocol, `instanceId`, and `ok: true`.
 Close must be idempotent. A `status` command returns the protocol and an
 `instances` array of live IDs, so the host can remove instances closed by
@@ -284,7 +284,7 @@ each. Non-opted-in panels retain the original one-process-per-target protocol.
 ## Skill launch
 
 A skill can request the same panel through the owner-only local socket
-`$XEDOC_HOME/remote-agent/host-panels.sock`. Send one JSON line with `protocol`,
+`$XKODR_HOME/remote-agent/host-panels.sock`. Send one JSON line with `protocol`,
 `threadId`, `pluginId`, `panelId`, and `target` as above. The response is one
 bounded JSON line with `ok: true` and the panel title (not its capability URL), or `ok: false`
 and `error`. `unavailable: true` means no active host GUI session exists;

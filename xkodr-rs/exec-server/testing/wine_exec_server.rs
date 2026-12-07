@@ -22,7 +22,7 @@ impl WineExecServer {
     {
         let executable = xkodr_utils_cargo_bin::cargo_bin("wine-windows-exec-server")?;
         let mut exec_server = WineTestCommand::new(executable)
-            .env("XEDOC_HOME", r"C:\xedoc-home")
+            .env("XKODR_HOME", r"C:\xkodr-home")
             .spawn()?;
         let wine_prefix = exec_server.prefix_path().to_path_buf();
         let stdout = exec_server.take_stdout();

@@ -17,9 +17,9 @@ def main():
         if len(sys.argv) > 1
         else (Path(__file__).parent / "model-router" / "reference-router")
     )
-    with tempfile.TemporaryDirectory(prefix="xedoc-router-copy-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-router-copy-") as directory:
         home = Path(directory)
-        environment = {**os.environ, "XEDOC_HOME": str(home)}
+        environment = {**os.environ, "XKODR_HOME": str(home)}
         catalog = json.loads(
             router.with_name("reference-router.policy.json").read_text()
         )
@@ -39,7 +39,7 @@ def main():
 
         def call(method, params=None):
             request = {
-                "protocol": "xedoc.script/v1",
+                "protocol": "xkodr.script/v1",
                 "extension": "model-router",
                 "requestId": "copy-acceptance",
                 "method": method,

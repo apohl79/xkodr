@@ -35,9 +35,9 @@ fn text_turn_params(thread_id: String, prompt: &str) -> TurnStartParams {
 #[tokio::test]
 async fn thread_start_reports_selected_environment_metadata() -> Result<()> {
     let server = responses::start_mock_server().await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 100_000,
@@ -46,7 +46,7 @@ async fn thread_start_reports_selected_environment_metadata() -> Result<()> {
         "compact",
     )?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;
@@ -72,7 +72,7 @@ async fn thread_start_reports_selected_environment_metadata() -> Result<()> {
         active_permission_profile,
         ..
     } = to_response(response)?;
-    let host_cwd = xedoc_home.path().to_path_buf().abs().canonicalize()?;
+    let host_cwd = xkodr_home.path().to_path_buf().abs().canonicalize()?;
     let cwd = cwd.canonicalize()?;
     assert_eq!(
         (cwd, runtime_workspace_roots, active_permission_profile),
@@ -100,9 +100,9 @@ async fn thread_start_reports_selected_environment_instruction_source() -> Resul
         ]),
     )
     .await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 100_000,
@@ -111,7 +111,7 @@ async fn thread_start_reports_selected_environment_instruction_source() -> Resul
         "compact",
     )?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;
@@ -178,9 +178,9 @@ async fn turn_model_context_uses_selected_environment() -> Result<()> {
         ]),
     )
     .await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         &BTreeMap::new(),
         /*auto_compact_limit*/ 100_000,
@@ -189,7 +189,7 @@ async fn turn_model_context_uses_selected_environment() -> Result<()> {
         "compact",
     )?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;

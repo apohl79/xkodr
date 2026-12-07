@@ -286,7 +286,7 @@ impl TurnRequestProcessor {
     async fn load_thread(
         &self,
         thread_id: &str,
-    ) -> Result<(ThreadId, Arc<XedocThread>), JSONRPCErrorError> {
+    ) -> Result<(ThreadId, Arc<XkodrThread>), JSONRPCErrorError> {
         // Resolve the core conversation handle from a v2 thread id string.
         let thread_id = ThreadId::from_string(thread_id)
             .map_err(|err| invalid_request(format!("invalid thread id: {err}")))?;
@@ -302,7 +302,7 @@ impl TurnRequestProcessor {
 
     async fn ensure_direct_input_allowed(
         &self,
-        thread: &XedocThread,
+        thread: &XkodrThread,
     ) -> Result<(), JSONRPCErrorError> {
         let config_snapshot = thread.config_snapshot().await;
         if !can_accept_direct_input(
@@ -320,7 +320,7 @@ impl TurnRequestProcessor {
     async fn ensure_remote_agent_ready(
         &self,
         thread_id: ThreadId,
-        thread: &XedocThread,
+        thread: &XkodrThread,
     ) -> Result<(), JSONRPCErrorError> {
         if thread.config_snapshot().await.parent_thread_id.is_none() {
             self.session_extension_manager
@@ -424,9 +424,9 @@ impl TurnRequestProcessor {
     async fn submit_core_op(
         &self,
         request_id: &ConnectionRequestId,
-        thread: &XedocThread,
+        thread: &XkodrThread,
         op: Op,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         thread
             .submit_with_trace(op, self.request_trace_context(request_id).await)
             .await
@@ -568,7 +568,7 @@ impl TurnRequestProcessor {
 
     async fn build_environment_override(
         &self,
-        thread: &XedocThread,
+        thread: &XkodrThread,
         cwd: Option<AbsolutePathBuf>,
         workspace_roots: Option<Vec<AbsolutePathBuf>>,
         environment_selections: Option<Vec<TurnEnvironmentSelection>>,
@@ -631,7 +631,7 @@ impl TurnRequestProcessor {
 
     async fn build_thread_settings_overrides(
         &self,
-        thread: &XedocThread,
+        thread: &XkodrThread,
         params: ThreadSettingsBuildParams,
     ) -> Result<xkodr_protocol::protocol::ThreadSettingsOverrides, JSONRPCErrorError> {
         let ThreadSettingsBuildParams {
@@ -695,7 +695,7 @@ impl TurnRequestProcessor {
                         .as_ref()
                         .map(|environments| environments.legacy_fallback_cwd.to_path_buf()),
                     default_permissions: Some(permissions),
-                    xedoc_linux_sandbox_exe: self.arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                    xkodr_linux_sandbox_exe: self.arg0_paths.xkodr_linux_sandbox_exe.clone(),
                     main_execve_wrapper_exe: self.arg0_paths.main_execve_wrapper_exe.clone(),
                     ..Default::default()
                 };
@@ -730,7 +730,7 @@ impl TurnRequestProcessor {
 
         if has_any_overrides {
             thread
-                .preview_thread_settings_overrides(XedocThreadSettingsOverrides {
+                .preview_thread_settings_overrides(XkodrThreadSettingsOverrides {
                     environments: environments.clone(),
                     environment_variables: environment_variables.clone(),
                     approval_policy,
@@ -853,14 +853,14 @@ impl TurnRequestProcessor {
             .inject_response_items(items)
             .await
             .map_err(|err| match err {
-                XedocErr::InvalidRequest(message) => invalid_request(message),
+                XkodrErr::InvalidRequest(message) => invalid_request(message),
                 err => internal_error(format!("failed to inject response items: {err}")),
             })?;
         Ok(ThreadInjectItemsResponse {})
     }
 
     async fn set_app_server_client_info(
-        thread: &XedocThread,
+        thread: &XkodrThread,
         app_server_client_name: Option<String>,
         app_server_client_version: Option<String>,
     ) -> Result<(), JSONRPCErrorError> {
@@ -930,7 +930,7 @@ impl TurnRequestProcessor {
                         };
                         let error = TurnError {
                             message: message.clone(),
-                            xedoc_error_info: Some(XedocErrorInfo::ActiveTurnNotSteerable {
+                            xkodr_error_info: Some(XkodrErrorInfo::ActiveTurnNotSteerable {
                                 turn_kind: turn_kind.into(),
                             }),
                             additional_details: None,
@@ -976,7 +976,7 @@ impl TurnRequestProcessor {
             .cancel_pending_steer(&params.client_user_message_id, &params.expected_turn_id)
             .await
         {
-            xkodr_state::PromptDeliveryStore::open(&self.config.xedoc_home)
+            xkodr_state::PromptDeliveryStore::open(&self.config.xkodr_home)
                 .await
                 .map_err(|err| internal_error(err.to_string()))?
                 .reject_canceled(&thread_id.to_string(), &params.client_user_message_id)
@@ -1034,7 +1034,7 @@ impl TurnRequestProcessor {
     async fn start_inline_review(
         &self,
         request_id: &ConnectionRequestId,
-        parent_thread: Arc<XedocThread>,
+        parent_thread: Arc<XkodrThread>,
         review_request: ReviewRequest,
         display_text: &str,
         parent_thread_id: String,
@@ -1056,7 +1056,7 @@ impl TurnRequestProcessor {
     async fn start_detached_review(
         &self,
         request_id: &ConnectionRequestId,
-        parent_thread: Arc<XedocThread>,
+        parent_thread: Arc<XkodrThread>,
         prompt: &str,
     ) -> std::result::Result<(), JSONRPCErrorError> {
         // AgentRunner::start still delegates to spawn_subagent, which forks from the parent's
@@ -1175,7 +1175,7 @@ impl TurnRequestProcessor {
                 .await?;
             }
             CoreReviewDelivery::Detached => {
-                let review_skill_path = system_cache_root_dir(&self.config.xedoc_home)
+                let review_skill_path = system_cache_root_dir(&self.config.xkodr_home)
                     .join("review-agent")
                     .join("SKILL.md");
                 let prompt = format!(
@@ -1249,7 +1249,7 @@ impl TurnRequestProcessor {
             thread_watch_manager: self.thread_watch_manager.clone(),
             thread_list_state_permit: self.thread_list_state_permit.clone(),
             fallback_model_provider: self.config.model_provider_id.clone(),
-            xedoc_home: self.config.xedoc_home.to_path_buf(),
+            xkodr_home: self.config.xkodr_home.to_path_buf(),
             skills_watcher: Arc::clone(&self.skills_watcher),
         }
     }

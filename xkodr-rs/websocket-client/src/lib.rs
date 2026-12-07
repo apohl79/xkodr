@@ -1,4 +1,4 @@
-//! Proxy-aware WebSocket connection setup shared by Xedoc API clients.
+//! Proxy-aware WebSocket connection setup shared by Xkodr API clients.
 
 mod dialer;
 
@@ -36,7 +36,7 @@ pub struct WebSocketConnector {
 }
 
 impl WebSocketConnector {
-    /// Creates a connector using native roots and any configured Xedoc custom CA bundle.
+    /// Creates a connector using native roots and any configured Xkodr custom CA bundle.
     pub fn new(
         http_client_factory: &HttpClientFactory,
     ) -> Result<Self, BuildCustomCaTransportError> {

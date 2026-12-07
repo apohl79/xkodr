@@ -55,14 +55,14 @@ use xkodr_utils_path_uri::PathUri;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-static NEXT_XEDOC_HOME_ID: AtomicUsize = AtomicUsize::new(0);
+static NEXT_XKODR_HOME_ID: AtomicUsize = AtomicUsize::new(0);
 const DEMO_SKILL_CONTENTS: &str =
     "---\nname: demo\ndescription: Demo skill.\n---\n# Demo\n\nUse the demo skill.\n";
 
 #[tokio::test]
 async fn installed_extension_uses_host_service_snapshot() -> TestResult {
-    let xedoc_home = test_xedoc_home();
-    let skill_path = xedoc_home.join("skills").join("demo").join("SKILL.md");
+    let xkodr_home = test_xkodr_home();
+    let skill_path = xkodr_home.join("skills").join("demo").join("SKILL.md");
     std::fs::create_dir_all(
         skill_path
             .parent()
@@ -142,7 +142,7 @@ async fn installed_extension_uses_host_service_snapshot() -> TestResult {
         .ok_or("host skill prompt marker should be set")?;
     assert!(injected_host_skill_prompts.contains_path(&skill_path_string));
 
-    std::fs::remove_dir_all(xedoc_home)?;
+    std::fs::remove_dir_all(xkodr_home)?;
     Ok(())
 }
 
@@ -346,7 +346,7 @@ async fn default_context_truncates_catalog_descriptions() -> TestResult {
     let description = "x".repeat(1_025);
     let mut entry = test_entry(
         SkillSourceKind::Orchestrator,
-        "xedoc_apps",
+        "xkodr_apps",
         "orchestrator/long-description",
         "skill://orchestrator/long-description/SKILL.md",
     );
@@ -396,7 +396,7 @@ async fn skills_list_truncates_catalog_descriptions_in_tool_output() -> TestResu
     let description = "x".repeat(1_025);
     let mut entry = test_entry(
         SkillSourceKind::Orchestrator,
-        "xedoc_apps",
+        "xkodr_apps",
         "orchestrator/long-description",
         "skill://orchestrator/long-description/SKILL.md",
     );
@@ -443,7 +443,7 @@ async fn skills_list_truncates_catalog_descriptions_in_tool_output() -> TestResu
             call_id: "call-1".to_string(),
             tool_name: list_tool.tool_name(),
             model: "gpt-test".to_string(),
-            xedoc_turn_metadata: None,
+            xkodr_turn_metadata: None,
             truncation_policy: TruncationPolicy::Bytes(1_024),
             conversation_history: ConversationHistory::default(),
             turn_item_emitter: Arc::new(NoopTurnItemEmitter),
@@ -472,7 +472,7 @@ async fn orchestrator_catalog_snapshot_caches_failure() -> TestResult {
             catalog: SkillCatalog {
                 entries: vec![test_entry(
                     SkillSourceKind::Orchestrator,
-                    "xedoc_apps",
+                    "xkodr_apps",
                     "orchestrator/first",
                     "skill://orchestrator/first/SKILL.md",
                 )],
@@ -811,10 +811,10 @@ fn skills_extension_config(config: &TestConfig) -> SkillsExtensionConfig {
     }
 }
 
-fn test_xedoc_home() -> PathBuf {
-    let id = NEXT_XEDOC_HOME_ID.fetch_add(1, Ordering::Relaxed);
+fn test_xkodr_home() -> PathBuf {
+    let id = NEXT_XKODR_HOME_ID.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
-        "xedoc-skills-extension-test-{}-{id}",
+        "xkodr-skills-extension-test-{}-{id}",
         std::process::id(),
     ))
 }

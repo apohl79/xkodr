@@ -7,7 +7,7 @@ use core_test_support::responses::ResponseMock;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_wine_exec;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -103,7 +103,7 @@ async fn regular_mcp_definition_cache_preserves_live_session_state() -> anyhow::
     let responses_server = responses::start_mock_server().await;
     let command = remote_aware_stdio_server_bin()?;
     let environment_id = remote_aware_environment_id();
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_model_info_override("gpt-5.4", |model| model.supports_search_tool = false)
         .with_config(move |config| {
             let app_only_cwd_marker_file = config.cwd.join("cwd-app-only");
@@ -148,11 +148,11 @@ async fn regular_mcp_definition_cache_preserves_live_session_state() -> anyhow::
         ]),
     )
     .await;
-    fixture.xedoc.submit(user_turn("use the echo tool")).await?;
+    fixture.xkodr.submit(user_turn("use the echo tool")).await?;
     let first_pid = wait_for_new_pid(fs.as_ref(), &pid_file, /*previous_pid*/ None).await?;
     fs.write_file(&barrier_file, b"ready".to_vec(), /*sandbox*/ None)
         .await?;
-    wait_for_event(&fixture.xedoc, |event| {
+    wait_for_event(&fixture.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -254,7 +254,7 @@ async fn regular_mcp_definition_cache_preserves_live_session_state() -> anyhow::
         &format!("Echo from {first_process}."),
     );
 
-    fixture.xedoc.shutdown_and_wait().await?;
+    fixture.xkodr.shutdown_and_wait().await?;
     fs.write_file(&barrier_file, b"ready".to_vec(), /*sandbox*/ None)
         .await?;
     let expected_error = format!("MCP tool `{SERVER_NAME}/cwd` is not available to the model");

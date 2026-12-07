@@ -20,7 +20,7 @@ use xkodr_app_server_protocol::DynamicToolSpec;
 use xkodr_app_server_protocol::RemoteSessionControlParams;
 use xkodr_app_server_protocol::RemoteSessionControlResponse;
 use xkodr_app_server_protocol::ServerRequestPayload;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 
 use crate::dynamic_tools::submit_unavailable_response;
@@ -31,10 +31,10 @@ use crate::remote_agent_package::installed_remote_agent_package;
 use crate::session_script_host::SessionScriptHost;
 use crate::session_script_registry::SessionScriptRegistry;
 
-pub(crate) const BUILTIN_REMOTE_AGENT_EXTENSION_ID: &str = "xedoc.remote-agent";
+pub(crate) const BUILTIN_REMOTE_AGENT_EXTENSION_ID: &str = "xkodr.remote-agent";
 const BUILTIN_REMOTE_AGENT_EXTENSION_NAME: &str = "Xkodr remote agent";
 const BUILTIN_REMOTE_AGENT_NAMESPACE: &str = "remote";
-const BUILTIN_REMOTE_AGENT_PAYLOAD_VERSION: &str = "xedoc.remote-agent/v1";
+const BUILTIN_REMOTE_AGENT_PAYLOAD_VERSION: &str = "xkodr.remote-agent/v1";
 const REMOTE_AGENT_READY_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 30);
 const REMOTE_AGENT_READY_POLL: Duration = Duration::from_millis(/*millis*/ 25);
 const REMOTE_AGENT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 3605);
@@ -107,7 +107,7 @@ impl BuiltInRemoteAgentExtension {
             session_script_registry,
             session_script_host,
             binding_capability_path: config
-                .xedoc_home
+                .xkodr_home
                 .join("remote-agent")
                 .join(REMOTE_AGENT_BINDING_CAPABILITY_NAME)
                 .to_path_buf(),
@@ -242,7 +242,7 @@ impl BuiltInRemoteAgentExtension {
                 BUILTIN_REMOTE_AGENT_EXTENSION_ID.to_string(),
                 command_argv,
                 &[(
-                    OsString::from("XEDOC_REMOTE_AGENT_BINDING_TOKEN"),
+                    OsString::from("XKODR_REMOTE_AGENT_BINDING_TOKEN"),
                     OsString::from(binding_token),
                 )],
             )
@@ -330,7 +330,7 @@ impl BuiltInRemoteAgentExtension {
     pub(crate) async fn dispatch(
         &self,
         params: DynamicToolCallParams,
-        conversation: Arc<XedocThread>,
+        conversation: Arc<XkodrThread>,
     ) -> bool {
         let Some(tool_name) = remote_tool_name(&params) else {
             return false;
@@ -514,7 +514,7 @@ fn declaration_digest(
         "namespaceTools": namespace_tools,
         "tools": tools,
         "dispatch": {
-            "protocol": "xedoc.script/v1",
+            "protocol": "xkodr.script/v1",
             "method": "item/tool/call",
         },
     });

@@ -24,14 +24,14 @@ const REMOTE_IMAGE_URL_ERROR: &str =
 
 #[tokio::test]
 async fn request_handlers_reject_remote_image_urls() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     write_mock_responses_config_toml_with_chatgpt_base_url(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "http://localhost/unused",
         "http://localhost/unused",
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;

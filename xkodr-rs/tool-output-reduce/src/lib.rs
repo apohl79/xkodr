@@ -142,7 +142,7 @@ fn reduction_header(original: &str, reduced: &str, reducers: &[ReducerId], path:
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "Note: output reduced by xedoc ({names}; ~{} → ~{} tokens).\nRecoverable original: {path}",
+        "Note: output reduced by xkodr ({names}; ~{} → ~{} tokens).\nRecoverable original: {path}",
         xkodr_utils_string::approx_token_count(original),
         xkodr_utils_string::approx_token_count(reduced)
     )

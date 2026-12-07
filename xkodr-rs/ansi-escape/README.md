@@ -1,4 +1,4 @@
-# oai-xedoc-ansi-escape
+# oai-xkodr-ansi-escape
 
 Small helper functions that wrap functionality from
 <https://crates.io/crates/ansi-to-tui>:

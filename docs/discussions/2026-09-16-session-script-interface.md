@@ -1,12 +1,12 @@
 # Session script interface
 
-This document defines a persistent script interface for one loaded Xedoc
+This document defines a persistent script interface for one loaded Xkodr
 session. It lets multiple scripts observe a session, receive model output and
 interactive prompts, answer `request_user_input`, submit ordinary user input,
 and read current session and turn state.
 
 The interface extends app-server v2 instead of the one-shot
-`xedoc.script/v1` subprocess protocol. Session scripts need asynchronous,
+`xkodr.script/v1` subprocess protocol. Session scripts need asynchronous,
 bidirectional communication for the lifetime of a loaded thread; app-server
 already owns that transport, thread subscriptions, turn input, event ordering,
 reconnection, and public item types.
@@ -108,9 +108,9 @@ capabilities = ["userInput.send"]
 response_timeout_ms = 10000
 ```
 
-For every loaded root thread, Xedoc starts one process per enabled entry.
+For every loaded root thread, Xkodr starts one process per enabled entry.
 Each process gets a dedicated app-server JSON-RPC connection over stdin/stdout;
-stderr remains bounded diagnostic output. Xedoc supplies the target thread and
+stderr remains bounded diagnostic output. Xkodr supplies the target thread and
 configured script ID through the child environment, then validates that
 `script/register` matches that pre-authorized scope. This also works when the
 TUI uses an embedded app-server that has no externally reachable socket.
@@ -120,17 +120,17 @@ failure removes only its own registration and never stops the thread or another
 script.
 
 Extensions need an interactive first-run lifecycle. On initial launch, an
-extension may request user input through the normal Xedoc prompt surface to
+extension may request user input through the normal Xkodr prompt surface to
 collect setup data such as backend configuration or credentials. Secret values
 follow the existing secret-input handling rules and are delivered only to the
 requesting extension.
 
 An extension may declare session-scoped slash commands for activation and
 deactivation, such as `/signal enable` and `/signal disable` for a Signal
-bridge. Xedoc rejects malformed declarations and command-name collisions before
+bridge. Xkodr rejects malformed declarations and command-name collisions before
 activation.
 
-Launching or enabling an extension requires an explicit Xedoc approval flow,
+Launching or enabling an extension requires an explicit Xkodr approval flow,
 with review and “approve all” choices analogous to hook approval. Only
 approved extensions may register or activate. Plugins may ship extensions in
 their manifests; plugin trust supplies candidate metadata, while per-session
@@ -138,7 +138,7 @@ approval controls whether each extension can run.
 
 ### Reuse the one-shot interaction protocol
 
-`xedoc.script/v1` already has the right host-to-script envelope
+`xkodr.script/v1` already has the right host-to-script envelope
 (`ScriptRequest`/`ScriptResponse`), the `Interaction` result, continuations,
 state revisions, and the declarative `menu`, `form`, `confirmation`, and
 `notice` surfaces. The existing TUI `ScriptedInteractionView` already renders
@@ -149,7 +149,7 @@ Refactor the invocation machinery currently named `ModelRouterScriptHost` into
 a generic bounded one-shot script invoker. The model-router adapter continues
 to call it for `routing.decide`, `settings.open`, and
 `interaction.respond`, retaining all route-specific validation. The extension
-adapter calls the same invoker for these new `xedoc.script/v1` methods:
+adapter calls the same invoker for these new `xkodr.script/v1` methods:
 
 | Method | Purpose | Expected result |
 | --- | --- | --- |
@@ -279,7 +279,7 @@ standard form view:
 ```
 
 The extension receives only the accepted response's opaque action and field
-values. It owns its configuration persistence; Xedoc does not store sensitive
+values. It owns its configuration persistence; Xkodr does not store sensitive
 values in the thread, rollout, or extension-registration state. A terminal
 `notice` can report success or a safe remediation message.
 
@@ -375,9 +375,9 @@ The response contains the effective registration and one atomic snapshot:
         "sessionId": "0199...",
         "threadId": "0199...",
         "title": "Design session scripts",
-        "projectName": "xedoc",
-        "projectRoot": "/workspace/xedoc",
-        "cwd": "/workspace/xedoc/xkodr-rs"
+        "projectName": "xkodr",
+        "projectRoot": "/workspace/xkodr",
+        "cwd": "/workspace/xkodr/xkodr-rs"
       },
       "thread": {
         "status": {
@@ -559,9 +559,9 @@ resolution:
       "sessionId": "0199...",
       "threadId": "0199...",
       "title": "Renamed session",
-      "projectName": "xedoc",
-      "projectRoot": "/workspace/xedoc",
-      "cwd": "/workspace/xedoc/xkodr-rs"
+      "projectName": "xkodr",
+      "projectRoot": "/workspace/xkodr",
+      "cwd": "/workspace/xkodr/xkodr-rs"
     }
   }
 }
@@ -669,7 +669,7 @@ When a request opens:
    copy of the server request. They still see the thread's
    `waitingOnUserInput` state.
 4. The responder calls `script/respond`.
-5. Xedoc validates the registration, prompt, lease, question IDs, and answer
+5. Xkodr validates the registration, prompt, lease, question IDs, and answer
    shape, then resolves the existing core `request_user_input` holder.
 6. Every observer and ordinary client sees the prompt close.
 
@@ -702,7 +702,7 @@ prompt revision. Late or duplicate responses are rejected without changing
 turn state.
 
 If the responder disconnects, unregisters, or misses a host-configured response
-deadline, Xedoc revokes the lease and sends the original actionable server
+deadline, Xkodr revokes the lease and sends the original actionable server
 request to the ordinary subscribed clients. The core request remains pending;
 no synthetic empty answer is submitted. The tool's existing
 `autoResolutionMs`, when present, remains the outer deadline and wins if it
@@ -757,10 +757,10 @@ receives the current snapshot and future events.
 
 - Existing app-server clients do not call `script/register` and keep their
   current behavior.
-- Existing `scripts/xedoc-session` can continue to use `thread/read`,
+- Existing `scripts/xkodr-session` can continue to use `thread/read`,
   `turn/start`, and `turn/steer`. It can later adopt registration for streaming
   and prompt handling.
-- Existing `xedoc.script/v1` model-router invocations remain one-shot and
+- Existing `xkodr.script/v1` model-router invocations remain one-shot and
   unchanged.
 - Router approval continues to use the generic extension-interaction lifecycle;
   session scripts observe its app-server projection rather than talking to the
@@ -768,7 +768,7 @@ receives the current snapshot and future events.
 
 ## Implementation boundaries
 
-Keep the implementation out of `xedoc-core` except for reusing existing core
+Keep the implementation out of `xkodr-core` except for reusing existing core
 operations and events:
 
 - `app-server-protocol`: add experimental request, response, notification, and
@@ -794,7 +794,7 @@ connection-oriented state keyed by `ConnectionId`, with a reverse index by
 3. Add prompt observation and close notifications without response rights.
 4. Add the exclusive `requestUserInput` lease, response validation, disconnect
    fallback, and delegated UI state.
-5. Update `scripts/xedoc-session` with a long-running `connect` mode as the
+5. Update `scripts/xkodr-session` with a long-running `connect` mode as the
    reference session script.
 
 Each stage preserves existing ordinary app-server clients. The first coherent

@@ -670,7 +670,7 @@ async fn start_authorization(
         let mut oauth_state =
             OAuthState::new_with_oauth_http_client(server_url, http_client).await?;
         oauth_state
-            .start_authorization(scopes, redirect_uri, Some("Xedoc"))
+            .start_authorization(scopes, redirect_uri, Some("Xkodr"))
             .await?;
         return Ok(oauth_state);
     };

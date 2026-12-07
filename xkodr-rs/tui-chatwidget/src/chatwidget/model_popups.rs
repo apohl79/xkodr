@@ -180,14 +180,14 @@ impl ChatWidget {
     }
 
     fn is_auto_model(model: &str) -> bool {
-        model.starts_with("xedoc-auto-")
+        model.starts_with("xkodr-auto-")
     }
 
     fn auto_model_order(model: &str) -> usize {
         match model {
-            "xedoc-auto-fast" => 0,
-            "xedoc-auto-balanced" => 1,
-            "xedoc-auto-thorough" => 2,
+            "xkodr-auto-fast" => 0,
+            "xkodr-auto-balanced" => 1,
+            "xkodr-auto-thorough" => 2,
             _ => 3,
         }
     }

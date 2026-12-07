@@ -1,4 +1,4 @@
-//! Public facade for thread management APIs built on `xedoc-core`.
+//! Public facade for thread management APIs built on `xkodr-core`.
 
 #![deny(private_bounds, private_interfaces, unreachable_pub)]
 
@@ -28,7 +28,7 @@ pub use xkodr_core::StartThreadOptions;
 pub use xkodr_core::StateDbHandle;
 pub use xkodr_core::ThreadManager;
 pub use xkodr_core::ThreadShutdownReport;
-pub use xkodr_core::XedocThread;
+pub use xkodr_core::XkodrThread;
 pub use xkodr_core::build_models_manager;
 pub use xkodr_core::config::Config;
 pub use xkodr_core::config::Constrained;
@@ -38,7 +38,7 @@ pub use xkodr_core::config::MultiAgentV2Config;
 pub use xkodr_core::config::Permissions;
 pub use xkodr_core::config::TerminalResizeReflowConfig;
 pub use xkodr_core::config::ThreadStoreConfig;
-pub use xkodr_core::config::find_xedoc_home;
+pub use xkodr_core::config::find_xkodr_home;
 pub use xkodr_core::init_state_db;
 pub use xkodr_core::local_agent_graph_store_from_state_db;
 pub use xkodr_core::resolve_installation_id;
@@ -65,7 +65,7 @@ pub use xkodr_extension_api::UserInstructionsProvider;
 pub use xkodr_extension_api::empty_extension_registry;
 pub use xkodr_features::Feature;
 pub use xkodr_features::Features;
-pub use xkodr_home::XedocHomeUserInstructionsProvider;
+pub use xkodr_home::XkodrHomeUserInstructionsProvider;
 pub use xkodr_image_generation_extension::install as install_image_generation_extension;
 pub use xkodr_login::AuthHeaders;
 pub use xkodr_login::AuthManager;
@@ -73,7 +73,7 @@ pub use xkodr_login::ExternalAuth;
 pub use xkodr_login::ExternalAuthFuture;
 pub use xkodr_login::ExternalAuthRefreshContext;
 pub use xkodr_login::ExternalAuthRefreshReason;
-pub use xkodr_login::XedocAuth;
+pub use xkodr_login::XkodrAuth;
 pub use xkodr_login::default_client::set_default_originator;
 pub use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 pub use xkodr_model_provider_info::built_in_model_providers;
@@ -90,7 +90,7 @@ pub use xkodr_protocol::dynamic_tools::DynamicToolFunctionSpec;
 pub use xkodr_protocol::dynamic_tools::DynamicToolNamespaceSpec;
 pub use xkodr_protocol::dynamic_tools::DynamicToolNamespaceTool;
 pub use xkodr_protocol::dynamic_tools::DynamicToolSpec;
-pub use xkodr_protocol::error::Result as XedocResult;
+pub use xkodr_protocol::error::Result as XkodrResult;
 pub use xkodr_protocol::models::PermissionProfile;
 pub use xkodr_protocol::openai_models::ModelPreset;
 pub use xkodr_protocol::protocol::AskForApproval;

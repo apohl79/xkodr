@@ -1,9 +1,9 @@
 /// Update action the CLI should perform after the TUI exits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateAction {
-    /// Update via the SHA-256-verified Xedoc macOS package installer, then relaunch.
+    /// Update via the SHA-256-verified Xkodr macOS package installer, then relaunch.
     StandaloneMacos,
-    /// Update via the SHA-256-verified Xedoc Windows package installer, then relaunch.
+    /// Update via the SHA-256-verified Xkodr Windows package installer, then relaunch.
     StandaloneWindows,
 }
 
@@ -40,7 +40,7 @@ impl UpdateAction {
     }
 }
 
-/// Returns the update action for this build, if Xedoc can update itself on this platform.
+/// Returns the update action for this build, if Xkodr can update itself on this platform.
 #[cfg(not(debug_assertions))]
 pub fn get_update_action() -> Option<UpdateAction> {
     if cfg!(target_os = "macos") {

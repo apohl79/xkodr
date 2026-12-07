@@ -6,7 +6,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::default_client::build_reqwest_client;
 
 const REMOTE_SKILLS_API_TIMEOUT: Duration = Duration::from_secs(30);
@@ -25,7 +25,7 @@ pub enum RemoteSkillScope {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RemoteSkillProductSurface {
     Chatgpt,
-    Xedoc,
+    Xkodr,
     Api,
     Atlas,
 }
@@ -42,17 +42,17 @@ fn as_query_scope(scope: RemoteSkillScope) -> Option<&'static str> {
 fn as_query_product_surface(product_surface: RemoteSkillProductSurface) -> &'static str {
     match product_surface {
         RemoteSkillProductSurface::Chatgpt => "chatgpt",
-        RemoteSkillProductSurface::Xedoc => "xedoc",
+        RemoteSkillProductSurface::Xkodr => "xkodr",
         RemoteSkillProductSurface::Api => "api",
         RemoteSkillProductSurface::Atlas => "atlas",
     }
 }
 
-fn ensure_xedoc_backend_auth(auth: Option<&XedocAuth>) -> Result<&XedocAuth> {
+fn ensure_xkodr_backend_auth(auth: Option<&XkodrAuth>) -> Result<&XkodrAuth> {
     let Some(auth) = auth else {
         anyhow::bail!("chatgpt authentication required for remote skill scopes");
     };
-    if !auth.uses_xedoc_backend() {
+    if !auth.uses_xkodr_backend() {
         anyhow::bail!(
             "chatgpt authentication required for remote skill scopes; api key auth is not supported"
         );
@@ -88,13 +88,13 @@ struct RemoteSkill {
 
 pub async fn list_remote_skills(
     chatgpt_base_url: String,
-    auth: Option<&XedocAuth>,
+    auth: Option<&XkodrAuth>,
     scope: RemoteSkillScope,
     product_surface: RemoteSkillProductSurface,
     enabled: Option<bool>,
 ) -> Result<Vec<RemoteSkillSummary>> {
     let base_url = chatgpt_base_url.trim_end_matches('/');
-    let auth = ensure_xedoc_backend_auth(auth)?;
+    let auth = ensure_xkodr_backend_auth(auth)?;
 
     let url = format!("{base_url}/hazelnuts");
     let product_surface = as_query_product_surface(product_surface);
@@ -140,11 +140,11 @@ pub async fn list_remote_skills(
 
 pub async fn export_remote_skill(
     chatgpt_base_url: String,
-    xedoc_home: PathBuf,
-    auth: Option<&XedocAuth>,
+    xkodr_home: PathBuf,
+    auth: Option<&XkodrAuth>,
     skill_id: &str,
 ) -> Result<RemoteSkillDownloadResult> {
-    let auth = ensure_xedoc_backend_auth(auth)?;
+    let auth = ensure_xkodr_backend_auth(auth)?;
 
     let client = build_reqwest_client();
     let base_url = chatgpt_base_url.trim_end_matches('/');
@@ -170,7 +170,7 @@ pub async fn export_remote_skill(
         anyhow::bail!("Downloaded remote skill payload is not a zip archive");
     }
 
-    let output_dir = xedoc_home.join("skills").join(skill_id);
+    let output_dir = xkodr_home.join("skills").join(skill_id);
     tokio::fs::create_dir_all(&output_dir)
         .await
         .context("Failed to create downloaded skills directory")?;

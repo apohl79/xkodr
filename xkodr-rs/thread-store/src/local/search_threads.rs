@@ -55,15 +55,15 @@ pub(super) async fn search_threads(
     };
     let state_db = store.state_db().await;
     let rollout_config = RolloutConfig {
-        xedoc_home: store.config.xedoc_home.clone(),
+        xkodr_home: store.config.xkodr_home.clone(),
         sqlite_home: store.config.sqlite_home.clone(),
-        cwd: store.config.xedoc_home.clone(),
+        cwd: store.config.xkodr_home.clone(),
         model_provider_id: store.config.default_model_provider_id.clone(),
     };
     let rg_command = InstallContext::current().rg_command();
     let matching_rollouts = search_rollout_matches(
         rg_command.as_path(),
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         params.archived,
         search_term,
     )

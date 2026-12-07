@@ -16,7 +16,7 @@ pub use cli::ReviewArgs;
 use event_processor_with_human_output::EventProcessorWithHumanOutput;
 pub use event_processor_with_jsonl_output::CollectedThreadEvents;
 pub use event_processor_with_jsonl_output::EventProcessorWithJsonOutput;
-pub use event_processor_with_jsonl_output::XedocStatus;
+pub use event_processor_with_jsonl_output::XkodrStatus;
 pub use exec_events::AgentMessageItem;
 pub use exec_events::CollabAgentState;
 pub use exec_events::CollabAgentStatus;
@@ -116,7 +116,7 @@ use xkodr_core::config::Config;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::ConfigOverrides;
 use xkodr_core::config::ConfigTomlLoadResult;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_core::config::load_config_toml_with_layer_stack;
 use xkodr_core::config::resolve_oss_provider;
 use xkodr_core::config::resolve_profile_v2_config_path;
@@ -168,9 +168,9 @@ enum InitialOperation {
 
 enum StdinPromptBehavior {
     /// Read stdin only when there is no positional prompt, which is the legacy
-    /// `xedoc exec` behavior for `xedoc exec` with piped input.
+    /// `xkodr exec` behavior for `xkodr exec` with piped input.
     RequiredIfPiped,
-    /// Always treat stdin as the prompt, used for the explicit `xedoc exec -`
+    /// Always treat stdin as the prompt, used for the explicit `xkodr exec -`
     /// sentinel and similar forced-stdin call sites.
     Forced,
     /// If stdin is piped alongside a positional prompt, treat stdin as
@@ -214,7 +214,7 @@ struct ExecRunArgs {
 
 fn exec_root_span() -> tracing::Span {
     info_span!(
-        "xedoc.exec",
+        "xkodr.exec",
         otel.kind = "internal",
         thread.id = field::Empty,
         turn.id = field::Empty,
@@ -236,7 +236,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
     }
 
     if let Err(err) = set_default_originator("codex_exec".to_string()) {
-        tracing::warn!(?err, "Failed to set xedoc exec originator override {err:?}");
+        tracing::warn!(?err, "Failed to set xkodr exec originator override {err:?}");
     }
 
     let Cli {
@@ -310,8 +310,8 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
 
     // we load config.toml here to determine project state.
     #[allow(clippy::print_stderr)]
-    let xedoc_home = match find_xedoc_home() {
-        Ok(xedoc_home) => xedoc_home,
+    let xkodr_home = match find_xkodr_home() {
+        Ok(xkodr_home) => xkodr_home,
         Err(err) => {
             eprintln!("Error finding Xkodr home: {err}");
             std::process::exit(1);
@@ -319,7 +319,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
     };
     let user_config_path = config_profile_v2
         .as_ref()
-        .map(|profile_v2| resolve_profile_v2_config_path(&xedoc_home, profile_v2));
+        .map(|profile_v2| resolve_profile_v2_config_path(&xkodr_home, profile_v2));
     let loader_overrides = LoaderOverrides {
         user_config_path,
         user_config_profile: config_profile_v2,
@@ -329,7 +329,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
     };
 
     let bootstrap_config = load_bootstrap_config_or_exit(
-        &xedoc_home,
+        &xkodr_home,
         Some(&config_cwd),
         cli_kv_overrides.clone(),
         loader_overrides.clone(),
@@ -384,8 +384,8 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
         workspace_roots: None,
         model_provider: model_provider.clone(),
         service_tier: None,
-        xedoc_self_exe: arg0_paths.xedoc_self_exe.clone(),
-        xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        xkodr_self_exe: arg0_paths.xkodr_self_exe.clone(),
+        xkodr_linux_sandbox_exe: arg0_paths.xkodr_linux_sandbox_exe.clone(),
         main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe.clone(),
         default_zsh_path: None,
         base_instructions: None,
@@ -401,7 +401,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
 
     let build_config = |overrides| {
         ConfigBuilder::default()
-            .xedoc_home(xedoc_home.to_path_buf())
+            .xkodr_home(xkodr_home.to_path_buf())
             .cli_overrides(cli_kv_overrides.clone())
             .harness_overrides(overrides)
             .loader_overrides(loader_overrides.clone())
@@ -427,7 +427,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
 
     let auth_route_config = config.auth_route_config();
     if let Err(err) = enforce_login_restrictions(&AuthConfig {
-        xedoc_home: config.xedoc_home.to_path_buf(),
+        xkodr_home: config.xkodr_home.to_path_buf(),
         auth_credentials_store_mode: config.cli_auth_credentials_store_mode,
         keyring_backend_kind: config.auth_keyring_backend_kind(),
         forced_login_method: config.forced_login_method,
@@ -486,14 +486,14 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
         })
         .collect();
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        arg0_paths.xedoc_self_exe.clone(),
-        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        arg0_paths.xkodr_self_exe.clone(),
+        arg0_paths.xkodr_linux_sandbox_exe.clone(),
     )?;
     let state_db = xkodr_core::init_state_db(&config).await;
     let environment_manager = if run_loader_overrides.ignore_user_config {
         EnvironmentManager::from_env(Some(local_runtime_paths)).await?
     } else {
-        EnvironmentManager::from_xedoc_home(config.xedoc_home.clone(), Some(local_runtime_paths))
+        EnvironmentManager::from_xkodr_home(config.xkodr_home.clone(), Some(local_runtime_paths))
             .await?
     };
     let in_process_start_args = InProcessClientStartArgs {
@@ -508,7 +508,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
         environment_manager: std::sync::Arc::new(environment_manager),
         config_warnings,
         session_source: SessionSource::Exec,
-        enable_xedoc_api_key_env: true,
+        enable_xkodr_api_key_env: true,
         client_name: "codex_exec".to_string(),
         client_version: env!("CARGO_PKG_VERSION").to_string(),
         experimental_api: true,
@@ -539,7 +539,7 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
 
 #[allow(clippy::print_stderr)]
 async fn load_bootstrap_config_or_exit(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     cwd: Option<&AbsolutePathBuf>,
     cli_kv_overrides: Vec<(String, xkodr_config::TomlValue)>,
     loader_overrides: LoaderOverrides,
@@ -547,7 +547,7 @@ async fn load_bootstrap_config_or_exit(
     cloud_config_bundle: CloudConfigBundleLoader,
 ) -> ConfigTomlLoadResult {
     match load_config_toml_with_layer_stack(
-        xedoc_home,
+        xkodr_home,
         cwd,
         cli_kv_overrides,
         ConfigLoadOptions {
@@ -928,8 +928,8 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
                     .await;
 
                     match event_processor.process_server_notification(notification) {
-                        XedocStatus::Running => {}
-                        XedocStatus::InitiateShutdown => {
+                        XkodrStatus::Running => {}
+                        XkodrStatus::InitiateShutdown => {
                             if let Err(err) = request_shutdown(
                                 &client,
                                 &mut request_ids,
@@ -1420,7 +1420,7 @@ async fn resolve_resume_thread_id(
             return Ok(Some(thread.id.to_string()));
         }
         if let Some((_, session_meta)) =
-            find_thread_meta_by_name_str(&config.xedoc_home, session_id, Some(state_db.as_ref()))
+            find_thread_meta_by_name_str(&config.xkodr_home, session_id, Some(state_db.as_ref()))
                 .await?
             && (args.all || cwds_match(config.cwd.as_path(), &session_meta.meta.cwd))
         {

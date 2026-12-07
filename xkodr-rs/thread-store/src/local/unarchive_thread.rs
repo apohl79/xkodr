@@ -19,7 +19,7 @@ pub(super) async fn unarchive_thread(
     let thread_id = params.thread_id;
     let state_db_ctx = store.state_db().await;
     let archived_path = find_archived_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         &thread_id.to_string(),
         state_db_ctx.as_deref(),
     )
@@ -34,7 +34,7 @@ pub(super) async fn unarchive_thread(
     let canonical_archived_path = scoped_rollout_path(
         store
             .config
-            .xedoc_home
+            .xkodr_home
             .join(xkodr_rollout::ARCHIVED_SESSIONS_SUBDIR),
         archived_path.as_path(),
         "archived",
@@ -55,7 +55,7 @@ pub(super) async fn unarchive_thread(
 
     let dest_dir = store
         .config
-        .xedoc_home
+        .xkodr_home
         .join(xkodr_rollout::SESSIONS_SUBDIR)
         .join(year)
         .join(month)

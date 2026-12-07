@@ -238,12 +238,12 @@ pub fn generate_json_with_experimental(out_dir: &Path, experimental_api: bool) -
         filter_experimental_schema(&mut bundle)?;
     }
     write_pretty_json(
-        out_dir.join("xedoc_app_server_protocol.schemas.json"),
+        out_dir.join("xkodr_app_server_protocol.schemas.json"),
         &bundle,
     )?;
     let flat_v2_bundle = build_flat_v2_schema(&bundle)?;
     write_pretty_json(
-        out_dir.join("xedoc_app_server_protocol.v2.schemas.json"),
+        out_dir.join("xkodr_app_server_protocol.v2.schemas.json"),
         &flat_v2_bundle,
     )?;
 

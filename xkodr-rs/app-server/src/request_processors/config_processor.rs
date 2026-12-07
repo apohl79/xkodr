@@ -500,7 +500,7 @@ impl ConfigRequestProcessor {
     async fn model_router_settings_thread(
         &self,
         thread_id: Option<&str>,
-    ) -> Result<Option<Arc<xkodr_core::XedocThread>>, JSONRPCErrorError> {
+    ) -> Result<Option<Arc<xkodr_core::XkodrThread>>, JSONRPCErrorError> {
         let Some(thread_id) = thread_id else {
             return Ok(None);
         };
@@ -516,7 +516,7 @@ impl ConfigRequestProcessor {
     async fn loaded_model_router_settings_thread(
         &self,
         thread_id: Option<&str>,
-    ) -> Result<Option<Arc<xkodr_core::XedocThread>>, JSONRPCErrorError> {
+    ) -> Result<Option<Arc<xkodr_core::XkodrThread>>, JSONRPCErrorError> {
         let Some(thread_id) = thread_id else {
             return Ok(None);
         };

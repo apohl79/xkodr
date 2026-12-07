@@ -284,7 +284,7 @@ class RemoteSessionProjectionController:
                 raise RuntimeError("source root thread id was not published")
             session = self._wait_for_session(thread_id)
             session_id = _remote_session_id(session)
-            if session.get("hostName") != "xedoc-remote-agent-test":
+            if session.get("hostName") != "xkodr-remote-agent-test":
                 raise RuntimeError(
                     "remoteSession/list did not report the peer hostname"
                 )

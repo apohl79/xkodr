@@ -21,7 +21,7 @@ use xkodr_rmcp_client::LocalStdioServerLauncher;
 use xkodr_rmcp_client::RmcpClient;
 use xkodr_utils_cargo_bin::CargoBinError;
 
-const RESOURCE_URI: &str = "memo://xedoc/example-note";
+const RESOURCE_URI: &str = "memo://xkodr/example-note";
 
 fn stdio_server_bin() -> Result<PathBuf, CargoBinError> {
     xkodr_utils_cargo_bin::cargo_bin("test_stdio_server")
@@ -37,7 +37,7 @@ fn init_params() -> InitializeRequestParams {
     });
     InitializeRequestParams::new(
         capabilities,
-        Implementation::new("xedoc-test", "0.0.0-test").with_title("Xedoc rmcp resource test"),
+        Implementation::new("xkodr-test", "0.0.0-test").with_title("Xkodr rmcp resource test"),
     )
     .with_protocol_version(ProtocolVersion::V_2025_06_18)
 }
@@ -103,11 +103,11 @@ async fn rmcp_client_can_list_and_read_resources() -> anyhow::Result<()> {
             next_cursor: None,
             resource_templates: vec![
                 rmcp::model::RawResourceTemplate {
-                    uri_template: "memo://xedoc/{slug}".to_string(),
-                    name: "xedoc-memo".to_string(),
-                    title: Some("Xedoc Memo".to_string()),
+                    uri_template: "memo://xkodr/{slug}".to_string(),
+                    name: "xkodr-memo".to_string(),
+                    title: Some("Xkodr Memo".to_string()),
                     description: Some(
-                        "Template for memo://xedoc/{slug} resources used in tests.".to_string(),
+                        "Template for memo://xkodr/{slug} resources used in tests.".to_string(),
                     ),
                     mime_type: Some("text/plain".to_string()),
                     icons: None,

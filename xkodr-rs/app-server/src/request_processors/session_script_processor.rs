@@ -698,8 +698,8 @@ pub(super) fn session_script_session(
             )
             .iter()
             .find_map(|layer| match &layer.name {
-                ConfigLayerSource::Project { dot_xedoc_folder } => {
-                    dot_xedoc_folder.as_path().parent().map(PathBuf::from)
+                ConfigLayerSource::Project { dot_xkodr_folder } => {
+                    dot_xkodr_folder.as_path().parent().map(PathBuf::from)
                 }
                 _ => None,
             })

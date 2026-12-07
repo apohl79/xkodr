@@ -62,7 +62,7 @@ struct RunningSession {
 }
 
 struct SessionState {
-    thread: Arc<xkodr_core::XedocThread>,
+    thread: Arc<xkodr_core::XkodrThread>,
     threads: Arc<ThreadManager>,
     thread_id: String,
     host: String,
@@ -178,7 +178,7 @@ impl WebUiServer {
             let router = Router::new()
                 .route("/", get(page))
                 .route("/favicon.svg", get(favicon))
-                .route("/XedocAile-Regular.woff2", get(aile_font))
+                .route("/XkodrAile-Regular.woff2", get(aile_font))
                 .route("/webui.js", get(script))
                 .route("/webui.css", get(styles))
                 .route("/session/{token}", get(browser_upgrade))
@@ -407,7 +407,7 @@ async fn page(State(state): State<Arc<SessionState>>) -> Response {
         "text/html; charset=utf-8",
     );
     response.headers_mut().insert(
-        "x-xedoc-producer-connected",
+        "x-xkodr-producer-connected",
         HeaderValue::from_static(if state.producer_connected.load(Ordering::SeqCst) {
             "true"
         } else {
@@ -423,7 +423,7 @@ async fn favicon() -> Response {
 
 async fn aile_font() -> Response {
     asset(
-        axum::body::Body::from(&include_bytes!("web_ui_assets/XedocAile-Regular.woff2")[..]),
+        axum::body::Body::from(&include_bytes!("web_ui_assets/XkodrAile-Regular.woff2")[..]),
         "font/woff2",
     )
 }

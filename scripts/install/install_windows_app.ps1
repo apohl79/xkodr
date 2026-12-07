@@ -1,15 +1,15 @@
 # Installs or updates the Xkodr desktop app on Windows from a GitHub release.
 # Usage: irm https://raw.githubusercontent.com/apohl79/xkodr/main/scripts/install/install_windows_app.ps1 | iex
-# Set XEDOC_RELEASE_TAG (for example v1.96.0) to pin a release; the default is the latest release.
+# Set XKODR_RELEASE_TAG (for example v1.96.0) to pin a release; the default is the latest release.
 
 $ErrorActionPreference = "Stop"
-$repo = if ($env:XEDOC_RELEASE_REPO) { $env:XEDOC_RELEASE_REPO } else { "apohl79/xkodr" }
-$headers = @{ "User-Agent" = "xedoc-installer"; "Accept" = "application/vnd.github+json" }
+$repo = if ($env:XKODR_RELEASE_REPO) { $env:XKODR_RELEASE_REPO } else { "apohl79/xkodr" }
+$headers = @{ "User-Agent" = "xkodr-installer"; "Accept" = "application/vnd.github+json" }
 $token = if ($env:GH_TOKEN) { $env:GH_TOKEN } else { $env:GITHUB_TOKEN }
 if ($token) { $headers["Authorization"] = "Bearer $token" }
 
-$releaseUrl = if ($env:XEDOC_RELEASE_TAG) {
-    "https://api.github.com/repos/$repo/releases/tags/$($env:XEDOC_RELEASE_TAG)"
+$releaseUrl = if ($env:XKODR_RELEASE_TAG) {
+    "https://api.github.com/repos/$repo/releases/tags/$($env:XKODR_RELEASE_TAG)"
 } else {
     "https://api.github.com/repos/$repo/releases/latest"
 }

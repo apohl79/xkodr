@@ -155,7 +155,7 @@ def model_directory(cache: Path, manifest: dict) -> Path:
             downloaded = 0
             request = urllib.request.Request(
                 manifest["url"],
-                headers={"User-Agent": "Xedoc local voice model"},
+                headers={"User-Agent": "Xkodr local voice model"},
             )
             with (
                 urllib.request.urlopen(request, timeout=60) as response,
@@ -376,7 +376,7 @@ def handle(request: dict, cache: Path, recognizers: dict, synthesizers: dict):
 
 
 def main():
-    home = Path(os.environ["XEDOC_HOME"])
+    home = Path(os.environ["XKODR_HOME"])
     cache = home / "voice" / "models"
     recognizers = {}
     synthesizers = {}

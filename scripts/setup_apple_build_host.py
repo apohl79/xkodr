@@ -20,6 +20,13 @@ def run(command, *, data=None):
 
 
 def main():
+    xkodr_home = Path.home() / ".xkodr"
+    legacy_home = Path.home() / ".xedoc"
+    default_home = (
+        xkodr_home
+        if xkodr_home.is_dir()
+        else (legacy_home if legacy_home.is_dir() else xkodr_home)
+    )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="Read-only; never create configuration."
@@ -33,16 +40,10 @@ def main():
         help="Validate Keychain keys and create host-gui/apns.json.",
     )
     parser.add_argument(
-        "--xedoc-home",
+        "--xkodr-home",
         type=Path,
         default=Path(
-            os.environ.get("XKODR_HOME")
-            or os.environ.get("XEDOC_HOME")
-            or (
-                Path.home() / ".xedoc"
-                if (Path.home() / ".xedoc").is_dir()
-                else Path.home() / ".xkodr"
-            )
+            os.environ.get("XKODR_HOME") or os.environ.get("XEDOC_HOME") or default_home
         ).expanduser(),
     )
     parser.add_argument("--team-id", default="62QZB3NCZR")
@@ -164,7 +165,7 @@ def main():
                 "Import from 1Password in one authorized persistent terminal; see ios/README.md."
             ) from None
         print(f"APNs {environment}: Keychain key {key['keyId']} is P-256")
-    path = args.xedoc_home / "host-gui" / "apns.json"
+    path = args.xkodr_home / "host-gui" / "apns.json"
     if path.is_symlink() or path.parent.is_symlink():
         raise RuntimeError(f"Refusing symlink configuration: {path}")
     if path.exists():

@@ -57,7 +57,7 @@ impl LoaderOverrides {
     ///
     /// This is intended for tests that should load only repo-controlled config fixtures.
     pub fn without_managed_config_for_tests() -> Self {
-        let base = std::env::temp_dir().join("xedoc-config-tests");
+        let base = std::env::temp_dir().join("xkodr-config-tests");
         Self {
             user_config_path: None,
             user_config_profile: None,
@@ -89,12 +89,12 @@ impl LoaderOverrides {
         }
     }
 
-    pub fn user_config_path(&self, xedoc_home: &Path) -> std::io::Result<AbsolutePathBuf> {
+    pub fn user_config_path(&self, xkodr_home: &Path) -> std::io::Result<AbsolutePathBuf> {
         match self.user_config_path.as_ref() {
             Some(path) => Ok(path.clone()),
             None => Ok(AbsolutePathBuf::resolve_path_against_base(
                 crate::CONFIG_TOML_FILE,
-                xedoc_home,
+                xkodr_home,
             )),
         }
     }
@@ -210,7 +210,7 @@ impl ConfigLayerEntry {
             ConfigLayerSource::System { file } => file.parent(),
             ConfigLayerSource::EnterpriseManaged { .. } => None,
             ConfigLayerSource::User { file, .. } => file.parent(),
-            ConfigLayerSource::Project { dot_xedoc_folder } => Some(dot_xedoc_folder.clone()),
+            ConfigLayerSource::Project { dot_xkodr_folder } => Some(dot_xkodr_folder.clone()),
             ConfigLayerSource::SessionFlags => None,
             ConfigLayerSource::LegacyManagedConfigTomlFromFile { .. } => None,
             ConfigLayerSource::LegacyManagedConfigTomlFromMdm => None,
@@ -245,7 +245,7 @@ pub struct ConfigLayerStack {
     /// Index into [layers] of the active user config layer, if any.
     ///
     /// When profile config is active, there can be more than one user layer:
-    /// the base `$XEDOC_HOME/config.toml` layer followed by the profile override
+    /// the base `$XKODR_HOME/config.toml` layer followed by the profile override
     /// layer. This index points at the highest-precedence user layer because that
     /// is the writable layer for profile-aware edits.
     user_layer_index: Option<usize>,
@@ -311,7 +311,7 @@ impl ConfigLayerStack {
     ///
     /// This does not merge other config layers or apply any requirements. When
     /// a profile-v2 layer is active, this returns that profile layer rather than
-    /// the base `$XEDOC_HOME/config.toml` layer because the active layer is the
+    /// the base `$XKODR_HOME/config.toml` layer because the active layer is the
     /// writable target for profile-aware edits.
     pub fn get_active_user_layer(&self) -> Option<&ConfigLayerEntry> {
         self.user_layer_index
@@ -554,25 +554,25 @@ fn verify_layer_ordering(layers: &[ConfigLayerEntry]) -> std::io::Result<Option<
     // user layers are allowed so a profile override can layer on top of the base
     // user config.
     let mut user_layer_index: Option<usize> = None;
-    let mut previous_project_dot_xedoc_folder: Option<&AbsolutePathBuf> = None;
+    let mut previous_project_dot_xkodr_folder: Option<&AbsolutePathBuf> = None;
     for (index, layer) in layers.iter().enumerate() {
         if matches!(layer.name, ConfigLayerSource::User { .. }) {
             user_layer_index = Some(index);
         }
 
         if let ConfigLayerSource::Project {
-            dot_xedoc_folder: current_project_dot_xedoc_folder,
+            dot_xkodr_folder: current_project_dot_xkodr_folder,
         } = &layer.name
         {
-            if let Some(previous) = previous_project_dot_xedoc_folder {
+            if let Some(previous) = previous_project_dot_xkodr_folder {
                 let Some(parent) = previous.as_path().parent() else {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::InvalidData,
                         "project layer has no parent directory",
                     ));
                 };
-                if previous == current_project_dot_xedoc_folder
-                    || !current_project_dot_xedoc_folder
+                if previous == current_project_dot_xkodr_folder
+                    || !current_project_dot_xkodr_folder
                         .as_path()
                         .ancestors()
                         .any(|ancestor| ancestor == parent)
@@ -583,7 +583,7 @@ fn verify_layer_ordering(layers: &[ConfigLayerEntry]) -> std::io::Result<Option<
                     ));
                 }
             }
-            previous_project_dot_xedoc_folder = Some(current_project_dot_xedoc_folder);
+            previous_project_dot_xkodr_folder = Some(current_project_dot_xkodr_folder);
         }
     }
 

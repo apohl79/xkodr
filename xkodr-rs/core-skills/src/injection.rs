@@ -120,7 +120,7 @@ fn emit_skill_injected_metric(
     };
 
     otel.counter(
-        "xedoc.skill.injected",
+        "xkodr.skill.injected",
         /*inc*/ 1,
         &[("status", status), ("skill", skill.name.as_str())],
     );

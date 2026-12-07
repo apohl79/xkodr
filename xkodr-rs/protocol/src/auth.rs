@@ -7,27 +7,27 @@ use thiserror::Error;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AuthMode {
-    /// OpenAI API key provided by the caller and stored by Xedoc.
+    /// OpenAI API key provided by the caller and stored by Xkodr.
     ApiKey,
-    /// ChatGPT OAuth managed by Xedoc (tokens persisted and refreshed by Xedoc).
+    /// ChatGPT OAuth managed by Xkodr (tokens persisted and refreshed by Xkodr).
     Chatgpt,
     /// ChatGPT auth tokens supplied by an external host application.
     #[serde(rename = "chatgptAuthTokens")]
     #[strum(serialize = "chatgptAuthTokens")]
     ChatgptAuthTokens,
-    /// Xedoc backend auth supplied as request headers.
+    /// Xkodr backend auth supplied as request headers.
     #[serde(rename = "headers")]
     #[strum(serialize = "headers")]
     Headers,
-    /// Programmatic Xedoc auth backed by a registered Agent Identity.
+    /// Programmatic Xkodr auth backed by a registered Agent Identity.
     #[serde(rename = "agentIdentity")]
     #[strum(serialize = "agentIdentity")]
     AgentIdentity,
-    /// Programmatic Xedoc auth backed by a personal access token.
+    /// Programmatic Xkodr auth backed by a personal access token.
     #[serde(rename = "personalAccessToken")]
     #[strum(serialize = "personalAccessToken")]
     PersonalAccessToken,
-    /// Amazon Bedrock bearer token managed by Xedoc.
+    /// Amazon Bedrock bearer token managed by Xkodr.
     #[serde(rename = "bedrockApiKey")]
     #[strum(serialize = "bedrockApiKey")]
     BedrockApiKey,
@@ -42,8 +42,8 @@ impl AuthMode {
         }
     }
 
-    /// Returns whether this mode is backed by Xedoc services rather than a direct model API.
-    pub fn uses_xedoc_backend(self) -> bool {
+    /// Returns whether this mode is backed by Xkodr services rather than a direct model API.
+    pub fn uses_xkodr_backend(self) -> bool {
         match self {
             Self::Chatgpt
             | Self::ChatgptAuthTokens

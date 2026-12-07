@@ -15,7 +15,7 @@ use xkodr_core::config::Config;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::LoaderOverrides;
 use xkodr_core::config::edit::ConfigEditsBuilder;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_core::config::load_global_mcp_servers;
 use xkodr_core_plugins::PluginsManager;
 use xkodr_exec_server::EnvironmentManager;
@@ -292,10 +292,10 @@ async fn run_add(config_overrides: &CliConfigOverrides, add_args: AddArgs) -> Re
 
     validate_server_name(&name)?;
 
-    let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
-    let mut servers = load_global_mcp_servers(&xedoc_home)
+    let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
+    let mut servers = load_global_mcp_servers(&xkodr_home)
         .await
-        .with_context(|| format!("failed to load MCP servers from {}", xedoc_home.display()))?;
+        .with_context(|| format!("failed to load MCP servers from {}", xkodr_home.display()))?;
 
     let (transport, oauth_client_id, oauth_resource) = match transport_args {
         AddMcpTransportArgs {
@@ -371,11 +371,11 @@ async fn run_add(config_overrides: &CliConfigOverrides, add_args: AddArgs) -> Re
 
     servers.insert(name.clone(), new_entry);
 
-    ConfigEditsBuilder::new(&xedoc_home)
+    ConfigEditsBuilder::new(&xkodr_home)
         .replace_mcp_servers(&servers)
         .apply()
         .await
-        .with_context(|| format!("failed to write MCP servers to {}", xedoc_home.display()))?;
+        .with_context(|| format!("failed to write MCP servers to {}", xkodr_home.display()))?;
 
     println!("Added global MCP server '{name}'.");
 
@@ -421,19 +421,19 @@ async fn run_remove(config_overrides: &CliConfigOverrides, remove_args: RemoveAr
 
     validate_server_name(&name)?;
 
-    let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
-    let mut servers = load_global_mcp_servers(&xedoc_home)
+    let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
+    let mut servers = load_global_mcp_servers(&xkodr_home)
         .await
-        .with_context(|| format!("failed to load MCP servers from {}", xedoc_home.display()))?;
+        .with_context(|| format!("failed to load MCP servers from {}", xkodr_home.display()))?;
 
     let removed = servers.remove(&name).is_some();
 
     if removed {
-        ConfigEditsBuilder::new(&xedoc_home)
+        ConfigEditsBuilder::new(&xkodr_home)
             .replace_mcp_servers(&servers)
             .apply()
             .await
-            .with_context(|| format!("failed to write MCP servers to {}", xedoc_home.display()))?;
+            .with_context(|| format!("failed to write MCP servers to {}", xkodr_home.display()))?;
     }
 
     if removed {
@@ -453,7 +453,7 @@ async fn run_login(config_overrides: &CliConfigOverrides, login_args: LoginArgs)
         .await
         .context("failed to load configuration")?;
     let mcp_manager = McpManager::new(Arc::new(PluginsManager::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
     )));
     let mcp_servers = mcp_manager.configured_servers(&config).await;
 
@@ -508,7 +508,7 @@ async fn run_logout(config_overrides: &CliConfigOverrides, logout_args: LogoutAr
         .await
         .context("failed to load configuration")?;
     let mcp_manager = McpManager::new(Arc::new(PluginsManager::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
     )));
     let mcp_servers = mcp_manager.configured_servers(&config).await;
 
@@ -545,10 +545,10 @@ async fn run_list(config_overrides: &CliConfigOverrides, list_args: ListArgs) ->
         .await
         .context("failed to load configuration")?;
     let mcp_manager = McpManager::new(Arc::new(PluginsManager::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
     )));
     let auth_manager =
-        AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ true).await;
+        AuthManager::shared_from_config(&config, /*enable_xkodr_api_key_env*/ true).await;
     let auth = auth_manager.auth().await;
     let mcp_servers = mcp_manager.configured_servers(&config).await;
     let effective_mcp_servers = mcp_manager.effective_servers(&config).await;
@@ -809,7 +809,7 @@ async fn run_get(config_overrides: &CliConfigOverrides, get_args: GetArgs) -> Re
         .await
         .context("failed to load configuration")?;
     let mcp_manager = McpManager::new(Arc::new(PluginsManager::new(
-        config.xedoc_home.to_path_buf(),
+        config.xkodr_home.to_path_buf(),
     )));
     let mcp_servers = mcp_manager.configured_servers(&config).await;
 

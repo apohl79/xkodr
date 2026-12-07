@@ -1,7 +1,7 @@
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::protocol::TokenUsage;
 use xkodr_protocol::protocol::TurnAbortReason;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 
 use crate::ExtensionData;
 
@@ -48,7 +48,7 @@ pub struct TurnErrorInput<'a> {
     /// Stable host-owned turn identifier.
     pub turn_id: &'a str,
     /// Error surfaced by the host for this turn.
-    pub error: XedocErrorInfo,
+    pub error: XkodrErrorInfo,
     /// Store scoped to the host session runtime.
     pub session_store: &'a ExtensionData,
     /// Store scoped to this thread runtime.

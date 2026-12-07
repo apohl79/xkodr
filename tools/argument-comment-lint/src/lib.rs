@@ -278,7 +278,7 @@ fn is_meaningful_parameter_name(name: &str) -> bool {
 }
 
 fn is_workspace_crate_name(name: &str) -> bool {
-    name.starts_with("xedoc_")
+    name.starts_with("xkodr_")
         || matches!(
             name,
             "app_test_support" | "core_test_support" | "mcp_test_support"

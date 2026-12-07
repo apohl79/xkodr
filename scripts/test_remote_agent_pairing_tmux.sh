@@ -5,18 +5,18 @@ set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repo_root="$(cd -- "$script_dir/.." && pwd -P)"
-python_bin="${XEDOC_REMOTE_AGENT_PAIRING_E2E_PYTHON:-python3}"
-keep_artifacts="${XEDOC_REMOTE_AGENT_PAIRING_E2E_KEEP_ARTIFACTS:-0}"
-package_root="${XEDOC_REMOTE_AGENT_PAIRING_E2E_PACKAGE:-}"
+python_bin="${XKODR_REMOTE_AGENT_PAIRING_E2E_PYTHON:-python3}"
+keep_artifacts="${XKODR_REMOTE_AGENT_PAIRING_E2E_KEEP_ARTIFACTS:-0}"
+package_root="${XKODR_REMOTE_AGENT_PAIRING_E2E_PACKAGE:-}"
 
 usage() {
   cat <<'USAGE'
 Usage: scripts/test_remote_agent_pairing_tmux.sh [--package DIRECTORY]
 
-Use a freshly built macOS ARM package directory containing bin/xedoc,
-bin/xedoc-session, and bin/xedoc-remote-agentd.  Alternatively set
-XEDOC_REMOTE_AGENT_PAIRING_E2E_PACKAGE.  Set
-XEDOC_REMOTE_AGENT_PAIRING_E2E_KEEP_ARTIFACTS=1 to retain diagnostics.
+Use a freshly built macOS ARM package directory containing bin/xkodr,
+bin/xkodr-session, and bin/xkodr-remote-agentd.  Alternatively set
+XKODR_REMOTE_AGENT_PAIRING_E2E_PACKAGE.  Set
+XKODR_REMOTE_AGENT_PAIRING_E2E_KEEP_ARTIFACTS=1 to retain diagnostics.
 USAGE
 }
 while [[ $# -gt 0 ]]; do
@@ -33,28 +33,28 @@ case "$(uname -s)" in
 esac
 command -v tmux >/dev/null || { echo 'tmux is required' >&2; exit 1; }
 command -v "$python_bin" >/dev/null || { echo "$python_bin is required" >&2; exit 1; }
-[[ -n "$package_root" ]] || { echo 'set XEDOC_REMOTE_AGENT_PAIRING_E2E_PACKAGE or pass --package' >&2; exit 2; }
+[[ -n "$package_root" ]] || { echo 'set XKODR_REMOTE_AGENT_PAIRING_E2E_PACKAGE or pass --package' >&2; exit 2; }
 package_root="$($python_bin - "$package_root" <<'PY'
 from pathlib import Path
 import sys
 print(Path(sys.argv[1]).resolve())
 PY
 )"
-for binary in xedoc xedoc-session xedoc-remote-agentd; do
+for binary in xkodr xkodr-session xkodr-remote-agentd; do
   [[ -x "$package_root/bin/$binary" ]] || { echo "missing package binary: $package_root/bin/$binary" >&2; exit 2; }
 done
 
-base="${XEDOC_REMOTE_AGENT_PAIRING_E2E_TMPDIR:-/private/tmp}"
+base="${XKODR_REMOTE_AGENT_PAIRING_E2E_TMPDIR:-/private/tmp}"
 mkdir -p "$base"
-tmp_dir="$(mktemp -d "$base/xedoc-pairing.XXXXXX")"
+tmp_dir="$(mktemp -d "$base/xkodr-pairing.XXXXXX")"
 tmp_dir="$(cd -- "$tmp_dir" && pwd -P)"
 outside_dir="$tmp_dir/outside"
 artifacts="$tmp_dir/artifacts"
 mkdir -p "$outside_dir" "$artifacts"
 chmod 700 "$outside_dir" "$artifacts"
-package_xedoc="$package_root/bin/xedoc"
-package_session="$package_root/bin/xedoc-session"
-package_agent="$package_root/bin/xedoc-remote-agentd"
+package_xkodr="$package_root/bin/xkodr"
+package_session="$package_root/bin/xkodr-session"
+package_agent="$package_root/bin/xkodr-remote-agentd"
 controller_timeout=30
 current_session=""
 
@@ -131,7 +131,7 @@ new_pane() {
   tmux select-pane -t "$pane" -T "$title"
   printf '%s\n' "$pane"
 }
-start_phase() { current_session="xedoc-pairing-$1-$$-$RANDOM"; tmux new-session -d -x 240 -y 64 -s "$current_session" 'exec bash'; tmux set-option -t "$current_session" remain-on-exit on; tmux select-pane -t "$current_session":0.0 -T shell; }
+start_phase() { current_session="xkodr-pairing-$1-$$-$RANDOM"; tmux new-session -d -x 240 -y 64 -s "$current_session" 'exec bash'; tmux set-option -t "$current_session" remain-on-exit on; tmux select-pane -t "$current_session":0.0 -T shell; }
 stop_phase() { tmux kill-session -t "$current_session" >/dev/null 2>&1 || true; current_session=""; }
 
 write_config() {
@@ -174,13 +174,13 @@ wait_broker() {
   local home="$1" status="$2"
   local doctor="${status%.json}-doctor.json"
   for _ in {1..600}; do
-    if timeout 2 env -u PYTHONPATH TMPDIR="$tmp_dir" "$package_agent" status --xedoc-home "$home" >"$status" 2>/dev/null && "$python_bin" - "$status" <<'PY'
+    if timeout 2 env -u PYTHONPATH TMPDIR="$tmp_dir" "$package_agent" status --xkodr-home "$home" >"$status" 2>/dev/null && "$python_bin" - "$status" <<'PY'
 import json,sys
 raise SystemExit(0 if json.load(open(sys.argv[1]))['status']=='running' else 1)
 PY
     then
       if timeout 2 env -u PYTHONPATH TMPDIR="$tmp_dir" "$package_agent" doctor \
-        --timeout 1 --xedoc-home "$home" >"$doctor" 2>/dev/null &&
+        --timeout 1 --xkodr-home "$home" >"$doctor" 2>/dev/null &&
         "$python_bin" - "$doctor" <<'PY'
 import json,sys
 report=json.load(open(sys.argv[1], encoding="utf-8"))
@@ -226,14 +226,14 @@ managed_phase() {
   write_config "$source_home" coordinator "$source_workspace" "$source_port" "$source_pair_port" "$source_mock_port"
   write_config "$target_home" managed "$target_workspace" "$target_port" "$target_pair_port" "$target_mock_port"
   write_bootstrap "$source_socket" "$source_home/remote-agent/bootstrap.toml"; write_bootstrap "$target_socket" "$target_home/remote-agent/bootstrap.toml"
-  new_pane source-app "$(launcher managed-source-app env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_xedoc" app-server --listen unix://"$source_socket")" >/dev/null
-  new_pane managed-app "$(launcher managed-target-app env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_xedoc" app-server --listen unix://"$target_socket")" >/dev/null
+  new_pane source-app "$(launcher managed-source-app env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_xkodr" app-server --listen unix://"$source_socket")" >/dev/null
+  new_pane managed-app "$(launcher managed-target-app env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_xkodr" app-server --listen unix://"$target_socket")" >/dev/null
   wait_socket "$source_socket"; wait_socket "$target_socket"
-  new_pane source-broker "$(launcher managed-source-broker env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_agent" serve --xedoc-home "$source_home")" >/dev/null
-  new_pane managed-broker "$(launcher managed-target-broker env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_agent" serve --xedoc-home "$target_home")" >/dev/null
+  new_pane source-broker "$(launcher managed-source-broker env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_agent" serve --xkodr-home "$source_home")" >/dev/null
+  new_pane managed-broker "$(launcher managed-target-broker env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_agent" serve --xkodr-home "$target_home")" >/dev/null
   wait_broker "$source_home" "$artifacts/managed-source-status.json"; wait_broker "$target_home" "$artifacts/managed-target-status.json"
   local enrollment_json code
-  enrollment_json="$(env -u PYTHONPATH TMPDIR="$tmp_dir" "$package_agent" enrollment create --xedoc-home "$target_home")"
+  enrollment_json="$(env -u PYTHONPATH TMPDIR="$tmp_dir" "$package_agent" enrollment create --xkodr-home "$target_home")"
   code="$($python_bin -c 'import json,sys; print(json.load(sys.stdin)["code"])' <<<"$enrollment_json")"
   local enroll
   enroll="$(new_pane managed-enroll "$(launcher managed-enroll env HOME="$source_home" XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_session" --socket "$source_socket" remote-agent-enroll)")"
@@ -359,11 +359,11 @@ coordinator_phase() {
   write_config "$source_home" coordinator "$source_workspace" "$source_port" "$source_pair_port" "$(<"$source_mock_file")"
   write_config "$target_home" coordinator "$target_workspace" "$target_port" "$target_pair_port" "$(<"$target_mock_file")"
   write_bootstrap "$source_socket" "$source_home/remote-agent/bootstrap.toml"; write_bootstrap "$target_socket" "$target_home/remote-agent/bootstrap.toml"
-  new_pane coordinator-source-app "$(launcher coordinator-source-app env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_xedoc" app-server --listen unix://"$source_socket")" >/dev/null
-  new_pane coordinator-target-app "$(launcher coordinator-target-app env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_xedoc" app-server --listen unix://"$target_socket")" >/dev/null
+  new_pane coordinator-source-app "$(launcher coordinator-source-app env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_xkodr" app-server --listen unix://"$source_socket")" >/dev/null
+  new_pane coordinator-target-app "$(launcher coordinator-target-app env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_xkodr" app-server --listen unix://"$target_socket")" >/dev/null
   wait_socket "$source_socket"; wait_socket "$target_socket"
-  new_pane coordinator-source-broker "$(launcher coordinator-source-broker env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_agent" serve --xedoc-home "$source_home" --host-id host_source)" >/dev/null
-  new_pane coordinator-target-broker "$(launcher coordinator-target-broker env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_agent" serve --xedoc-home "$target_home" --host-id host_target)" >/dev/null
+  new_pane coordinator-source-broker "$(launcher coordinator-source-broker env XKODR_HOME="$source_home" XEDOC_HOME="$source_home" TMPDIR="$tmp_dir" "$package_agent" serve --xkodr-home "$source_home" --host-id host_source)" >/dev/null
+  new_pane coordinator-target-broker "$(launcher coordinator-target-broker env XKODR_HOME="$target_home" XEDOC_HOME="$target_home" TMPDIR="$tmp_dir" "$package_agent" serve --xkodr-home "$target_home" --host-id host_target)" >/dev/null
   wait_broker "$source_home" "$artifacts/coordinator-source-status.json"; wait_broker "$target_home" "$artifacts/coordinator-target-status.json"
   local controller
   controller="$(new_pane coordinator-controller "$(launcher coordinator-controller env TMPDIR="$tmp_dir" "$python_bin" "$repo_root/scripts/remote_agent_coordinator_pairing_e2e.py" controller --source-socket "$source_socket" --target-socket "$target_socket" --source-cwd "$source_workspace" --target-session-command "$package_session" --target-home "$target_home" --target-env TMPDIR="$tmp_dir" --ready-file "$dir/ready.json" --evidence-file "$evidence" --state-file "$state" --timeout "$controller_timeout" --wait-timeout 90)")"

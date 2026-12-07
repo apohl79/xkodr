@@ -1,14 +1,14 @@
-//! Entry-point for the `xedoc-exec` binary.
+//! Entry-point for the `xkodr-exec` binary.
 //!
-//! When this CLI is invoked normally, it parses the standard `xedoc-exec` CLI
-//! options and launches the non-interactive Xedoc agent. However, if it is
-//! invoked with arg0 as `xedoc-linux-sandbox`, we instead treat the invocation
-//! as a request to run the logic for the standalone `xedoc-linux-sandbox`
+//! When this CLI is invoked normally, it parses the standard `xkodr-exec` CLI
+//! options and launches the non-interactive Xkodr agent. However, if it is
+//! invoked with arg0 as `xkodr-linux-sandbox`, we instead treat the invocation
+//! as a request to run the logic for the standalone `xkodr-linux-sandbox`
 //! executable (i.e., parse any -s args and then run a *sandboxed* command under
 //! Landlock + seccomp.
 //!
 //! This allows us to ship a completely separate set of functionality as part
-//! of the `xedoc-exec` binary.
+//! of the `xkodr-exec` binary.
 use clap::Parser;
 use xkodr_arg0::Arg0DispatchPaths;
 use xkodr_arg0::arg0_dispatch_or_else;

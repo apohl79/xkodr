@@ -4,12 +4,12 @@ use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use reqwest::header::AUTHORIZATION;
 use reqwest::header::HeaderMap;
 use reqwest::header::HeaderValue;
 use xkodr_login::AuthHeaders;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn header_auth_is_attached_to_responses_requests() -> anyhow::Result<()> {
@@ -24,7 +24,7 @@ async fn header_auth_is_attached_to_responses_requests() -> anyhow::Result<()> {
     let mut headers = HeaderMap::new();
     headers.insert(AUTHORIZATION, HeaderValue::from_static("Bearer external"));
     headers.insert("x-external-auth", HeaderValue::from_static("enabled"));
-    let mut builder = test_xedoc().with_auth(XedocAuth::Headers(AuthHeaders::new(headers)));
+    let mut builder = test_xkodr().with_auth(XkodrAuth::Headers(AuthHeaders::new(headers)));
     let test = builder.build_with_auto_env(&server).await?;
 
     test.submit_turn("hello").await?;

@@ -1,7 +1,7 @@
 # ThreadManager Sample
 
-Small one-shot binary that starts a Xedoc thread with `ThreadManager` from
-`xedoc-core-api`, submits a single user turn, and prints the final assistant
+Small one-shot binary that starts a Xkodr thread with `ThreadManager` from
+`xkodr-core-api`, submits a single user turn, and prints the final assistant
 message.
 
 ```sh

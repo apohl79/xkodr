@@ -1,24 +1,24 @@
-# xedoc-linux-sandbox
+# xkodr-linux-sandbox
 
 This crate is responsible for producing:
 
-- a `xedoc-linux-sandbox` standalone executable for Linux that is bundled with the Node.js version of the Xedoc CLI
+- a `xkodr-linux-sandbox` standalone executable for Linux that is bundled with the Node.js version of the Xkodr CLI
 - a lib crate that exposes the business logic of the executable as `run_main()` so that
-  - the `xedoc-exec` CLI can check if its arg0 is `xedoc-linux-sandbox` and, if so, execute as if it were `xedoc-linux-sandbox`
-  - this should also be true of the `xedoc` multitool CLI
+  - the `xkodr-exec` CLI can check if its arg0 is `xkodr-linux-sandbox` and, if so, execute as if it were `xkodr-linux-sandbox`
+  - this should also be true of the `xkodr` multitool CLI
 
-On Linux, Xedoc prefers the first `bwrap` found on `PATH`
+On Linux, Xkodr prefers the first `bwrap` found on `PATH`
 outside the current working directory whenever it is available. If `bwrap` is
 present but too old to support
 `--argv0`, the helper keeps using system bubblewrap and switches to a
 no-`--argv0` compatibility path for the inner re-exec. If `bwrap` is missing,
-the helper falls back to the bundled `xedoc-resources/bwrap` binary shipped
-with Xedoc.
-Xedoc also surfaces a startup warning when `bwrap` is missing so users know it
-is falling back to the bundled helper. Xedoc surfaces the same startup warning
+the helper falls back to the bundled `xkodr-resources/bwrap` binary shipped
+with Xkodr.
+Xkodr also surfaces a startup warning when `bwrap` is missing so users know it
+is falling back to the bundled helper. Xkodr surfaces the same startup warning
 path when bubblewrap cannot create user namespaces. WSL2 follows the normal
 Linux bubblewrap path. WSL1 is not supported for bubblewrap sandboxing because
-it cannot create the required user namespaces, so Xedoc rejects sandboxed shell
+it cannot create the required user namespaces, so Xkodr rejects sandboxed shell
 commands that would enter the bubblewrap path.
 
 **Current Behavior**
@@ -29,13 +29,13 @@ commands that would enter the bubblewrap path.
 - If `bwrap` is present but too old to support `--argv0`, the helper uses a
   no-`--argv0` compatibility path for the inner re-exec.
 - If `bwrap` is missing, the helper falls back to the bundled
-  `xedoc-resources/bwrap` path.
-- If `bwrap` is missing, Xedoc also surfaces a startup warning instead of
+  `xkodr-resources/bwrap` path.
+- If `bwrap` is missing, Xkodr also surfaces a startup warning instead of
   printing directly from the sandbox helper.
-- If bubblewrap cannot create user namespaces, Xedoc surfaces a startup warning
+- If bubblewrap cannot create user namespaces, Xkodr surfaces a startup warning
   instead of waiting for a runtime sandbox failure.
 - WSL2 uses the normal Linux bubblewrap path.
-- WSL1 is not supported for bubblewrap sandboxing; Xedoc rejects sandboxed
+- WSL1 is not supported for bubblewrap sandboxing; Xkodr rejects sandboxed
   shell commands that would require the bubblewrap path before invoking `bwrap`.
 - Legacy Landlock + mount protections remain available as an explicit legacy
   fallback path.
@@ -94,4 +94,4 @@ commands that would enter the bubblewrap path.
   you can skip this in restrictive container environments with `--no-proc`.
 
 **Notes**
-- The CLI surface is `xedoc sandbox`; the host OS selects the sandbox backend.
+- The CLI surface is `xkodr sandbox`; the host OS selects the sandbox backend.

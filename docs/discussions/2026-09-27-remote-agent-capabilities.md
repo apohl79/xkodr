@@ -1,16 +1,16 @@
 # Remote Agent Capabilities: Staged Implementation Spec
 
 **Status:** proposed implementation plan
-**Primary deliverable:** `xedoc-remote-agentd`, a Python host broker bundled
-with Xedoc.
+**Primary deliverable:** `xkodr-remote-agentd`, a Python host broker bundled
+with Xkodr.
 
 ## Outcome
 
-Xedoc will support trusted, local-network remote agents without exposing an
-app-server listener to the LAN. Each host runs `xedoc-remote-agentd`; it owns
+Xkodr will support trusted, local-network remote agents without exposing an
+app-server listener to the LAN. Each host runs `xkodr-remote-agentd`; it owns
 peer transport and uses a normal, local app-server controller connection for
 host-wide session control. A built-in extension exposes bounded remote tools in
-every root Xedoc session.
+every root Xkodr session.
 
 The work ships in six stages. Each stage is independently usable, has a
 defined security boundary, and does not require a new host-scoped app-server
@@ -37,14 +37,14 @@ API.
 
 ### Required
 
-- `xedoc-remote-agentd` is a Python process, bundled and versioned with the
-  Xedoc release.
+- `xkodr-remote-agentd` is a Python process, bundled and versioned with the
+  Xkodr release.
 - The broker is the only LAN-facing process. It never proxies raw app-server
   JSON-RPC or its controller socket.
 - On Linux and macOS, the broker connects to app-server through
   `--listen unix://` and a Unix-domain socket. The SDK must make that a normal
   controller transport, reusing the framing proven by
-  [`scripts/xedoc-session`](../../scripts/xedoc-session:1-80).
+  [`scripts/xkodr-session`](../../scripts/xkodr-session:1-80).
 - The built-in remote extension is active in every root session. Its model
   tools are registered before the first model turn and remain bound to the
   built-in payload identity.
@@ -91,7 +91,7 @@ API.
 flowchart LR
     M[Root-session model] --> T[Built-in remote tools]
     T <--> E[Built-in session extension]
-    E <-- private local IPC --> B[xedoc-remote-agentd]
+    E <-- private local IPC --> B[xkodr-remote-agentd]
 
     subgraph LH[Local host]
         B -->|controller over local transport| AS[app-server daemon]
@@ -99,7 +99,7 @@ flowchart LR
         E <-- host-owned JSONL --> AS
     end
 
-    B <-- authenticated, versioned peer protocol --> RB[xedoc-remote-agentd]
+    B <-- authenticated, versioned peer protocol --> RB[xkodr-remote-agentd]
 
     subgraph RH[Remote host]
         RB -->|controller over local transport| RAS[app-server daemon]
@@ -112,7 +112,7 @@ The process boundaries are intentional:
 | Component | Owns | Must not own |
 | --- | --- | --- |
 | App-server | local threads, turns, approvals, sandbox policy | LAN discovery, peer identity, peer authorization |
-| `xedoc-remote-agentd` | host catalog, peer protocol, grants, routing, bounded relays | raw remote app-server access or local approval decisions |
+| `xkodr-remote-agentd` | host catalog, peer protocol, grants, routing, bounded relays | raw remote app-server access or local approval decisions |
 | Built-in extension | model-tool schemas, source-session identity, local broker calls | host-wide controller authority or peer credentials |
 | Remote peer | requests within its grant | arbitrary paths, settings overrides, source identity, approvals |
 
@@ -152,7 +152,7 @@ flowchart LR
     owner[Coordinator owner] --> session[Existing coordinator session]
     session --> tools[Built-in remote tools]
     tools --> approval{Local approval for enrollment/grants}
-    approval -->|approved| coordinator[xedoc-remote-agentd<br/>coordinator]
+    approval -->|approved| coordinator[xkodr-remote-agentd<br/>coordinator]
     approval -->|rejected or expired| denied[No state change]
     coordinator --> request[Signed bounded operation]
     managed[Managed peer] --> verify{Eligibility + grant + policy}
@@ -290,8 +290,8 @@ role-policy checks; an operation outside those checks is rejected.
 
 The broker starts from a host-only bootstrap descriptor at
 `$XEDOC_HOME/remote-agent/bootstrap.toml`. The installer or launcher writes
-the local controller endpoint there; it is not read from Xedoc configuration.
-After connecting, the broker reads the effective host configuration from Xedoc
+the local controller endpoint there; it is not read from Xkodr configuration.
+After connecting, the broker reads the effective host configuration from Xkodr
 with `config/read` and no `cwd`, rather than accepting a remote configuration
 update.
 
@@ -467,12 +467,12 @@ agent behavior.
    homes without requiring a LAN.
 3. Run the extension integration path in real tmux sessions so tests exercise
    the actual model tools and human pairing flow.
-4. Allow unit-level broker and protocol tests to mock Xedoc when that does not
+4. Allow unit-level broker and protocol tests to mock Xkodr when that does not
    exercise extension integration.
 
 **Exit criteria**
 
-- The harness can launch isolated coordinator and managed-peer Xedoc instances,
+- The harness can launch isolated coordinator and managed-peer Xkodr instances,
   pair them through the human flow, and exchange a bounded session message.
 - It captures enough terminal and broker output to diagnose a failed tool call,
   pairing action, or session relay.
@@ -490,7 +490,7 @@ without a TCP listener.
    [`scripts/session_script_sdk.py`](../../scripts/session_script_sdk.py:197-325).
    It performs the same HTTP WebSocket upgrade, JSON-RPC framing, initialization,
    request correlation, bounds, and close behavior as `connect_websocket`.
-2. Refactor [`scripts/xedoc-session`](../../scripts/xedoc-session:1-80) to use
+2. Refactor [`scripts/xkodr-session`](../../scripts/xkodr-session:1-80) to use
    the SDK transport or share one framing implementation. Do not maintain two
    incompatible Unix-socket WebSocket clients.
 3. Document the constructor and controller limitations in
@@ -502,7 +502,7 @@ without a TCP listener.
 
 ```python
 client = SessionScriptClient.connect_unix_socket(socket_path, timeout)
-client.initialize("xedoc-remote-agentd", "Xedoc Remote Agent", version)
+client.initialize("xkodr-remote-agentd", "Xkodr Remote Agent", version)
 ```
 
 The new constructor creates a normal controller, not a session-script child.
@@ -529,7 +529,7 @@ network exposure.
 **New Python package**
 
 Create the Python-owned top-level package
-`remote-agent/xedoc_remote_agent/` with `remote-agent/pyproject.toml` and
+`remote-agent/xkodr_remote_agent/` with `remote-agent/pyproject.toml` and
 small, separate modules:
 
 | Module | Responsibility |
@@ -540,11 +540,11 @@ small, separate modules:
 | `operations.py` | start/resume/attach/send/status/wait/cancel/detach state machine |
 | `ipc.py` | authenticated private local IPC server and client |
 | `daemon.py` | lifecycle, lock/PID handling, startup diagnostics |
-| `main.py` | `xedoc-remote-agentd` command entry point |
+| `main.py` | `xkodr-remote-agentd` command entry point |
 
-The package boundary keeps orchestration in Python. Xedoc Rust code in this
+The package boundary keeps orchestration in Python. Xkodr Rust code in this
 stage is limited to configuration plumbing and release-packaging integration;
-do not add remote-control orchestration to `xedoc-core`.
+do not add remote-control orchestration to `xkodr-core`.
 
 **Behavior**
 
@@ -570,12 +570,12 @@ do not add remote-control orchestration to `xedoc-core`.
 - Stage 0's end-to-end harness covers the local broker operations through the
   real extension path.
 - Broker restart either reconstructs bounded attached-session state or marks
-  old handles unavailable; it never implies that a running Xedoc turn stopped.
+  old handles unavailable; it never implies that a running Xkodr turn stopped.
 - No TCP socket is opened by the broker in this stage.
 
 **Operator verification**
 
-Use `xedoc-remote-agentd doctor` to prove controller connectivity,
+Use `xkodr-remote-agentd doctor` to prove controller connectivity,
 configuration validity, IPC permissions, and version compatibility. Use an
 existing app-server controller fixture or a local daemon for end-to-end checks;
 do not add a broad unit-test suite solely for this experimental harness.
@@ -585,12 +585,12 @@ do not add a broad unit-test suite solely for this experimental harness.
 **Goal:** make Stage 2 available to models in every root session with a
 pre-first-turn, ownership-safe dispatch path.
 
-**Xedoc work**
+**Xkodr work**
 
 1. Add a dedicated built-in remote-extension module adjacent to, not inside,
    [`xkodr-rs/app-server/src/session_extension_manager.rs`](../../xkodr-rs/app-server/src/session_extension_manager.rs:90-194).
    It owns the static tool schemas, packaged Python child descriptor, and
-   readiness state. Its app-server-facing leg reuses the `xedoc.script/v1`
+   readiness state. Its app-server-facing leg reuses the `xkodr.script/v1`
    one-shot envelope and declarative interaction surfaces.
 2. Add a provider registry keyed by `{threadId, extensionId}`. A dynamic call
    is routed only to its declaring provider rather than to an arbitrary
@@ -778,7 +778,7 @@ resolve a target app-server tool approval.
   limit, or byte limit.
 - `session/cancel` requires the `cancellation` grant and a known active-turn
   ID. Disconnecting a peer detaches its subscription but never interrupts a
-  Xedoc turn.
+  Xkodr turn.
 - Suspension or revocation rejects new requests and detaches peer
   subscriptions. It does not silently cancel a running turn; cancellation
   remains an explicit local operation.
@@ -836,8 +836,8 @@ extension registration.
 **Packaging and operations**
 
 1. Bundle the `remote-agent` Python package, its launcher, and static tool
-   schemas in the Xedoc release. The installed process name is exactly
-   `xedoc-remote-agentd`.
+   schemas in the Xkodr release. The installed process name is exactly
+   `xkodr-remote-agentd`.
 2. Add build metadata so the release package carries the payload on macOS,
    Linux, and Windows. Do not depend on a developer checkout or `PYTHONPATH`.
 3. Provide `doctor`, `status`, graceful shutdown, structured local logs, and
@@ -888,7 +888,7 @@ discovery data, model context, or peer-visible error messages.
 - The Python controller implementation follows the SDK's existing JSON-RPC
   error and message-size behavior.
 - Rust changes keep the built-in provider separate from general plugin
-  discovery. Do not grow `xedoc-core` with broker orchestration.
+  discovery. Do not grow `xkodr-core` with broker orchestration.
 
 ### Validation gates
 

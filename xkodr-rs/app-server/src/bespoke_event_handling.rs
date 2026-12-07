@@ -98,10 +98,10 @@ use xkodr_app_server_protocol::TurnPlanUpdatedNotification;
 use xkodr_app_server_protocol::TurnStartedNotification;
 use xkodr_app_server_protocol::TurnStatus;
 use xkodr_app_server_protocol::WarningNotification;
-use xkodr_app_server_protocol::XedocErrorInfo as V2XedocErrorInfo;
+use xkodr_app_server_protocol::XkodrErrorInfo as V2XkodrErrorInfo;
 use xkodr_app_server_protocol::item_event_to_server_notification;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::items::CollabAgentTool as CoreCollabAgentTool;
 use xkodr_protocol::items::TurnItem as CoreTurnItem;
@@ -120,7 +120,7 @@ use xkodr_protocol::protocol::TokenCountEvent;
 use xkodr_protocol::protocol::TurnAbortedEvent;
 use xkodr_protocol::protocol::TurnCompleteEvent;
 use xkodr_protocol::protocol::TurnDiffEvent;
-use xkodr_protocol::protocol::XedocErrorInfo as CoreXedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo as CoreXkodrErrorInfo;
 use xkodr_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
 use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 use xkodr_protocol::request_permissions::RequestPermissionsResponse as CoreRequestPermissionsResponse;
@@ -147,7 +147,7 @@ struct CommandExecutionCompletionItem {
 pub(crate) async fn apply_bespoke_event_handling(
     event: Event,
     conversation_id: ThreadId,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_manager: Arc<ThreadManager>,
     outgoing: ThreadScopedOutgoingMessageSender,
     session_script_registry: SessionScriptRegistry,
@@ -1104,14 +1104,14 @@ pub(crate) async fn apply_bespoke_event_handling(
                 .await;
 
             let message = ev.message.clone();
-            let xedoc_error_info = ev.xedoc_error_info.clone();
+            let xkodr_error_info = ev.xkodr_error_info.clone();
             // If this error belongs to an in-flight `thread/rollback` request, fail that request
             // (and clear pending state) so subsequent rollbacks are unblocked.
             //
             // Don't send a notification for this error.
             if matches!(
-                xedoc_error_info,
-                Some(CoreXedocErrorInfo::ThreadRollbackFailed)
+                xkodr_error_info,
+                Some(CoreXkodrErrorInfo::ThreadRollbackFailed)
             ) {
                 return handle_thread_rollback_failed(
                     conversation_id,
@@ -1128,7 +1128,7 @@ pub(crate) async fn apply_bespoke_event_handling(
 
             let turn_error = TurnError {
                 message: ev.message,
-                xedoc_error_info: ev.xedoc_error_info.map(V2XedocErrorInfo::from),
+                xkodr_error_info: ev.xkodr_error_info.map(V2XkodrErrorInfo::from),
                 additional_details: None,
             };
             handle_error_notification(
@@ -1145,7 +1145,7 @@ pub(crate) async fn apply_bespoke_event_handling(
             // but we notify the client.
             let turn_error = TurnError {
                 message: ev.message,
-                xedoc_error_info: ev.xedoc_error_info.map(V2XedocErrorInfo::from),
+                xkodr_error_info: ev.xkodr_error_info.map(V2XkodrErrorInfo::from),
                 additional_details: ev.additional_details,
             };
             outgoing
@@ -1938,7 +1938,7 @@ async fn on_request_user_input_response(
     event_turn_id: String,
     pending_request_id: RequestId,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
     user_input_guard: ThreadWatchActiveGuard,
 ) {
@@ -2011,7 +2011,7 @@ async fn on_observed_request_user_input_response(
     event_turn_id: String,
     pending_request_id: RequestId,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
     user_input_guard: ThreadWatchActiveGuard,
     prompt_id: String,
@@ -2043,7 +2043,7 @@ async fn on_session_script_request_user_input_response(
     prompt_id: String,
     params: ToolRequestUserInputParams,
     response_timeout: Duration,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
     user_input_guard: ThreadWatchActiveGuard,
     outgoing: ThreadScopedOutgoingMessageSender,
@@ -2115,7 +2115,7 @@ async fn on_session_script_request_user_input_response(
 async fn submit_request_user_input_response(
     event_turn_id: String,
     response: CoreRequestUserInputResponse,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
 ) {
     if let Err(err) = conversation
         .submit(Op::UserInputAnswer {
@@ -2136,7 +2136,7 @@ async fn on_extension_interaction_response(
     state_revision: Option<String>,
     pending_request_id: Option<RequestId>,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
 ) {
     let cancelled_response = ExtensionInteractionRequestResponse {
@@ -2198,7 +2198,7 @@ async fn on_mcp_server_elicitation_response(
     request_id: xkodr_protocol::mcp::RequestId,
     pending_request_id: RequestId,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
     permission_guard: ThreadWatchActiveGuard,
 ) {
@@ -2262,7 +2262,7 @@ fn mcp_server_elicitation_response_from_client_result(
 
 async fn on_request_permissions_response(
     pending_response: PendingRequestPermissionsResponse,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
 ) {
     let PendingRequestPermissionsResponse {
@@ -2297,7 +2297,7 @@ async fn on_request_permissions_response(
                 &turn_id,
                 TurnError {
                     message,
-                    xedoc_error_info: None,
+                    xkodr_error_info: None,
                     additional_details: None,
                 },
                 &outgoing,
@@ -2392,7 +2392,7 @@ async fn on_file_change_request_approval_response(
     item_id: String,
     pending_request_id: Option<RequestId>,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    xedoc: Arc<XedocThread>,
+    xkodr: Arc<XkodrThread>,
     thread_state: Arc<Mutex<ThreadState>>,
     permission_guard: ThreadWatchActiveGuard,
 ) {
@@ -2420,7 +2420,7 @@ async fn on_file_change_request_approval_response(
         }
     };
 
-    if let Err(err) = xedoc
+    if let Err(err) = xkodr
         .submit(Op::PatchApproval {
             id: item_id,
             decision,
@@ -2440,7 +2440,7 @@ async fn on_command_execution_request_approval_response(
     completion_item: Option<CommandExecutionCompletionItem>,
     pending_request_id: Option<RequestId>,
     receiver: oneshot::Receiver<ClientRequestResult>,
-    conversation: Arc<XedocThread>,
+    conversation: Arc<XkodrThread>,
     outgoing: ThreadScopedOutgoingMessageSender,
     thread_state: Arc<Mutex<ThreadState>>,
     permission_guard: ThreadWatchActiveGuard,

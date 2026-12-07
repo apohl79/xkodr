@@ -20,10 +20,10 @@ use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_no_remote_env;
 use core_test_support::skip_if_sandbox;
 use core_test_support::skip_if_target_windows;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_with_timeout;
 use pretty_assertions::assert_eq;
@@ -60,8 +60,8 @@ use xkodr_protocol::protocol::TurnEnvironmentSelections;
 use xkodr_protocol::user_input::UserInput;
 use xkodr_utils_path_uri::PathUri;
 
-const NETWORK_TEST_HOST: &str = "xedoc-network-test.invalid";
-const NETWORK_TEST_TARGET: &str = "http://xedoc-network-test.invalid:80";
+const NETWORK_TEST_HOST: &str = "xkodr-network-test.invalid";
+const NETWORK_TEST_TARGET: &str = "http://xkodr-network-test.invalid:80";
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[cfg_attr(
@@ -95,16 +95,16 @@ async fn user_network_approval_once_session_and_denial_semantics() -> Result<()>
     let approval = expect_network_approval(&test, LOCAL_ENVIRONMENT_ID).await?;
     assert_eq!(
         approval.call_id,
-        "network#local#http#xedoc-network-test.invalid#80"
+        "network#local#http#xkodr-network-test.invalid#80"
     );
     assert_eq!(approval.approval_id, None);
     assert!(!approval.turn_id.is_empty());
     assert_eq!(approval.cwd, test.config.cwd);
     assert_eq!(
         approval.reason.as_deref(),
-        Some("xedoc-network-test.invalid is not in the allowed_domains")
+        Some("xkodr-network-test.invalid is not in the allowed_domains")
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
@@ -128,7 +128,7 @@ async fn user_network_approval_once_session_and_denial_semantics() -> Result<()>
     )
     .await?;
     let approval = expect_network_approval(&test, LOCAL_ENVIRONMENT_ID).await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
@@ -178,7 +178,7 @@ async fn user_network_approval_once_session_and_denial_semantics() -> Result<()>
         NetworkApprovalProtocol::Http,
     )
     .await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
@@ -225,14 +225,14 @@ async fn user_network_approval_once_session_and_denial_semantics() -> Result<()>
         NetworkApprovalProtocol::Socks5Tcp,
     )
     .await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
             decision: ReviewDecision::Abort,
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnAborted(_))
     })
     .await;
@@ -287,7 +287,7 @@ async fn allowing_network_policy_amendment_persists_context_and_bypasses_prompt(
             },
         ]
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
@@ -300,11 +300,11 @@ async fn allowing_network_policy_amendment_persists_context_and_bypasses_prompt(
 
     let policy = fs::read_to_string(test.home.path().join("rules/default.rules"))?;
     assert!(policy.contains(
-        r#"network_rule(host="xedoc-network-test.invalid", protocol="http", decision="allow""#
+        r#"network_rule(host="xkodr-network-test.invalid", protocol="http", decision="allow""#
     ));
     assert!(first_responses.requests().iter().any(|request| {
         request.body_contains_text(
-            "Allowed network rule saved in execpolicy (allowlist): xedoc-network-test.invalid",
+            "Allowed network rule saved in execpolicy (allowlist): xkodr-network-test.invalid",
         )
     }));
 
@@ -371,7 +371,7 @@ async fn unattributed_network_request_uses_active_turn_environment_fallback() ->
     let approval = expect_network_approval(&test, LOCAL_ENVIRONMENT_ID).await?;
     assert_eq!(approval.command, ["network-access", NETWORK_TEST_TARGET]);
     assert_eq!(approval.cwd, test.config.cwd);
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: Some(approval.turn_id),
@@ -383,8 +383,8 @@ async fn unattributed_network_request_uses_active_turn_environment_fallback() ->
         .context("unattributed proxy request did not finish")???;
     assert!(response.starts_with("HTTP/1.1 200") || response.starts_with("HTTP/1.1 502"));
 
-    test.xedoc.submit(Op::Interrupt).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Interrupt).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnAborted(_))
     })
     .await;
@@ -458,7 +458,7 @@ async fn ambiguous_unattributed_network_request_is_not_assigned_to_active_calls(
     assert!(
         tokio::time::timeout(
             Duration::from_secs(1),
-            wait_for_event(&test.xedoc, |event| matches!(
+            wait_for_event(&test.xkodr, |event| matches!(
                 event,
                 EventMsg::ExecApprovalRequest(_)
             ))
@@ -468,15 +468,15 @@ async fn ambiguous_unattributed_network_request_is_not_assigned_to_active_calls(
         "ambiguous request was incorrectly assigned to an active call"
     );
 
-    test.xedoc.submit(Op::Interrupt).await?;
-    wait_for_event(&test.xedoc, |event| {
+    test.xkodr.submit(Op::Interrupt).await?;
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnAborted(_))
     })
     .await;
-    test.xedoc.submit(Op::CleanBackgroundTerminals).await?;
+    test.xkodr.submit(Op::CleanBackgroundTerminals).await?;
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if test.xedoc.list_background_terminals().await.is_empty() {
+            if test.xkodr.list_background_terminals().await.is_empty() {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -500,7 +500,7 @@ async fn approved_network_host_for_one_environment_still_prompts_in_another() ->
     let test = managed_network_unified_exec_test(&server).await?;
     let local_cwd = TempDir::new()?;
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-network-approval-{}",
+        "/tmp/xkodr-network-approval-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -536,7 +536,7 @@ async fn approved_network_host_for_one_environment_still_prompts_in_another() ->
     )
     .await?;
     let approval = expect_network_approval(&test, LOCAL_ENVIRONMENT_ID).await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -561,7 +561,7 @@ async fn approved_network_host_for_one_environment_still_prompts_in_another() ->
     .await?;
     let approval = expect_network_approval(&test, REMOTE_ENVIRONMENT_ID).await?;
     let rejection = "approval request failed because the client disconnected";
-    test.xedoc
+    test.xkodr
         .submit(Op::ExecApproval {
             id: approval.effective_approval_id(),
             turn_id: None,
@@ -588,7 +588,7 @@ async fn approved_network_host_for_one_environment_still_prompts_in_another() ->
     Ok(())
 }
 
-async fn managed_network_unified_exec_test(server: &wiremock::MockServer) -> Result<TestXedoc> {
+async fn managed_network_unified_exec_test(server: &wiremock::MockServer) -> Result<TestXkodr> {
     let home = Arc::new(TempDir::new()?);
     fs::write(
         home.path().join("config.toml"),
@@ -611,7 +611,7 @@ allow_local_binding = true
         /*exclude_slash_tmp*/ false,
     );
     let permission_profile_for_config = permission_profile.clone();
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_home(home)
         .with_cloud_config_bundle(managed_network_requirements_loader())
         .with_config(move |config| {
@@ -683,7 +683,7 @@ fn network_exec_args(command: &str) -> Value {
 }
 
 async fn submit_managed_network_turn(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     environments: Vec<TurnEnvironmentSelection>,
     approval_policy: AskForApproval,
@@ -699,7 +699,7 @@ async fn submit_managed_network_turn(
     let turn_environment_selections =
         TurnEnvironmentSelections::new(test.config.cwd.clone(), environments);
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -753,7 +753,7 @@ fn request_body_contains(request: &wiremock::Request, text: &str) -> bool {
 }
 
 async fn expect_network_approval(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_environment_id: &str,
 ) -> Result<ExecApprovalRequestEvent> {
     expect_network_approval_target(
@@ -766,7 +766,7 @@ async fn expect_network_approval(
 }
 
 async fn expect_network_approval_target(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_environment_id: &str,
     expected_target: &str,
     expected_protocol: NetworkApprovalProtocol,
@@ -776,7 +776,7 @@ async fn expect_network_approval_target(
         .checked_duration_since(std::time::Instant::now())
         .context("timed out waiting for network approval request")?;
     let event = wait_for_event_with_timeout(
-        &test.xedoc,
+        &test.xkodr,
         |event| {
             matches!(
                 event,
@@ -812,8 +812,8 @@ async fn expect_network_approval_target(
     }
 }
 
-async fn wait_for_completion_without_network_prompt(test: &TestXedoc) {
-    let event = wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion_without_network_prompt(test: &TestXkodr) {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -872,8 +872,8 @@ async fn wait_for_paths(paths: &[&std::path::Path]) -> Result<()> {
     Ok(())
 }
 
-async fn wait_for_turn_complete(test: &TestXedoc) {
-    wait_for_event(&test.xedoc, |event| {
+async fn wait_for_turn_complete(test: &TestXkodr) {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

@@ -29,7 +29,7 @@ MAX_EXTENSION_DESCRIPTION_LEN = 512
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Validate a local Xedoc plugin.")
+    parser = argparse.ArgumentParser(description="Validate a local Xkodr plugin.")
     parser.add_argument("plugin_path", help="Path to the plugin root directory")
     return parser.parse_args()
 

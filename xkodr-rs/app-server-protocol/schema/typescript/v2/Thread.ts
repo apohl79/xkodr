@@ -12,7 +12,7 @@ import type { Turn } from "./Turn";
 
 export type Thread = {
 /**
- * Identifier for this thread. Xedoc-generated thread IDs are UUIDv7.
+ * Identifier for this thread. Xkodr-generated thread IDs are UUIDv7.
  */
 id: string,
 /**
@@ -76,7 +76,7 @@ cwd: AbsolutePathBuf,
  */
 cliVersion: string,
 /**
- * Origin of the thread (CLI, VSCode, xedoc exec, xedoc app-server, etc.).
+ * Origin of the thread (CLI, VSCode, xkodr exec, xkodr app-server, etc.).
  */
 source: SessionSource,
 /**

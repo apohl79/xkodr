@@ -25,7 +25,7 @@ use xkodr_app_server_protocol::JSONRPCMessage;
 use xkodr_app_server_protocol::JSONRPCNotification;
 use xkodr_app_server_protocol::RequestId;
 use xkodr_app_server_protocol::SandboxPolicy;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_URL_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_URL_ENV_VAR;
 use xkodr_protocol::models::BUILT_IN_PERMISSION_PROFILE_READ_ONLY;
 
 use super::connection_handling_websocket::DEFAULT_READ_TIMEOUT;
@@ -40,10 +40,10 @@ use super::connection_handling_websocket::spawn_websocket_server;
 #[tokio::test]
 async fn command_exec_without_streams_can_be_terminated() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -94,10 +94,10 @@ async fn command_exec_without_streams_can_be_terminated() -> Result<()> {
 #[tokio::test]
 async fn command_exec_without_process_id_keeps_buffered_compatibility() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -146,10 +146,10 @@ async fn command_exec_without_process_id_keeps_buffered_compatibility() -> Resul
 async fn command_exec_env_overrides_merge_with_server_environment_and_support_unset() -> Result<()>
 {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("COMMAND_EXEC_BASELINE", Some("server"))])
         .build()
@@ -161,7 +161,7 @@ async fn command_exec_env_overrides_merge_with_server_environment_and_support_un
             command: vec![
                 "/bin/sh".to_string(),
                 "-lc".to_string(),
-                "printf '%s|%s|%s|%s' \"$COMMAND_EXEC_BASELINE\" \"$COMMAND_EXEC_EXTRA\" \"${RUST_LOG-unset}\" \"$XEDOC_HOME\"".to_string(),
+                "printf '%s|%s|%s|%s' \"$COMMAND_EXEC_BASELINE\" \"$COMMAND_EXEC_EXTRA\" \"${RUST_LOG-unset}\" \"$XKODR_HOME\"".to_string(),
             ],
             process_id: None,
             tty: false,
@@ -194,7 +194,7 @@ async fn command_exec_env_overrides_merge_with_server_environment_and_support_un
         response,
         CommandExecResponse {
             exit_code: 0,
-            stdout: format!("request|added|unset|{}", xedoc_home.path().display()),
+            stdout: format!("request|added|unset|{}", xkodr_home.path().display()),
             stderr: String::new(),
         }
     );
@@ -205,10 +205,10 @@ async fn command_exec_env_overrides_merge_with_server_environment_and_support_un
 #[tokio::test]
 async fn command_exec_accepts_permission_profile() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -256,14 +256,14 @@ async fn command_exec_accepts_permission_profile() -> Result<()> {
 #[tokio::test]
 async fn command_exec_permission_profile_starts_selected_network_proxy() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     insert_networked_permission_profile_config(
-        xedoc_home.path(),
+        xkodr_home.path(),
         /*default_permissions*/ None,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -274,7 +274,7 @@ async fn command_exec_permission_profile_starts_selected_network_proxy() -> Resu
             command: vec![
                 "sh".to_string(),
                 "-lc".to_string(),
-                "printf '%s' \"${XEDOC_NETWORK_PROXY_ACTIVE-unset}\"".to_string(),
+                "printf '%s' \"${XKODR_NETWORK_PROXY_ACTIVE-unset}\"".to_string(),
             ],
             process_id: None,
             tty: false,
@@ -311,11 +311,11 @@ async fn command_exec_permission_profile_starts_selected_network_proxy() -> Resu
 #[tokio::test]
 async fn command_exec_permission_profile_does_not_reuse_default_network_proxy() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
-    insert_networked_permission_profile_config(xedoc_home.path(), Some("networked"))?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
+    insert_networked_permission_profile_config(xkodr_home.path(), Some("networked"))?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -326,7 +326,7 @@ async fn command_exec_permission_profile_does_not_reuse_default_network_proxy() 
             command: vec![
                 "sh".to_string(),
                 "-lc".to_string(),
-                "printf '%s' \"${XEDOC_NETWORK_PROXY_ACTIVE-unset}\"".to_string(),
+                "printf '%s' \"${XKODR_NETWORK_PROXY_ACTIVE-unset}\"".to_string(),
             ],
             process_id: None,
             tty: false,
@@ -364,12 +364,12 @@ async fn command_exec_permission_profile_does_not_reuse_default_network_proxy() 
 #[tokio::test]
 async fn command_exec_permission_profile_project_roots_use_command_cwd() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    let command_dir = xedoc_home.path().join("command-cwd");
+    let xkodr_home = TempDir::new()?;
+    let command_dir = xkodr_home.path().join("command-cwd");
     std::fs::create_dir(&command_dir)?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     insert_command_exec_config(
-        xedoc_home.path(),
+        xkodr_home.path(),
         r#"
 [permissions.command-cwd.filesystem]
 ":root" = "read"
@@ -377,7 +377,7 @@ async fn command_exec_permission_profile_project_roots_use_command_cwd() -> Resu
 "#,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -419,7 +419,7 @@ async fn command_exec_permission_profile_project_roots_use_command_cwd() -> Resu
         "child"
     );
     assert!(
-        !xedoc_home.path().join("parent.txt").exists(),
+        !xkodr_home.path().join("parent.txt").exists(),
         "permissionProfile :workspace_roots write should not grant the server cwd when command cwd differs"
     );
 
@@ -429,12 +429,12 @@ async fn command_exec_permission_profile_project_roots_use_command_cwd() -> Resu
 #[tokio::test]
 async fn command_exec_returns_error_when_local_environment_is_disabled() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
-        .with_env_overrides(&[(XEDOC_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
+        .with_env_overrides(&[(XKODR_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -469,10 +469,10 @@ async fn command_exec_returns_error_when_local_environment_is_disabled() -> Resu
 #[tokio::test]
 async fn command_exec_rejects_sandbox_policy_with_permission_profile() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -511,10 +511,10 @@ async fn command_exec_rejects_sandbox_policy_with_permission_profile() -> Result
 #[tokio::test]
 async fn command_exec_rejects_disable_timeout_with_timeout_ms() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -553,10 +553,10 @@ async fn command_exec_rejects_disable_timeout_with_timeout_ms() -> Result<()> {
 #[tokio::test]
 async fn command_exec_rejects_disable_output_cap_with_output_bytes_cap() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -595,10 +595,10 @@ async fn command_exec_rejects_disable_output_cap_with_output_bytes_cap() -> Resu
 #[tokio::test]
 async fn command_exec_rejects_negative_timeout_ms() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -637,10 +637,10 @@ async fn command_exec_rejects_negative_timeout_ms() -> Result<()> {
 #[tokio::test]
 async fn command_exec_without_process_id_rejects_streaming() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -679,10 +679,10 @@ async fn command_exec_without_process_id_rejects_streaming() -> Result<()> {
 #[tokio::test]
 async fn command_exec_non_streaming_respects_output_cap() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -730,10 +730,10 @@ async fn command_exec_non_streaming_respects_output_cap() -> Result<()> {
 #[tokio::test]
 async fn command_exec_streaming_does_not_buffer_output() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -798,10 +798,10 @@ async fn command_exec_streaming_does_not_buffer_output() -> Result<()> {
 #[tokio::test]
 async fn command_exec_pipe_streams_output_and_accepts_write() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -878,10 +878,10 @@ async fn command_exec_pipe_streams_output_and_accepts_write() -> Result<()> {
 #[tokio::test]
 async fn command_exec_tty_implies_streaming_and_reports_pty_output() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -953,10 +953,10 @@ async fn command_exec_tty_implies_streaming_and_reports_pty_output() -> Result<(
 #[tokio::test]
 async fn command_exec_tty_supports_initial_size_and_resize() -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1046,16 +1046,16 @@ async fn command_exec_tty_supports_initial_size_and_resize() -> Result<()> {
 async fn command_exec_process_ids_are_connection_scoped_and_disconnect_terminates_process()
 -> Result<()> {
     let server = create_mock_responses_server_sequence_unchecked(Vec::new()).await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri(), "never")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri(), "never")?;
     let marker = format!(
-        "xedoc-command-exec-marker-{}",
+        "xkodr-command-exec-marker-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos()
     );
 
-    let (mut process, bind_addr) = spawn_websocket_server(xedoc_home.path()).await?;
+    let (mut process, bind_addr) = spawn_websocket_server(xkodr_home.path()).await?;
 
     let mut ws1 = connect_websocket(bind_addr).await?;
     let mut ws2 = connect_websocket(bind_addr).await?;
@@ -1256,7 +1256,7 @@ fn decode_delta_notification(
 }
 
 fn insert_networked_permission_profile_config(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     default_permissions: Option<&str>,
 ) -> Result<()> {
     let default_permissions = default_permissions
@@ -1276,12 +1276,12 @@ enable_socks5 = false
 
 "#
     );
-    insert_command_exec_config(xedoc_home, &inserted_config)?;
+    insert_command_exec_config(xkodr_home, &inserted_config)?;
     Ok(())
 }
 
-fn insert_command_exec_config(xedoc_home: &Path, inserted_config: &str) -> Result<()> {
-    let config_path = xedoc_home.join("config.toml");
+fn insert_command_exec_config(xkodr_home: &Path, inserted_config: &str) -> Result<()> {
+    let config_path = xkodr_home.join("config.toml");
     let config = std::fs::read_to_string(&config_path)?;
     let marker = "\n[model_providers.mock_provider]\n";
     let (prefix, suffix) = config

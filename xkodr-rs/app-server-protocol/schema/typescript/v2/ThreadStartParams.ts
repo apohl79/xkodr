@@ -68,6 +68,6 @@ selectedCapabilityRoots?: Array<SelectedCapabilityRoot> | null,
 mockExperimentalField?: string | null,
 /**
  * If true, opt into emitting raw Responses API items on the event stream.
- * This is for internal use only (e.g. Xedoc Cloud).
+ * This is for internal use only (e.g. Xkodr Cloud).
  */
 experimentalRawEvents?: boolean, };

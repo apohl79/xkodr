@@ -11,7 +11,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-from xedoc_package.remote_agent_payload import build_payload_archive
+from xkodr_package.remote_agent_payload import build_payload_archive
 
 
 def wait_for(predicate, description):
@@ -27,19 +27,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--payload", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="xedoc-roaming-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-roaming-") as directory:
         root = Path(directory).resolve()
         payload = args.payload or root / "remote-agent.pyz"
         if args.payload is None:
             build_payload_archive(payload, force=False)
         sys.path.insert(0, str(payload))
 
-        from xedoc_remote_agent import peer_discovery as discovery
-        from xedoc_remote_agent.models import BrokerConfig, BrokerLimits
-        from xedoc_remote_agent.peer import PeerService
-        from xedoc_remote_agent.peer_protocol import PeerEndpoint
-        from xedoc_remote_agent.peer_state import PeerState
-        from xedoc_remote_agent.peer_transport import PeerServer
+        from xkodr_remote_agent import peer_discovery as discovery
+        from xkodr_remote_agent.models import BrokerConfig, BrokerLimits
+        from xkodr_remote_agent.peer import PeerService
+        from xkodr_remote_agent.peer_protocol import PeerEndpoint
+        from xkodr_remote_agent.peer_state import PeerState
+        from xkodr_remote_agent.peer_transport import PeerServer
 
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
             reservation.bind(("", 0))

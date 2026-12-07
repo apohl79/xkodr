@@ -9,7 +9,7 @@ use crate::default_client::create_default_auth_client;
 use crate::outbound_proxy::AuthRouteConfig;
 
 const PROD_AUTHAPI_BASE_URL: &str = "https://auth.openai.com/api/accounts";
-const XEDOC_AUTHAPI_BASE_URL_ENV_VAR: &str = "XEDOC_AUTHAPI_BASE_URL";
+const XKODR_AUTHAPI_BASE_URL_ENV_VAR: &str = "XKODR_AUTHAPI_BASE_URL";
 const WHOAMI_PATH: &str = "/v1/user-auth-credential/whoami";
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl PersonalAccessTokenAuth {
         access_token: &str,
         auth_route_config: Option<&AuthRouteConfig>,
     ) -> std::io::Result<Self> {
-        let authapi_base_url = env::var(XEDOC_AUTHAPI_BASE_URL_ENV_VAR)
+        let authapi_base_url = env::var(XKODR_AUTHAPI_BASE_URL_ENV_VAR)
             .ok()
             .map(|base_url| base_url.trim().trim_end_matches('/').to_string())
             .filter(|base_url| !base_url.is_empty())

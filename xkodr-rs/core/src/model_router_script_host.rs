@@ -18,7 +18,7 @@ use uuid::Uuid;
 use xkodr_async_utils::OrCancelExt;
 use xkodr_features::Feature;
 use xkodr_install_context::InstallContext;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::BaseInstructions;
 use xkodr_protocol::models::ContentItem;
 use xkodr_protocol::models::ResponseItem;
@@ -50,7 +50,7 @@ use xkodr_script_protocol::SubprocessFailure;
 use crate::Prompt;
 use crate::client_common::ResponseEvent;
 use crate::model_router_credentials::load_jev_api_key;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::handle_retryable_response_stream_error;
 use crate::session::session::Session;
@@ -106,7 +106,7 @@ const MAX_REPORT_TITLE_BYTES: usize = 256;
 const MAX_REPORT_LABEL_BYTES: usize = 256;
 const MAX_REPORT_TEXT_BYTES: usize = 4_096;
 const BUNDLED_ROUTER_SCRIPT_PATH: &str = "model-router/reference-router";
-const DISABLE_MODEL_ROUTER_ENV_VAR: &str = "XEDOC_DISABLE_MODEL_ROUTER";
+const DISABLE_MODEL_ROUTER_ENV_VAR: &str = "XKODR_DISABLE_MODEL_ROUTER";
 /// Sentinel used for router approval prompts that remain valid until answered.
 pub(crate) const MODEL_ROUTER_INTERACTION_NEVER_EXPIRES: i64 = i64::MAX;
 static SCRIPT_REPORTING_BASELINES: OnceLock<Mutex<HashMap<Vec<OsString>, Option<Route>>>> =
@@ -115,7 +115,7 @@ static SCRIPT_REPORTING_BASELINES: OnceLock<Mutex<HashMap<Vec<OsString>, Option<
 /// Configured host for one-shot model-router script invocations.
 pub(crate) struct ModelRouterScriptHost {
     argv: Vec<OsString>,
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     decision_timeout: Duration,
     interaction_timeout: Duration,
 }
@@ -138,7 +138,7 @@ impl ModelRouterScriptHost {
             .unwrap_or_default();
         Some(Self {
             argv,
-            xedoc_home: config.xedoc_home.to_path_buf(),
+            xkodr_home: config.xkodr_home.to_path_buf(),
             decision_timeout: router_config.decision_timeout(),
             interaction_timeout: router_config.interaction_timeout(),
         })
@@ -354,7 +354,7 @@ impl ModelRouterScriptHost {
         let responses_metadata = classifier_turn.turn_metadata_state.to_responses_metadata(
             session.installation_id.clone(),
             window_id,
-            XedocResponsesRequestKind::ModelRouterClassifier,
+            XkodrResponsesRequestKind::ModelRouterClassifier,
         );
         let mut client_session = session
             .model_client_session_for_turn(&classifier_turn)
@@ -395,7 +395,7 @@ impl ModelRouterScriptHost {
                         return Ok(output);
                     }
                 }
-                Err(XedocErr::Stream(
+                Err(XkodrErr::Stream(
                     "classifier stream ended before completion".to_string(),
                     None,
                 ))
@@ -404,7 +404,7 @@ impl ModelRouterScriptHost {
             .await
             .map_err(|_| ModelRouterScriptFailure::ClassifierCancelled)?
             .unwrap_or_else(|_| {
-                Err(XedocErr::Stream(
+                Err(XkodrErr::Stream(
                     "router classifier request timed out after 10 seconds".to_string(),
                     None,
                 ))
@@ -758,7 +758,7 @@ impl ModelRouterScriptHost {
             params,
         };
         let jev_api_key = is_routing_decision
-            .then(|| load_jev_api_key(&self.xedoc_home))
+            .then(|| load_jev_api_key(&self.xkodr_home))
             .flatten()
             .unwrap_or_default();
         let invoker = ScriptInvoker::new(self.argv.clone());
@@ -1029,7 +1029,7 @@ fn bundled_router_argv() -> Option<Vec<OsString>> {
                 .and_then(std::path::Path::parent)
                 .and_then(std::path::Path::parent);
             let bundled_python = package_root.map(|root| {
-                root.join("xedoc-resources")
+                root.join("xkodr-resources")
                     .join("remote-agent")
                     .join("runtime")
                     .join("python")

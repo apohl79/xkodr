@@ -78,10 +78,10 @@ fn network_disconnect_classification_uses_io_error_kinds() {
     assert!(!xkodr_http_client::is_network_disconnect(&unknown_host));
 }
 
-const XEDOC_CA_CERT_ENV: &str = "XEDOC_CA_CERTIFICATE";
-const PROBE_PROXY_ENV: &str = "XEDOC_CUSTOM_CA_PROBE_PROXY";
-const PROBE_TLS13_ENV: &str = "XEDOC_CUSTOM_CA_PROBE_TLS13";
-const PROBE_URL_ENV: &str = "XEDOC_CUSTOM_CA_PROBE_URL";
+const XKODR_CA_CERT_ENV: &str = "XKODR_CA_CERTIFICATE";
+const PROBE_PROXY_ENV: &str = "XKODR_CUSTOM_CA_PROBE_PROXY";
+const PROBE_TLS13_ENV: &str = "XKODR_CUSTOM_CA_PROBE_TLS13";
+const PROBE_URL_ENV: &str = "XKODR_CUSTOM_CA_PROBE_URL";
 const SSL_CERT_FILE_ENV: &str = "SSL_CERT_FILE";
 const PROXY_ENV_VARS: &[&str] = &[
     "HTTP_PROXY",
@@ -133,7 +133,7 @@ fn probe_command() -> Command {
     );
     // `Command` inherits the parent environment by default, so scrub CA-related variables first or
     // these tests can accidentally pass/fail based on the developer shell or CI runner.
-    cmd.env_remove(XEDOC_CA_CERT_ENV);
+    cmd.env_remove(XKODR_CA_CERT_ENV);
     cmd.env_remove(PROBE_PROXY_ENV);
     cmd.env_remove(PROBE_TLS13_ENV);
     cmd.env_remove(PROBE_URL_ENV);
@@ -266,7 +266,7 @@ fn generate_tls13_material() -> Tls13Material {
     ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     ca_params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     let mut ca_distinguished_name = DistinguishedName::new();
-    ca_distinguished_name.push(DnType::CommonName, "xedoc test CA");
+    ca_distinguished_name.push(DnType::CommonName, "xkodr test CA");
     ca_params.distinguished_name = ca_distinguished_name;
     let ca_key_pair =
         KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).expect("test CA key pair should generate");
@@ -428,11 +428,11 @@ fn assert_token_exchange_request(request: &str) {
 }
 
 #[test]
-fn uses_xedoc_ca_cert_env() {
+fn uses_xkodr_ca_cert_env() {
     let temp_dir = TempDir::new().expect("tempdir");
     let cert_path = write_cert_file(&temp_dir, "ca.pem", TEST_CERT_1);
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(output.status.success());
 }
@@ -448,13 +448,13 @@ fn falls_back_to_ssl_cert_file() {
 }
 
 #[test]
-fn prefers_xedoc_ca_cert_over_ssl_cert_file() {
+fn prefers_xkodr_ca_cert_over_ssl_cert_file() {
     let temp_dir = TempDir::new().expect("tempdir");
     let cert_path = write_cert_file(&temp_dir, "ca.pem", TEST_CERT_1);
     let bad_path = write_cert_file(&temp_dir, "bad.pem", "");
 
     let output = run_probe(&[
-        (XEDOC_CA_CERT_ENV, cert_path.as_path()),
+        (XKODR_CA_CERT_ENV, cert_path.as_path()),
         (SSL_CERT_FILE_ENV, bad_path.as_path()),
     ]);
 
@@ -467,7 +467,7 @@ fn handles_multi_certificate_bundle() {
     let bundle = format!("{TEST_CERT_1}\n{TEST_CERT_2}");
     let cert_path = write_cert_file(&temp_dir, "bundle.pem", &bundle);
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(output.status.success());
 }
@@ -479,7 +479,7 @@ fn posts_to_tls13_server_using_custom_ca_bundle() {
     let cert_path = write_cert_file(&temp_dir, "tls-ca.pem", &server.ca_cert_pem);
 
     let output =
-        run_probe_posting_to_tls13_server(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())], &server.url);
+        run_probe_posting_to_tls13_server(&[(XKODR_CA_CERT_ENV, cert_path.as_path())], &server.url);
     let server_result = server.request_rx.recv_timeout(Duration::from_secs(5));
 
     assert!(
@@ -502,7 +502,7 @@ fn posts_to_token_origin_through_tls_intercepting_proxy_with_custom_ca_bundle() 
     let cert_path = write_cert_file(&temp_dir, "proxy-ca.pem", &proxy.ca_cert_pem);
 
     let output = run_probe_posting_through_tls_intercepting_proxy(
-        &[(XEDOC_CA_CERT_ENV, cert_path.as_path())],
+        &[(XKODR_CA_CERT_ENV, cert_path.as_path())],
         &origin.url,
         &proxy.url,
     );
@@ -530,12 +530,12 @@ fn rejects_empty_pem_file_with_hint() {
     let temp_dir = TempDir::new().expect("tempdir");
     let cert_path = write_cert_file(&temp_dir, "empty.pem", "");
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("no certificates found in PEM file"));
-    assert!(stderr.contains("XEDOC_CA_CERTIFICATE"));
+    assert!(stderr.contains("XKODR_CA_CERTIFICATE"));
     assert!(stderr.contains("SSL_CERT_FILE"));
 }
 
@@ -548,12 +548,12 @@ fn rejects_malformed_pem_with_hint() {
         "-----BEGIN CERTIFICATE-----\nMIIBroken",
     );
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("failed to parse PEM file"));
-    assert!(stderr.contains("XEDOC_CA_CERTIFICATE"));
+    assert!(stderr.contains("XKODR_CA_CERTIFICATE"));
     assert!(stderr.contains("SSL_CERT_FILE"));
 }
 
@@ -562,7 +562,7 @@ fn accepts_openssl_trusted_certificate() {
     let temp_dir = TempDir::new().expect("tempdir");
     let cert_path = write_cert_file(&temp_dir, "trusted.pem", TRUSTED_TEST_CERT);
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(output.status.success());
 }
@@ -574,7 +574,7 @@ fn accepts_bundle_with_crl() {
     let bundle = format!("{TEST_CERT_1}\n{crl}");
     let cert_path = write_cert_file(&temp_dir, "bundle_crl.pem", &bundle);
 
-    let output = run_probe(&[(XEDOC_CA_CERT_ENV, cert_path.as_path())]);
+    let output = run_probe(&[(XKODR_CA_CERT_ENV, cert_path.as_path())]);
 
     assert!(output.status.success());
 }

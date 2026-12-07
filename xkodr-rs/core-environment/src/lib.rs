@@ -1,4 +1,4 @@
-//! Environment selection and shell state shared by a running Xedoc thread.
+//! Environment selection and shell state shared by a running Xkodr thread.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

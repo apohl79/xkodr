@@ -12,8 +12,8 @@ use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
 use xkodr_core_client::responses_metadata::CompactionTrigger;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::items::ContextCompactionItem;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::protocol::EventMsg;
@@ -27,7 +27,7 @@ use xkodr_protocol::protocol::TurnStartedEvent;
 pub(crate) async fn run_manual_compact_task(
     sess: Arc<Session>,
     turn_context: Arc<TurnContext>,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let start_event = EventMsg::TurnStarted(TurnStartedEvent {
         turn_id: turn_context.sub_id.clone(),
         trace_id: turn_context.trace_id.clone(),
@@ -52,7 +52,7 @@ pub(crate) async fn run_inline_auto_compact_task(
     sess: Arc<Session>,
     step_context: Arc<StepContext>,
     initial_context_injection: InitialContextInjection,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let turn_context = &step_context.turn;
     let world_state = match initial_context_injection {
         InitialContextInjection::BeforeLastUserMessage(world_state) => world_state,
@@ -68,14 +68,14 @@ async fn run_compact_task_inner(
     turn_context: &Arc<TurnContext>,
     world_state: Arc<WorldState>,
     trigger: CompactionTrigger,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     send_progress(sess, turn_context, CompactionStage::Preparing).await;
     let pre_compact_outcome = run_pre_compact_hooks(sess, turn_context, trigger).await;
     match pre_compact_outcome {
         PreCompactHookOutcome::Continue => {}
         PreCompactHookOutcome::Stopped => {
             send_progress(sess, turn_context, CompactionStage::Failed).await;
-            return Err(XedocErr::TurnAborted);
+            return Err(XkodrErr::TurnAborted);
         }
     }
 
@@ -90,7 +90,7 @@ async fn run_compact_task_inner(
     let post_compact_outcome = run_post_compact_hooks(sess, turn_context, trigger).await;
     if let PostCompactHookOutcome::Stopped = post_compact_outcome {
         send_progress(sess, turn_context, CompactionStage::Failed).await;
-        return Err(XedocErr::TurnAborted);
+        return Err(XkodrErr::TurnAborted);
     }
     send_progress(sess, turn_context, CompactionStage::Complete).await;
 

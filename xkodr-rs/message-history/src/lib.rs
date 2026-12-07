@@ -67,15 +67,15 @@ pub struct HistoryEntry {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HistoryConfig {
-    pub xedoc_home: PathBuf,
+    pub xkodr_home: PathBuf,
     pub persistence: HistoryPersistence,
     pub max_bytes: Option<usize>,
 }
 
 impl HistoryConfig {
-    pub fn new(xedoc_home: impl Into<PathBuf>, history: &History) -> Self {
+    pub fn new(xkodr_home: impl Into<PathBuf>, history: &History) -> Self {
         Self {
-            xedoc_home: xedoc_home.into(),
+            xkodr_home: xkodr_home.into(),
             persistence: history.persistence,
             max_bytes: history.max_bytes,
         }
@@ -83,7 +83,7 @@ impl HistoryConfig {
 }
 
 fn history_filepath(config: &HistoryConfig) -> PathBuf {
-    config.xedoc_home.join(HISTORY_FILENAME)
+    config.xkodr_home.join(HISTORY_FILENAME)
 }
 
 /// Append a `text` entry associated with `conversation_id` to the history file.

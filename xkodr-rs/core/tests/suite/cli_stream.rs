@@ -20,8 +20,8 @@ use wiremock::matchers::header;
 use wiremock::matchers::method;
 use wiremock::matchers::path;
 use xkodr_git_utils::collect_git_info;
-use xkodr_login::XEDOC_ACCESS_TOKEN_ENV_VAR;
-use xkodr_login::XEDOC_API_KEY_ENV_VAR;
+use xkodr_login::XKODR_ACCESS_TOKEN_ENV_VAR;
+use xkodr_login::XKODR_API_KEY_ENV_VAR;
 use xkodr_protocol::protocol::GitInfo;
 
 const PERSONAL_ACCESS_TOKEN: &str = "at-cli-test";
@@ -68,7 +68,7 @@ async fn mount_personal_access_token_startup(server: &MockServer) {
 
 #[expect(clippy::unwrap_used)]
 fn personal_access_token_exec_command(server: &MockServer, home: &TempDir) -> Command {
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -79,10 +79,10 @@ fn personal_access_token_exec_command(server: &MockServer, home: &TempDir) -> Co
         .arg("-C")
         .arg(repo_root())
         .arg("hello?");
-    cmd.env("XEDOC_HOME", home.path())
-        .env(XEDOC_ACCESS_TOKEN_ENV_VAR, PERSONAL_ACCESS_TOKEN)
-        .env("XEDOC_AUTHAPI_BASE_URL", server.uri())
-        .env_remove(XEDOC_API_KEY_ENV_VAR)
+    cmd.env("XKODR_HOME", home.path())
+        .env(XKODR_ACCESS_TOKEN_ENV_VAR, PERSONAL_ACCESS_TOKEN)
+        .env("XKODR_AUTHAPI_BASE_URL", server.uri())
+        .env_remove(XKODR_API_KEY_ENV_VAR)
         .env_remove("OPENAI_API_KEY");
     cmd
 }
@@ -113,7 +113,7 @@ impl Drop for ChildProcessCleanupGuard {
     }
 }
 
-// Use this for new `xedoc exec` subprocess tests in this file. These commands
+// Use this for new `xkodr exec` subprocess tests in this file. These commands
 // can spawn shell/Python grandchildren, so the timeout path must reap the whole
 // process group instead of only the direct CLI child.
 fn run_cli_command(command: &mut Command) -> io::Result<Output> {
@@ -156,7 +156,7 @@ async fn responses_mode_stream_cli_supports_personal_access_tokens() {
     let output = run_cli_command(&mut cmd).unwrap();
     assert!(
         output.status.success(),
-        "xedoc-cli exec failed: {}",
+        "xkodr-cli exec failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let request = resp_mock.single_request();
@@ -226,7 +226,7 @@ async fn responses_mode_stream_cli() {
         "model_providers.mock={{ name = \"mock\", base_url = \"{}/v1\", env_key = \"PATH\", wire_api = \"responses\" }}",
         server.uri()
     );
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -237,7 +237,7 @@ async fn responses_mode_stream_cli() {
         .arg("-C")
         .arg(&repo_root)
         .arg("hello?");
-    cmd.env("XEDOC_HOME", home.path())
+    cmd.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
@@ -268,7 +268,7 @@ async fn responses_mode_stream_cli_supports_openai_base_url_config_override() {
     let resp_mock = responses::mount_sse_once(&server, sse).await;
 
     let home = TempDir::new().unwrap();
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -277,7 +277,7 @@ async fn responses_mode_stream_cli_supports_openai_base_url_config_override() {
         .arg("-C")
         .arg(&repo_root)
         .arg("hello?");
-    cmd.env("XEDOC_HOME", home.path())
+    cmd.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
@@ -312,7 +312,7 @@ async fn exec_cli_applies_model_instructions_file() {
     let custom_path_str = custom_path.to_string_lossy().replace('\\', "/");
 
     // Build a provider override that points at the mock server and instructs
-    // Xedoc to use the Responses API with the dummy env var.
+    // Xkodr to use the Responses API with the dummy env var.
     let provider_override = format!(
         "model_providers.mock={{ name = \"mock\", base_url = \"{}/v1\", env_key = \"PATH\", wire_api = \"responses\" }}",
         server.uri()
@@ -320,7 +320,7 @@ async fn exec_cli_applies_model_instructions_file() {
 
     let home = TempDir::new().unwrap();
     let repo_root = repo_root();
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -335,7 +335,7 @@ async fn exec_cli_applies_model_instructions_file() {
         .arg("-C")
         .arg(&repo_root)
         .arg("hello?\n");
-    cmd.env("XEDOC_HOME", home.path())
+    cmd.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
@@ -359,7 +359,7 @@ async fn exec_cli_applies_model_instructions_file() {
     );
 }
 
-/// Verify that `xedoc exec --profile ...` preserves the active user config
+/// Verify that `xkodr exec --profile ...` preserves the active user config
 /// profile when it starts the in-process app-server thread, so the selected
 /// profile's `model_instructions_file` reaches the outbound request.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -392,7 +392,7 @@ async fn exec_cli_profile_applies_model_instructions_file() {
     .unwrap();
 
     let repo_root = repo_root();
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -407,7 +407,7 @@ async fn exec_cli_profile_applies_model_instructions_file() {
         .arg("-C")
         .arg(&repo_root)
         .arg("hello?\n");
-    cmd.env("XEDOC_HOME", home.path())
+    cmd.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
@@ -439,7 +439,7 @@ async fn responses_api_stream_cli() {
     let repo_root = repo_root();
 
     let home = TempDir::new().unwrap();
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -448,7 +448,7 @@ async fn responses_api_stream_cli() {
         .arg("-C")
         .arg(&repo_root)
         .arg("hello?");
-    cmd.env("XEDOC_HOME", home.path())
+    cmd.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
@@ -479,8 +479,8 @@ async fn integration_creates_and_checks_session_file() -> anyhow::Result<()> {
         responses::mount_sse_sequence(&server, (0..3).map(|_| cli_sse_response()).collect()).await;
     let repo_root = repo_root();
 
-    // 4. Run the xedoc CLI and invoke `exec`, which is what records a session.
-    let bin = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    // 4. Run the xkodr CLI and invoke `exec`, which is what records a session.
+    let bin = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd = Command::new(bin);
     cmd.arg("exec")
         .arg("--skip-git-repo-check")
@@ -489,13 +489,13 @@ async fn integration_creates_and_checks_session_file() -> anyhow::Result<()> {
         .arg("-C")
         .arg(&repo_root)
         .arg(&prompt);
-    cmd.env("XEDOC_HOME", home.path())
-        .env(XEDOC_API_KEY_ENV_VAR, "dummy");
+    cmd.env("XKODR_HOME", home.path())
+        .env(XKODR_API_KEY_ENV_VAR, "dummy");
 
     let output = run_cli_command(&mut cmd).unwrap();
     assert!(
         output.status.success(),
-        "xedoc-cli exec failed: {}",
+        "xkodr-cli exec failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 
@@ -596,7 +596,7 @@ async fn integration_creates_and_checks_session_file() -> anyhow::Result<()> {
     // Second run: resume should update the existing file.
     let marker2 = format!("integration-resume-{}", Uuid::new_v4());
     let prompt2 = format!("echo {marker2}");
-    let bin2 = xkodr_utils_cargo_bin::cargo_bin("xedoc").unwrap();
+    let bin2 = xkodr_utils_cargo_bin::cargo_bin("xkodr").unwrap();
     let mut cmd2 = Command::new(bin2);
     cmd2.arg("exec")
         .arg("--skip-git-repo-check")
@@ -607,11 +607,11 @@ async fn integration_creates_and_checks_session_file() -> anyhow::Result<()> {
         .arg(&prompt2)
         .arg("resume")
         .arg("--last");
-    cmd2.env("XEDOC_HOME", home.path())
+    cmd2.env("XKODR_HOME", home.path())
         .env("OPENAI_API_KEY", "dummy");
 
     let output2 = run_cli_command(&mut cmd2).unwrap();
-    assert!(output2.status.success(), "resume xedoc-cli run failed");
+    assert!(output2.status.success(), "resume xkodr-cli run failed");
     assert_eq!(resp_mock.requests().len(), 3);
 
     // Find the new session file containing the resumed marker.

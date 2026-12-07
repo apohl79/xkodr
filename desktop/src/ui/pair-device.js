@@ -1,7 +1,7 @@
 "use strict";
 
 // Requests go through the main process (local access or the host page).
-const api = window.xedoc;
+const api = window.xkodr;
 const $ = (id) => document.getElementById(id);
 $("share").hidden = api.platform !== "darwin";
 if (api.platform === "darwin") {
@@ -243,7 +243,7 @@ function render() {
     $("suggested-intro").textContent = model.bridgeStatus === "unreachable"
       ? "Only if you intend to change this host’s port:" : "Run on the host you want to reach:";
     $("suggested-command").textContent =
-      `xedoc-remote-agentd device-pairing setup --bridge-origin https://sendnix.de:${model.suggestedPort}`;
+      `xkodr-remote-agentd device-pairing setup --bridge-origin https://sendnix.de:${model.suggestedPort}`;
   }
   $("failure").hidden = !model.failure;
   $("failure").firstElementChild.textContent = model.failure ?? "";

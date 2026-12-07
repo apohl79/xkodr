@@ -26,7 +26,7 @@ pub use manager::with_managed_mitm_ca_readable_root;
 pub use spawn::SpawnRequest;
 pub use spawn::spawn_process;
 
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 
 #[cfg(not(target_os = "linux"))]
 pub fn system_bwrap_warning(
@@ -35,25 +35,25 @@ pub fn system_bwrap_warning(
     None
 }
 
-impl From<SandboxTransformError> for XedocErr {
+impl From<SandboxTransformError> for XkodrErr {
     fn from(err: SandboxTransformError) -> Self {
         match err {
             error @ SandboxTransformError::InvalidCommandCwd { .. }
             | error @ SandboxTransformError::InvalidSandboxPolicyCwd { .. } => {
-                XedocErr::InvalidRequest(error.to_string())
+                XkodrErr::InvalidRequest(error.to_string())
             }
             SandboxTransformError::MissingLinuxSandboxExecutable => {
-                XedocErr::LandlockSandboxExecutableNotProvided
+                XkodrErr::LandlockSandboxExecutableNotProvided
             }
             SandboxTransformError::EnvironmentNetworkProxy(message) => {
-                XedocErr::UnsupportedOperation(message)
+                XkodrErr::UnsupportedOperation(message)
             }
             #[cfg(target_os = "linux")]
             SandboxTransformError::Wsl1UnsupportedForBubblewrap => {
-                XedocErr::UnsupportedOperation(crate::bwrap::WSL1_BWRAP_WARNING.to_string())
+                XkodrErr::UnsupportedOperation(crate::bwrap::WSL1_BWRAP_WARNING.to_string())
             }
             #[cfg(not(target_os = "macos"))]
-            SandboxTransformError::SeatbeltUnavailable => XedocErr::UnsupportedOperation(
+            SandboxTransformError::SeatbeltUnavailable => XkodrErr::UnsupportedOperation(
                 "seatbelt sandbox is only available on macOS".to_string(),
             ),
         }

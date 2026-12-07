@@ -46,10 +46,10 @@ In the xkodr-rs folder where the rust code lives:
 - When writing tests, prefer comparing the equality of entire objects over fields one by one.
 - Do not add tests for values that are statically defined.
 - Do not add negative tests for logic that was removed.
-- Do not add general product or user-facing documentation to the `docs/` folder. The official Xedoc documentation lives elsewhere. The exception is app-server API documentation, which is covered by the app-server guidance below.
+- Do not add general product or user-facing documentation to the `docs/` folder. The official Xkodr documentation lives elsewhere. The exception is app-server API documentation, which is covered by the app-server guidance below.
 - Prefer private modules and explicitly exported public crate API.
 - If you change `ConfigToml` or nested config types, run `just write-config-schema` to update `xkodr-rs/core/config.schema.json`.
-- When working with MCP tool calls, prefer using `xkodr-rs/xedoc-mcp/src/mcp_connection_manager.rs` to handle mutation of tools and tool calls. Aim to minimize the footprint of changes and leverage existing abstractions rather than plumbing code through multiple levels of function calls.
+- When working with MCP tool calls, prefer using `xkodr-rs/xkodr-mcp/src/mcp_connection_manager.rs` to handle mutation of tools and tool calls. Aim to minimize the footprint of changes and leverage existing abstractions rather than plumbing code through multiple levels of function calls.
 - Do not call `reset_client_session` unnecessarily; let the incremental check logic decide whether to reuse the previous request.
 - If you change Rust dependencies (`Cargo.toml` or `Cargo.lock`), run `just bazel-lock-update` from the
   repo root to refresh `MODULE.bazel.lock`, and include that lockfile update in the same change.
@@ -59,7 +59,7 @@ In the xkodr-rs folder where the rust code lives:
   `--no-deps` does not validate dependency lockfile freshness.
 - After dependency changes, run `just bazel-lock-check` from the repo root so lockfile drift is caught
   locally before CI.
-- Xedoc uses its own semantic version, independent of the upstream Codex version. Every `main`
+- Xkodr uses its own semantic version, independent of the upstream Codex version. Every `main`
   commit or merge that changes code shipped in the binary must bump `[workspace.package].version` in
   `xkodr-rs/Cargo.toml` (and the matching `xkodr-rs/Cargo.lock` entries) per Conventional Commits:
   `feat` → minor, `fix`/`perf`/`refactor` → patch, `!`/`BREAKING CHANGE` → major. Release tags are
@@ -93,7 +93,7 @@ Run `just fmt` (in the `xkodr-rs` directory) automatically after you have finish
 
 ### Experimental-harness test policy
 
-Xedoc is a personal experimental harness, not a supported product for other users. Fast local
+Xkodr is a personal experimental harness, not a supported product for other users. Fast local
 development cycles take priority. Unit tests are retired: do not add, run, repair, or restore
 them unless the user explicitly changes that policy. Do not replace them one for one with a
 large E2E suite or run full suites/platform matrices by default.
@@ -145,7 +145,7 @@ Keep crate API surfaces as small as possible. Avoid proliferating test-only help
 
 ### Model visible context
 
-Xedoc maintains a context (history of messages) that is sent to the model in inference requests.
+Xkodr maintains a context (history of messages) that is sent to the model in inference requests.
 
 1. No history rewrite - the context must be built up incrementally.
 2. Avoid frequent changes to context that cause cache misses.
@@ -167,7 +167,7 @@ Search for breaking changes in external integration surfaces:
 ### Test authoring guidance
 
 Prefer existing acceptance tools and small behavioral scenarios over new infrastructure.
-Core integration tests are under `core/tests/suite` and use `test_xedoc` to set up a test
+Core integration tests are under `core/tests/suite` and use `test_xkodr` to set up a test
 instance. Preserve shared support needed by these scenarios; avoid new test-only production APIs.
 
 Check whether there are existing helpers to make tests more streamlined and readable.
@@ -240,10 +240,10 @@ Use `just bench-smoke` to dry-run the benchmark for a single iteration to ensure
 
 ### Integration tests
 
-#### xedoc_core integration testing
+#### xkodr_core integration testing
 
-- Prefer the utilities in `core_test_support::responses` when writing end-to-end Xedoc tests.
-- Use `TestXedocBuilder::build_with_auto_env()` by default to ensure that new tests work with
+- Prefer the utilities in `core_test_support::responses` when writing end-to-end Xkodr tests.
+- Use `TestXkodrBuilder::build_with_auto_env()` by default to ensure that new tests work with
   foreign app/exec OSes.
 - All `mount_sse*` helpers return a `ResponseMock`; hold onto it so you can assert against outbound `/responses` POST bodies.
 - Use `ResponseMock::single_request()` when a test should only issue one POST, or `ResponseMock::requests()` to inspect every captured `ResponsesRequest`.
@@ -261,7 +261,7 @@ Use `just bench-smoke` to dry-run the benchmark for a single iteration to ensure
       responses::ev_completed("resp-1"),
   ])).await;
 
-  xedoc.submit(Op::UserTurn { ... }).await?;
+  xkodr.submit(Op::UserTurn { ... }).await?;
 
   // Assert request body if needed.
   let request = mock.single_request();
@@ -336,7 +336,7 @@ closest `pyproject.toml`'s `requires-python` field to see what minimum runtime v
 
 Tests and features must support Linux, macOS and Windows unless feature is explicitly OS-specific.
 
-Xedoc supports running connected app-server and exec-server on different operating systems.
+Xkodr supports running connected app-server and exec-server on different operating systems.
 
 ## Release build hosts
 
@@ -349,15 +349,15 @@ Xedoc supports running connected app-server and exec-server on different operati
   26.2, which does not support this Mac mini.
 - When changing Xcode versions, do not assume `--resume` validates the SDK in cached
   iOS outputs. It can reuse a version-matching
-  `dist/xedoc/<version>/xkodr-ios-<version>.zip` and TestFlight archive at
-  `dist/xedoc/.ios-archive/Xedoc.xcarchive` even if they were built with an older
-  SDK. Check `DTSDKName` in `Products/Applications/Xedoc.app/Info.plist` inside the
+  `dist/xkodr/<version>/xkodr-ios-<version>.zip` and TestFlight archive at
+  `dist/xkodr/.ios-archive/Xkodr.xcarchive` even if they were built with an older
+  SDK. Check `DTSDKName` in `Products/Applications/Xkodr.app/Info.plist` inside the
   archive. If stale, move the archive aside rather than deleting it, then rebuild
   iOS without publishing before resuming the full release:
 
   ```sh
-  python3 scripts/build_xedoc_release.py --ios-only --force --skip-github-release --skip-testflight
-  scripts/build_xedoc_release.sh --resume \
+  python3 scripts/build_xkodr_release.py --ios-only --force --skip-github-release --skip-testflight
+  scripts/build_xkodr_release.sh --resume \
     --target macos-arm64 \
     --target macos-x86_64 \
     --target linux-arm64 \

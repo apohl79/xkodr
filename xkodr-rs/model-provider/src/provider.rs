@@ -8,7 +8,7 @@ use xkodr_api::ApiError;
 use xkodr_api::Provider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::WireApi;
 use xkodr_models_manager::manager::ModelsEndpointClient;
@@ -16,7 +16,7 @@ use xkodr_models_manager::manager::OpenAiModelsManager;
 use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_models_manager::manager::StaticModelsManager;
 use xkodr_protocol::account::ProviderAccount;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelsResponse;
 
 use crate::amazon_bedrock::AmazonBedrockModelProvider;
@@ -32,7 +32,7 @@ use crate::gemini_models_endpoint::GeminiModelsEndpoint;
 use crate::models_endpoint::OpenAiModelsEndpoint;
 use crate::provider_api_key::ProviderApiKeySource;
 
-/// Optional provider-backed features that Xedoc may expose at runtime.
+/// Optional provider-backed features that Xkodr may expose at runtime.
 ///
 /// These capabilities are a provider-owned upper bound. Callers can disable
 /// more functionality through normal config, but should not expose a feature
@@ -106,18 +106,18 @@ pub trait ModelProvider: fmt::Debug + Send + Sync {
     ///
     /// TODO(celia-oai): Make auth manager access internal to this crate so callers
     /// resolve provider-specific auth only through `ModelProvider`. We first need
-    /// to think through whether Xedoc should have a unified provider-specific auth
+    /// to think through whether Xkodr should have a unified provider-specific auth
     /// manager throughout the codebase; that is a larger refactor than this change.
     fn auth_manager(&self) -> Option<Arc<AuthManager>>;
 
     /// Returns the current provider-scoped auth value, if one is configured.
-    fn auth(&self) -> ModelProviderFuture<'_, Option<XedocAuth>>;
+    fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>>;
 
     /// Returns the current app-visible account state for this provider.
     fn account_state(&self) -> ProviderAccountResult;
 
     /// Maps an API client error into the provider's user-facing error representation.
-    fn map_api_error(&self, error: ApiError) -> XedocErr {
+    fn map_api_error(&self, error: ApiError) -> XkodrErr {
         xkodr_api::map_api_error(error)
     }
 
@@ -126,7 +126,7 @@ pub trait ModelProvider: fmt::Debug + Send + Sync {
         Box::pin(async move {
             let auth = self.auth().await;
             self.info()
-                .to_api_provider(auth.as_ref().map(XedocAuth::auth_mode))
+                .to_api_provider(auth.as_ref().map(XkodrAuth::auth_mode))
         })
     }
 
@@ -147,7 +147,7 @@ pub trait ModelProvider: fmt::Debug + Send + Sync {
         })
     }
 
-    /// Returns request credentials, optionally scoped to a Xedoc session task.
+    /// Returns request credentials, optionally scoped to a Xkodr session task.
     fn api_auth_for_scope(
         &self,
         scope: ProviderAuthScope,
@@ -165,7 +165,7 @@ pub trait ModelProvider: fmt::Debug + Send + Sync {
     /// Creates the model manager implementation appropriate for this provider.
     fn models_manager(
         &self,
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         config_model_catalog: Option<ModelsResponse>,
     ) -> SharedModelsManager;
 
@@ -317,7 +317,7 @@ impl ModelProvider for ConfiguredModelProvider {
         self.auth_manager.clone()
     }
 
-    fn auth(&self) -> ModelProviderFuture<'_, Option<XedocAuth>> {
+    fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>> {
         Box::pin(async move {
             match self.auth_manager.as_ref() {
                 Some(auth_manager) => auth_manager.auth().await,
@@ -345,21 +345,21 @@ impl ModelProvider for ConfiguredModelProvider {
                     if auth_manager.refresh_failure_for_auth(&auth).is_some() {
                         return None;
                     }
-                    if matches!(auth, XedocAuth::Headers(_)) {
+                    if matches!(auth, XkodrAuth::Headers(_)) {
                         return None;
                     }
                     Some(auth)
                 })
                 .map(|auth| match &auth {
-                    XedocAuth::ApiKey(_) => Ok(ProviderAccount::ApiKey),
-                    XedocAuth::BedrockApiKey(_) => {
+                    XkodrAuth::ApiKey(_) => Ok(ProviderAccount::ApiKey),
+                    XkodrAuth::BedrockApiKey(_) => {
                         Err(ProviderAccountError::UnsupportedBedrockApiKeyAuth)
                     }
-                    XedocAuth::Chatgpt(_)
-                    | XedocAuth::ChatgptAuthTokens(_)
-                    | XedocAuth::Headers(_)
-                    | XedocAuth::AgentIdentity(_)
-                    | XedocAuth::PersonalAccessToken(_) => {
+                    XkodrAuth::Chatgpt(_)
+                    | XkodrAuth::ChatgptAuthTokens(_)
+                    | XkodrAuth::Headers(_)
+                    | XkodrAuth::AgentIdentity(_)
+                    | XkodrAuth::PersonalAccessToken(_) => {
                         let email = auth.get_account_email();
                         let plan_type = auth.account_plan_type();
 
@@ -381,7 +381,7 @@ impl ModelProvider for ConfiguredModelProvider {
 
     fn models_manager(
         &self,
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         config_model_catalog: Option<ModelsResponse>,
     ) -> SharedModelsManager {
         match config_model_catalog {
@@ -392,7 +392,7 @@ impl ModelProvider for ConfiguredModelProvider {
             None => {
                 let endpoint = self.models_endpoint();
                 Arc::new(OpenAiModelsManager::new(
-                    xedoc_home,
+                    xkodr_home,
                     endpoint,
                     self.auth_manager.clone(),
                 ))

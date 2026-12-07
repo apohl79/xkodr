@@ -5,12 +5,12 @@ use core_test_support::responses::mount_models_once;
 use core_test_support::responses::mount_sse_once;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use wiremock::MockServer;
 use xkodr_core::config::Constrained;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_models_manager::model_info::model_info_from_slug;
 use xkodr_protocol::models::PermissionProfile;
@@ -53,8 +53,8 @@ async fn catalog_permission_message_loaded_from_remote_models_is_sent() -> Resul
         sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]),
     )
     .await;
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.model = Some(model_slug.to_string());
             config.permissions.approval_policy = Constrained::allow_any(AskForApproval::Never);
@@ -73,14 +73,14 @@ async fn catalog_permission_message_loaded_from_remote_models_is_sent() -> Resul
         .await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         ThreadSettingsOverrides {
             model: Some(model_slug.to_string()),
             ..Default::default()
         },
     )
     .await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello".to_string(),
@@ -92,7 +92,7 @@ async fn catalog_permission_message_loaded_from_remote_models_is_sent() -> Resul
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

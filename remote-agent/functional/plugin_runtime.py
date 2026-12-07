@@ -18,8 +18,8 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from xedoc_remote_agent.host_plugin_panels import HostPluginPanels
-from xedoc_remote_agent.host_plugin_runtime import (
+from xkodr_remote_agent.host_plugin_panels import HostPluginPanels
+from xkodr_remote_agent.host_plugin_runtime import (
     PROTOCOL,
     PanelRuntime,
     RuntimeOpenError,
@@ -29,7 +29,7 @@ from xedoc_remote_agent.host_plugin_runtime import (
 
 def main():
     plugin_root = Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory(prefix="xedoc-warm-panel-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-warm-panel-") as directory:
         root = Path(directory).resolve()
         project, home = root / "project", root / "home"
         project.mkdir()
@@ -273,7 +273,7 @@ def main():
             assert not panels.entries and not panels.runtime_pool.runtimes
             print("PASS disabling the plugin revokes active and idle runtime state")
 
-            legacy_entrypoint = plugin_root / "runtime/bin/xedoc-panel"
+            legacy_entrypoint = plugin_root / "runtime/bin/xkodr-panel"
             plugin_root = root / "legacy-plugin"
             (plugin_root / ".xedoc-plugin").mkdir(parents=True)
             (plugin_root / "panel.py").write_text(

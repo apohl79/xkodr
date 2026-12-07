@@ -8,7 +8,7 @@
 //!
 //! The important failure mode is accidentally materializing local persistence
 //! while a non-local store is configured. After `thread/start` and a simple turn,
-//! the temporary `xedoc_home` must not contain rollout session files or sqlite
+//! the temporary `xkodr_home` must not contain rollout session files or sqlite
 //! state files. This does not observe read-only probes that leave no artifact; it
 //! is a stop-gap that prevents additional local persistence writes from slipping
 //! in unnoticed.
@@ -64,19 +64,19 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 #[tokio::test]
 async fn thread_start_rejects_paginated_history_without_list_support() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let store_id = Uuid::new_v4().to_string();
-    create_config_toml_with_thread_store(xedoc_home.path(), &server.uri(), &store_id)?;
+    create_config_toml_with_thread_store(xkodr_home.path(), &server.uri(), &store_id)?;
 
     let _in_memory_store = InMemoryThreadStoreId { store_id };
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
-            name: "xedoc-app-server-tests".to_string(),
+            name: "xkodr-app-server-tests".to_string(),
             title: None,
             version: "0.1.0".to_string(),
         }),
@@ -107,16 +107,16 @@ async fn thread_start_rejects_paginated_history_without_list_support() -> Result
 async fn thread_delete_with_non_local_thread_store_does_not_create_local_persistence() -> Result<()>
 {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let store_id = Uuid::new_v4().to_string();
-    // Plugin startup warmups may create `.tmp` under xedoc_home. Disable them
+    // Plugin startup warmups may create `.tmp` under xkodr_home. Disable them
     // here so this regression stays focused on thread persistence artifacts.
-    create_config_toml_with_thread_store(xedoc_home.path(), &server.uri(), &store_id)?;
+    create_config_toml_with_thread_store(xkodr_home.path(), &server.uri(), &store_id)?;
 
     let thread_store = InMemoryThreadStore::for_id(store_id.clone());
     let _in_memory_store = InMemoryThreadStoreId { store_id };
 
-    let mut client = start_in_process_server(xedoc_home.path()).await?;
+    let mut client = start_in_process_server(xkodr_home.path()).await?;
 
     let response = client
         .request(ClientRequest::ThreadStart {
@@ -207,7 +207,7 @@ async fn thread_delete_with_non_local_thread_store_does_not_create_local_persist
             subagent_history_start_ordinal: None,
             initial_window_id: Uuid::now_v7().to_string(),
             metadata: ThreadPersistenceMetadata {
-                cwd: Some(xedoc_home.path().to_path_buf()),
+                cwd: Some(xkodr_home.path().to_path_buf()),
                 model_provider: "mock_provider".to_string(),
             },
         })
@@ -234,7 +234,7 @@ async fn thread_delete_with_non_local_thread_store_does_not_create_local_persist
         "turn completion should flush through the injected store"
     );
 
-    assert_no_local_persistence_artifacts(xedoc_home.path())?;
+    assert_no_local_persistence_artifacts(xkodr_home.path())?;
 
     Ok(())
 }
@@ -242,15 +242,15 @@ async fn thread_delete_with_non_local_thread_store_does_not_create_local_persist
 #[tokio::test]
 async fn cold_thread_resume_reuses_non_local_history_probe() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let store_id = Uuid::new_v4().to_string();
-    create_config_toml_with_thread_store(xedoc_home.path(), &server.uri(), &store_id)?;
+    create_config_toml_with_thread_store(xkodr_home.path(), &server.uri(), &store_id)?;
 
     let loader_overrides = LoaderOverrides::without_managed_config_for_tests();
     let config = Arc::new(
         ConfigBuilder::default()
-            .xedoc_home(xedoc_home.path().to_path_buf())
-            .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+            .xkodr_home(xkodr_home.path().to_path_buf())
+            .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
             .loader_overrides(loader_overrides.clone())
             .build()
             .await?,
@@ -323,12 +323,12 @@ async fn cold_thread_resume_reuses_non_local_history_probe() -> Result<()> {
     Ok(())
 }
 
-async fn start_in_process_server(xedoc_home: &Path) -> Result<InProcessClientHandle> {
+async fn start_in_process_server(xkodr_home: &Path) -> Result<InProcessClientHandle> {
     let loader_overrides = LoaderOverrides::without_managed_config_for_tests();
     let config = Arc::new(
         ConfigBuilder::default()
-            .xedoc_home(xedoc_home.to_path_buf())
-            .fallback_cwd(Some(xedoc_home.to_path_buf()))
+            .xkodr_home(xkodr_home.to_path_buf())
+            .fallback_cwd(Some(xkodr_home.to_path_buf()))
             .loader_overrides(loader_overrides.clone())
             .build()
             .await?,
@@ -354,10 +354,10 @@ async fn start_in_process_client(
         environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
         config_warnings: Vec::new(),
         session_source: SessionSource::Cli,
-        enable_xedoc_api_key_env: false,
+        enable_xkodr_api_key_env: false,
         initialize: InitializeParams {
             client_info: ClientInfo {
-                name: "xedoc-app-server-tests".to_string(),
+                name: "xkodr-app-server-tests".to_string(),
                 title: None,
                 version: "0.1.0".to_string(),
             },
@@ -384,25 +384,25 @@ async fn delete_thread(
     Ok(())
 }
 
-fn assert_no_local_persistence_artifacts(xedoc_home: &Path) -> Result<()> {
+fn assert_no_local_persistence_artifacts(xkodr_home: &Path) -> Result<()> {
     // These are the observable tripwires for accidental local persistence. If a
     // future code path constructs a local rollout/session store or opens the
     // local thread sqlite database, it should leave one of these artifacts in
-    // the isolated test xedoc_home.
+    // the isolated test xkodr_home.
     assert!(
-        !xedoc_home.join("sessions").exists(),
+        !xkodr_home.join("sessions").exists(),
         "non-local thread persistence should not create local rollout sessions"
     );
     assert!(
-        !xedoc_home.join("archived_sessions").exists(),
+        !xkodr_home.join("archived_sessions").exists(),
         "non-local thread persistence should not create archived rollout sessions"
     );
     assert!(
-        !xkodr_state::state_db_path(xedoc_home).exists(),
+        !xkodr_state::state_db_path(xkodr_home).exists(),
         "non-local thread persistence should not create local thread sqlite"
     );
 
-    let sqlite_artifacts = std::fs::read_dir(xedoc_home)?
+    let sqlite_artifacts = std::fs::read_dir(xkodr_home)?
         .filter_map(std::result::Result::ok)
         .map(|entry| entry.path())
         .filter(|path| {
@@ -420,8 +420,8 @@ fn assert_no_local_persistence_artifacts(xedoc_home: &Path) -> Result<()> {
         sqlite_artifacts.is_empty(),
         "non-local thread persistence should not create sqlite artifacts: {sqlite_artifacts:?}"
     );
-    let mut entries = xedoc_home_entries(xedoc_home)?;
-    // Bazel test runs may initialize shell snapshot storage under xedoc_home.
+    let mut entries = xkodr_home_entries(xkodr_home)?;
+    // Bazel test runs may initialize shell snapshot storage under xkodr_home.
     // That is not thread persistence; keep the assertion focused on rollout,
     // session, sqlite, and other unexpected thread-store artifacts.
     entries.remove("shell_snapshots");
@@ -433,14 +433,14 @@ fn assert_no_local_persistence_artifacts(xedoc_home: &Path) -> Result<()> {
             "installation_id".to_string(),
             "skills".to_string(),
         ]),
-        "non-local thread persistence should not create unexpected files in xedoc_home"
+        "non-local thread persistence should not create unexpected files in xkodr_home"
     );
 
     Ok(())
 }
 
-fn xedoc_home_entries(xedoc_home: &Path) -> Result<BTreeSet<String>> {
-    Ok(std::fs::read_dir(xedoc_home)?
+fn xkodr_home_entries(xkodr_home: &Path) -> Result<BTreeSet<String>> {
+    Ok(std::fs::read_dir(xkodr_home)?
         .filter_map(|entry| {
             let entry = entry.ok()?;
             Some(entry.file_name().to_string_lossy().into_owned())
@@ -459,12 +459,12 @@ impl Drop for InMemoryThreadStoreId {
 }
 
 fn create_config_toml_with_thread_store(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     store_id: &str,
 ) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

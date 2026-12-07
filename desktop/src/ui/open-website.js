@@ -1,6 +1,6 @@
 "use strict";
 
-const api = window.xedoc;
+const api = window.xkodr;
 const address = document.getElementById("address");
 
 document.getElementById("form").addEventListener("submit", (event) => {

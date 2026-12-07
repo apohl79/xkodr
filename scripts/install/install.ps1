@@ -4,14 +4,14 @@
 #            [-Repo OWNER/REPO] [-LocalZip PATH] [-Experimental] [-Check]
 #
 # Environment:
-#   XEDOC_RELEASE_TAG      Same as -Release. Defaults to the checkout version or the latest release.
-#   XEDOC_RELEASE_TARGET   Same as -Target (x86_64-pc-windows-msvc).
-#   XEDOC_RELEASE_REPO     Same as -Repo (XEDOC_REPO is accepted too). Defaults to apohl79/xkodr.
-#   XEDOC_LOCAL_ZIP        Same as -LocalZip.
-#   XEDOC_INSTALL_DIR      Directory for the visible xkodr/xedoc command shims. Defaults to the selected home directory's bin.
+#   XKODR_RELEASE_TAG      Same as -Release. Defaults to the checkout version or the latest release.
+#   XKODR_RELEASE_TARGET   Same as -Target (x86_64-pc-windows-msvc).
+#   XKODR_RELEASE_REPO     Same as -Repo (XKODR_REPO is accepted too). Defaults to apohl79/xkodr.
+#   XKODR_LOCAL_ZIP        Same as -LocalZip.
+#   XKODR_INSTALL_DIR      Directory for the visible xkodr/xedoc command shims. Defaults to the selected home directory's bin.
 #   XKODR_HOME             Xkodr home directory; takes precedence over XEDOC_HOME.
 #   XEDOC_HOME             Legacy home override. Defaults to %USERPROFILE%\.xkodr and migrates an existing .xedoc.
-#   XEDOC_NON_INTERACTIVE  Set to 1, true, or yes to skip prompts.
+#   XKODR_NON_INTERACTIVE  Set to 1, true, or yes to skip prompts.
 #   GH_TOKEN/GITHUB_TOKEN  Optional GitHub token for API requests.
 [CmdletBinding()]
 param(
@@ -30,12 +30,12 @@ $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$ReleaseRepo = if ($Repo) { $Repo } elseif ($env:XEDOC_RELEASE_REPO) { $env:XEDOC_RELEASE_REPO } elseif ($env:XEDOC_REPO) { $env:XEDOC_REPO } else { "apohl79/xkodr" }
-$ReleaseTag = if ($Release) { $Release } else { $env:XEDOC_RELEASE_TAG }
-$ReleaseTarget = if ($Target) { $Target } else { $env:XEDOC_RELEASE_TARGET }
-$LocalZipPath = if ($LocalZip) { $LocalZip } else { $env:XEDOC_LOCAL_ZIP }
+$ReleaseRepo = if ($Repo) { $Repo } elseif ($env:XKODR_RELEASE_REPO) { $env:XKODR_RELEASE_REPO } elseif ($env:XKODR_REPO) { $env:XKODR_REPO } else { "apohl79/xkodr" }
+$ReleaseTag = if ($Release) { $Release } else { $env:XKODR_RELEASE_TAG }
+$ReleaseTarget = if ($Target) { $Target } else { $env:XKODR_RELEASE_TARGET }
+$LocalZipPath = if ($LocalZip) { $LocalZip } else { $env:XKODR_LOCAL_ZIP }
 $IsExperimental = [bool]$Experimental
-$LegacyXedocHome = Join-Path $env:USERPROFILE ".xedoc"
+$LegacyXkodrHome = Join-Path $env:USERPROFILE ".xedoc"
 
 function Merge-LegacyHome([string]$Source, [string]$Destination) {
     foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
@@ -53,13 +53,13 @@ function Merge-LegacyHome([string]$Source, [string]$Destination) {
     }
 }
 
-$XedocHome = if ($env:XKODR_HOME) {
+$XkodrHome = if ($env:XKODR_HOME) {
     $env:XKODR_HOME
 } elseif ($env:XEDOC_HOME) {
     $env:XEDOC_HOME
-} elseif (Test-Path -LiteralPath $LegacyXedocHome -PathType Container) {
+} elseif (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container) {
     $XkodrHome = Join-Path $env:USERPROFILE ".xkodr"
-    $MigrationMarker = Join-Path $LegacyXedocHome ".xkodr-home-migration-pending"
+    $MigrationMarker = Join-Path $LegacyXkodrHome ".xkodr-home-migration-pending"
     if (Test-Path -LiteralPath $MigrationMarker) {
         if (-not (Test-Path -LiteralPath $MigrationMarker -PathType Leaf)) {
             throw "$MigrationMarker is not a regular file."
@@ -71,7 +71,7 @@ $XedocHome = if ($env:XKODR_HOME) {
         if (-not (Test-Path -LiteralPath $XkodrHome -PathType Container)) {
             throw "$XkodrHome exists and is not a directory."
         }
-        Merge-LegacyHome $LegacyXedocHome $XkodrHome
+        Merge-LegacyHome $LegacyXkodrHome $XkodrHome
         $Timestamp = Get-Date -Format "yyyyMMddTHHmmssfffZ"
         $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID"
         $Suffix = 0
@@ -79,20 +79,20 @@ $XedocHome = if ($env:XKODR_HOME) {
             $Suffix++
             $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID-$Suffix"
         }
-        Move-Item -LiteralPath $LegacyXedocHome -Destination $BackupHome -ErrorAction Stop | Out-Null
+        Move-Item -LiteralPath $LegacyXkodrHome -Destination $BackupHome -ErrorAction Stop | Out-Null
     } else {
-        Move-Item -LiteralPath $LegacyXedocHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
+        Move-Item -LiteralPath $LegacyXkodrHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
     }
     $XkodrHome
 } else {
     Join-Path $env:USERPROFILE ".xkodr"
 }
-$BinDir = if ($env:XEDOC_INSTALL_DIR) { $env:XEDOC_INSTALL_DIR } else { Join-Path $XedocHome "bin" }
-$StandaloneRoot = Join-Path $XedocHome "packages\standalone"
+$BinDir = if ($env:XKODR_INSTALL_DIR) { $env:XKODR_INSTALL_DIR } else { Join-Path $XkodrHome "bin" }
+$StandaloneRoot = Join-Path $XkodrHome "packages\standalone"
 $ReleasesDir = Join-Path $StandaloneRoot "releases"
 $CurrentLink = Join-Path $StandaloneRoot "current"
 $ExperimentalLink = Join-Path $StandaloneRoot "experimental"
-$ModelRouterRuntimeRoot = Join-Path $XedocHome "packages\model-router-runtime"
+$ModelRouterRuntimeRoot = Join-Path $XkodrHome "packages\model-router-runtime"
 $AutostartKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $AutostartName = "Xkodr app-server"
 $WindowsTargets = @("x86_64-pc-windows-msvc")
@@ -106,7 +106,7 @@ function Warn([string]$Message) { Write-Warning $Message }
 function Die([string]$Message) { throw "Error: $Message" }
 
 function Test-PromptAvailable {
-    if ($env:XEDOC_NON_INTERACTIVE -match '^(1|true|yes)$') { return $false }
+    if ($env:XKODR_NON_INTERACTIVE -match '^(1|true|yes)$') { return $false }
     return [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
 }
 
@@ -124,7 +124,7 @@ function Invoke-Native([string]$Exe, [string[]]$Arguments) {
 }
 
 function Get-RequestHeaders([string]$Accept) {
-    $headers = @{ "User-Agent" = "xedoc-installer"; "Accept" = $Accept }
+    $headers = @{ "User-Agent" = "xkodr-installer"; "Accept" = $Accept }
     $token = if ($env:GH_TOKEN) { $env:GH_TOKEN } else { $env:GITHUB_TOKEN }
     if ($token) { $headers["Authorization"] = "Bearer $token" }
     return $headers
@@ -243,8 +243,8 @@ function Initialize-LocalPackage {
     if (-not (Test-Path -LiteralPath $LocalZipPath -PathType Leaf)) { Die "Local package ZIP does not exist: $LocalZipPath" }
     if ($LocalZipPath -notmatch '\.zip$') { Die "Local package must be a ZIP file: $LocalZipPath" }
     $zipPath = (Resolve-Path -LiteralPath $LocalZipPath).ProviderPath
-    $metadata = Read-ZipJson $zipPath "xedoc-package.json"
-    if (-not $metadata) { Die "Local package ZIP is missing xedoc-package.json: $zipPath" }
+    $metadata = Read-ZipJson $zipPath "xkodr-package.json"
+    if (-not $metadata) { Die "Local package ZIP is missing xkodr-package.json: $zipPath" }
     if (-not $metadata.version) { Die "Local package metadata is missing version: $zipPath" }
     if (-not $metadata.target) { Die "Local package metadata is missing target: $zipPath" }
 
@@ -335,7 +335,7 @@ function Set-Junction([string]$LinkPath, [string]$TargetDir) {
 }
 
 function Test-ReleaseDirComplete([string]$Dir) {
-    foreach ($relative in @("xedoc-package.json", "xedoc-path\rg.exe")) {
+    foreach ($relative in @("xkodr-package.json", "xkodr-path\rg.exe")) {
         if (-not (Test-Path -LiteralPath (Join-Path $Dir $relative) -PathType Leaf)) { return $false }
     }
     return (Test-Path -LiteralPath (Join-Path $Dir "bin\xkodr.exe") -PathType Leaf) -and
@@ -356,25 +356,25 @@ function Install-ZipRelease([string]$ReleaseDir, [string]$ArchivePath) {
         Remove-PathSafely $stage
         throw
     }
-    foreach ($relative in @("xedoc-path\rg.exe")) {
+    foreach ($relative in @("xkodr-path\rg.exe")) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
             Remove-PathSafely $stage
             Die "Archive is missing $relative."
         }
     }
     $xkodrPath = Join-Path $stage "bin\xkodr.exe"
-    $xedocPath = Join-Path $stage "bin\xedoc.exe"
+    $xkodrPath = Join-Path $stage "bin\xedoc.exe"
     if (-not (Test-Path -LiteralPath $xkodrPath -PathType Leaf)) {
-        if (-not (Test-Path -LiteralPath $xedocPath -PathType Leaf)) {
+        if (-not (Test-Path -LiteralPath $xkodrPath -PathType Leaf)) {
             Remove-PathSafely $stage
             Die "Archive is missing both bin\xkodr.exe and bin\xedoc.exe."
         }
-        Copy-Item -LiteralPath $xedocPath -Destination $xkodrPath
+        Copy-Item -LiteralPath $xkodrPath -Destination $xkodrPath
     }
-    if (Test-Path -LiteralPath $xedocPath -PathType Leaf) {
-        Remove-Item -Force -LiteralPath $xedocPath
+    if (Test-Path -LiteralPath $xkodrPath -PathType Leaf) {
+        Remove-Item -Force -LiteralPath $xkodrPath
     }
-    foreach ($relative in @("bin\xedoc-session.cmd", "bin\xedoc-remote-agentd.cmd")) {
+    foreach ($relative in @("bin\xkodr-session.cmd", "bin\xkodr-remote-agentd.cmd")) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
             Warn "Package has no $relative; the matching command is unavailable."
         }
@@ -440,13 +440,13 @@ function Assert-RuntimeMetadata($Runtime, [string]$RuntimeTarget) {
 }
 
 function Get-RuntimePython([string]$ReleaseDir, [string]$RuntimeDir) {
-    $bundled = Join-Path $ReleaseDir "xedoc-resources\remote-agent\runtime\python\python.exe"
+    $bundled = Join-Path $ReleaseDir "xkodr-resources\remote-agent\runtime\python\python.exe"
     if (Test-Path -LiteralPath $bundled -PathType Leaf) { return $bundled }
     return Join-Path $RuntimeDir "python\python.exe"
 }
 
 function Get-EmbedderState([string]$ReleaseDir) {
-    $runtimeLink = Join-Path $ReleaseDir "xedoc-resources\model-router\runtime"
+    $runtimeLink = Join-Path $ReleaseDir "xkodr-resources\model-router\runtime"
     $runtimeItem = Get-Item -LiteralPath $runtimeLink -Force -ErrorAction SilentlyContinue
     $runtimeReal = $runtimeLink
     if ($runtimeItem -and $runtimeItem.Target) { $runtimeReal = @($runtimeItem.Target)[0] }
@@ -455,7 +455,7 @@ function Get-EmbedderState([string]$ReleaseDir) {
         RuntimeDir = $runtimeLink
         StatePath = Join-Path $stateDir "embedder-daemon.json"
         LegacyStatePath = Join-Path $runtimeLink "embedder-daemon.json"
-        Embedder = Join-Path $ReleaseDir "xedoc-resources\model-router\reference-router-embedder.py"
+        Embedder = Join-Path $ReleaseDir "xkodr-resources\model-router\reference-router-embedder.py"
         Python = Get-RuntimePython $ReleaseDir $runtimeLink
     }
 }
@@ -524,7 +524,7 @@ function Install-RouterRuntime([string]$ReleaseDir, [string]$RuntimeTarget, [str
         Remove-PathSafely $runtimeDir
         [IO.Directory]::Move($stage, $runtimeDir)
     }
-    $runtimeLink = Join-Path $ReleaseDir "xedoc-resources\model-router\runtime"
+    $runtimeLink = Join-Path $ReleaseDir "xkodr-resources\model-router\runtime"
     if ((Test-Path -LiteralPath $runtimeLink) -and -not (Test-ReparsePoint $runtimeLink)) { Remove-PathSafely $runtimeLink }
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $runtimeLink) | Out-Null
     Set-Junction $runtimeLink $runtimeDir
@@ -563,14 +563,14 @@ function Update-CommandShims([string]$LinkPath, [string]$Suffix) {
     $xkodrPath = Join-Path $LinkPath "bin\xkodr.exe"
     Set-CommandShim "xkodr$Suffix" $xkodrPath
     Set-CommandShim "xedoc$Suffix" $xkodrPath
-    foreach ($command in @("xedoc-session", "xedoc-remote-agentd")) {
-        if ($Suffix -and $command -eq "xedoc-remote-agentd") { continue }
+    foreach ($command in @("xkodr-session", "xkodr-remote-agentd")) {
+        if ($Suffix -and $command -eq "xkodr-remote-agentd") { continue }
         $target = Join-Path $LinkPath "bin\$command.cmd"
         $shim = Join-Path $BinDir "$command$Suffix.cmd"
         if (Test-Path -LiteralPath $target -PathType Leaf) {
-            # xedoc-session detects the experimental target from its own name on Unix; a
+            # xkodr-session detects the experimental target from its own name on Unix; a
             # .cmd shim cannot rename the Python script, so pass the flag explicitly.
-            $arguments = if ($Suffix -and $command -eq "xedoc-session") { "--experimental " } else { "" }
+            $arguments = if ($Suffix -and $command -eq "xkodr-session") { "--experimental " } else { "" }
             Set-CommandShim "$command$Suffix" $target $arguments
         } elseif ((Test-Path -LiteralPath $shim) -and (Get-Content -Raw -LiteralPath $shim).Contains((Get-ShimTarget $target))) {
             Remove-Item -Force -LiteralPath $shim
@@ -588,8 +588,8 @@ function Add-BinDirToUserPath {
         if (-not $present) {
             $key.SetValue("Path", (($entries + $BinDir) -join ";"), [Microsoft.Win32.RegistryValueKind]::ExpandString)
             # Setting a user variable through .NET broadcasts WM_SETTINGCHANGE so new terminals see the PATH.
-            [Environment]::SetEnvironmentVariable("XEDOC_INSTALLER_PATH_REFRESH", "1", "User")
-            [Environment]::SetEnvironmentVariable("XEDOC_INSTALLER_PATH_REFRESH", $null, "User")
+            [Environment]::SetEnvironmentVariable("XKODR_INSTALLER_PATH_REFRESH", "1", "User")
+            [Environment]::SetEnvironmentVariable("XKODR_INSTALLER_PATH_REFRESH", $null, "User")
             Step "Added $BinDir to your user PATH; open a new terminal to use xkodr"
         } else {
             Step "$BinDir is already on your user PATH"
@@ -635,7 +635,7 @@ function Test-AppServerRunning {
     return (Invoke-Native $exe @("app-server", "daemon", "version")).ExitCode -eq 0
 }
 
-function Invoke-Xedoc([string[]]$Arguments) {
+function Invoke-Xkodr([string[]]$Arguments) {
     # Do not pipe output: the app-server daemon this starts may inherit the pipe and block the read.
     $startInfo = New-Object Diagnostics.ProcessStartInfo
     $startInfo.FileName = Join-Path $CurrentLink "bin\xkodr.exe"
@@ -658,7 +658,7 @@ function Start-AppServer {
             return
         }
         Step "Restarting Xkodr app-server"
-        if (Invoke-Xedoc @("app-server", "daemon", "restart")) {
+        if (Invoke-Xkodr @("app-server", "daemon", "restart")) {
             Step "Xkodr app-server restarted"
         } else {
             Warn "Could not restart the running Xkodr app-server. Run: xkodr app-server daemon restart (xedoc remains available for compatibility)."
@@ -667,14 +667,14 @@ function Start-AppServer {
     }
     if ($Installer.AutostartAction -notin @("added", "updated", "configured")) { return }
     Step "Starting Xkodr app-server"
-    if (-not (Invoke-Xedoc @("app-server", "daemon", "start"))) {
+    if (-not (Invoke-Xkodr @("app-server", "daemon", "start"))) {
         Warn "Could not start the Xkodr app-server. Run: xkodr app-server daemon start (xedoc remains available for compatibility)."
     }
 }
 
 function Get-RemoteAgentCommand {
     $link = if ($IsExperimental) { $ExperimentalLink } else { $CurrentLink }
-    $command = Join-Path $link "bin\xedoc-remote-agentd.cmd"
+    $command = Join-Path $link "bin\xkodr-remote-agentd.cmd"
     if (Test-Path -LiteralPath $command -PathType Leaf) { return $command }
     return $null
 }
@@ -684,7 +684,7 @@ function Initialize-HostPush {
     if (-not $command) { return }
     # Older/local packages may predate automatic APNs setup.
     if ((Invoke-Native $command @("apns", "--help")).ExitCode -ne 0) { return }
-    $status = (Invoke-Native $command @("apns", "check", "--xedoc-home", $XedocHome)).ExitCode
+    $status = (Invoke-Native $command @("apns", "check", "--xkodr-home", $XkodrHome)).ExitCode
     if ($status -eq 0) { Step "Host push credentials are ready"; return }
     if ($status -ne 2) {
         Warn "Existing host push credentials could not be validated; leaving them unchanged without contacting 1Password."
@@ -699,7 +699,7 @@ function Initialize-HostPush {
         Warn "Host push is unavailable: 1Password sign-in approval requires an interactive terminal."
         return
     }
-    & $command apns setup --xedoc-home $XedocHome
+    & $command apns setup --xkodr-home $XkodrHome
     if ($LASTEXITCODE -ne 0) {
         Warn "Host push credential provisioning failed; no manual APNs configuration is needed, but signing-key access is required."
     }
@@ -708,18 +708,18 @@ function Initialize-HostPush {
 function Initialize-RemoteAgent {
     if (-not (Get-RemoteAgentCommand)) { return }
     $suffix = if ($IsExperimental) { "-experimental" } else { "" }
-    $sessionCommand = Join-Path $BinDir "xedoc-session$suffix.cmd"
+    $sessionCommand = Join-Path $BinDir "xkodr-session$suffix.cmd"
     if (-not (Test-Path -LiteralPath $sessionCommand -PathType Leaf)) { return }
     if (-not (Test-PromptAvailable)) {
         Step "Remote-agent onboarding requires an interactive terminal"
-        Write-Host "Run after installation:`n  xedoc-session$suffix remote-agent-configure"
+        Write-Host "Run after installation:`n  xkodr-session$suffix remote-agent-configure"
         return
     }
     & $sessionCommand remote-agent-configure
     if ($LASTEXITCODE -eq 0) {
         Step "Remote-agent configuration is ready"
     } else {
-        Warn "Remote-agent onboarding was not completed. Re-run:`n  xedoc-session$suffix remote-agent-configure"
+        Warn "Remote-agent onboarding was not completed. Re-run:`n  xkodr-session$suffix remote-agent-configure"
     }
 }
 
@@ -737,16 +737,16 @@ function Install-DesktopApp([string]$Tag) {
             $url = "https://raw.githubusercontent.com/$ReleaseRepo/$Tag/scripts/install/install_windows_app.ps1"
             $source = (Invoke-WebRequest -Uri $url -Headers (Get-RequestHeaders "text/plain") -UseBasicParsing).Content
         }
-        $previousTag = $env:XEDOC_RELEASE_TAG
-        $previousRepo = $env:XEDOC_RELEASE_REPO
-        $env:XEDOC_RELEASE_TAG = $Tag
-        $env:XEDOC_RELEASE_REPO = $ReleaseRepo
+        $previousTag = $env:XKODR_RELEASE_TAG
+        $previousRepo = $env:XKODR_RELEASE_REPO
+        $env:XKODR_RELEASE_TAG = $Tag
+        $env:XKODR_RELEASE_REPO = $ReleaseRepo
         try {
             # A script block bypasses the execution policy that would block a downloaded .ps1 file.
             & ([scriptblock]::Create($source))
         } finally {
-            $env:XEDOC_RELEASE_TAG = $previousTag
-            $env:XEDOC_RELEASE_REPO = $previousRepo
+            $env:XKODR_RELEASE_TAG = $previousTag
+            $env:XKODR_RELEASE_REPO = $previousRepo
         }
     } catch {
         Warn "Could not install or update the Xkodr desktop app; the Xkodr CLI remains installed. $($_.Exception.Message)"
@@ -797,7 +797,7 @@ Write-Host "Target:     $target"
 if ($Check) { return }
 
 $Installer.AppServerWasRunning = Test-AppServerRunning
-$tmpDir = Join-Path ([IO.Path]::GetTempPath()) "xedoc-install-$PID"
+$tmpDir = Join-Path ([IO.Path]::GetTempPath()) "xkodr-install-$PID"
 New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
 try {
     if ($LocalZipPath -or -not (Test-ReleaseDirComplete $releaseDir)) {
@@ -814,7 +814,7 @@ try {
         Install-ZipRelease $releaseDir $archivePath
     }
 
-    $packageMetadata = Get-Content -Raw -LiteralPath (Join-Path $releaseDir "xedoc-package.json") | ConvertFrom-Json
+    $packageMetadata = Get-Content -Raw -LiteralPath (Join-Path $releaseDir "xkodr-package.json") | ConvertFrom-Json
     $runtime = $packageMetadata.modelRouterRuntime
     if ($runtime -and ($runtime.runtimeId -or $runtime.assetName -or $runtime.sha256 -or $runtime.sourceReleaseTag)) {
         if (-not ($runtime.runtimeId -and $runtime.assetName -and $runtime.sha256 -and $runtime.sourceReleaseTag)) {
@@ -823,7 +823,7 @@ try {
         Assert-RuntimeMetadata $runtime $target
 
         if (-not $IsExperimental) {
-            $currentManifest = Get-RuntimeManifest (Join-Path $CurrentLink "xedoc-resources\model-router\runtime")
+            $currentManifest = Get-RuntimeManifest (Join-Path $CurrentLink "xkodr-resources\model-router\runtime")
             if ($currentManifest -and $currentManifest.runtimeId -and $currentManifest.runtimeId -ne $runtime.runtimeId) {
                 Restart-ModelRouterDaemon $CurrentLink
             }

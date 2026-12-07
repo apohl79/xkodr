@@ -34,7 +34,7 @@ pub(crate) fn available_script_providers(
                 || (provider.requires_openai_auth
                 && auth_manager
                     .auth_mode()
-                    .is_some_and(|mode| mode == AuthMode::ApiKey || mode.uses_xedoc_backend()))
+                    .is_some_and(|mode| mode == AuthMode::ApiKey || mode.uses_xkodr_backend()))
                 || provider.has_command_auth()
                 || provider.uses_openai_actor_authorization()
                 || provider

@@ -9,23 +9,23 @@ async function findInPluginFrame(frame, query, forward = true, startNewSearch = 
 }
 
 function findInFrame({ query, forward, startNewSearch }) {
-  const highlightName = "xedoc-panel-find";
+  const highlightName = "xkodr-panel-find";
   const currentName = `${highlightName}-current`;
-  const styles = document.getElementById("xedoc-panel-find-style");
+  const styles = document.getElementById("xkodr-panel-find-style");
   if (!styles) {
     const style = document.createElement("style");
-    style.id = "xedoc-panel-find-style";
+    style.id = "xkodr-panel-find-style";
     style.textContent = `
       ::highlight(${highlightName}) { background: #ff9f1c; color: #111; }
       ::highlight(${currentName}) { background: #ffd166; color: #111; }
     `;
     document.head.append(style);
   }
-  const state = window.__xedocPanelFind || { query: "", ranges: [], active: -1 };
+  const state = window.__xkodrPanelFind || { query: "", ranges: [], active: -1 };
   if (!query) {
     CSS.highlights?.delete(highlightName);
     CSS.highlights?.delete(currentName);
-    window.__xedocPanelFind = { query: "", ranges: [], active: -1 };
+    window.__xkodrPanelFind = { query: "", ranges: [], active: -1 };
     return { matches: 0, activeMatchOrdinal: 0 };
   }
   if (!CSS.highlights) return { matches: 0, activeMatchOrdinal: 0 };
@@ -86,7 +86,7 @@ function findInFrame({ query, forward, startNewSearch }) {
     state.active = -1;
     CSS.highlights.delete(currentName);
   }
-  window.__xedocPanelFind = state;
+  window.__xkodrPanelFind = state;
   return { matches: state.ranges.length, activeMatchOrdinal: state.active + 1 };
 }
 

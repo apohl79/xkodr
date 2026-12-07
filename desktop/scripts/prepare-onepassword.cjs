@@ -10,7 +10,7 @@ const expectedHash =
 const expectedVersion = "8.12.48.25";
 const downloadUrl = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=150.0.0.0&acceptformat=crx2,crx3&x=id%3D${extensionId}%26installsource%3Dondemand%26uc`;
 const limit = 32 * 1024 * 1024;
-const marker = ".xedoc-onepassword-probe";
+const marker = ".xkodr-onepassword-probe";
 const hash = (bytes) => crypto.createHash("sha256").update(bytes).digest();
 
 function fields(bytes) {

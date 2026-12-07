@@ -8,7 +8,7 @@
 # signing surface used by the native codesign path.
 
 set -euo pipefail
-retry_script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../scripts" && pwd)/xedoc_release_retry.py"
+retry_script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../scripts" && pwd)/xkodr_release_retry.py"
 
 usage() {
   cat >&2 <<'EOF'

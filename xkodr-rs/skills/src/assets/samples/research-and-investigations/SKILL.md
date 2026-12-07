@@ -40,7 +40,7 @@ to repeat preprocessing.
 Do simple local inspection directly. Do not give two agents overlapping
 searches.
 
-## 3. Delegate through Xedoc routing
+## 3. Delegate through Xkodr routing
 
 Treat work as simple only when it can be completed through one obvious,
 low-risk local inspection.

@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of XedocApp.swift (DesktopAppDelegate): host windows, the Hosts window, and remembered hosts.
+// Port of XkodrApp.swift (DesktopAppDelegate): host windows, the Hosts window, and remembered hosts.
 const { app, BrowserWindow, ipcMain, Menu, powerMonitor, session } = require("electron");
 const notifications = require("./notifications");
 const pairing = require("./pairing");
@@ -41,7 +41,7 @@ function showHosts() {
   autosaveBounds(window, "Hosts");
   const discovery = new HostDiscovery();
   discovery.on("change", (snapshot) => {
-    if (!window.isDestroyed()) window.webContents.send("xedoc:ui-event", "discovery", snapshot);
+    if (!window.isDestroyed()) window.webContents.send("xkodr:ui-event", "discovery", snapshot);
   });
   const failure = (error) => ({ error: error instanceof Error ? error.message : String(error) });
   let pairingWindow = null;
@@ -229,20 +229,20 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
-ipcMain.on("xedoc:host-init", (event) => {
+ipcMain.on("xkodr:host-init", (event) => {
   const connection = connectionFor(event.sender);
   event.returnValue = connection && event.senderFrame === event.sender.mainFrame
     && sameOrigin(event.senderFrame.url, connection.url) ? connection.restoreViewState() : null;
 });
 
-ipcMain.on("xedoc:desktop", (event, body) => {
+ipcMain.on("xkodr:desktop", (event, body) => {
   const connection = connectionFor(event.sender);
   if (connection && event.senderFrame === event.sender.mainFrame && sameOrigin(event.senderFrame.url, connection.url)) {
     connection.receive(body);
   }
 });
 
-ipcMain.on("xedoc:website", (event, body) => {
+ipcMain.on("xkodr:website", (event, body) => {
   const connection = connectionFor(event.sender);
   if (connection && event.senderFrame && sameOrigin(event.senderFrame.url, connection.url)) {
     connection.receiveWebsite(body);

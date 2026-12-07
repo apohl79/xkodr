@@ -26,7 +26,7 @@ use xkodr_exec_server::CreateDirectoryOptions;
 use xkodr_exec_server::Environment;
 use xkodr_exec_server::HttpRedirectPolicy;
 use xkodr_exec_server::HttpRequestParams;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_mcp::MCP_SANDBOX_STATE_META_CAPABILITY;
 use xkodr_mcp::SandboxState;
 use xkodr_models_manager::manager::RefreshStrategy;
@@ -43,9 +43,9 @@ use core_test_support::skip_if_no_remote_env;
 use core_test_support::skip_if_wine_exec;
 use core_test_support::stdio_server_bin;
 use core_test_support::test_docker_container_name;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_mcp_server;
 use image::DynamicImage;
@@ -105,19 +105,19 @@ fn assert_wall_time_header(output: &str) {
     assert_eq!(marker, "Output:");
 }
 
-fn read_only_user_turn(fixture: &TestXedoc, text: impl Into<String>) -> Op {
+fn read_only_user_turn(fixture: &TestXkodr, text: impl Into<String>) -> Op {
     read_only_user_turn_with_model(fixture, text, fixture.session_configured.model.clone())
 }
 
 fn read_only_user_turn_with_model(
-    fixture: &TestXedoc,
+    fixture: &TestXkodr,
     text: impl Into<String>,
     model: String,
 ) -> Op {
     user_turn_with_permission_profile(fixture, text, model, PermissionProfile::read_only())
 }
 
-fn auto_approved_user_turn(fixture: &TestXedoc, text: impl Into<String>) -> Op {
+fn auto_approved_user_turn(fixture: &TestXkodr, text: impl Into<String>) -> Op {
     user_turn_with_permission_profile(
         fixture,
         text,
@@ -127,7 +127,7 @@ fn auto_approved_user_turn(fixture: &TestXedoc, text: impl Into<String>) -> Op {
 }
 
 fn user_turn_with_permission_profile(
-    fixture: &TestXedoc,
+    fixture: &TestXkodr,
     text: impl Into<String>,
     model: String,
     permission_profile: PermissionProfile,
@@ -205,7 +205,7 @@ pub(super) fn remote_aware_stdio_server_bin() -> anyhow::Result<String> {
 fn unique_remote_path(binary_name: &str) -> anyhow::Result<String> {
     let unique_suffix = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     Ok(format!(
-        "/tmp/xedoc-remote-env/{binary_name}-{}-{unique_suffix}",
+        "/tmp/xkodr-remote-env/{binary_name}-{}-{unique_suffix}",
         std::process::id()
     ))
 }
@@ -223,7 +223,7 @@ fn copy_binary_to_remote_env(
             container_name,
             "mkdir",
             "-p",
-            "/tmp/xedoc-remote-env",
+            "/tmp/xkodr-remote-env",
         ])
         .output()
         .context("create remote MCP test binary directory")?;
@@ -344,7 +344,7 @@ fn insert_mcp_server(
 
 async fn call_cwd_tool(
     server: &MockServer,
-    fixture: &TestXedoc,
+    fixture: &TestXkodr,
     server_name: &str,
     call_id: &str,
 ) -> anyhow::Result<Value> {
@@ -353,7 +353,7 @@ async fn call_cwd_tool(
 
 async fn call_structured_tool(
     server: &MockServer,
-    fixture: &TestXedoc,
+    fixture: &TestXkodr,
     server_name: &str,
     tool_name: &str,
     call_id: &str,
@@ -378,15 +378,15 @@ async fn call_structured_tool(
     .await;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(fixture, "call the requested rmcp tool"))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| {
+    wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -402,7 +402,7 @@ async fn call_structured_tool(
         .expect("structured content")
         .clone();
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     Ok(structured_content)
 }
 
@@ -426,7 +426,7 @@ async fn openai_form_capability_updates_for_loaded_thread() -> anyhow::Result<()
     let server = start_mock_server().await;
     let server_name = "capabilities";
     let command = stdio_server_bin()?;
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -437,7 +437,7 @@ async fn openai_form_capability_updates_for_loaded_thread() -> anyhow::Result<()
         })
         .build(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     let unsupported = call_structured_tool(
         &server,
@@ -453,7 +453,7 @@ async fn openai_form_capability_updates_for_loaded_thread() -> anyhow::Result<()
     );
 
     fixture
-        .xedoc
+        .xkodr
         .set_openai_form_elicitation_support(/*supported*/ true)
         .await?;
     let supported = call_structured_tool(
@@ -477,7 +477,7 @@ async fn assert_openai_form_capability_advertisement(expected: bool) -> anyhow::
     let server = start_mock_server().await;
     let server_name = "capabilities";
     let command = stdio_server_bin()?;
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         insert_mcp_server(
             config,
             server_name,
@@ -489,7 +489,7 @@ async fn assert_openai_form_capability_advertisement(expected: bool) -> anyhow::
         builder = builder.with_openai_form_elicitation();
     }
     let fixture = builder.build(&server).await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     let structured = call_structured_tool(
         &server,
@@ -589,7 +589,7 @@ async fn stdio_server_round_trip() -> anyhow::Result<()> {
     let expected_env_value = "propagated-env";
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -610,14 +610,14 @@ async fn stdio_server_round_trip() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(&fixture, "call the rmcp echo tool"))
         .await?;
 
-    let begin_event = wait_for_event(&fixture.xedoc, |ev| {
+    let begin_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
@@ -628,7 +628,7 @@ async fn stdio_server_round_trip() -> anyhow::Result<()> {
     assert_eq!(begin.invocation.server, server_name);
     assert_eq!(begin.invocation.tool, "echo");
 
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -664,7 +664,7 @@ async fn stdio_server_round_trip() -> anyhow::Result<()> {
         .expect("env snapshot inserted");
     assert_eq!(env_value, expected_env_value);
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let search_output = call_mock
         .single_request()
@@ -702,7 +702,7 @@ async fn shutdown_cancels_startup_prewarm_waiting_for_mcp_startup() -> anyhow::R
     let pending_mcp_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let pending_mcp_url = format!("http://{}/mcp", pending_mcp_listener.local_addr()?);
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -723,7 +723,7 @@ async fn shutdown_cancels_startup_prewarm_waiting_for_mcp_startup() -> anyhow::R
         tokio::time::timeout(Duration::from_secs(5), pending_mcp_listener.accept())
             .await
             .context("startup prewarm should start the MCP connection")??;
-    tokio::time::timeout(Duration::from_secs(2), fixture.xedoc.shutdown_and_wait())
+    tokio::time::timeout(Duration::from_secs(2), fixture.xkodr.shutdown_and_wait())
         .await
         .context("shutdown should not wait for startup prewarm MCP startup")??;
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -752,7 +752,7 @@ async fn stdio_server_uses_configured_cwd_before_runtime_fallback() -> anyhow::R
     let expected_cwd_for_config = Arc::clone(&expected_cwd);
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_workspace_setup(|cwd, fs| async move {
             let configured_cwd = cwd.join("mcp-configured-cwd");
             let configured_cwd_uri = PathUri::from_host_native_path(&configured_cwd)?;
@@ -789,7 +789,7 @@ async fn stdio_server_uses_configured_cwd_before_runtime_fallback() -> anyhow::R
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     let expected_cwd = expected_cwd
         .lock()
@@ -822,7 +822,7 @@ async fn local_stdio_server_uses_runtime_fallback_cwd_when_config_omits_cwd() ->
     );
     let relative_command = relative_server_path.to_string_lossy().into_owned();
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             *expected_cwd_for_config
                 .lock()
@@ -852,7 +852,7 @@ async fn local_stdio_server_uses_runtime_fallback_cwd_when_config_omits_cwd() ->
         })
         .build(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     let expected_cwd = expected_cwd
         .lock()
@@ -901,7 +901,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta() -> anyhow::Result<()>
     .await;
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -916,7 +916,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta() -> anyhow::Result<()>
         .build_with_auto_env(&server)
         .await?;
 
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
         .submit_turn_with_permission_profile(
@@ -945,7 +945,7 @@ async fn stdio_mcp_tool_call_includes_sandbox_state_meta() -> anyhow::Result<()>
         sandbox_state,
         SandboxState {
             permission_profile: PermissionProfile::read_only(),
-            xedoc_linux_sandbox_exe: fixture.config.xedoc_linux_sandbox_exe.clone(),
+            xkodr_linux_sandbox_exe: fixture.config.xkodr_linux_sandbox_exe.clone(),
             sandbox_cwd: PathUri::from_abs_path(&fixture.config.cwd),
             use_legacy_landlock: false,
         }
@@ -994,7 +994,7 @@ async fn stdio_mcp_parallel_tool_calls_default_false_runs_serially() -> anyhow::
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1009,10 +1009,10 @@ async fn stdio_mcp_parallel_tool_calls_default_false_runs_serially() -> anyhow::
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         // Keep this baseline on the mutable sync tool so read-only hints do not
         // make the call parallel-safe. Bypass read-only turn permissions so
         // approval behavior does not block the scheduling assertion.
@@ -1024,7 +1024,7 @@ async fn stdio_mcp_parallel_tool_calls_default_false_runs_serially() -> anyhow::
 
     let mut call_events = Vec::new();
     while call_events.len() < 4 {
-        let event = wait_for_event(&fixture.xedoc, |ev| {
+        let event = wait_for_event(&fixture.xkodr, |ev| {
             matches!(
                 ev,
                 EventMsg::McpToolCallBegin(_) | EventMsg::McpToolCallEnd(_)
@@ -1057,7 +1057,7 @@ async fn stdio_mcp_parallel_tool_calls_default_false_runs_serially() -> anyhow::
         "default MCP tool calls should run serially; saw events: {call_events:?}"
     );
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = final_mock.single_request();
     for call_id in [first_call_id, second_call_id] {
@@ -1135,7 +1135,7 @@ async fn stdio_mcp_read_only_tool_calls_run_concurrently_without_server_opt_in()
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1150,17 +1150,17 @@ async fn stdio_mcp_read_only_tool_calls_run_concurrently_without_server_opt_in()
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp sync_readonly tool twice",
         ))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = final_mock.single_request();
     for call_id in [first_call_id, second_call_id] {
@@ -1224,7 +1224,7 @@ async fn stdio_mcp_parallel_tool_calls_opt_in_runs_concurrently() -> anyhow::Res
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1240,10 +1240,10 @@ async fn stdio_mcp_parallel_tool_calls_opt_in_runs_concurrently() -> anyhow::Res
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         // Exercise the server opt-in with the mutable sync tool rather than the
         // read-only sync_readonly tool. Bypass read-only turn permissions so
         // approval behavior does not block the scheduling assertion.
@@ -1253,7 +1253,7 @@ async fn stdio_mcp_parallel_tool_calls_opt_in_runs_concurrently() -> anyhow::Res
         ))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = final_mock.single_request();
     for call_id in [first_call_id, second_call_id] {
@@ -1309,7 +1309,7 @@ async fn stdio_encrypted_content_responses_round_trip() -> anyhow::Result<()> {
     .await;
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1323,16 +1323,16 @@ async fn stdio_encrypted_content_responses_round_trip() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp encrypted output tool",
         ))
         .await?;
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let output_item = final_mock.single_request().function_call_output(call_id);
     let output = output_item["output"]
@@ -1400,7 +1400,7 @@ async fn stdio_image_responses_round_trip() -> anyhow::Result<()> {
     // Build the stdio rmcp server and pass the image as data URL so it can construct ImageContent.
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_model("gpt-5.2")
         .with_config(move |config| {
             insert_mcp_server(
@@ -1422,15 +1422,15 @@ async fn stdio_image_responses_round_trip() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(&fixture, "call the rmcp image tool"))
         .await?;
 
     // Wait for tool begin/end and final completion.
-    let begin_event = wait_for_event(&fixture.xedoc, |ev| {
+    let begin_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
@@ -1455,7 +1455,7 @@ async fn stdio_image_responses_round_trip() -> anyhow::Result<()> {
         },
     );
 
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -1482,7 +1482,7 @@ async fn stdio_image_responses_round_trip() -> anyhow::Result<()> {
     assert_eq!(entry.get("mimeType"), Some(&json!("image/png")));
     assert_eq!(entry.get("data"), Some(&json!(base64_only)));
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let output_item = final_mock.single_request().function_call_output(call_id);
     assert_eq!(output_item["type"], "function_call_output");
@@ -1564,7 +1564,7 @@ async fn stdio_image_responses_resize_large_image() -> anyhow::Result<()> {
     .await;
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1578,16 +1578,16 @@ async fn stdio_image_responses_resize_large_image() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp image_scenario tool",
         ))
         .await?;
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let output_item = final_mock.single_request().function_call_output(call_id);
     assert_eq!(output_item["call_id"], call_id);
@@ -1651,7 +1651,7 @@ async fn stdio_image_responses_preserve_original_detail_metadata() -> anyhow::Re
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_model("gpt-5.4")
         .with_config(move |config| {
             insert_mcp_server(
@@ -1666,17 +1666,17 @@ async fn stdio_image_responses_preserve_original_detail_metadata() -> anyhow::Re
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp image_scenario tool",
         ))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let output_item = final_mock.single_request().function_call_output(call_id);
     let output = output_item["output"]
@@ -1790,8 +1790,8 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
 
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let fixture = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.model = Some(text_only_model_slug.to_string());
             insert_mcp_server(
@@ -1813,7 +1813,7 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
         .thread_manager
@@ -1830,7 +1830,7 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
     );
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn_with_model(
             &fixture,
             "call the rmcp image tool",
@@ -1838,15 +1838,15 @@ async fn stdio_image_responses_are_sanitized_for_text_only_model() -> anyhow::Re
         ))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| {
+    wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
-    wait_for_event(&fixture.xedoc, |ev| {
+    wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let output_item = final_mock.single_request().function_call_output(call_id);
     let output_text = output_item
@@ -1910,7 +1910,7 @@ async fn stdio_server_propagates_whitelisted_env_vars() -> anyhow::Result<()> {
     let _guard = EnvVarGuard::set("MCP_TEST_VALUE", OsStr::new(expected_env_value));
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -1928,14 +1928,14 @@ async fn stdio_server_propagates_whitelisted_env_vars() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(&fixture, "call the rmcp echo tool"))
         .await?;
 
-    let begin_event = wait_for_event(&fixture.xedoc, |ev| {
+    let begin_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
@@ -1946,7 +1946,7 @@ async fn stdio_server_propagates_whitelisted_env_vars() -> anyhow::Result<()> {
     assert_eq!(begin.invocation.server, server_name);
     assert_eq!(begin.invocation.tool, "echo");
 
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -1982,7 +1982,7 @@ async fn stdio_server_propagates_whitelisted_env_vars() -> anyhow::Result<()> {
         .expect("env snapshot inserted");
     assert_eq!(env_value, expected_env_value);
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     server.verify().await;
 
@@ -2032,7 +2032,7 @@ async fn stdio_server_propagates_explicit_local_env_var_source() -> anyhow::Resu
     let _guard = EnvVarGuard::set(env_name, OsStr::new(expected_env_value));
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -2053,18 +2053,18 @@ async fn stdio_server_propagates_explicit_local_env_var_source() -> anyhow::Resu
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(&fixture, "call the rmcp echo tool"))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| {
+    wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -2080,7 +2080,7 @@ async fn stdio_server_propagates_explicit_local_env_var_source() -> anyhow::Resu
         .expect("structured content");
     assert_eq!(structured["env"], expected_env_value);
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     server.verify().await;
     Ok(())
 }
@@ -2128,7 +2128,7 @@ async fn remote_stdio_env_var_source_does_not_copy_local_env() -> anyhow::Result
     let _guard = EnvVarGuard::set(env_name, OsStr::new("local-value-should-not-cross"));
     let rmcp_test_server_bin = remote_aware_stdio_server_bin()?;
 
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -2149,18 +2149,18 @@ async fn remote_stdio_env_var_source_does_not_copy_local_env() -> anyhow::Result
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(&fixture, "call the rmcp echo tool"))
         .await?;
 
-    wait_for_event(&fixture.xedoc, |ev| {
+    wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -2176,13 +2176,13 @@ async fn remote_stdio_env_var_source_does_not_copy_local_env() -> anyhow::Result
         .expect("structured content");
     assert_eq!(structured["env"], Value::Null);
 
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     server.verify().await;
     Ok(())
 }
 
 /// Remote runtime websocket URL used by remote-aware MCP integration tests.
-const REMOTE_EXEC_SERVER_URL_ENV_VAR: &str = "XEDOC_TEST_REMOTE_EXEC_SERVER_URL";
+const REMOTE_EXEC_SERVER_URL_ENV_VAR: &str = "XKODR_TEST_REMOTE_EXEC_SERVER_URL";
 /// OAuth metadata path served by the Streamable HTTP MCP test server.
 const STREAMABLE_HTTP_METADATA_PATH: &str = "/.well-known/oauth-authorization-server/mcp";
 
@@ -2229,7 +2229,7 @@ impl RemoteStreamableHttpServer {
 }
 
 impl StreamableHttpTestServer {
-    /// Returns the MCP endpoint URL that Xedoc should connect to.
+    /// Returns the MCP endpoint URL that Xkodr should connect to.
     fn url(&self) -> &str {
         &self.server_url
     }
@@ -2259,14 +2259,14 @@ impl StreamableHttpTestServer {
     }
 }
 
-/// What this tests: Xedoc can discover and call a Streamable HTTP MCP tool in
+/// What this tests: Xkodr can discover and call a Streamable HTTP MCP tool in
 /// both local and remote-aware placements, and the tool observes the expected
 /// environment value from the server process that actually handled the request.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn streamable_http_tool_call_round_trip() -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
-    // Phase 1: script the model responses so Xedoc will call the MCP echo tool
+    // Phase 1: script the model responses so Xkodr will call the MCP echo tool
     // and then complete the turn after the tool result is returned.
     let server = responses::start_mock_server().await;
 
@@ -2311,10 +2311,10 @@ async fn streamable_http_tool_call_round_trip() -> anyhow::Result<()> {
     };
     let server_url = http_server.url().to_string();
 
-    // Phase 3: configure Xedoc with the Streamable HTTP MCP server and build a
+    // Phase 3: configure Xkodr with the Streamable HTTP MCP server and build a
     // fixture that selects remote MCP placement only when the remote test
     // environment is active.
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -2333,19 +2333,19 @@ async fn streamable_http_tool_call_round_trip() -> anyhow::Result<()> {
         })
         .build_with_auto_env(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     // Phase 4: submit the user turn that should trigger the MCP tool call.
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp streamable http echo tool",
         ))
         .await?;
 
-    // Phase 5: assert Xedoc begins the expected tool invocation.
-    let begin_event = wait_for_event(&fixture.xedoc, |ev| {
+    // Phase 5: assert Xkodr begins the expected tool invocation.
+    let begin_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
@@ -2358,7 +2358,7 @@ async fn streamable_http_tool_call_round_trip() -> anyhow::Result<()> {
 
     // Phase 6: assert the tool result proves the server handled the request and
     // propagated the expected environment value.
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -2396,7 +2396,7 @@ async fn streamable_http_tool_call_round_trip() -> anyhow::Result<()> {
 
     // Phase 7: verify the scripted model calls were consumed and clean up the
     // placement-aware MCP server.
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     server.verify().await;
 
@@ -2417,8 +2417,8 @@ async fn streamable_http_configured_auth_precedes_chatgpt_auth() -> anyhow::Resu
     };
     let configured_auth_url = configured_auth_server.url().to_string();
 
-    let configured_auth_fixture = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let configured_auth_fixture = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             insert_mcp_server(
                 config,
@@ -2442,17 +2442,17 @@ async fn streamable_http_configured_auth_precedes_chatgpt_auth() -> anyhow::Resu
         .build_with_auto_env(&server)
         .await?;
 
-    wait_for_mcp_server(&configured_auth_fixture.xedoc, "configured_auth").await?;
+    wait_for_mcp_server(&configured_auth_fixture.xkodr, "configured_auth").await?;
     drop(configured_auth_fixture);
     configured_auth_server.shutdown().await;
 
     Ok(())
 }
 
-/// This test writes to a fallback credentials file in XEDOC_HOME.
-/// Ideally, we wouldn't need to serialize the test but it's much more cumbersome to wire XEDOC_HOME through the code.
+/// This test writes to a fallback credentials file in XKODR_HOME.
+/// Ideally, we wouldn't need to serialize the test but it's much more cumbersome to wire XKODR_HOME through the code.
 #[test]
-#[serial(xedoc_home)]
+#[serial(xkodr_home)]
 fn streamable_http_with_oauth_round_trip() -> anyhow::Result<()> {
     const TEST_STACK_SIZE_BYTES: usize = 8 * 1024 * 1024;
 
@@ -2478,7 +2478,7 @@ fn streamable_http_with_oauth_round_trip() -> anyhow::Result<()> {
 async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
-    // Phase 1: script the model responses so Xedoc will call the OAuth-backed
+    // Phase 1: script the model responses so Xkodr will call the OAuth-backed
     // MCP echo tool and then finish the turn after receiving the result.
     let server = responses::start_mock_server().await;
 
@@ -2525,10 +2525,10 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
     };
     let server_url = http_server.url().to_string();
 
-    // Phase 3: seed an isolated XEDOC_HOME with fallback OAuth tokens for this
+    // Phase 3: seed an isolated XKODR_HOME with fallback OAuth tokens for this
     // server so the test does not share credentials with other suite cases.
     let temp_home = Arc::new(tempdir()?);
-    let _xedoc_home_guard = EnvVarGuard::set("XEDOC_HOME", temp_home.path().as_os_str());
+    let _xkodr_home_guard = EnvVarGuard::set("XKODR_HOME", temp_home.path().as_os_str());
     write_fallback_oauth_tokens(
         temp_home.path(),
         server_name,
@@ -2538,9 +2538,9 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
         refresh_token,
     )?;
 
-    // Phase 4: configure Xedoc with the OAuth-backed Streamable HTTP MCP
+    // Phase 4: configure Xkodr with the OAuth-backed Streamable HTTP MCP
     // server and build the fixture in the active local or remote-aware mode.
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_home(temp_home.clone())
         .with_config(move |config| {
             // Keep OAuth credentials isolated to this test home because Bazel
@@ -2566,19 +2566,19 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
         .await?;
     // Phase 5: wait for MCP startup before the turn is submitted, which keeps
     // failures tied to server startup/discovery.
-    wait_for_mcp_server(&fixture.xedoc, server_name).await?;
+    wait_for_mcp_server(&fixture.xkodr, server_name).await?;
 
     // Phase 6: submit the user turn that should invoke the OAuth-backed tool.
     fixture
-        .xedoc
+        .xkodr
         .submit(read_only_user_turn(
             &fixture,
             "call the rmcp streamable http oauth echo tool",
         ))
         .await?;
 
-    // Phase 7: assert Xedoc begins the expected tool invocation.
-    let begin_event = wait_for_event(&fixture.xedoc, |ev| {
+    // Phase 7: assert Xkodr begins the expected tool invocation.
+    let begin_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallBegin(_))
     })
     .await;
@@ -2591,7 +2591,7 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
 
     // Phase 8: assert the tool result proves the authenticated request reached
     // the server and preserved the expected environment value.
-    let end_event = wait_for_event(&fixture.xedoc, |ev| {
+    let end_event = wait_for_event(&fixture.xkodr, |ev| {
         matches!(ev, EventMsg::McpToolCallEnd(_))
     })
     .await;
@@ -2629,7 +2629,7 @@ async fn streamable_http_with_oauth_round_trip_impl() -> anyhow::Result<()> {
 
     // Phase 9: verify the scripted model calls were consumed and clean up the
     // placement-aware MCP server.
-    wait_for_event(&fixture.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&fixture.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     server.verify().await;
 
@@ -2750,7 +2750,7 @@ async fn start_remote_streamable_http_test_server(
     let server_url = format!("http://{}:{}/mcp", container_ip, remote_bind_addr.port());
     // The orchestrator can see the Docker container IP, but the behavior under
     // test is whether the remote-side MCP client can reach it. Probe through
-    // remote HTTP before handing the URL to the Xedoc fixture.
+    // remote HTTP before handing the URL to the Xkodr fixture.
     wait_for_remote_streamable_http_server(&server_url, Duration::from_secs(5)).await?;
     if expected_token.is_some() {
         wait_for_streamable_http_metadata(&server_url, Duration::from_secs(5)).await?;

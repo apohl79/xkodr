@@ -1,6 +1,6 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "app-server",
     compile_data = glob([
         "src/model_router_report_assets/**",
@@ -12,7 +12,7 @@ xedoc_rust_crate(
         "//xkodr-rs/rmcp-client:test_stdio_server",
     ],
     extra_binaries_non_windows = [
-        "//xkodr-rs/cli:xedoc",
+        "//xkodr-rs/cli:xkodr",
     ],
     integration_test_timeout = "long",
     run_tests_with_wine_exec = True,

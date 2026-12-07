@@ -66,8 +66,8 @@ impl ModelsEndpointClient for DeepSeekModelsEndpoint {
         ModelAvailability::Unknown
     }
 
-    fn uses_xedoc_backend(&self) -> ModelsEndpointFuture<'_, bool> {
-        self.inner.uses_xedoc_backend()
+    fn uses_xkodr_backend(&self) -> ModelsEndpointFuture<'_, bool> {
+        self.inner.uses_xkodr_backend()
     }
 
     fn list_models<'a>(

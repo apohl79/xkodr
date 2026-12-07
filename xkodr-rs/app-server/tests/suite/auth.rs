@@ -34,10 +34,10 @@ use xkodr_protocol::account::PlanType as AccountPlanType;
 const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn create_config_toml_custom_provider(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     requires_openai_auth: bool,
 ) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     let requires_line = if requires_openai_auth {
         "requires_openai_auth = true\n"
     } else {
@@ -66,8 +66,8 @@ stream_max_retries = 0
     std::fs::write(config_toml, contents)
 }
 
-fn create_config_toml(xedoc_home: &Path) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         r#"
@@ -81,8 +81,8 @@ shell_snapshot = false
     )
 }
 
-fn create_config_toml_forced_login(xedoc_home: &Path, forced_method: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml_forced_login(xkodr_home: &Path, forced_method: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     let contents = format!(
         r#"
 model = "mock-model"
@@ -112,11 +112,11 @@ async fn login_with_api_key_via_request(mcp: &mut TestAppServer, api_key: &str) 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_no_auth() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
@@ -143,11 +143,11 @@ async fn get_auth_status_no_auth() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_with_api_key() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -175,8 +175,8 @@ async fn get_auth_status_with_api_key() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn personal_access_token_without_email_supports_auth_status_and_account_read() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
 
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -195,12 +195,12 @@ async fn personal_access_token_without_email_supports_auth_status_and_account_re
 
     let authapi_base_url = server.uri();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
-            ("XEDOC_ACCESS_TOKEN", Some("at-test-token")),
-            ("XEDOC_AUTHAPI_BASE_URL", Some(authapi_base_url.as_str())),
+            ("XKODR_ACCESS_TOKEN", Some("at-test-token")),
+            ("XKODR_AUTHAPI_BASE_URL", Some(authapi_base_url.as_str())),
         ])
         .build()
         .await?;
@@ -262,11 +262,11 @@ async fn personal_access_token_without_email_supports_auth_status_and_account_re
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_with_api_key_when_auth_not_required() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml_custom_provider(xedoc_home.path(), /*requires_openai_auth*/ false)?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml_custom_provider(xkodr_home.path(), /*requires_openai_auth*/ false)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -299,11 +299,11 @@ async fn get_auth_status_with_api_key_when_auth_not_required() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_with_api_key_no_include_token() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -331,11 +331,11 @@ async fn get_auth_status_with_api_key_no_include_token() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_with_api_key_refresh_requested() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -369,10 +369,10 @@ async fn get_auth_status_with_api_key_refresh_requested() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_omits_token_after_permanent_refresh_failure() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("stale-access-token")
             .refresh_token("stale-refresh-token")
             .account_id("acct_123")
@@ -395,7 +395,7 @@ async fn get_auth_status_omits_token_after_permanent_refresh_failure() -> Result
 
     let refresh_url = format!("{}/oauth/token", server.uri());
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -451,10 +451,10 @@ async fn get_auth_status_omits_token_after_permanent_refresh_failure() -> Result
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_omits_token_after_proactive_refresh_failure() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("stale-access-token")
             .refresh_token("stale-refresh-token")
             .account_id("acct_123")
@@ -478,7 +478,7 @@ async fn get_auth_status_omits_token_after_proactive_refresh_failure() -> Result
 
     let refresh_url = format!("{}/oauth/token", server.uri());
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -519,10 +519,10 @@ async fn get_auth_status_omits_token_after_proactive_refresh_failure() -> Result
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_auth_status_returns_token_after_proactive_refresh_recovery() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("stale-access-token")
             .refresh_token("stale-refresh-token")
             .account_id("acct_123")
@@ -546,7 +546,7 @@ async fn get_auth_status_returns_token_after_proactive_refresh_recovery() -> Res
 
     let refresh_url = format!("{}/oauth/token", server.uri());
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .with_env_overrides(&[
             ("OPENAI_API_KEY", None),
@@ -582,7 +582,7 @@ async fn get_auth_status_returns_token_after_proactive_refresh_recovery() -> Res
     );
 
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("recovered-access-token")
             .refresh_token("recovered-refresh-token")
             .account_id("acct_123")
@@ -620,11 +620,11 @@ async fn get_auth_status_returns_token_after_proactive_refresh_recovery() -> Res
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn login_api_key_rejected_when_forced_chatgpt() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    create_config_toml_forced_login(xedoc_home.path(), "chatgpt")?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml_forced_login(xkodr_home.path(), "chatgpt")?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

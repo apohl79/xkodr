@@ -842,7 +842,7 @@ pub(crate) async fn begin_network_approval(
     let execution_proxy = network
         .for_execution(&environment_id, &registration_id, attribution_token)
         .map_err(|err| {
-            ToolError::Xedoc(xkodr_protocol::error::XedocErr::Io(io::Error::other(
+            ToolError::Xkodr(xkodr_protocol::error::XkodrErr::Io(io::Error::other(
                 format!("failed to create execution-scoped network proxy: {err}"),
             )))
         })?;

@@ -74,14 +74,14 @@ pub(super) fn emit_project_config_warnings(app_event_tx: &AppEventSender, config
         ConfigLayerStackOrdering::LowestPrecedenceFirst,
         /*include_disabled*/ true,
     ) {
-        let ConfigLayerSource::Project { dot_xedoc_folder } = &layer.name else {
+        let ConfigLayerSource::Project { dot_xkodr_folder } = &layer.name else {
             continue;
         };
         let Some(disabled_reason) = &layer.disabled_reason else {
             continue;
         };
         disabled_folders.push((
-            dot_xedoc_folder.as_path().display().to_string(),
+            dot_xkodr_folder.as_path().display().to_string(),
             disabled_reason.clone(),
         ));
     }
@@ -160,9 +160,9 @@ pub(super) fn should_show_model_migration_prompt(
 
 pub(super) fn migration_prompt_hidden(config: &Config, migration_config_key: &str) -> bool {
     match migration_config_key {
-        HIDE_GPT_5_1_XEDOC_MAX_MIGRATION_PROMPT_CONFIG => config
+        HIDE_GPT_5_1_XKODR_MAX_MIGRATION_PROMPT_CONFIG => config
             .notices
-            .hide_gpt_5_1_xedoc_max_migration_prompt
+            .hide_gpt_5_1_xkodr_max_migration_prompt
             .unwrap_or(false),
         HIDE_GPT5_1_MIGRATION_PROMPT_CONFIG => {
             config.notices.hide_gpt5_1_migration_prompt.unwrap_or(false)

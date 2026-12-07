@@ -1,4 +1,4 @@
-//! Runtime configuration primitives shared by Xedoc core configuration loaders.
+//! Runtime configuration primitives shared by Xkodr core configuration loaders.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

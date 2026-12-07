@@ -94,7 +94,7 @@ mod thread_transcript {
         app_server: &mut AppServerSession,
         thread_id: ThreadId,
         raw_reasoning_visibility: RawReasoningVisibility,
-        xedoc_home: Option<&std::path::Path>,
+        xkodr_home: Option<&std::path::Path>,
     ) -> std::io::Result<TranscriptCells> {
         let thread = app_server
             .thread_read(thread_id, /*include_turns*/ true)
@@ -103,7 +103,7 @@ mod thread_transcript {
         Ok(thread_to_transcript_cells(
             thread,
             raw_reasoning_visibility,
-            xedoc_home,
+            xkodr_home,
         ))
     }
 }
@@ -427,7 +427,7 @@ struct PickerPage {
 
 #[derive(Clone)]
 struct SessionPickerViewPersistence {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
 }
 
 struct SessionPickerRunOptions {
@@ -522,7 +522,7 @@ async fn run_resume_picker_with_launch_context(
         provider_filter: ProviderFilter::Any,
         initial_density: SessionListDensity::from(config.tui_session_picker_view),
         view_persistence: Some(SessionPickerViewPersistence {
-            xedoc_home: config.xedoc_home.to_path_buf(),
+            xkodr_home: config.xkodr_home.to_path_buf(),
         }),
         pager_keymap: runtime_keymap.pager,
         list_keymap: runtime_keymap.list,
@@ -534,7 +534,7 @@ async fn run_resume_picker_with_launch_context(
             app_server,
             include_non_interactive,
             raw_reasoning_visibility(config),
-            (!uses_remote_workspace).then(|| config.xedoc_home.to_path_buf()),
+            (!uses_remote_workspace).then(|| config.xkodr_home.to_path_buf()),
             bg_tx,
         ),
         bg_rx,
@@ -567,7 +567,7 @@ pub async fn run_fork_picker_with_app_server(
         provider_filter: ProviderFilter::Any,
         initial_density: SessionListDensity::from(config.tui_session_picker_view),
         view_persistence: Some(SessionPickerViewPersistence {
-            xedoc_home: config.xedoc_home.to_path_buf(),
+            xkodr_home: config.xkodr_home.to_path_buf(),
         }),
         pager_keymap: runtime_keymap.pager,
         list_keymap: runtime_keymap.list,
@@ -579,7 +579,7 @@ pub async fn run_fork_picker_with_app_server(
             app_server,
             /*include_non_interactive*/ false,
             raw_reasoning_visibility(config),
-            (!uses_remote_workspace).then(|| config.xedoc_home.to_path_buf()),
+            (!uses_remote_workspace).then(|| config.xkodr_home.to_path_buf()),
             bg_tx,
         ),
         bg_rx,
@@ -701,7 +701,7 @@ fn spawn_app_server_page_loader(
     app_server: AppServerSession,
     include_non_interactive: bool,
     raw_reasoning_visibility: RawReasoningVisibility,
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
     bg_tx: mpsc::UnboundedSender<BackgroundEvent>,
 ) -> PickerLoader {
     let (request_tx, mut request_rx) = mpsc::unbounded_channel::<PickerLoadRequest>();
@@ -729,7 +729,7 @@ fn spawn_app_server_page_loader(
                 }
                 PickerLoadRequest::Preview { thread_id } => {
                     let preview =
-                        load_transcript_preview(&mut app_server, thread_id, xedoc_home.as_deref())
+                        load_transcript_preview(&mut app_server, thread_id, xkodr_home.as_deref())
                             .await;
                     let _ = bg_tx.send(BackgroundEvent::Preview { thread_id, preview });
                 }
@@ -738,7 +738,7 @@ fn spawn_app_server_page_loader(
                         &mut app_server,
                         thread_id,
                         raw_reasoning_visibility,
-                        xedoc_home.as_deref(),
+                        xkodr_home.as_deref(),
                     )
                     .await;
                     let _ = bg_tx.send(BackgroundEvent::Transcript {
@@ -919,7 +919,7 @@ async fn load_app_server_page(
 async fn load_transcript_preview(
     app_server: &mut AppServerSession,
     thread_id: ThreadId,
-    xedoc_home: Option<&Path>,
+    xkodr_home: Option<&Path>,
 ) -> std::io::Result<Vec<TranscriptPreviewLine>> {
     const MAX_PREVIEW_LINES: usize = 6;
 
@@ -928,10 +928,10 @@ async fn load_transcript_preview(
         .await
         .map_err(std::io::Error::other)?;
     let cwd = thread.cwd.as_path();
-    let inline_visualization_context = xedoc_home.and_then(|xedoc_home| {
+    let inline_visualization_context = xkodr_home.and_then(|xkodr_home| {
         ThreadId::from_string(&thread.id)
             .ok()
-            .and_then(|thread_id| InlineVisualizationContext::new(xedoc_home, thread_id))
+            .and_then(|thread_id| InlineVisualizationContext::new(xkodr_home, thread_id))
     });
     let mut lines = thread
         .turns
@@ -1857,7 +1857,7 @@ impl PickerState {
             return Ok(());
         };
 
-        ConfigEditsBuilder::new(&persistence.xedoc_home)
+        ConfigEditsBuilder::new(&persistence.xkodr_home)
             .set_session_picker_view(SessionPickerViewMode::from(self.density))
             .apply()
             .await

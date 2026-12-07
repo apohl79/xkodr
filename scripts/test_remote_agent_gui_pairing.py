@@ -15,7 +15,7 @@ import threading
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from xedoc_package.remote_agent_payload import build_payload_archive
+from xkodr_package.remote_agent_payload import build_payload_archive
 
 
 def enroll_device(pairing, config, server_ca, name):
@@ -97,14 +97,14 @@ def main():
             build_payload_archive(payload, force=False)
         sys.path.insert(0, str(payload))
 
-        from xedoc_remote_agent.gui_peer_transport import GuiPeerTransport
-        from xedoc_remote_agent.host_device_pairing import HostDevicePairing
-        from xedoc_remote_agent.host_gui import HostServer
-        from xedoc_remote_agent.host_gui_config import HostGuiConfig
-        from xedoc_remote_agent.models import BrokerConfig, BrokerLimits
-        from xedoc_remote_agent.peer import PeerService
-        from xedoc_remote_agent.peer_state import PeerState
-        from xedoc_remote_agent.ipc import LocalIpcServer
+        from xkodr_remote_agent.gui_peer_transport import GuiPeerTransport
+        from xkodr_remote_agent.host_device_pairing import HostDevicePairing
+        from xkodr_remote_agent.host_gui import HostServer
+        from xkodr_remote_agent.host_gui_config import HostGuiConfig
+        from xkodr_remote_agent.models import BrokerConfig, BrokerLimits
+        from xkodr_remote_agent.peer import PeerService
+        from xkodr_remote_agent.peer_state import PeerState
+        from xkodr_remote_agent.ipc import LocalIpcServer
 
         home = root / "home"
         cert_path, key_path, server_ca = HostGuiConfig.generate_tls_material(
@@ -167,7 +167,7 @@ def main():
             max_message_bytes=65536,
             max_result_bytes=65536,
             peer_service=service,
-            xedoc_home=home,
+            xkodr_home=home,
         )
         broker.start()
         gui_peers = broker._gui_peers

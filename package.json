@@ -1,5 +1,5 @@
 {
-  "name": "xedoc-monorepo",
+  "name": "xkodr-monorepo",
   "private": true,
   "description": "Tools for repo-wide maintenance.",
   "scripts": {

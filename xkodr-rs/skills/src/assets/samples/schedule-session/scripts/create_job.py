@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install a recurring Xedoc session task with the native user scheduler."""
+"""Install a recurring Xkodr session task with the native user scheduler."""
 
 import argparse
 import datetime as dt
@@ -31,7 +31,7 @@ WEEKDAYS = (
     "Saturday",
     "Sunday",
 )
-LABEL_PREFIX = "io.xedoc.session-job."
+LABEL_PREFIX = "io.xkodr.session-job."
 RUNNER = Path(__file__).with_name("run_job.py")
 
 
@@ -78,7 +78,7 @@ def platform_name(value):
     return value
 
 
-def xedoc_home():
+def xkodr_home():
     for variable in ("XKODR_HOME", "XEDOC_HOME"):
         value = os.environ.get(variable)
         if value:
@@ -88,8 +88,8 @@ def xedoc_home():
     return home.resolve()
 
 
-def find_xedoc(home):
-    name = "xedoc.exe" if os.name == "nt" else "xedoc"
+def find_xkodr(home):
+    name = "xkodr.exe" if os.name == "nt" else "xkodr"
     candidates = [
         home / "packages" / "standalone" / "current" / "bin" / name,
         home / "packages" / "standalone" / "current" / name,
@@ -100,7 +100,7 @@ def find_xedoc(home):
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()
-    raise ValueError(f"could not find {name}; install Xedoc or put it on PATH")
+    raise ValueError(f"could not find {name}; install Xkodr or put it on PATH")
 
 
 def calendar_label(entries):
@@ -207,14 +207,14 @@ def render(platform, label, python, runner, config, cwd, entries, catch_up, logs
     if platform == "linux":
         persistent = "true" if catch_up == "daily" else "false"
         unit = (
-            "[Unit]\nDescription=Scheduled Xedoc session task\n\n"
+            "[Unit]\nDescription=Scheduled Xkodr session task\n\n"
             "[Service]\nType=oneshot\n"
             f"WorkingDirectory={systemd_argument(cwd)}\n"
             f"ExecStart={systemd_argument(python)} {systemd_argument(runner)} "
             f"{systemd_argument(config)}\n"
         )
         timer = (
-            "[Unit]\nDescription=Schedule for Xedoc session task\n\n[Timer]\n"
+            "[Unit]\nDescription=Schedule for Xkodr session task\n\n[Timer]\n"
             f"{systemd_calendar(entries)}\nPersistent={persistent}\n"
             f"Unit={label}.service\n\n[Install]\nWantedBy=timers.target\n"
         )
@@ -233,12 +233,12 @@ def install(args):
             "--catch-up daily requires one daily time, optionally filtered by weekday"
         )
     if args.mode == "resume":
-        session_id = os.environ.get("XEDOC_THREAD_ID", "")
+        session_id = os.environ.get("XKODR_THREAD_ID", "")
         try:
             session_id = str(uuid.UUID(session_id))
         except ValueError as error:
             raise ValueError(
-                "XEDOC_THREAD_ID must be a session UUID for resume mode"
+                "XKODR_THREAD_ID must be a session UUID for resume mode"
             ) from error
     else:
         session_id = None
@@ -257,8 +257,8 @@ def install(args):
         )
     if len(args.name) > 40:
         raise ValueError("--name must contain at most 40 characters")
-    home = xedoc_home()
-    xedoc = find_xedoc(home)
+    home = xkodr_home()
+    xkodr = find_xkodr(home)
     python = Path(sys.executable).resolve()
     job_id = f"{args.name}-{uuid.uuid4().hex[:12]}"
     label = LABEL_PREFIX + job_id
@@ -276,8 +276,8 @@ def install(args):
             for hour, minute, weekday in entries
         ],
         "catch_up": catch_up,
-        "xedoc": str(xedoc),
-        "xedoc_home": str(home),
+        "xkodr": str(xkodr),
+        "xkodr_home": str(home),
         "name": label,
     }
     manifest = render(
@@ -294,7 +294,7 @@ def install(args):
                     "mode": args.mode,
                     "job": str(config),
                     "runner": str(runner),
-                    "xedoc": str(xedoc),
+                    "xkodr": str(xkodr),
                     "manifest": manifest,
                 },
                 indent=2,
@@ -448,7 +448,7 @@ def main():
     try:
         install(args)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(f"Cannot schedule Xedoc session: {error}", file=sys.stderr)
+        print(f"Cannot schedule Xkodr session: {error}", file=sys.stderr)
         return 1
     return 0
 

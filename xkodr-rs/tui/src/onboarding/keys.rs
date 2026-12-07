@@ -1,4 +1,4 @@
-//! Fixed shortcuts used before users have had a chance to configure Xedoc.
+//! Fixed shortcuts used before users have had a chance to configure Xkodr.
 
 use crossterm::event::KeyCode;
 

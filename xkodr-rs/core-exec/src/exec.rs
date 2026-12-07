@@ -24,7 +24,7 @@ use crate::spawn::spawn_child_async;
 use xkodr_network_proxy::NetworkProxy;
 use xkodr_protocol::error::Result;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::exec_output::StreamOutput;
 use xkodr_protocol::models::PermissionProfile;
@@ -126,9 +126,9 @@ fn select_process_exec_tool_sandbox_type(
 fn network_proxy_environment_error(
     network_environment_id: Option<&str>,
     err: impl std::fmt::Display,
-) -> XedocErr {
+) -> XkodrErr {
     let environment_id = network_environment_id.unwrap_or("default");
-    XedocErr::Io(io::Error::other(format!(
+    XkodrErr::Io(io::Error::other(format!(
         "failed to prepare network proxy for environment `{environment_id}`: {err}"
     )))
 }
@@ -291,7 +291,7 @@ pub async fn process_exec_tool_call(
     params: ExecParams,
     permission_profile: &PermissionProfile,
     sandbox_cwd: &AbsolutePathBuf,
-    xedoc_linux_sandbox_exe: &Option<PathBuf>,
+    xkodr_linux_sandbox_exe: &Option<PathBuf>,
     use_legacy_landlock: bool,
     stdout_stream: Option<StdoutStream>,
 ) -> Result<ExecToolCallOutput> {
@@ -299,7 +299,7 @@ pub async fn process_exec_tool_call(
         params,
         permission_profile,
         sandbox_cwd,
-        xedoc_linux_sandbox_exe,
+        xkodr_linux_sandbox_exe,
         use_legacy_landlock,
     )?;
 
@@ -313,7 +313,7 @@ pub fn build_exec_request(
     params: ExecParams,
     permission_profile: &PermissionProfile,
     sandbox_cwd: &AbsolutePathBuf,
-    xedoc_linux_sandbox_exe: &Option<PathBuf>,
+    xkodr_linux_sandbox_exe: &Option<PathBuf>,
     use_legacy_landlock: bool,
 ) -> Result<ExecRequest> {
     let ExecParams {
@@ -350,7 +350,7 @@ pub fn build_exec_request(
             })?;
     }
     let (program, args) = command.split_first().ok_or_else(|| {
-        XedocErr::Io(io::Error::new(
+        XkodrErr::Io(io::Error::new(
             io::ErrorKind::InvalidInput,
             "command args are empty",
         ))
@@ -380,11 +380,11 @@ pub fn build_exec_request(
             environment_id: network_environment_id.as_deref(),
             network: network.as_ref(),
             sandbox_policy_cwd: &sandbox_policy_cwd_uri,
-            xedoc_linux_sandbox_exe: xedoc_linux_sandbox_exe.as_deref(),
+            xkodr_linux_sandbox_exe: xkodr_linux_sandbox_exe.as_deref(),
             use_legacy_landlock,
         })
         .map(|request| ExecRequest::from_sandbox_exec_request(request, options))
-        .map_err(XedocErr::from)
+        .map_err(XkodrErr::from)
 }
 
 pub async fn execute_exec_request(
@@ -416,7 +416,7 @@ pub async fn execute_exec_request(
     // TODO(anp): Keep PathUri through the local process launch boundary.
     let cwd = cwd
         .to_abs_path()
-        .map_err(|err| XedocErr::InvalidRequest(format!("invalid exec cwd: {err}")))?;
+        .map_err(|err| XkodrErr::InvalidRequest(format!("invalid exec cwd: {err}")))?;
     let params = ExecParams {
         command,
         cwd,
@@ -437,7 +437,7 @@ pub async fn execute_exec_request(
 }
 
 fn finalize_exec_result(
-    raw_output_result: std::result::Result<RawExecToolCallOutput, XedocErr>,
+    raw_output_result: std::result::Result<RawExecToolCallOutput, XkodrErr>,
     sandbox_type: SandboxType,
     duration: Duration,
 ) -> Result<ExecToolCallOutput> {
@@ -452,7 +452,7 @@ fn finalize_exec_result(
                     if signal == TIMEOUT_CODE {
                         timed_out = true;
                     } else {
-                        return Err(XedocErr::Sandbox(SandboxErr::Signal(signal)));
+                        return Err(XkodrErr::Sandbox(SandboxErr::Signal(signal)));
                     }
                 }
             }
@@ -475,13 +475,13 @@ fn finalize_exec_result(
             };
 
             if timed_out {
-                return Err(XedocErr::Sandbox(SandboxErr::Timeout {
+                return Err(XkodrErr::Sandbox(SandboxErr::Timeout {
                     output: Box::new(exec_output),
                 }));
             }
 
             if is_likely_sandbox_denied(sandbox_type, &exec_output) {
-                return Err(XedocErr::Sandbox(SandboxErr::Denied {
+                return Err(XkodrErr::Sandbox(SandboxErr::Denied {
                     output: Box::new(exec_output),
                     network_policy_decision: None,
                 }));
@@ -599,7 +599,7 @@ async fn exec(
     }
 
     let (program, args) = command.split_first().ok_or_else(|| {
-        XedocErr::Io(io::Error::new(
+        XkodrErr::Io(io::Error::new(
             io::ErrorKind::InvalidInput,
             "command args are empty",
         ))
@@ -638,12 +638,12 @@ async fn consume_output(
     // we treat it as an exceptional I/O error
 
     let stdout_reader = child.stdout.take().ok_or_else(|| {
-        XedocErr::Io(io::Error::other(
+        XkodrErr::Io(io::Error::other(
             "stdout pipe was unexpectedly not available",
         ))
     })?;
     let stderr_reader = child.stderr.take().ok_or_else(|| {
-        XedocErr::Io(io::Error::other(
+        XkodrErr::Io(io::Error::other(
             "stderr pipe was unexpectedly not available",
         ))
     })?;

@@ -39,11 +39,11 @@ async fn auto_session_name_generates_title_until_manual_rename() -> Result<()> {
         assistant_response("resp-turn-2", "msg-turn-2", "Second done"),
     ])
     .await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_args(&["-c", "auto_session_name=true"])
         .build()
         .await?;
@@ -142,11 +142,11 @@ async fn auto_session_name_generates_title_mid_turn_from_streaming_response() ->
         }],
     ])
     .await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), server.uri())?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_args(&["-c", "auto_session_name=true"])
         .build()
         .await?;
@@ -257,11 +257,11 @@ async fn auto_session_name_generates_title_mid_turn_from_completed_message_witho
         }],
     ])
     .await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), server.uri())?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_args(&["-c", "auto_session_name=true"])
         .build()
         .await?;
@@ -444,9 +444,9 @@ fn assistant_response_delta_only(response_id: &str, deltas: &[&str]) -> String {
     responses::sse(events)
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
     write_mock_responses_config_toml(
-        xedoc_home,
+        xkodr_home,
         server_uri,
         &BTreeMap::<Feature, bool>::new(),
         i64::MAX,

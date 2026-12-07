@@ -35,7 +35,7 @@ struct PackageSummary {
 
 #[tokio::test]
 async fn selected_plugin_servers_use_managed_requirements_for_the_selected_root_id() -> TestResult {
-    let xedoc_home = tempfile::tempdir()?;
+    let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
     std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
     std::fs::write(
@@ -53,8 +53,8 @@ async fn selected_plugin_servers_use_managed_requirements_for_the_selected_root_
 }"#,
     )?;
     let config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .cloud_config_bundle(
             CloudConfigBundleFixture::loader_with_enterprise_requirement(
                 r#"
@@ -102,7 +102,7 @@ command = "expected-command"
 
 #[tokio::test]
 async fn selected_plugin_package_is_contributed_without_servers() -> TestResult {
-    let xedoc_home = tempfile::tempdir()?;
+    let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
     std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
     std::fs::create_dir_all(plugin_root.path().join("skills/deploy"))?;
@@ -115,8 +115,8 @@ async fn selected_plugin_package_is_contributed_without_servers() -> TestResult 
         "---\nname: deploy\ndescription: Deploy the project.\n---\n",
     )?;
     let config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .build()
         .await?;
 
@@ -147,7 +147,7 @@ async fn selected_plugin_package_is_contributed_without_servers() -> TestResult 
 
 #[tokio::test]
 async fn high_level_discovery_matches_the_existing_plugin_provider() -> TestResult {
-    let xedoc_home = tempfile::tempdir()?;
+    let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
     std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
     std::fs::write(
@@ -159,8 +159,8 @@ async fn high_level_discovery_matches_the_existing_plugin_provider() -> TestResu
         r#"{"mcpServers":{"first":{"command":"first"},"second":{"command":"second"}}}"#,
     )?;
     let mut config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .build()
         .await?;
     let existing = selected_plugin_contributions(&config, plugin_root.path()).await?;

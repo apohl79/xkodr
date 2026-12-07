@@ -4,8 +4,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::MultiAgentVersion;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::protocol::SessionSource;
@@ -31,7 +31,7 @@ impl AgentControl {
         &self,
         thread_id: ThreadId,
         op: &Op,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         self.ensure_execution_capacity_for_turn_start(thread_id, op_starts_turn(op))
             .await
     }
@@ -40,7 +40,7 @@ impl AgentControl {
         &self,
         thread_id: ThreadId,
         starts_turn: bool,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         if !starts_turn {
             return Ok(());
         }
@@ -60,7 +60,7 @@ impl AgentControl {
         &self,
         multi_agent_version: MultiAgentVersion,
         session_source: &SessionSource,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         if !is_execution_limited(multi_agent_version, session_source) {
             return Ok(());
         }
@@ -68,7 +68,7 @@ impl AgentControl {
         if self.agent_execution_limiter.has_capacity() {
             Ok(())
         } else {
-            Err(XedocErr::AgentLimitReached { max_threads })
+            Err(XkodrErr::AgentLimitReached { max_threads })
         }
     }
 

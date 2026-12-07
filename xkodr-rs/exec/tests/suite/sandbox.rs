@@ -26,12 +26,12 @@ async fn spawn_command_under_sandbox(
     use xkodr_core::sandboxing::SandboxPermissions;
 
     #[cfg(target_os = "linux")]
-    let xedoc_linux_sandbox_exe = Some(
-        core_test_support::find_xedoc_linux_sandbox_exe()
+    let xkodr_linux_sandbox_exe = Some(
+        core_test_support::find_xkodr_linux_sandbox_exe()
             .map_err(|err| io::Error::new(io::ErrorKind::NotFound, err))?,
     );
     #[cfg(target_os = "macos")]
-    let xedoc_linux_sandbox_exe = None;
+    let xkodr_linux_sandbox_exe = None;
     let exec_request = build_exec_request(
         ExecParams {
             command,
@@ -47,7 +47,7 @@ async fn spawn_command_under_sandbox(
         },
         permission_profile,
         sandbox_cwd,
-        &xedoc_linux_sandbox_exe,
+        &xkodr_linux_sandbox_exe,
         /*use_legacy_landlock*/ false,
     )
     .map_err(|err| io::Error::other(err.to_string()))?;
@@ -346,7 +346,7 @@ async fn sandbox_distinguishes_command_and_policy_cwds() {
 }
 
 #[tokio::test]
-async fn sandbox_blocks_first_time_dot_xedoc_creation() {
+async fn sandbox_blocks_first_time_dot_xkodr_creation() {
     core_test_support::skip_if_sandbox!();
     #[cfg(target_os = "linux")]
     let sandbox_env = match linux_sandbox_test_env().await {
@@ -359,8 +359,8 @@ async fn sandbox_blocks_first_time_dot_xedoc_creation() {
     let temp = tempfile::tempdir().expect("should be able to create temp dir");
     let repo_root = temp.path().join("repo").abs();
     create_dir_all(&repo_root).await.expect("mkdir repo");
-    let dot_xedoc = repo_root.join(".xedoc");
-    let config_toml = dot_xedoc.join("config.toml");
+    let dot_xkodr = repo_root.join(".xedoc");
+    let config_toml = dot_xkodr.join("config.toml");
     let permission_profile = PermissionProfile::workspace_write_with(
         &[],
         NetworkSandboxPolicy::Restricted,
@@ -389,19 +389,19 @@ async fn sandbox_blocks_first_time_dot_xedoc_creation() {
         !status.success(),
         "sandbox unexpectedly allowed first-time .xedoc creation: {status:?}"
     );
-    let dot_xedoc_metadata = tokio::fs::symlink_metadata(&dot_xedoc).await;
-    if let Ok(metadata) = dot_xedoc_metadata {
+    let dot_xkodr_metadata = tokio::fs::symlink_metadata(&dot_xkodr).await;
+    if let Ok(metadata) = dot_xkodr_metadata {
         assert!(
             !metadata.is_dir(),
             "{} should not be creatable as a directory",
-            dot_xedoc.display()
+            dot_xkodr.display()
         );
-    } else if let Err(err) = &dot_xedoc_metadata {
+    } else if let Err(err) = &dot_xkodr_metadata {
         assert_eq!(
             err.kind(),
             io::ErrorKind::NotFound,
             "unexpected metadata error for {}: {err}",
-            dot_xedoc.display()
+            dot_xkodr.display()
         );
     }
     let config_toml_exists = match tokio::fs::try_exists(&config_toml).await {

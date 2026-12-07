@@ -6,11 +6,11 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use std::sync::Arc;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::compact::SUMMARIZATION_PROMPT;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
@@ -39,12 +39,12 @@ async fn window_id_advances_after_compact_persists_on_resume_and_resets_on_fork(
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.name = "Non-OpenAI Model provider".to_string();
         config.compact_prompt = Some(SUMMARIZATION_PROMPT.to_string());
     });
     let initial = builder.build(&server).await?;
-    let initial_thread = Arc::clone(&initial.xedoc);
+    let initial_thread = Arc::clone(&initial.xkodr);
     let rollout_path = initial
         .session_configured
         .rollout_path
@@ -59,8 +59,8 @@ async fn window_id_advances_after_compact_persists_on_resume_and_resets_on_fork(
     let resumed = builder
         .resume(&server, initial.home.clone(), rollout_path.clone())
         .await?;
-    submit_user_turn(&resumed.xedoc, "after resume").await?;
-    shutdown_thread(&resumed.xedoc).await?;
+    submit_user_turn(&resumed.xkodr, "after resume").await?;
+    shutdown_thread(&resumed.xkodr).await?;
 
     let forked = resumed
         .thread_manager
@@ -97,8 +97,8 @@ async fn window_id_advances_after_compact_persists_on_resume_and_resets_on_fork(
     Ok(())
 }
 
-async fn submit_user_turn(xedoc: &Arc<XedocThread>, text: &str) -> Result<()> {
-    xedoc
+async fn submit_user_turn(xkodr: &Arc<XkodrThread>, text: &str) -> Result<()> {
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: text.to_string(),
@@ -110,19 +110,19 @@ async fn submit_user_turn(xedoc: &Arc<XedocThread>, text: &str) -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     Ok(())
 }
 
-async fn submit_compact_turn(xedoc: &Arc<XedocThread>) -> Result<()> {
-    xedoc.submit(Op::Compact).await?;
-    wait_for_event(xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+async fn submit_compact_turn(xkodr: &Arc<XkodrThread>) -> Result<()> {
+    xkodr.submit(Op::Compact).await?;
+    wait_for_event(xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     Ok(())
 }
 
-async fn shutdown_thread(xedoc: &Arc<XedocThread>) -> Result<()> {
-    xedoc.submit(Op::Shutdown).await?;
-    wait_for_event(xedoc, |event| matches!(event, EventMsg::ShutdownComplete)).await;
+async fn shutdown_thread(xkodr: &Arc<XkodrThread>) -> Result<()> {
+    xkodr.submit(Op::Shutdown).await?;
+    wait_for_event(xkodr, |event| matches!(event, EventMsg::ShutdownComplete)).await;
     Ok(())
 }
 

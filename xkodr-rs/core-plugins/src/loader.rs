@@ -213,8 +213,8 @@ pub(crate) fn configured_plugins_from_layer_stack_with_legacy_store(
 ) -> HashMap<String, PluginConfig> {
     let mut configured_plugins = legacy_store
         .map(|legacy_store| {
-            configured_plugins_from_xedoc_home(
-                legacy_store.xedoc_home().as_path(),
+            configured_plugins_from_xkodr_home(
+                legacy_store.xkodr_home().as_path(),
                 "failed to read legacy plugin config",
                 "failed to parse legacy plugin config",
             )
@@ -222,19 +222,19 @@ pub(crate) fn configured_plugins_from_layer_stack_with_legacy_store(
         .unwrap_or_default();
     configured_plugins.extend(configured_plugins_from_stack(
         config_layer_stack,
-        store.xedoc_home().as_path(),
+        store.xkodr_home().as_path(),
     ));
     configured_plugins
 }
 
 pub fn refresh_curated_plugin_cache(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     plugin_version: &str,
     configured_curated_plugin_ids: &[PluginId],
 ) -> Result<bool, String> {
     let cache_plugin_version = curated_plugin_cache_version(plugin_version);
-    let store = PluginStore::try_new(xedoc_home.to_path_buf()).map_err(|err| err.to_string())?;
-    let curated_marketplace_paths = curated_marketplace_paths_for_cache_refresh(xedoc_home)?;
+    let store = PluginStore::try_new(xkodr_home.to_path_buf()).map_err(|err| err.to_string())?;
+    let curated_marketplace_paths = curated_marketplace_paths_for_cache_refresh(xkodr_home)?;
     let mut loaded_marketplace_names = HashSet::<String>::new();
     let mut marketplace_plugin_keys = HashSet::<String>::new();
     let mut plugin_sources = HashMap::<String, AbsolutePathBuf>::new();
@@ -319,17 +319,17 @@ pub fn refresh_curated_plugin_cache(
 }
 
 fn curated_marketplace_paths_for_cache_refresh(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> Result<Vec<AbsolutePathBuf>, String> {
     let curated_marketplace_path = AbsolutePathBuf::try_from(
-        xedoc_home
+        xkodr_home
             .join(".tmp/plugins")
             .join(".agents/plugins/marketplace.json"),
     )
     .map_err(|_| "local curated marketplace is not available".to_string())?;
     let mut paths = vec![curated_marketplace_path];
 
-    let api_marketplace_path = xedoc_home
+    let api_marketplace_path = xkodr_home
         .join(".tmp/plugins")
         .join(".agents/plugins/api_marketplace.json");
     if api_marketplace_path.is_file() {
@@ -351,12 +351,12 @@ pub fn curated_plugin_cache_version(plugin_version: &str) -> String {
 }
 
 pub(crate) fn refresh_non_curated_plugin_cache_detailed(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     additional_roots: &[AbsolutePathBuf],
     configured_plugin_keys: &[String],
 ) -> Result<NonCuratedCacheRefreshOutcome, String> {
     refresh_non_curated_plugin_cache_with_mode(
-        xedoc_home,
+        xkodr_home,
         additional_roots,
         configured_plugin_keys,
         NonCuratedCacheRefreshMode::IfVersionChanged,
@@ -365,13 +365,13 @@ pub(crate) fn refresh_non_curated_plugin_cache_detailed(
 }
 
 pub(crate) fn refresh_non_curated_plugin_cache_force_reinstall_detailed(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     additional_roots: &[AbsolutePathBuf],
     configured_plugin_keys: &[String],
     preparation_plugin_keys: &[String],
 ) -> Result<NonCuratedCacheRefreshOutcome, String> {
     refresh_non_curated_plugin_cache_with_mode(
-        xedoc_home,
+        xkodr_home,
         additional_roots,
         configured_plugin_keys,
         NonCuratedCacheRefreshMode::ForceReinstall,
@@ -380,7 +380,7 @@ pub(crate) fn refresh_non_curated_plugin_cache_force_reinstall_detailed(
 }
 
 fn refresh_non_curated_plugin_cache_with_mode(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     additional_roots: &[AbsolutePathBuf],
     configured_plugin_keys: &[String],
     mode: NonCuratedCacheRefreshMode,
@@ -415,7 +415,7 @@ fn refresh_non_curated_plugin_cache_with_mode(
         .map(PluginId::as_key)
         .collect::<HashSet<_>>();
 
-    let store = PluginStore::try_new(xedoc_home.to_path_buf()).map_err(|err| err.to_string())?;
+    let store = PluginStore::try_new(xkodr_home.to_path_buf()).map_err(|err| err.to_string())?;
     let marketplace_outcome = list_marketplaces_with_home(additional_roots, /*home_dir*/ None)
         .map_err(|err| format!("failed to discover marketplaces for cache refresh: {err}"))?;
     let mut plugin_sources = HashMap::<String, (MarketplacePluginSource, Option<String>)>::new();
@@ -486,7 +486,7 @@ fn refresh_non_curated_plugin_cache_with_mode(
         };
         let refresh_result = (|| -> Result<bool, String> {
             let materialized =
-                materialize_marketplace_plugin_source(xedoc_home, &source).map_err(|err| {
+                materialize_marketplace_plugin_source(xkodr_home, &source).map_err(|err| {
                     format!("failed to materialize plugin source for {plugin_key}: {err}")
                 })?;
             let source_path = materialized.path;
@@ -561,12 +561,12 @@ fn configured_plugins_from_user_config_value(
     }
 }
 
-fn configured_plugins_from_xedoc_home(
-    xedoc_home: &Path,
+fn configured_plugins_from_xkodr_home(
+    xkodr_home: &Path,
     read_error_message: &str,
     parse_error_message: &str,
 ) -> HashMap<String, PluginConfig> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let user_config = match fs::read_to_string(&config_path) {
         Ok(user_config) => user_config,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return HashMap::new(),
@@ -629,9 +629,9 @@ fn curated_plugin_ids_from_config_keys(
     configured_curated_plugin_ids
 }
 
-pub fn configured_curated_plugin_ids_from_xedoc_home(xedoc_home: &Path) -> Vec<PluginId> {
-    curated_plugin_ids_from_config_keys(configured_plugins_from_xedoc_home(
-        xedoc_home,
+pub fn configured_curated_plugin_ids_from_xkodr_home(xkodr_home: &Path) -> Vec<PluginId> {
+    curated_plugin_ids_from_config_keys(configured_plugins_from_xkodr_home(
+        xkodr_home,
         "failed to read user config while refreshing curated plugin cache",
         "failed to parse user config while refreshing curated plugin cache",
     ))
@@ -1200,7 +1200,7 @@ pub struct MaterializedMarketplacePluginSource {
 }
 
 pub fn materialize_marketplace_plugin_source(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     source: &MarketplacePluginSource,
 ) -> Result<MaterializedMarketplacePluginSource, String> {
     match source {
@@ -1214,7 +1214,7 @@ pub fn materialize_marketplace_plugin_source(
             ref_name,
             sha,
         } => {
-            let staging_root = xedoc_home.join("plugins/.marketplace-plugin-source-staging");
+            let staging_root = xkodr_home.join("plugins/.marketplace-plugin-source-staging");
             fs::create_dir_all(&staging_root).map_err(|err| {
                 format!(
                     "failed to create marketplace plugin source staging directory {}: {err}",
@@ -1257,7 +1257,7 @@ pub fn materialize_marketplace_plugin_source(
             registry,
         } => {
             let (path, tempdir) = materialize_npm_plugin_source(
-                xedoc_home,
+                xkodr_home,
                 package,
                 version.as_deref(),
                 registry.as_deref(),

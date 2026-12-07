@@ -83,27 +83,27 @@ pub fn write_openai_curated_marketplace(root: &Path, plugin_names: &[&str]) {
     }
 }
 
-pub fn write_curated_plugin_sha(xedoc_home: &Path) {
-    write_curated_plugin_sha_with(xedoc_home, TEST_CURATED_PLUGIN_SHA);
+pub fn write_curated_plugin_sha(xkodr_home: &Path) {
+    write_curated_plugin_sha_with(xkodr_home, TEST_CURATED_PLUGIN_SHA);
 }
 
-pub fn write_curated_plugin_sha_with(xedoc_home: &Path, sha: &str) {
-    write_file(&xedoc_home.join(".tmp/plugins.sha"), &format!("{sha}\n"));
+pub fn write_curated_plugin_sha_with(xkodr_home: &Path, sha: &str) {
+    write_file(&xkodr_home.join(".tmp/plugins.sha"), &format!("{sha}\n"));
 }
 
-pub fn write_plugins_feature_config(xedoc_home: &Path) {
+pub fn write_plugins_feature_config(xkodr_home: &Path) {
     write_file(
-        &xedoc_home.join(CONFIG_TOML_FILE),
+        &xkodr_home.join(CONFIG_TOML_FILE),
         r#"[features]
 plugins = true
 "#,
     );
 }
 
-pub async fn load_plugins_config(xedoc_home: &Path) -> Config {
+pub async fn load_plugins_config(xkodr_home: &Path) -> Config {
     ConfigBuilder::default()
-        .xedoc_home(xedoc_home.to_path_buf())
-        .fallback_cwd(Some(xedoc_home.to_path_buf()))
+        .xkodr_home(xkodr_home.to_path_buf())
+        .fallback_cwd(Some(xkodr_home.to_path_buf()))
         .build()
         .await
         .expect("config should load")

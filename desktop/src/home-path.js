@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-function xedocHome() {
+function xkodrHome() {
   const override = process.env.XKODR_HOME || process.env.XEDOC_HOME;
   if (override) return override;
 
@@ -37,4 +37,4 @@ function xedocHome() {
   return xkodrHome;
 }
 
-module.exports = { xedocHome };
+module.exports = { xkodrHome };

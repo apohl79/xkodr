@@ -5,7 +5,7 @@ name = "xkodr-shell-escalation"
 version.workspace = true
 
 [[bin]]
-name = "xedoc-execve-wrapper"
+name = "xkodr-execve-wrapper"
 path = "src/bin/main_execve_wrapper.rs"
 test = false
 

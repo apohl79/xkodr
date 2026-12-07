@@ -62,7 +62,7 @@ struct TestToolServer {
     resource_templates: Arc<Vec<ResourceTemplate>>,
 }
 
-const MEMO_URI: &str = "memo://xedoc/example-note";
+const MEMO_URI: &str = "memo://xkodr/example-note";
 const MEMO_CONTENT: &str = "This is a sample MCP resource served by the rmcp test server.";
 const MCP_SESSION_ID_HEADER: &str = "mcp-session-id";
 const SESSION_POST_FAILURE_CONTROL_PATH: &str = "/test/control/session-post-failure";
@@ -385,11 +385,11 @@ impl TestToolServer {
 
     fn memo_template() -> ResourceTemplate {
         let raw = RawResourceTemplate {
-            uri_template: "memo://xedoc/{slug}".to_string(),
-            name: "xedoc-memo".to_string(),
-            title: Some("Xedoc Memo".to_string()),
+            uri_template: "memo://xkodr/{slug}".to_string(),
+            name: "xkodr-memo".to_string(),
+            title: Some("Xkodr Memo".to_string()),
             description: Some(
-                "Template for memo://xedoc/{slug} resources used in tests.".to_string(),
+                "Template for memo://xkodr/{slug} resources used in tests.".to_string(),
             ),
             mime_type: Some("text/plain".to_string()),
             icons: None,

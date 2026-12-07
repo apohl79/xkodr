@@ -7,7 +7,7 @@ use xkodr_api::SearchCommands;
 use xkodr_api::SearchQuery;
 use xkodr_api::SearchRequest;
 use xkodr_api::SearchSettings;
-use xkodr_core::X_XEDOC_TURN_METADATA_HEADER;
+use xkodr_core::X_XKODR_TURN_METADATA_HEADER;
 use xkodr_core::web_search_action_detail;
 use xkodr_extension_api::ExtensionTurnItem;
 use xkodr_extension_api::FunctionCallError;
@@ -40,7 +40,7 @@ use crate::schema::commands_schema;
 pub(crate) const WEB_NAMESPACE: &str = "web";
 pub(crate) const RUN_TOOL_NAME: &str = "run";
 const WEB_RUN_DESCRIPTION: &str = include_str!("../web_run_description.md");
-const RESULTS_PAYLOAD_BYTES_METRIC: &str = "xedoc.web_search.results.payload_bytes";
+const RESULTS_PAYLOAD_BYTES_METRIC: &str = "xkodr.web_search.results.payload_bytes";
 
 pub(crate) struct WebSearchTool {
     pub(crate) session_id: String,
@@ -120,7 +120,7 @@ impl WebSearchTool {
         };
         let extra_headers = search_request_headers(
             self.originator.as_deref(),
-            call.xedoc_turn_metadata.as_deref(),
+            call.xkodr_turn_metadata.as_deref(),
         );
         call.turn_item_emitter
             .emit_started(extension_turn_item(
@@ -187,7 +187,7 @@ fn search_request_headers(originator: Option<&str>, turn_metadata: Option<&str>)
     if let Some(turn_metadata) = turn_metadata
         && let Ok(header_value) = HeaderValue::from_str(turn_metadata)
     {
-        headers.insert(X_XEDOC_TURN_METADATA_HEADER, header_value);
+        headers.insert(X_XKODR_TURN_METADATA_HEADER, header_value);
     }
 
     if let Some(originator) = originator {

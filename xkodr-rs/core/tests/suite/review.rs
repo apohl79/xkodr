@@ -4,8 +4,8 @@ use core_test_support::responses::ResponseMock;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ use tokio::io::AsyncWriteExt as _;
 use uuid::Uuid;
 use wiremock::MockServer;
 use xkodr_core::REVIEW_PROMPT;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_core::config::Config;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::models::ContentItem;
@@ -40,7 +40,7 @@ use xkodr_protocol::user_input::UserInput;
 /// legacy review events, and TurnComplete when the model returns a structured review payload.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn review_op_emits_lifecycle_and_review_output() {
-    // Skip under Xedoc sandbox network restrictions.
+    // Skip under Xkodr sandbox network restrictions.
     skip_if_no_network!();
 
     // Start mock Responses API server. Return a single assistant message whose
@@ -68,11 +68,11 @@ async fn review_op_emits_lifecycle_and_review_output() {
         /*expected_requests*/ 1,
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
     // Submit review request.
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -86,7 +86,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
 
     // Item lifecycle events are emitted first, then the legacy review event is fanned out
     // with the same stable IDs for compatibility consumers.
-    let entered_started = wait_for_event(&xedoc, |ev| {
+    let entered_started = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ItemStarted(event)
@@ -98,7 +98,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         EventMsg::ItemStarted(event) => (event.turn_id, event.item.id()),
         other => panic!("expected entered review item start, got {other:?}"),
     };
-    let entered_completed = wait_for_event(&xedoc, |ev| {
+    let entered_completed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ItemCompleted(event)
@@ -113,7 +113,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         }
         other => panic!("expected entered review item completion, got {other:?}"),
     }
-    let entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
     match entered {
         EventMsg::EnteredReviewMode(event) => {
             assert_eq!(event.turn_id.as_deref(), Some(review_turn_id.as_str()));
@@ -122,7 +122,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         other => panic!("expected EnteredReviewMode(..), got {other:?}"),
     }
 
-    let exited_started = wait_for_event(&xedoc, |ev| {
+    let exited_started = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ItemStarted(event)
@@ -137,7 +137,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         }
         other => panic!("expected exited review item start, got {other:?}"),
     };
-    let exited_completed = wait_for_event(&xedoc, |ev| {
+    let exited_completed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ItemCompleted(event)
@@ -152,7 +152,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         }
         other => panic!("expected exited review item completion, got {other:?}"),
     }
-    let closed = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ExitedReviewMode(_))).await;
+    let closed = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ExitedReviewMode(_))).await;
     let review = match closed {
         EventMsg::ExitedReviewMode(ev) => {
             assert_eq!(ev.turn_id.as_deref(), Some(review_turn_id.as_str()));
@@ -180,9 +180,9 @@ async fn review_op_emits_lifecycle_and_review_output() {
         overall_confidence_score: 0.8,
     };
     assert_eq!(expected, review);
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    let path = xedoc.rollout_path().expect("rollout path");
+    let path = xkodr.rollout_path().expect("rollout path");
     let text = std::fs::read_to_string(&path).expect("read rollout file");
     let parent_thread_id = text
         .lines()
@@ -266,7 +266,7 @@ async fn review_op_emits_lifecycle_and_review_output() {
         "assistant review output contains user_action markup"
     );
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -283,16 +283,16 @@ async fn cancelled_review_does_not_forward_delegate_mcp_startup() {
         .set_delay(Duration::from_secs(30)),
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
     // Consume the parent session's own empty startup round before starting the review.
-    wait_for_event(&xedoc, |event| {
+    wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::McpStartupComplete(_))
     })
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -306,7 +306,7 @@ async fn cancelled_review_does_not_forward_delegate_mcp_startup() {
 
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
-            match xedoc.next_event().await.expect("review event").msg {
+            match xkodr.next_event().await.expect("review event").msg {
                 event @ (EventMsg::McpStartupUpdate(_) | EventMsg::McpStartupComplete(_)) => {
                     panic!("review forwarded delegate MCP startup: {event:?}")
                 }
@@ -326,12 +326,12 @@ async fn cancelled_review_does_not_forward_delegate_mcp_startup() {
     .await
     .expect("review request did not reach the server");
 
-    xedoc.submit(Op::Interrupt).await.unwrap();
+    xkodr.submit(Op::Interrupt).await.unwrap();
 
     let mut exited_review = false;
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
-            match xedoc
+            match xkodr
                 .next_event()
                 .await
                 .expect("review cancellation event")
@@ -355,7 +355,7 @@ async fn cancelled_review_does_not_forward_delegate_mcp_startup() {
 
     assert_eq!(request_log.requests().len(), 1);
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -373,10 +373,10 @@ async fn review_op_with_plain_text_emits_review_fallback() {
         /*expected_requests*/ 1,
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -388,8 +388,8 @@ async fn review_op_with_plain_text_emits_review_fallback() {
         .await
         .unwrap();
 
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let closed = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ExitedReviewMode(_))).await;
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let closed = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ExitedReviewMode(_))).await;
     let review = match closed {
         EventMsg::ExitedReviewMode(ev) => ev
             .review_output
@@ -403,9 +403,9 @@ async fn review_op_with_plain_text_emits_review_fallback() {
         ..Default::default()
     };
     assert_eq!(expected, review);
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -429,10 +429,10 @@ async fn review_filters_agent_message_related_events() {
         /*expected_requests*/ 1,
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -448,7 +448,7 @@ async fn review_filters_agent_message_related_events() {
     let mut saw_exited = false;
 
     // Drain until TurnComplete; assert streaming-related events never surface.
-    wait_for_event(&xedoc, |event| match event {
+    wait_for_event(&xkodr, |event| match event {
         EventMsg::TurnComplete(_) => true,
         EventMsg::EnteredReviewMode(_) => {
             saw_entered = true;
@@ -467,7 +467,7 @@ async fn review_filters_agent_message_related_events() {
     .await;
     assert!(saw_entered && saw_exited, "missing review lifecycle events");
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -503,10 +503,10 @@ async fn review_does_not_emit_agent_message_on_structured_output() {
         /*expected_requests*/ 1,
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -523,7 +523,7 @@ async fn review_does_not_emit_agent_message_on_structured_output() {
     let mut saw_entered = false;
     let mut saw_exited = false;
     let mut agent_messages = 0;
-    wait_for_event(&xedoc, |event| match event {
+    wait_for_event(&xkodr, |event| match event {
         EventMsg::TurnComplete(_) => true,
         EventMsg::AgentMessage(_) => {
             agent_messages += 1;
@@ -543,7 +543,7 @@ async fn review_does_not_emit_agent_message_on_structured_output() {
     assert_eq!(1, agent_messages, "expected exactly one AgentMessage event");
     assert!(saw_entered && saw_exited, "missing review lifecycle events");
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -555,15 +555,15 @@ async fn review_uses_custom_review_model_from_config() {
 
     let (server, request_log) =
         start_responses_server_with_sse(completed_sse(), /*expected_requests*/ 1).await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
     // Choose a review model different from the main model; ensure it is used.
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |cfg| {
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |cfg| {
         cfg.model = Some("gpt-4.1".to_string());
         cfg.review_model = Some("gpt-5.4".to_string());
     })
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -576,8 +576,8 @@ async fn review_uses_custom_review_model_from_config() {
         .unwrap();
 
     // Wait for completion
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let _closed = wait_for_event(&xedoc, |ev| {
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let _closed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ExitedReviewMode(ExitedReviewModeEvent {
@@ -587,7 +587,7 @@ async fn review_uses_custom_review_model_from_config() {
         )
     })
     .await;
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // Assert the request body model equals the configured review model
     let request = request_log.single_request();
@@ -595,7 +595,7 @@ async fn review_uses_custom_review_model_from_config() {
     let body = request.body_json();
     assert_eq!(body["model"].as_str().unwrap(), "gpt-5.4");
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -607,14 +607,14 @@ async fn review_uses_session_model_when_review_model_unset() {
 
     let (server, request_log) =
         start_responses_server_with_sse(completed_sse(), /*expected_requests*/ 1).await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |cfg| {
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |cfg| {
         cfg.model = Some("gpt-4.1".to_string());
         cfg.review_model = None;
     })
     .await;
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -626,8 +626,8 @@ async fn review_uses_session_model_when_review_model_unset() {
         .await
         .unwrap();
 
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let _closed = wait_for_event(&xedoc, |ev| {
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let _closed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ExitedReviewMode(ExitedReviewModeEvent {
@@ -637,14 +637,14 @@ async fn review_uses_session_model_when_review_model_unset() {
         )
     })
     .await;
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let request = request_log.single_request();
     assert_eq!(request.path(), "/v1/responses");
     let body = request.body_json();
     assert_eq!(body["model"].as_str().unwrap(), "gpt-4.1");
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -661,9 +661,9 @@ async fn review_input_isolated_from_parent_history() {
         start_responses_server_with_sse(completed_sse(), /*expected_requests*/ 1).await;
 
     // Seed a parent session history via resume file with both user + assistant items.
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
 
-    let session_file = xedoc_home.path().join("resume.jsonl");
+    let session_file = xkodr_home.path().join("resume.jsonl");
     {
         let mut f = tokio::fs::File::create(&session_file).await.unwrap();
         let convo_id = Uuid::new_v4();
@@ -725,13 +725,13 @@ async fn review_input_isolated_from_parent_history() {
             .await
             .unwrap();
     }
-    let xedoc =
-        resume_conversation_for_server(&server, xedoc_home.clone(), session_file.clone(), |_| {})
+    let xkodr =
+        resume_conversation_for_server(&server, xkodr_home.clone(), session_file.clone(), |_| {})
             .await;
 
     // Submit review request; it must start fresh (no parent history in `input`).
     let review_prompt = "Please review only this".to_string();
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -743,8 +743,8 @@ async fn review_input_isolated_from_parent_history() {
         .await
         .unwrap();
 
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let _closed = wait_for_event(&xedoc, |ev| {
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let _closed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ExitedReviewMode(ExitedReviewModeEvent {
@@ -754,7 +754,7 @@ async fn review_input_isolated_from_parent_history() {
         )
     })
     .await;
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // Assert the request `input` contains the environment context followed by the user review prompt.
     let request = request_log.single_request();
@@ -795,7 +795,7 @@ async fn review_input_isolated_from_parent_history() {
     assert_eq!(instructions, REVIEW_PROMPT);
 
     // Also verify that a user interruption note was recorded in the rollout.
-    let path = xedoc.rollout_path().expect("rollout path");
+    let path = xkodr.rollout_path().expect("rollout path");
     let text = std::fs::read_to_string(&path).expect("read rollout file");
     let mut saw_interruption_message = false;
     for line in text.lines() {
@@ -825,7 +825,7 @@ async fn review_input_isolated_from_parent_history() {
         "expected user interruption message in rollout"
     );
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -840,11 +840,11 @@ async fn review_history_surfaces_in_parent_session() {
         /*expected_requests*/ 2,
     )
     .await;
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), |_| {}).await;
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), |_| {}).await;
 
     // 1) Run a review turn that produces an assistant message (isolated in child).
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::Custom {
@@ -855,8 +855,8 @@ async fn review_history_surfaces_in_parent_session() {
         })
         .await
         .unwrap();
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let _closed = wait_for_event(&xedoc, |ev| {
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let _closed = wait_for_event(&xkodr, |ev| {
         matches!(
             ev,
             EventMsg::ExitedReviewMode(ExitedReviewModeEvent {
@@ -866,11 +866,11 @@ async fn review_history_surfaces_in_parent_session() {
         )
     })
     .await;
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // 2) Continue in the parent session; request input must not include any review items.
     let followup = "back to parent".to_string();
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: followup.clone(),
@@ -883,7 +883,7 @@ async fn review_history_surfaces_in_parent_session() {
         })
         .await
         .unwrap();
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     // Inspect the second request (parent turn) input contents.
     // Parent turns include session initial messages (user_instructions, environment_context).
@@ -924,7 +924,7 @@ async fn review_history_surfaces_in_parent_session() {
         "review assistant output missing from parent turn input"
     );
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -977,15 +977,15 @@ async fn review_uses_overridden_cwd_for_base_branch_merge_base() {
         .trim()
         .to_string();
 
-    let xedoc_home = Arc::new(TempDir::new().unwrap());
+    let xkodr_home = Arc::new(TempDir::new().unwrap());
     let initial_cwd_path = initial_cwd.path().to_path_buf();
-    let xedoc = new_conversation_for_server(&server, xedoc_home.clone(), move |config| {
+    let xkodr = new_conversation_for_server(&server, xkodr_home.clone(), move |config| {
         config.cwd = initial_cwd_path.abs();
     })
     .await;
 
     core_test_support::submit_thread_settings(
-        &xedoc,
+        &xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             environments: Some(local_selections(repo_path.to_path_buf().abs())),
             ..Default::default()
@@ -994,7 +994,7 @@ async fn review_uses_overridden_cwd_for_base_branch_merge_base() {
     .await
     .unwrap();
 
-    xedoc
+    xkodr
         .submit(Op::Review {
             review_request: ReviewRequest {
                 target: ReviewTarget::BaseBranch {
@@ -1006,8 +1006,8 @@ async fn review_uses_overridden_cwd_for_base_branch_merge_base() {
         .await
         .unwrap();
 
-    let _entered = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
-    let _complete = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    let _entered = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::EnteredReviewMode(_))).await;
+    let _complete = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = request_log.requests();
     assert_eq!(requests.len(), 1);
@@ -1026,7 +1026,7 @@ async fn review_uses_overridden_cwd_for_base_branch_merge_base() {
         "expected review prompt to include merge-base sha {head_sha}"
     );
 
-    let _xedoc_home_guard = xedoc_home;
+    let _xkodr_home_guard = xkodr_home;
     server.verify().await;
 }
 
@@ -1056,15 +1056,15 @@ async fn start_responses_server_with_sse(
 /// Create a conversation configured to talk to the provided mock server.
 async fn new_conversation_for_server<F>(
     server: &MockServer,
-    xedoc_home: Arc<TempDir>,
+    xkodr_home: Arc<TempDir>,
     mutator: F,
-) -> Arc<XedocThread>
+) -> Arc<XkodrThread>
 where
     F: FnOnce(&mut Config) + Send + 'static,
 {
     let base_url = format!("{}/v1", server.uri());
-    let mut builder = test_xedoc()
-        .with_home(xedoc_home)
+    let mut builder = test_xkodr()
+        .with_home(xkodr_home)
         .with_config(move |config| {
             config.model_provider.base_url = Some(base_url.clone());
             mutator(config);
@@ -1073,29 +1073,29 @@ where
         .build(server)
         .await
         .expect("create conversation")
-        .xedoc
+        .xkodr
 }
 
 /// Create a conversation resuming from a rollout file, configured to talk to the provided mock server.
 async fn resume_conversation_for_server<F>(
     server: &MockServer,
-    xedoc_home: Arc<TempDir>,
+    xkodr_home: Arc<TempDir>,
     resume_path: std::path::PathBuf,
     mutator: F,
-) -> Arc<XedocThread>
+) -> Arc<XkodrThread>
 where
     F: FnOnce(&mut Config) + Send + 'static,
 {
     let base_url = format!("{}/v1", server.uri());
-    let mut builder = test_xedoc()
-        .with_home(xedoc_home.clone())
+    let mut builder = test_xkodr()
+        .with_home(xkodr_home.clone())
         .with_config(move |config| {
             config.model_provider.base_url = Some(base_url.clone());
             mutator(config);
         });
     builder
-        .resume(server, xedoc_home, resume_path)
+        .resume(server, xkodr_home, resume_path)
         .await
         .expect("resume conversation")
-        .xedoc
+        .xkodr
 }

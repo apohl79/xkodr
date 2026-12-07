@@ -3,9 +3,9 @@
 # Standalone acceptance matrix for the packaged scripted model router.
 #
 # This intentionally drives the real TUI through tmux.  It never invokes the
-# router script directly, never starts `xedoc app-server`, and never uses
+# router script directly, never starts `xkodr app-server`, and never uses
 # `--remote`.  Each model assertion comes from the request received by the
-# local Responses mock, after Xedoc has rendered and handled the interaction.
+# local Responses mock, after Xkodr has rendered and handled the interaction.
 
 set -euo pipefail
 
@@ -20,16 +20,16 @@ readonly source_semantic_policy="$repo_root/scripts/model-router/reference-route
 readonly source_catalog="$repo_root/xkodr-rs/models-manager/models.json"
 readonly mock_server="$script_dir/model_router_tmux_responses_mock.py"
 initial_model="gpt-5.6-luna"
-if [[ "${XEDOC_TMUX_TEST_PHASE:-}" == "classifier-retry" || "${XEDOC_TMUX_TEST_PHASE:-}" == "classifier-timeout" ]]; then
+if [[ "${XKODR_TMUX_TEST_PHASE:-}" == "classifier-retry" || "${XKODR_TMUX_TEST_PHASE:-}" == "classifier-timeout" ]]; then
   initial_model="gpt-6-luna"
 fi
 readonly initial_model
 readonly initial_effort="low"
-readonly jev_api_key="${XEDOC_TMUX_JEV_API_KEY:-}"
-readonly keep_tmp_dir="${XEDOC_TMUX_TEST_KEEP_DIR:-0}"
-readonly attach_delay_seconds="${XEDOC_TMUX_TEST_ATTACH_DELAY_SECONDS:-0}"
-readonly binary="${XEDOC_TMUX_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xedoc}"
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xedoc-model-router-tmux.XXXXXX")"
+readonly jev_api_key="${XKODR_TMUX_JEV_API_KEY:-}"
+readonly keep_tmp_dir="${XKODR_TMUX_TEST_KEEP_DIR:-0}"
+readonly attach_delay_seconds="${XKODR_TMUX_TEST_ATTACH_DELAY_SECONDS:-0}"
+readonly binary="${XKODR_TMUX_TEST_BIN:-$repo_root/bazel-bin/xkodr-rs/cli/xkodr}"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/xkodr-model-router-tmux.XXXXXX")"
 readonly tmp_dir
 readonly package_dir="$tmp_dir/package"
 readonly runtime_home="$tmp_dir/runtime-home"
@@ -44,7 +44,7 @@ readonly hold_response_file="$artifact_dir/release-held-root"
 readonly permission_hook_log="$artifact_dir/model-router-permission-hook.jsonl"
 readonly report_url_file="$artifact_dir/report-url"
 readonly state_db="$runtime_home/state_5.sqlite"
-readonly router_runtime="${XEDOC_TMUX_ROUTER_RUNTIME:-}"
+readonly router_runtime="${XKODR_TMUX_ROUTER_RUNTIME:-}"
 
 tmux_session=""
 mock_pid=""
@@ -357,7 +357,7 @@ PY
 }
 
 assert_script_conflict_protocol() {
-  python3 - "$package_dir/xedoc-resources/model-router/reference-router" \
+  python3 - "$package_dir/xkodr-resources/model-router/reference-router" \
     "$policy_path" "$router_runtime" <<'PY'
 import json
 import os
@@ -377,7 +377,7 @@ def call(method, params=None, context=None):
     global request_number
     request_number += 1
     request = {
-        "protocol": "xedoc.script/v1",
+        "protocol": "xkodr.script/v1",
         "requestId": f"conflict-probe-{request_number}",
         "extension": "model-router",
         "method": method,
@@ -392,9 +392,9 @@ def call(method, params=None, context=None):
         check=True,
         env={
             **os.environ,
-            "XEDOC_HOME": str(pathlib.Path(policy_path).parent.parent),
             "XKODR_HOME": str(pathlib.Path(policy_path).parent.parent),
-            "XEDOC_ROUTER_RUNTIME": runtime,
+            "XKODR_HOME": str(pathlib.Path(policy_path).parent.parent),
+            "XKODR_ROUTER_RUNTIME": runtime,
         },
     )
     response = json.loads(completed.stdout)
@@ -537,7 +537,7 @@ classifier_route = {
 }
 policy = json.load(open(policy_path, encoding="utf-8"))
 policy["classifierRoute"] = classifier_route
-policy["externalClassifier"] = {"backend": "xedoc-llm", "model": None}
+policy["externalClassifier"] = {"backend": "xkodr-llm", "model": None}
 with open(policy_path, "w", encoding="utf-8") as output:
     json.dump(policy, output)
 classifier_context = {
@@ -677,7 +677,7 @@ PY
 assert_config_unchanged() {
   local now
   now="$(shasum -a 256 "$runtime_home/config.toml" | awk '{print $1}')"
-  [[ "$now" == "$config_digest" ]] || fail "script-owned settings unexpectedly changed XEDOC_HOME/config.toml"
+  [[ "$now" == "$config_digest" ]] || fail "script-owned settings unexpectedly changed XKODR_HOME/config.toml"
 }
 
 record_config_digest() {
@@ -793,7 +793,7 @@ policy["classifierRoute"] = {
     "model": model,
     "reasoningEffort": "low",
 }
-policy["externalClassifier"] = {"backend": "xedoc-llm", "model": None}
+policy["externalClassifier"] = {"backend": "xkodr-llm", "model": None}
 policy["approvalCalibration"] = {
     "minimumSamples": 10,
     "buckets": {
@@ -1088,37 +1088,37 @@ start_mock() {
 }
 
 prepare_package() {
-  mkdir -p "$package_dir/bin" "$package_dir/xedoc-resources/model-router" "$package_dir/xedoc-path"
-  cp "$binary" "$package_dir/bin/xedoc"
-  cp "$source_router" "$package_dir/xedoc-resources/model-router/reference-router"
-  cp "$source_embedder" "$package_dir/xedoc-resources/model-router/reference-router-embedder.py"
-  cp "$source_semantic_policy" "$package_dir/xedoc-resources/model-router/reference-router.semantic-policy.json"
-  cp "$source_policy" "$package_dir/xedoc-resources/model-router/reference-router.policy.json"
+  mkdir -p "$package_dir/bin" "$package_dir/xkodr-resources/model-router" "$package_dir/xkodr-path"
+  cp "$binary" "$package_dir/bin/xkodr"
+  cp "$source_router" "$package_dir/xkodr-resources/model-router/reference-router"
+  cp "$source_embedder" "$package_dir/xkodr-resources/model-router/reference-router-embedder.py"
+  cp "$source_semantic_policy" "$package_dir/xkodr-resources/model-router/reference-router.semantic-policy.json"
+  cp "$source_policy" "$package_dir/xkodr-resources/model-router/reference-router.policy.json"
   cp "$repo_root/xkodr-rs/models-manager/catalog.json" \
-    "$package_dir/xedoc-resources/model-router/model-catalog.json"
+    "$package_dir/xkodr-resources/model-router/model-catalog.json"
   [[ ! -e "$policy_path" ]] || fail "router state unexpectedly exists before bootstrap"
   chmod +x \
-    "$package_dir/bin/xedoc" \
-    "$package_dir/xedoc-resources/model-router/reference-router" \
-    "$package_dir/xedoc-resources/model-router/reference-router-embedder.py"
-  cat >"$package_dir/xedoc-package.json" <<'JSON'
+    "$package_dir/bin/xkodr" \
+    "$package_dir/xkodr-resources/model-router/reference-router" \
+    "$package_dir/xkodr-resources/model-router/reference-router-embedder.py"
+  cat >"$package_dir/xkodr-package.json" <<'JSON'
 {
   "layoutVersion": 1,
   "version": "tmux-e2e",
   "target": "local",
-  "variant": "xedoc",
-  "entrypoint": "bin/xedoc",
-  "resourcesDir": "xedoc-resources",
-  "modelRouterScript": "xedoc-resources/model-router/reference-router",
-  "modelRouterPolicy": "xedoc-resources/model-router/reference-router.policy.json",
-  "pathDir": "xedoc-path"
+  "variant": "xkodr",
+  "entrypoint": "bin/xkodr",
+  "resourcesDir": "xkodr-resources",
+  "modelRouterScript": "xkodr-resources/model-router/reference-router",
+  "modelRouterPolicy": "xkodr-resources/model-router/reference-router.policy.json",
+  "pathDir": "xkodr-path"
 }
 JSON
 }
 
 seed_legacy_policy() {
-  local legacy_policy_path="$runtime_home/packages/standalone/releases/legacy/xedoc-resources/model-router/reference-router.policy.json"
-  local invalid_legacy_policy_path="$runtime_home/packages/standalone/releases/corrupt/xedoc-resources/model-router/reference-router.policy.json"
+  local legacy_policy_path="$runtime_home/packages/standalone/releases/legacy/xkodr-resources/model-router/reference-router.policy.json"
+  local invalid_legacy_policy_path="$runtime_home/packages/standalone/releases/corrupt/xkodr-resources/model-router/reference-router.policy.json"
   mkdir -p "$(dirname "$legacy_policy_path")"
   mkdir -p "$(dirname "$invalid_legacy_policy_path")"
   python3 - "$source_policy" "$legacy_policy_path" "$invalid_legacy_policy_path" <<'PY'
@@ -1152,7 +1152,7 @@ assert_legacy_policy_migration() {
   assert_policy "reportingBaseline.reasoningEffort=high"
   reset_policy
   record_scenario legacy-policy-migration \
-    "first TUI launch skips a newer corrupt release policy and migrates the prior release policy into XEDOC_HOME state"
+    "first TUI launch skips a newer corrupt release policy and migrates the prior release policy into XKODR_HOME state"
 }
 
 write_runtime_config() {
@@ -1160,7 +1160,7 @@ write_runtime_config() {
   port="$(<"$mock_port_file")"
   client_version="$("$binary" --version | awk 'NR == 1 { print $2 }')"
   [[ "$client_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
-    fail "could not determine xedoc client version for model cache: $client_version"
+    fail "could not determine xkodr client version for model cache: $client_version"
   mkdir -p "$runtime_home"
   python3 - "$source_catalog" "$runtime_home/models_cache_v2.json" "$client_version" <<'PY'
 import datetime
@@ -1309,14 +1309,14 @@ assert_standalone_launch() {
   [[ "$pane_start" != *"--remote"* ]] || fail "standalone harness launched with --remote"
   [[ "$pane_start" != *"app-server"* ]] || fail "standalone harness launched app-server"
   [[ "$pane_start" == *"--no-alt-screen"* ]] || fail "standalone harness omitted --no-alt-screen"
-  [[ "$pane_start" == *"$package_dir/bin/xedoc"* ]] || fail "standalone harness did not run packaged xedoc"
+  [[ "$pane_start" == *"$package_dir/bin/xkodr"* ]] || fail "standalone harness did not run packaged xkodr"
   local pane_pid
   pane_pid="$(tmux list-panes -t "$tmux_session":0 -F '#{pane_pid}')"
   local pane_command
   pane_command="$(ps -p "$pane_pid" -o command=)"
   [[ "$pane_command" != *"app-server"* ]] || fail "standalone harness pane runs app-server"
-  [[ "$pane_command" == *"$package_dir/bin/xedoc"* ]] ||
-    fail "standalone harness pane does not run packaged xedoc"
+  [[ "$pane_command" == *"$package_dir/bin/xkodr"* ]] ||
+    fail "standalone harness pane does not run packaged xkodr"
 }
 
 start_tui() {
@@ -1324,20 +1324,20 @@ start_tui() {
   if [[ -n "$tmux_session" ]]; then
     tmux kill-session -t "$tmux_session" >/dev/null 2>&1 || true
   fi
-  tmux_session="xedoc-router-e2e-$RANDOM-$$"
+  tmux_session="xkodr-router-e2e-$RANDOM-$$"
   local args=(
     env
     -u
-    XEDOC_TMUX_JEV_API_KEY
-    XEDOC_DISABLE_KEYCHAIN=1
+    XKODR_TMUX_JEV_API_KEY
+    XKODR_DISABLE_KEYCHAIN=1
     "PATH=$repo_root/scripts/model-router:$PATH"
     "BROWSER=$repo_root/scripts/model-router/capture-browser-url"
-    "XEDOC_BROWSER_CAPTURE=$report_url_file"
+    "XKODR_BROWSER_CAPTURE=$report_url_file"
     "XKODR_HOME=$runtime_home XEDOC_HOME=$runtime_home"
-    "XEDOC_ROUTER_RUNTIME=$router_runtime"
+    "XKODR_ROUTER_RUNTIME=$router_runtime"
     OPENAI_API_KEY=router-e2e-key
-    XEDOC_DISABLE_AUTO_UPDATE=1
-    "$package_dir/bin/xedoc"
+    XKODR_DISABLE_AUTO_UPDATE=1
+    "$package_dir/bin/xkodr"
   )
   if [[ "$router_feature" == "enabled" ]]; then
     args+=(--enable model_router)
@@ -1386,7 +1386,7 @@ run_report_probe() {
   local capability="${report_url##*#capability=}"
   local report_response="$artifact_dir/report-response.txt"
   curl --silent --show-error --write-out '\nHTTP_STATUS:%{http_code}\n' \
-    -H "X-Xedoc-Report-Capability: $capability" \
+    -H "X-Xkodr-Report-Capability: $capability" \
     "$report_endpoint" >"$report_response"
   local report_status
   report_status="$(sed -n 's/^HTTP_STATUS://p' "$report_response")"
@@ -1420,7 +1420,7 @@ print(int(datetime.datetime(2026, 9, 28, tzinfo=datetime.timezone.utc).timestamp
 PY
   )"
   curl --fail --silent --show-error \
-    -H "X-Xedoc-Report-Capability: $capability" \
+    -H "X-Xkodr-Report-Capability: $capability" \
     "$report_endpoint?fromDay=$selected_from_day&throughDay=$selected_through_day" \
     >"$artifact_dir/report-selected-range.json"
   python3 - "$artifact_dir/report-selected-range.json" \
@@ -1595,11 +1595,11 @@ assert_classifier_model_picker() {
 }
 
 set_jev_api_key() {
-  [[ -n "$jev_api_key" ]] || fail "XEDOC_TMUX_JEV_API_KEY is required for the live Jev scenario"
+  [[ -n "$jev_api_key" ]] || fail "XKODR_TMUX_JEV_API_KEY is required for the live Jev scenario"
   open_settings
   select_menu_item 7 "Routing policy"
   select_menu_item 6 "Set Jev API key"
-  wait_for_pane "Stored by Xedoc's encrypted local secret store."
+  wait_for_pane "Stored by Xkodr's encrypted local secret store."
   tmux send-keys -t "$tmux_session":0.0 -l -- "$jev_api_key"
   sleep 0.3
   send_key Enter
@@ -1668,7 +1668,7 @@ PY
 }
 
 run_jev_setup_only() {
-  [[ -n "$jev_api_key" ]] || fail "XEDOC_TMUX_JEV_API_KEY is required for the Jev setup scenario"
+  [[ -n "$jev_api_key" ]] || fail "XKODR_TMUX_JEV_API_KEY is required for the Jev setup scenario"
   reset_policy
   start_tui
   set_jev_api_key
@@ -1690,7 +1690,7 @@ policy["classifierRoute"] = {
     "model": "gpt-5.6-luna",
     "reasoningEffort": "low",
 }
-policy["externalClassifier"] = {"backend": "xedoc-llm", "model": None}
+policy["externalClassifier"] = {"backend": "xkodr-llm", "model": None}
 with open(path, "w", encoding="utf-8") as output:
     json.dump(policy, output)
 PY
@@ -1726,7 +1726,7 @@ policy["classifierRoute"] = {
     "model": "gpt-5.6-luna",
     "reasoningEffort": "low",
 }
-policy["externalClassifier"] = {"backend": "xedoc-llm", "model": None}
+policy["externalClassifier"] = {"backend": "xkodr-llm", "model": None}
 for entry in policy["ranking"]["ladder"]:
     entry["providerId"] = "openai"
     entry["model"] = "gpt-5.6-luna"
@@ -1960,7 +1960,7 @@ PY
   local report_base="${report_url%%#*}"
   local api_url="${report_base%/}/api/report"
   curl --fail --silent --show-error \
-    -H "X-Xedoc-Report-Capability: $capability" \
+    -H "X-Xkodr-Report-Capability: $capability" \
     "$api_url" >"$report_json"
   python3 - "$report_json" <<'PY'
 import json
@@ -2850,25 +2850,25 @@ PY
 }
 
 main() {
-  export XEDOC_DISABLE_KEYCHAIN=1
-  export XEDOC_TEST_SECRETS_PASSPHRASE="tmux-test-secrets-passphrase"
+  export XKODR_DISABLE_KEYCHAIN=1
+  export XKODR_TEST_SECRETS_PASSPHRASE="tmux-test-secrets-passphrase"
   require_command tmux
   require_command python3
   require_command shasum
   require_command curl
-  [[ -x "$binary" ]] || fail "XEDOC_TMUX_TEST_BIN is not executable: $binary"
+  [[ -x "$binary" ]] || fail "XKODR_TMUX_TEST_BIN is not executable: $binary"
   [[ -x "$source_router" ]] || fail "missing packaged reference router: $source_router"
   [[ -f "$source_policy" ]] || fail "missing packaged reference policy: $source_policy"
   [[ -x "$source_embedder" ]] || fail "missing packaged semantic embedder: $source_embedder"
   [[ -f "$source_semantic_policy" ]] || fail "missing packaged semantic policy: $source_semantic_policy"
   [[ -f "$source_catalog" ]] || fail "missing local model catalog: $source_catalog"
   [[ -f "$mock_server" ]] || fail "missing local Responses mock: $mock_server"
-  [[ -n "$router_runtime" ]] || fail "XEDOC_TMUX_ROUTER_RUNTIME must name an installed semantic runtime"
+  [[ -n "$router_runtime" ]] || fail "XKODR_TMUX_ROUTER_RUNTIME must name an installed semantic runtime"
   [[ -x "$(runtime_python)" ]] || fail "semantic runtime Python is missing"
   mkdir -p "$artifact_dir"
   : >"$request_log"
   : >"$completion_log"
-  local phase="${XEDOC_TMUX_TEST_PHASE:-full}"
+  local phase="${XKODR_TMUX_TEST_PHASE:-full}"
   local mock_total_tokens=15
   if [[ "$phase" == "noop-route-compaction" ]]; then
     mock_total_tokens=100900
@@ -2959,8 +2959,8 @@ main() {
     printf 'PASS: scripted model-router Jev setup tmux acceptance\n'
     return
   elif [[ "$phase" == "jev-live" ]]; then
-    [[ "${XEDOC_TMUX_REQUIRE_JEV_LIVE:-0}" == "1" ]] ||
-      fail "XEDOC_TMUX_REQUIRE_JEV_LIVE=1 is required for the Jev live scenario"
+    [[ "${XKODR_TMUX_REQUIRE_JEV_LIVE:-0}" == "1" ]] ||
+      fail "XKODR_TMUX_REQUIRE_JEV_LIVE=1 is required for the Jev live scenario"
     run_jev_setup_and_classification
     printf 'PASS: scripted model-router Jev live tmux acceptance\n'
     return
@@ -2969,7 +2969,7 @@ main() {
   elif [[ "$phase" == "baseline-ab" || "$phase" == "ab" ]]; then
     start_tui
   else
-    fail "unknown XEDOC_TMUX_TEST_PHASE: $phase"
+    fail "unknown XKODR_TMUX_TEST_PHASE: $phase"
   fi
   if [[ "$phase" != "baseline-ab" && "$phase" != "ab" ]]; then
     run_approval_matrix
@@ -2980,7 +2980,7 @@ main() {
     run_baseline_report_matrix
   fi
   run_ab_matrix
-  if [[ "${XEDOC_TMUX_REQUIRE_JEV_LIVE:-0}" == "1" ]]; then
+  if [[ "${XKODR_TMUX_REQUIRE_JEV_LIVE:-0}" == "1" ]]; then
     run_jev_setup_and_classification
   fi
   run_report_probe

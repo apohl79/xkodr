@@ -21,7 +21,7 @@ import tempfile
 
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    with tempfile.TemporaryDirectory(prefix="xedoc-prepare-functional-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-prepare-functional-") as directory:
         root = Path(directory)
         home = root / "home"
         source = root / "source"
@@ -34,7 +34,7 @@ def main():
             "PATH": os.environ["PATH"],
             "HOME": str(home),
             "XKODR_HOME": str(home),
-            "XEDOC_HOME": str(home),
+            "XKODR_HOME": str(home),
             "PREPARE_LOG": str(log),
             "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": f"url.{source.as_uri()}.insteadOf",

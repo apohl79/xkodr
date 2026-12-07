@@ -7,14 +7,14 @@
       "name": "Cargo launch",
       "cargo": {
         "cwd": "${workspaceFolder}/xkodr-rs",
-        "args": ["build", "--bin=xedoc-tui"]
+        "args": ["build", "--bin=xkodr-tui"]
       },
       "args": []
     },
     {
       "type": "lldb",
       "request": "attach",
-      "name": "Attach to running xedoc CLI",
+      "name": "Attach to running xkodr CLI",
       "pid": "${command:pickProcess}",
       "sourceLanguages": ["rust"]
     }

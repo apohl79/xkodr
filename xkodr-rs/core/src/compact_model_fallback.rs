@@ -2,19 +2,19 @@ use tracing::warn;
 use xkodr_core_client::responses_metadata::CompactionImplementation;
 use xkodr_core_client::responses_metadata::CompactionReason;
 use xkodr_otel::SessionTelemetry;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 
 /// Retries failures that may be model-specific and succeed with a different model.
-pub(crate) fn should_retry_with_current_model(error: &XedocErr) -> bool {
+pub(crate) fn should_retry_with_current_model(error: &XkodrErr) -> bool {
     matches!(
         error,
-        XedocErr::InvalidRequest(_)
-            | XedocErr::UnexpectedStatus(_)
-            | XedocErr::ContextWindowExceeded
-            | XedocErr::UsageLimitReached(_)
-            | XedocErr::ServerOverloaded
-            | XedocErr::InternalServerError
-            | XedocErr::RetryLimit(_)
+        XkodrErr::InvalidRequest(_)
+            | XkodrErr::UnexpectedStatus(_)
+            | XkodrErr::ContextWindowExceeded
+            | XkodrErr::UsageLimitReached(_)
+            | XkodrErr::ServerOverloaded
+            | XkodrErr::InternalServerError
+            | XkodrErr::RetryLimit(_)
     )
 }
 
@@ -24,7 +24,7 @@ pub(crate) fn record_model_fallback(
     current_model: &str,
     reason: CompactionReason,
     implementation: CompactionImplementation,
-    fallback_error: Option<&XedocErr>,
+    fallback_error: Option<&XkodrErr>,
 ) {
     let reason_tag = match reason {
         CompactionReason::UserRequested => "user_requested",
@@ -43,7 +43,7 @@ pub(crate) fn record_model_fallback(
         "failed"
     };
     session_telemetry.counter(
-        "xedoc.compaction.model_fallback",
+        "xkodr.compaction.model_fallback",
         /*inc*/ 1,
         &[
             ("reason", reason_tag),

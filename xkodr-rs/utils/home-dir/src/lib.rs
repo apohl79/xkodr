@@ -4,7 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
-/// Marker recording that this home was migrated from the legacy Xedoc home.
+/// Marker recording that this home was migrated from the legacy Xkodr home.
 pub const LEGACY_HOME_MIGRATION_MARKER: &str = ".xkodr-home-migrated-from-xedoc";
 const PENDING_HOME_MIGRATION_MARKER: &str = ".xkodr-home-migration-pending";
 
@@ -19,20 +19,24 @@ const PENDING_HOME_MIGRATION_MARKER: &str = ".xkodr-home-migration-pending";
 ///   otherwise.
 /// - If neither variable is set, this function does not verify that the
 ///   directory exists.
-pub fn find_xedoc_home() -> std::io::Result<AbsolutePathBuf> {
+pub fn find_xkodr_home() -> std::io::Result<AbsolutePathBuf> {
     let xkodr_home_env = std::env::var("XKODR_HOME")
         .ok()
         .filter(|val| !val.is_empty());
-    let xedoc_home_env = std::env::var("XEDOC_HOME")
+    let legacy_xedoc_home_env = std::env::var("XEDOC_HOME")
         .ok()
         .filter(|val| !val.is_empty());
-    find_xedoc_home_from_env(xkodr_home_env.as_deref().or(xedoc_home_env.as_deref()))
+    find_xkodr_home_from_env(
+        xkodr_home_env
+            .as_deref()
+            .or(legacy_xedoc_home_env.as_deref()),
+    )
 }
 
-fn find_xedoc_home_from_env(xedoc_home_env: Option<&str>) -> std::io::Result<AbsolutePathBuf> {
+fn find_xkodr_home_from_env(xkodr_home_env: Option<&str>) -> std::io::Result<AbsolutePathBuf> {
     // Honor the home environment variables when set to allow users
     // (and tests) to override the default location.
-    match xedoc_home_env {
+    match xkodr_home_env {
         Some(val) => {
             let path = PathBuf::from(val);
             let metadata = std::fs::metadata(&path).map_err(|err| match err.kind() {
@@ -141,7 +145,7 @@ fn rebase_legacy_standalone_links(_legacy: &Path, _current: &Path) -> std::io::R
 /// Returns the former `~/.xedoc` path when `xkodr_home` was migrated.
 pub fn legacy_home_for_migrated_xkodr(xkodr_home: &std::path::Path) -> Option<PathBuf> {
     if xkodr_home.file_name()?.to_str()? != ".xkodr"
-        || (!xedoc_home_migration_marker(xkodr_home).is_file()
+        || (!xkodr_home_migration_marker(xkodr_home).is_file()
             && !pending_home_migration_marker(xkodr_home).is_file())
     {
         return None;
@@ -260,14 +264,14 @@ fn rebase_path_through_symlinks(
 pub fn complete_xkodr_home_migration(xkodr_home: &std::path::Path) -> std::io::Result<()> {
     match std::fs::rename(
         pending_home_migration_marker(xkodr_home),
-        xedoc_home_migration_marker(xkodr_home),
+        xkodr_home_migration_marker(xkodr_home),
     ) {
         Ok(()) => Ok(()),
         Err(err)
             if matches!(
                 err.kind(),
                 std::io::ErrorKind::AlreadyExists | std::io::ErrorKind::NotFound
-            ) && xedoc_home_migration_marker(xkodr_home).is_file() =>
+            ) && xkodr_home_migration_marker(xkodr_home).is_file() =>
         {
             match std::fs::remove_file(pending_home_migration_marker(xkodr_home)) {
                 Ok(()) => Ok(()),
@@ -279,7 +283,7 @@ pub fn complete_xkodr_home_migration(xkodr_home: &std::path::Path) -> std::io::R
     }
 }
 
-fn xedoc_home_migration_marker(xkodr_home: &std::path::Path) -> PathBuf {
+fn xkodr_home_migration_marker(xkodr_home: &std::path::Path) -> PathBuf {
     xkodr_home.join(LEGACY_HOME_MIGRATION_MARKER)
 }
 

@@ -1,6 +1,6 @@
-# `xedoc-config` loader
+# `xkodr-config` loader
 
-This module is the canonical place to **load and describe Xedoc configuration layers** (user config, CLI/session overrides, cloud-managed config, managed config, and MDM-managed preferences) and to produce:
+This module is the canonical place to **load and describe Xkodr configuration layers** (user config, CLI/session overrides, cloud-managed config, managed config, and MDM-managed preferences) and to produce:
 
 - An **effective merged** TOML config.
 - **Per-key origins** metadata (which layer “wins” for a given key).
@@ -10,7 +10,7 @@ This module is the canonical place to **load and describe Xedoc configuration la
 
 Exported from `xkodr_config::loader`:
 
-- `load_config_layers_state(fs, xedoc_home, cwd_opt, cli_overrides, options, thread_config_loader) -> ConfigLayerStack`
+- `load_config_layers_state(fs, xkodr_home, cwd_opt, cli_overrides, options, thread_config_loader) -> ConfigLayerStack`
 - `ConfigLayerStack`
   - `effective_config() -> toml::Value`
   - `origins() -> HashMap<String, ConfigLayerMetadata>`
@@ -32,7 +32,7 @@ Precedence is **top overrides bottom**:
 5. `User` profile config, when present
 6. `User` config (`config.toml`)
 7. `EnterpriseManaged` cloud-managed config bundle layers
-8. `System` config (`/etc/xedoc/config.toml` or the Windows system config path)
+8. `System` config (`/etc/xkodr/config.toml` or the Windows system config path)
 
 `ConfigLayerStack` stores layers in the opposite order internally: lowest
 precedence first, highest precedence last, so later layers override earlier
@@ -59,7 +59,7 @@ let cli_overrides: Vec<(String, TomlValue)> = Vec::new();
 let cwd = AbsolutePathBuf::current_dir()?;
 let layers = load_config_layers_state(
     LOCAL_FS.as_ref(),
-    &xedoc_home,
+    &xkodr_home,
     Some(cwd),
     &cli_overrides,
     LoaderOverrides::default(),

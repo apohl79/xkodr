@@ -1,6 +1,6 @@
 "use strict";
 
-window.XedocVoiceResponse = Object.freeze({
+window.XkodrVoiceResponse = Object.freeze({
   async stream({ guiToken, transcript, signal, onAccepted, onText }) {
     const response = await fetch("/api/session/voice/turn/stream", {
       method: "POST",
@@ -10,7 +10,7 @@ window.XedocVoiceResponse = Object.freeze({
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
-      throw new Error(result.error || "Xedoc voice turn failed.");
+      throw new Error(result.error || "Xkodr voice turn failed.");
     }
     onAccepted();
     if (!response.body) throw new Error("Voice response streaming is unavailable.");
@@ -31,19 +31,19 @@ window.XedocVoiceResponse = Object.freeze({
           pending = pending.slice(boundary + 1);
           if (!line.trim()) continue;
           const event = JSON.parse(line);
-          if (event.type === "error") throw new Error(event.error || "Xedoc voice turn failed.");
+          if (event.type === "error") throw new Error(event.error || "Xkodr voice turn failed.");
           if (event.type === "done") {
             completed = true;
             break;
           }
           if (event.type !== "delta" || typeof event.text !== "string") {
-            throw new Error("Xedoc sent an invalid voice response.");
+            throw new Error("Xkodr sent an invalid voice response.");
           }
           bytes += encoder.encode(event.text).length;
           if (bytes > 16_384) throw new Error("Voice response is too large.");
           onText(event.text);
         }
-        if (done && !completed) throw new Error("Xedoc voice response was interrupted.");
+        if (done && !completed) throw new Error("Xkodr voice response was interrupted.");
       }
     } finally {
       await reader.cancel().catch(() => {});

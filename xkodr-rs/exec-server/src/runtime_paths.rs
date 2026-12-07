@@ -5,34 +5,34 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 /// Runtime paths needed by exec-server child processes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExecServerRuntimePaths {
-    /// Stable path to the Xedoc executable used to launch hidden helper modes.
-    pub xedoc_self_exe: AbsolutePathBuf,
+    /// Stable path to the Xkodr executable used to launch hidden helper modes.
+    pub xkodr_self_exe: AbsolutePathBuf,
     /// Path to the Linux sandbox helper alias used when the platform sandbox
-    /// needs to re-enter Xedoc by argv0.
-    pub xedoc_linux_sandbox_exe: Option<AbsolutePathBuf>,
+    /// needs to re-enter Xkodr by argv0.
+    pub xkodr_linux_sandbox_exe: Option<AbsolutePathBuf>,
 }
 
 impl ExecServerRuntimePaths {
     pub fn from_optional_paths(
-        xedoc_self_exe: Option<PathBuf>,
-        xedoc_linux_sandbox_exe: Option<PathBuf>,
+        xkodr_self_exe: Option<PathBuf>,
+        xkodr_linux_sandbox_exe: Option<PathBuf>,
     ) -> std::io::Result<Self> {
-        let xedoc_self_exe = xedoc_self_exe.ok_or_else(|| {
+        let xkodr_self_exe = xkodr_self_exe.ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
-                "Xedoc executable path is not configured",
+                "Xkodr executable path is not configured",
             )
         })?;
-        Self::new(xedoc_self_exe, xedoc_linux_sandbox_exe)
+        Self::new(xkodr_self_exe, xkodr_linux_sandbox_exe)
     }
 
     pub fn new(
-        xedoc_self_exe: PathBuf,
-        xedoc_linux_sandbox_exe: Option<PathBuf>,
+        xkodr_self_exe: PathBuf,
+        xkodr_linux_sandbox_exe: Option<PathBuf>,
     ) -> std::io::Result<Self> {
         Ok(Self {
-            xedoc_self_exe: absolute_path(xedoc_self_exe)?,
-            xedoc_linux_sandbox_exe: xedoc_linux_sandbox_exe.map(absolute_path).transpose()?,
+            xkodr_self_exe: absolute_path(xkodr_self_exe)?,
+            xkodr_linux_sandbox_exe: xkodr_linux_sandbox_exe.map(absolute_path).transpose()?,
         })
     }
 }

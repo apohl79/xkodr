@@ -4,7 +4,7 @@ use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use core_test_support::responses;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use xkodr_protocol::dynamic_tools::DynamicToolCallOutputContentItem;
@@ -59,7 +59,7 @@ async fn dynamic_tool_audio_exceeding_the_output_budget_is_omitted() -> Result<(
         vec![
             sse(vec![
                 responses::ev_response_created("resp-1"),
-                responses::ev_function_call_with_namespace(call_id, "xedoc_app", tool_name, "{}"),
+                responses::ev_function_call_with_namespace(call_id, "xkodr_app", tool_name, "{}"),
                 responses::ev_completed("resp-1"),
             ]),
             sse(vec![
@@ -71,13 +71,13 @@ async fn dynamic_tool_audio_exceeding_the_output_budget_is_omitted() -> Result<(
     )
     .await;
 
-    let mut builder = test_xedoc().with_model_info_override("gpt-5.5", |model_info| {
+    let mut builder = test_xkodr().with_model_info_override("gpt-5.5", |model_info| {
         model_info.input_modalities.push(InputModality::Audio);
         model_info.truncation_policy = TruncationPolicyConfig::tokens(/*limit*/ 50);
     });
     let base_test = builder.build_with_auto_env(&server).await?;
     let dynamic_tool = DynamicToolSpec::Namespace(DynamicToolNamespaceSpec {
-        name: "xedoc_app".to_string(),
+        name: "xkodr_app".to_string(),
         description: "Audio tools.".to_string(),
         tools: vec![DynamicToolNamespaceTool::Function(
             DynamicToolFunctionSpec {
@@ -97,10 +97,10 @@ async fn dynamic_tool_audio_exceeding_the_output_budget_is_omitted() -> Result<(
         .start_thread_with_tools(base_test.config.clone(), vec![dynamic_tool])
         .await?;
     let mut test = base_test;
-    test.xedoc = new_thread.thread;
+    test.xkodr = new_thread.thread;
     test.session_configured = new_thread.session_configured;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "Return a recording".to_string(),
@@ -112,14 +112,14 @@ async fn dynamic_tool_audio_exceeding_the_output_budget_is_omitted() -> Result<(
             thread_settings: Default::default(),
         })
         .await?;
-    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xedoc, |event| {
+    let EventMsg::DynamicToolCallRequest(request) = wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::DynamicToolCallRequest(_))
     })
     .await
     else {
         unreachable!("event guard guarantees DynamicToolCallRequest");
     };
-    test.xedoc
+    test.xkodr
         .submit(Op::DynamicToolResponse {
             id: request.call_id,
             response: DynamicToolResponse {
@@ -130,7 +130,7 @@ async fn dynamic_tool_audio_exceeding_the_output_budget_is_omitted() -> Result<(
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

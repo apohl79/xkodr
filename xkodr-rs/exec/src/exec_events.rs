@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use ts_rs::TS;
 use xkodr_protocol::models::WebSearchAction;
 
-/// Top-level JSONL events emitted by xedoc exec
+/// Top-level JSONL events emitted by xkodr exec
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, TS)]
 #[serde(tag = "type")]
 pub enum ThreadEvent {

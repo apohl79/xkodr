@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic packaged reference implementation of xedoc.script/v1 routing."""
+"""Deterministic packaged reference implementation of xkodr.script/v1 routing."""
 
 import base64
 import copy
@@ -39,7 +39,7 @@ SEMANTIC_POLICY_PATH = Path(__file__).with_name("reference-router.semantic-polic
 EMBEDDER_PATH = Path(__file__).with_name("reference-router-embedder.py")
 RUNTIME_DIR = Path(
     os.environ.get(
-        "XEDOC_ROUTER_RUNTIME",
+        "XKODR_ROUTER_RUNTIME",
         str(Path(__file__).with_name("runtime")),
     )
 )
@@ -69,7 +69,7 @@ MAX_SESSION_DECISIONS = 100
 MAX_SESSION_DECISION_PROMPT_BYTES = 8 * 1024
 JEV_API_URL = "https://api.typesafe.ai/v1/systemone"
 JEV_HTTP_TIMEOUT_SECONDS = 2
-JEV_BACKENDS = ("jev", "xedoc-llm", "embedder")
+JEV_BACKENDS = ("jev", "xkodr-llm", "embedder")
 JEV_MODEL_OPTIONS = ("jev-latest", "jev-1.13.0")
 MODES = ("off", "shadow-subagents", "shadow-full", "subagents", "full")
 APPROVALS = ("off", "policy", "all")
@@ -335,7 +335,7 @@ def legacy_policy_path():
     try:
         candidates = sorted(
             releases.glob(
-                "*/xedoc-resources/model-router/reference-router.policy.json"
+                "*/xkodr-resources/model-router/reference-router.policy.json"
             ),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
@@ -473,7 +473,7 @@ def upgrade_policy(policy):
     if "externalClassifier" not in policy:
         policy["externalClassifier"] = {
             "backend": (
-                "xedoc-llm" if policy["classifierRoute"] is not None else "jev"
+                "xkodr-llm" if policy["classifierRoute"] is not None else "jev"
             ),
             "model": (
                 None if policy["classifierRoute"] is not None else JEV_MODEL_OPTIONS[0]
@@ -497,7 +497,7 @@ def upgrade_policy(policy):
         ):
             policy["externalClassifier"] = {
                 "backend": (
-                    "xedoc-llm" if policy["classifierRoute"] is not None else "jev"
+                    "xkodr-llm" if policy["classifierRoute"] is not None else "jev"
                 ),
                 "model": (
                     None
@@ -1447,7 +1447,7 @@ def record_routing_decision(
 
 def response(request, result=None, error=None):
     answer = {
-        "protocol": "xedoc.script/v1",
+        "protocol": "xkodr.script/v1",
         "requestId": request["requestId"],
     }
     if error is not None:
@@ -1730,7 +1730,7 @@ def root_menu(policy, context=None, conflict=None, session_update=None):
             item(
                 "report",
                 "Open routing report",
-                "Open Xedoc's bounded local routing report.",
+                "Open Xkodr's bounded local routing report.",
                 "open-report",
                 host_action="open-report",
             ),
@@ -2192,8 +2192,8 @@ def external_classifier_label(policy):
     backend = classifier["backend"]
     if backend == "jev":
         return f"Jev ({classifier['model']})"
-    if backend == "xedoc-llm":
-        return "Xedoc LLM"
+    if backend == "xkodr-llm":
+        return "Xkodr LLM"
     return "Embedder only"
 
 
@@ -2226,7 +2226,7 @@ def policy_menu(policy, context):
             ),
             policy_action_field(
                 "classifier-model",
-                f"Xedoc LLM model: {route_label(policy.get('classifierRoute'))}",
+                f"Xkodr LLM model: {route_label(policy.get('classifierRoute'))}",
                 "open-classifier-model",
             ),
             policy_action_field(
@@ -2725,7 +2725,7 @@ def settings_surface(policy, context, continuation):
                     "Classifier model",
                     selected,
                     [{"id": "none", "label": "Not set"}, *route_options],
-                    "Classifies work type, complexity, risk, and orchestration through Xedoc.",
+                    "Classifies work type, complexity, risk, and orchestration through Xkodr.",
                     "Filter classifier models",
                 )
             ],
@@ -2748,15 +2748,15 @@ def settings_surface(policy, context, continuation):
                             "label": "Jev",
                         },
                         {
-                            "id": "xedoc-llm",
-                            "label": "Xedoc LLM",
+                            "id": "xkodr-llm",
+                            "label": "Xkodr LLM",
                         },
                         {
                             "id": "embedder",
                             "label": "Embedder only",
                         },
                     ],
-                    "Jev classifies directly in the router. Xedoc LLM uses an eligible Xedoc model.",
+                    "Jev classifies directly in the router. Xkodr LLM uses an eligible Xkodr model.",
                 )
             ],
             "set-classifier-backend",
@@ -2791,7 +2791,7 @@ def settings_surface(policy, context, continuation):
                 text_field(
                     "jev-api-key",
                     "API key",
-                    "Stored by Xedoc's encrypted local secret store. It is never sent to the router script.",
+                    "Stored by Xkodr's encrypted local secret store. It is never sent to the router script.",
                     4096,
                     sensitive=True,
                 )
@@ -3454,7 +3454,7 @@ def semantic_embeddings(texts):
     if os.name != "nt":
         shared_python = (
             Path(__file__).resolve().parents[2]
-            / "xedoc-resources"
+            / "xkodr-resources"
             / "remote-agent"
             / "runtime"
             / "python"
@@ -5777,7 +5777,7 @@ def routing_decide(
     should_request_classifier = (
         llm_classification is None
         and not classifier_failed
-        and external_classifier["backend"] == "xedoc-llm"
+        and external_classifier["backend"] == "xkodr-llm"
         and configured_classifier is not None
     )
     if should_request_classifier:
@@ -6655,7 +6655,7 @@ def main():
     try:
         request = json.load(sys.stdin)
         if (
-            request.get("protocol") != "xedoc.script/v1"
+            request.get("protocol") != "xkodr.script/v1"
             or request.get("extension") != "model-router"
         ):
             raise ValueError("unsupported protocol or extension")

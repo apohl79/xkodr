@@ -1,4 +1,4 @@
-//! Defines the protocol for a Xedoc session between a client and an agent.
+//! Defines the protocol for a Xkodr session between a client and an agent.
 //!
 //! Uses a SQ (Submission Queue) / EQ (Event Queue) pattern to asynchronously communicate
 //! between user and agent.
@@ -106,7 +106,7 @@ pub const CONTEXT_WINDOW_OPEN_TAG: &str = "<context_window>";
 pub const CONTEXT_WINDOW_CLOSE_TAG: &str = "</context_window>";
 pub const CONTEXT_WINDOW_GUIDANCE_OPEN_TAG: &str = "<context_window_guidance>";
 pub const CONTEXT_WINDOW_GUIDANCE_CLOSE_TAG: &str = "</context_window_guidance>";
-pub const USER_MESSAGE_BEGIN: &str = "## My request for Xedoc:";
+pub const USER_MESSAGE_BEGIN: &str = "## My request for Xkodr:";
 
 /// Removes the model-context prefix from a user message before displaying it.
 pub fn strip_user_message_prefix(text: &str) -> &str {
@@ -430,7 +430,7 @@ pub enum Op {
     /// to generate a summary which will be returned as an AgentMessage event.
     Compact,
 
-    /// Request Xedoc to drop the last N user turns from in-memory context.
+    /// Request Xkodr to drop the last N user turns from in-memory context.
     ///
     /// This does not attempt to revert local filesystem changes. Clients are
     /// responsible for undoing any edits on disk.
@@ -439,7 +439,7 @@ pub enum Op {
     /// Request a code review from the agent.
     Review { review_request: ReviewRequest },
 
-    /// Request to shut down xedoc instance.
+    /// Request to shut down xkodr instance.
     Shutdown,
 
     /// Execute a user-initiated one-off shell command (triggered by "!cmd").
@@ -671,7 +671,7 @@ pub enum ModelRouterAbControlAction {
 }
 
 /// Determines the conditions under which the user is consulted to approve
-/// running the command proposed by Xedoc.
+/// running the command proposed by Xkodr.
 #[derive(
     Debug,
     Clone,
@@ -1021,13 +1021,13 @@ impl SandboxPolicy {
                 roots
                     .into_iter()
                     .map(|writable_root| {
-                        let protect_missing_dot_xedoc = cwd_root
+                        let protect_missing_dot_xkodr = cwd_root
                             .as_ref()
                             .is_some_and(|cwd_root| cwd_root == &writable_root);
                         WritableRoot {
                             read_only_subpaths: default_read_only_subpaths_for_writable_root(
                                 &writable_root,
-                                protect_missing_dot_xedoc,
+                                protect_missing_dot_xkodr,
                             ),
                             protected_metadata_names: Vec::new(),
                             root: writable_root,
@@ -1493,13 +1493,13 @@ pub enum NonSteerableTurnKind {
     Compact,
 }
 
-/// Xedoc errors that we expose to clients. Wire name stays `CodexErrorInfo`
+/// Xkodr errors that we expose to clients. Wire name stays `CodexErrorInfo`
 /// so persisted rollouts and existing clients keep working.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename = "CodexErrorInfo", rename_all = "snake_case")]
 #[ts(rename = "CodexErrorInfo")]
 #[ts(rename_all = "snake_case")]
-pub enum XedocErrorInfo {
+pub enum XkodrErrorInfo {
     ContextWindowExceeded,
     SessionBudgetExceeded,
     UsageLimitExceeded,
@@ -1533,7 +1533,7 @@ pub enum XedocErrorInfo {
     Other,
 }
 
-impl XedocErrorInfo {
+impl XkodrErrorInfo {
     /// Whether this error should mark the current turn as failed when replaying history.
     pub fn affects_turn_status(&self) -> bool {
         match self {
@@ -1664,15 +1664,15 @@ pub struct ErrorEvent {
     pub message: String,
     #[serde(default, rename = "codex_error_info")]
     #[ts(rename = "codex_error_info")]
-    pub xedoc_error_info: Option<XedocErrorInfo>,
+    pub xkodr_error_info: Option<XkodrErrorInfo>,
 }
 
 impl ErrorEvent {
     /// Whether this error should mark the current turn as failed when replaying history.
     pub fn affects_turn_status(&self) -> bool {
-        self.xedoc_error_info
+        self.xkodr_error_info
             .as_ref()
-            .is_none_or(XedocErrorInfo::affects_turn_status)
+            .is_none_or(XkodrErrorInfo::affects_turn_status)
     }
 }
 
@@ -2871,7 +2871,7 @@ impl SessionSource {
             | SessionSource::VSCode
             | SessionSource::Exec
             | SessionSource::Mcp
-            | SessionSource::Unknown => Some(Product::Xedoc),
+            | SessionSource::Unknown => Some(Product::Xkodr),
             SessionSource::Internal(_) | SessionSource::SubAgent(_) => None,
         }
     }
@@ -3251,7 +3251,7 @@ pub struct TurnContextItem {
     pub multi_agent_mode: Option<MultiAgentMode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effort: Option<ReasoningEffortConfig>,
-    // Compatibility-only field written with a default value so older Xedoc
+    // Compatibility-only field written with a default value so older Xkodr
     // versions can deserialize turn-context rollout items. It is no longer
     // read by context reconstruction and should be removed in a future schema
     // cleanup.
@@ -3590,7 +3590,7 @@ pub struct StreamErrorEvent {
     pub message: String,
     #[serde(default, rename = "codex_error_info")]
     #[ts(rename = "codex_error_info")]
-    pub xedoc_error_info: Option<XedocErrorInfo>,
+    pub xkodr_error_info: Option<XkodrErrorInfo>,
     /// Optional details about the underlying stream failure (often the same
     /// human-readable message that is surfaced as the terminal error if retries
     /// are exhausted).
@@ -3733,7 +3733,7 @@ pub enum Product {
     // OpenAI's product identifier stays "codex" on the wire.
     #[serde(rename = "codex", alias = "CODEX")]
     #[ts(rename = "codex")]
-    Xedoc,
+    Xkodr,
     #[serde(alias = "ATLAS")]
     Atlas,
 }
@@ -3741,7 +3741,7 @@ impl Product {
     pub fn to_app_platform(self) -> &'static str {
         match self {
             Self::Chatgpt => "chat",
-            Self::Xedoc => "codex",
+            Self::Xkodr => "codex",
             Self::Atlas => "atlas",
         }
     }
@@ -3750,7 +3750,7 @@ impl Product {
         let normalized = value.trim().to_ascii_lowercase();
         match normalized.as_str() {
             "chatgpt" => Some(Self::Chatgpt),
-            "xedoc" => Some(Self::Xedoc),
+            "xkodr" => Some(Self::Xkodr),
             "atlas" => Some(Self::Atlas),
             _ => None,
         }

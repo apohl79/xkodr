@@ -40,9 +40,9 @@ pub(super) async fn list_threads(
     };
     let state_db = store.state_db().await;
     let rollout_config = RolloutConfig {
-        xedoc_home: store.config.xedoc_home.clone(),
+        xkodr_home: store.config.xkodr_home.clone(),
         sqlite_home: store.config.sqlite_home.clone(),
-        cwd: store.config.xedoc_home.clone(),
+        cwd: store.config.xkodr_home.clone(),
         model_provider_id: store.config.default_model_provider_id.clone(),
     };
     let page = list_rollout_threads(
@@ -107,7 +107,7 @@ pub(super) async fn list_rollout_threads(
         };
         let page = xkodr_rollout::state_db::list_threads_db(
             state_db.as_deref(),
-            config.xedoc_home.as_path(),
+            config.xkodr_home.as_path(),
             params.page_size,
             cursor,
             sort_key,

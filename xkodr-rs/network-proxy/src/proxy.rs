@@ -29,7 +29,7 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 use self::execution_scope::ExecutionScope;
 
 #[derive(Debug, Clone, Parser)]
-#[command(name = "xedoc-network-proxy", about = "Xedoc network sandbox proxy")]
+#[command(name = "xkodr-network-proxy", about = "Xkodr network sandbox proxy")]
 pub struct Args {}
 
 #[derive(Debug)]
@@ -105,7 +105,7 @@ pub struct NetworkProxyBuilder {
     state: Option<Arc<NetworkProxyState>>,
     http_addr: Option<SocketAddr>,
     socks_addr: Option<SocketAddr>,
-    managed_by_xedoc: bool,
+    managed_by_xkodr: bool,
     policy_decider: Option<Arc<dyn NetworkPolicyDecider>>,
     blocked_request_observer: Option<Arc<dyn BlockedRequestObserver>>,
 }
@@ -116,7 +116,7 @@ impl Default for NetworkProxyBuilder {
             state: None,
             http_addr: None,
             socks_addr: None,
-            managed_by_xedoc: true,
+            managed_by_xkodr: true,
             policy_decider: None,
             blocked_request_observer: None,
         }
@@ -139,8 +139,8 @@ impl NetworkProxyBuilder {
         self
     }
 
-    pub fn managed_by_xedoc(mut self, managed_by_xedoc: bool) -> Self {
-        self.managed_by_xedoc = managed_by_xedoc;
+    pub fn managed_by_xkodr(mut self, managed_by_xkodr: bool) -> Self {
+        self.managed_by_xkodr = managed_by_xkodr;
         self
     }
 
@@ -184,7 +184,7 @@ impl NetworkProxyBuilder {
             .await;
         let current_cfg = state.current_cfg().await?;
         let (requested_http_addr, requested_socks_addr, reserved_listeners) =
-            if self.managed_by_xedoc {
+            if self.managed_by_xkodr {
                 let runtime = config::resolve_runtime(&current_cfg)?;
                 #[cfg(target_os = "windows")]
                 let (managed_http_addr, managed_socks_addr) =
@@ -413,8 +413,8 @@ pub const PROXY_URL_ENV_KEYS: &[&str] = &[
 ];
 
 pub const ALL_PROXY_ENV_KEYS: &[&str] = &["ALL_PROXY", "all_proxy"];
-pub const PROXY_ACTIVE_ENV_KEY: &str = "XEDOC_NETWORK_PROXY_ACTIVE";
-pub const ALLOW_LOCAL_BINDING_ENV_KEY: &str = "XEDOC_NETWORK_ALLOW_LOCAL_BINDING";
+pub const PROXY_ACTIVE_ENV_KEY: &str = "XKODR_NETWORK_PROXY_ACTIVE";
+pub const ALLOW_LOCAL_BINDING_ENV_KEY: &str = "XKODR_NETWORK_ALLOW_LOCAL_BINDING";
 const ELECTRON_GET_USE_PROXY_ENV_KEY: &str = "ELECTRON_GET_USE_PROXY";
 const NODE_USE_ENV_PROXY_ENV_KEY: &str = "NODE_USE_ENV_PROXY";
 #[cfg(any(target_os = "macos", test))]
@@ -483,12 +483,12 @@ pub const DEFAULT_NO_PROXY_VALUE: &str = concat!(
 );
 
 #[cfg(target_os = "macos")]
-pub const XEDOC_PROXY_GIT_SSH_COMMAND_MARKER: &str = "XEDOC_PROXY_GIT_SSH_COMMAND=1 ";
+pub const XKODR_PROXY_GIT_SSH_COMMAND_MARKER: &str = "XKODR_PROXY_GIT_SSH_COMMAND=1 ";
 #[cfg(target_os = "macos")]
-const XEDOC_PROXY_GIT_SSH_COMMAND_PREFIX: &str =
-    "XEDOC_PROXY_GIT_SSH_COMMAND=1 ssh -o ProxyCommand='nc -X 5 -x ";
+const XKODR_PROXY_GIT_SSH_COMMAND_PREFIX: &str =
+    "XKODR_PROXY_GIT_SSH_COMMAND=1 ssh -o ProxyCommand='nc -X 5 -x ";
 #[cfg(target_os = "macos")]
-const XEDOC_PROXY_GIT_SSH_COMMAND_SUFFIX: &str = " %h %p'";
+const XKODR_PROXY_GIT_SSH_COMMAND_SUFFIX: &str = " %h %p'";
 
 pub fn proxy_url_env_value<'a>(
     env: &'a HashMap<String, String>,
@@ -514,14 +514,14 @@ fn set_env_keys(env: &mut HashMap<String, String>, keys: &[&str], value: &str) {
 }
 
 #[cfg(target_os = "macos")]
-fn xedoc_proxy_git_ssh_command(socks_addr: SocketAddr) -> String {
-    format!("{XEDOC_PROXY_GIT_SSH_COMMAND_PREFIX}{socks_addr}{XEDOC_PROXY_GIT_SSH_COMMAND_SUFFIX}")
+fn xkodr_proxy_git_ssh_command(socks_addr: SocketAddr) -> String {
+    format!("{XKODR_PROXY_GIT_SSH_COMMAND_PREFIX}{socks_addr}{XKODR_PROXY_GIT_SSH_COMMAND_SUFFIX}")
 }
 
 #[cfg(target_os = "macos")]
-fn is_xedoc_proxy_git_ssh_command(command: &str) -> bool {
-    command.starts_with(XEDOC_PROXY_GIT_SSH_COMMAND_PREFIX)
-        && command.ends_with(XEDOC_PROXY_GIT_SSH_COMMAND_SUFFIX)
+fn is_xkodr_proxy_git_ssh_command(command: &str) -> bool {
+    command.starts_with(XKODR_PROXY_GIT_SSH_COMMAND_PREFIX)
+        && command.ends_with(XKODR_PROXY_GIT_SSH_COMMAND_SUFFIX)
 }
 
 fn apply_proxy_env_overrides(
@@ -598,14 +598,14 @@ fn apply_proxy_env_overrides(
     #[cfg(target_os = "macos")]
     if socks_enabled {
         // Preserve existing SSH wrappers (for example: Secretive/Teleport setups)
-        // but refresh a previously injected Xedoc fallback so it cannot point
+        // but refresh a previously injected Xkodr fallback so it cannot point
         // at a stale proxy port after the proxy is restarted.
         match env.get(GIT_SSH_COMMAND_ENV_KEY) {
-            Some(command) if !is_xedoc_proxy_git_ssh_command(command) => {}
+            Some(command) if !is_xkodr_proxy_git_ssh_command(command) => {}
             _ => {
                 env.insert(
                     GIT_SSH_COMMAND_ENV_KEY.to_string(),
-                    xedoc_proxy_git_ssh_command(socks_addr),
+                    xkodr_proxy_git_ssh_command(socks_addr),
                 );
             }
         }

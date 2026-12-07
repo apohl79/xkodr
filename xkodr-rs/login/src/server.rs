@@ -56,7 +56,7 @@ use xkodr_utils_template::Template;
 
 pub(super) const DEFAULT_ISSUER: &str = "https://auth.openai.com";
 const DEFAULT_PORT: u16 = 1455;
-// Keep in sync with the Xedoc CLI Hydra redirect URI allow-list.
+// Keep in sync with the Xkodr CLI Hydra redirect URI allow-list.
 const FALLBACK_PORT: u16 = 1457;
 static LOGIN_ERROR_PAGE_TEMPLATE: LazyLock<Template> = LazyLock::new(|| {
     Template::parse(include_str!("assets/error.html"))
@@ -66,7 +66,7 @@ static LOGIN_ERROR_PAGE_TEMPLATE: LazyLock<Template> = LazyLock::new(|| {
 /// Options for launching the local login callback server.
 #[derive(Debug, Clone)]
 pub struct ServerOptions {
-    pub xedoc_home: PathBuf,
+    pub xkodr_home: PathBuf,
     pub client_id: String,
     pub issuer: String,
     pub port: u16,
@@ -83,7 +83,7 @@ pub struct ServerOptions {
 impl ServerOptions {
     /// Creates a server configuration with the default issuer and port.
     pub fn new(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         client_id: String,
         forced_chatgpt_workspace_id: Option<Vec<String>>,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode,
@@ -91,7 +91,7 @@ impl ServerOptions {
         auth_route_config: Option<AuthRouteConfig>,
     ) -> Self {
         Self {
-            xedoc_home,
+            xkodr_home,
             client_id,
             issuer: DEFAULT_ISSUER.to_string(),
             port: DEFAULT_PORT,
@@ -414,7 +414,7 @@ async fn process_request(
                     .await
                     .ok();
                     if let Err(err) = persist_tokens_async(
-                        &opts.xedoc_home,
+                        &opts.xkodr_home,
                         api_key.clone(),
                         tokens.id_token.clone(),
                         tokens.access_token.clone(),
@@ -454,7 +454,7 @@ async fn process_request(
                             }
                         },
                         Err(_) => login_error_response(
-                            "Sign-in completed but redirecting back to Xedoc failed.",
+                            "Sign-in completed but redirecting back to Xkodr failed.",
                             io::ErrorKind::Other,
                             Some("redirect_failed"),
                             /*error_description*/ None,
@@ -573,7 +573,7 @@ fn build_authorize_url(
         ),
         ("code_challenge_method".to_string(), "S256".to_string()),
         ("id_token_add_organizations".to_string(), "true".to_string()),
-        ("xedoc_cli_simplified_flow".to_string(), "true".to_string()),
+        ("xkodr_cli_simplified_flow".to_string(), "true".to_string()),
         ("state".to_string(), state.to_string()),
         ("originator".to_string(), originator().value),
     ];
@@ -859,7 +859,7 @@ pub(crate) async fn exchange_code_for_tokens(
 
 /// Persists exchanged credentials using the configured local auth store.
 pub(crate) async fn persist_tokens_async(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     api_key: Option<String>,
     id_token: String,
     access_token: String,
@@ -868,7 +868,7 @@ pub(crate) async fn persist_tokens_async(
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> io::Result<()> {
     // Reuse existing synchronous logic but run it off the async runtime.
-    let xedoc_home = xedoc_home.to_path_buf();
+    let xkodr_home = xkodr_home.to_path_buf();
     tokio::task::spawn_blocking(move || {
         let mut tokens = TokenData {
             id_token: parse_chatgpt_jwt_claims(&id_token).map_err(io::Error::other)?,
@@ -892,7 +892,7 @@ pub(crate) async fn persist_tokens_async(
             bedrock_api_key: None,
         };
         save_auth(
-            &xedoc_home,
+            &xkodr_home,
             &auth,
             auth_credentials_store_mode,
             keyring_backend_kind,
@@ -959,7 +959,7 @@ fn login_error_response(
     }
 }
 
-/// Returns true when the OAuth callback represents a missing Xedoc entitlement.
+/// Returns true when the OAuth callback represents a missing Xkodr entitlement.
 fn is_missing_codex_entitlement_error(error_code: &str, error_description: Option<&str>) -> bool {
     error_code == "access_denied"
         && error_description.is_some_and(|description| {
@@ -972,7 +972,7 @@ fn is_missing_codex_entitlement_error(error_code: &str, error_description: Optio
 /// Converts OAuth callback errors into a user-facing message.
 fn oauth_callback_error_message(error_code: &str, error_description: Option<&str>) -> String {
     if is_missing_codex_entitlement_error(error_code, error_description) {
-        return "Xedoc is not enabled for your workspace. Contact your workspace administrator to request access to Xedoc.".to_string();
+        return "Xkodr is not enabled for your workspace. Contact your workspace administrator to request access to Xkodr.".to_string();
     }
 
     if let Some(description) = error_description
@@ -1063,11 +1063,11 @@ fn render_login_error_page(
     let (title, display_message, display_description, help_text) =
         if is_missing_codex_entitlement_error(code, error_description) {
             (
-                "You do not have access to Xedoc".to_string(),
-                "This account is not currently authorized to use Xedoc in this workspace."
+                "You do not have access to Xkodr".to_string(),
+                "This account is not currently authorized to use Xkodr in this workspace."
                     .to_string(),
-                "Contact your workspace administrator to request access to Xedoc.".to_string(),
-                "Contact your workspace administrator to get access to Xedoc, then return to Xedoc and try again."
+                "Contact your workspace administrator to request access to Xkodr.".to_string(),
+                "Contact your workspace administrator to get access to Xkodr, then return to Xkodr and try again."
                     .to_string(),
             )
         } else {
@@ -1075,7 +1075,7 @@ fn render_login_error_page(
                 "Sign-in could not be completed".to_string(),
                 message.to_string(),
                 error_description.unwrap_or(message).to_string(),
-                "Return to Xedoc to retry, switch accounts, or contact your workspace admin if access is restricted."
+                "Return to Xkodr to retry, switch accounts, or contact your workspace admin if access is restricted."
                     .to_string(),
             )
         };

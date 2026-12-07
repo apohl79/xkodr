@@ -12,18 +12,18 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 help:
     just -l
 
-# `xedoc`
+# `xkodr`
 
-alias c := xedoc
+alias c := xkodr
 
-xedoc *args:
-    cargo run --bin xedoc -- {args}
+xkodr *args:
+    cargo run --bin xkodr -- {args}
 
-# `xedoc exec`
+# `xkodr exec`
 exec *args:
-    cargo run --bin xedoc -- exec {args}
+    cargo run --bin xkodr -- exec {args}
 
-# Start `xedoc exec-server` and run xedoc-tui.
+# Start `xkodr exec-server` and run xkodr-tui.
 [no-cd]
 [positional-arguments]
 [unix]
@@ -32,12 +32,12 @@ tui-with-exec-server *args:
 
 # Run the CLI version of the file-search crate.
 file-search *args:
-    cargo run --bin xedoc-file-search -- {args}
+    cargo run --bin xkodr-file-search -- {args}
 
 # Build the CLI and run the app-server test client
 app-server-test-client *args:
     cargo build -p xkodr-cli
-    cargo run -p xkodr-app-server-test-client -- --xedoc-bin ./target/debug/xedoc {args}
+    cargo run -p xkodr-app-server-test-client -- --xkodr-bin ./target/debug/xkodr {args}
 
 # Format the justfile, Rust, Bazel/Starlark, and Python scripts.
 fmt:
@@ -104,18 +104,18 @@ bench-e2e-smoke:
     # Compile exec-platform Rust tools through those release-only cfg paths too.
     bazel test --compilation_mode=fastbuild --@rules_rust//rust/settings:extra_rustc_flag=-Cdebug-assertions=no --@rules_rust//rust/settings:extra_exec_rustc_flag=-Cdebug-assertions=no --cache_test_results=no --test_output=streamed --test_arg=--test //xkodr-rs:e2e-benchmarks
 
-# Build and run Xedoc from source using Bazel.
+# Build and run Xkodr from source using Bazel.
 # On Unix, use `[no-cd]` and `--run_under="cd $PWD &&"` to ensure Bazel runs
 
 # the command in the current working directory.
 [no-cd]
 [unix]
-bazel-xedoc *args:
-    bazel run //xkodr-rs/cli:xedoc --run_under="cd $PWD &&" -- "$@"
+bazel-xkodr *args:
+    bazel run //xkodr-rs/cli:xkodr --run_under="cd $PWD &&" -- "$@"
 
 [windows]
-bazel-xedoc *args:
-    bazel run //xkodr-rs/cli:xedoc --run_under='cd /d "{{ invocation_directory_native() }}" &&' -- @($args | Select-Object -Skip 1)
+bazel-xkodr *args:
+    bazel run //xkodr-rs/cli:xkodr --run_under='cd /d "{{ invocation_directory_native() }}" &&' -- @($args | Select-Object -Skip 1)
 
 [no-cd]
 bazel-lock-update:
@@ -151,10 +151,10 @@ bazel-argument-comment-lint:
 build-for-release:
     bazel build //xkodr-rs/cli:release_binaries
 
-# Build a Developer ID-signed local Xedoc binary outside Bazel's output tree.
+# Build a Developer ID-signed local Xkodr binary outside Bazel's output tree.
 [no-cd]
 build-signed-local *args:
-    python3 {{ justfile_directory() }}/scripts/build_xedoc_signed_local.py {{ args }}
+    python3 {{ justfile_directory() }}/scripts/build_xkodr_signed_local.py {{ args }}
 
 # Run the MCP server
 mcp-server-run *args:
@@ -162,7 +162,7 @@ mcp-server-run *args:
 
 # Regenerate the json schema for config.toml from the current config types.
 write-config-schema:
-    cargo run -p xkodr-core --bin xedoc-write-config-schema
+    cargo run -p xkodr-core --bin xkodr-write-config-schema
 
 # Regenerate vendored app-server protocol schema artifacts.
 write-app-server-schema *args:

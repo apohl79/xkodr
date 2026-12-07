@@ -1,4 +1,4 @@
-//! Shared implementation for `xedoc archive`, `xedoc delete`, and `xedoc unarchive`.
+//! Shared implementation for `xkodr archive`, `xkodr delete`, and `xkodr unarchive`.
 //!
 //! The CLI commands are thin app-server clients: resolve a user-provided UUID or exact session
 //! name, then call the corresponding app-server RPC.
@@ -28,7 +28,7 @@ use xkodr_exec_server::EnvironmentManager;
 use xkodr_exec_server::ExecServerRuntimePaths;
 use xkodr_protocol::ThreadId;
 use xkodr_utils_cli::CliConfigOverrides;
-use xkodr_utils_home_dir::find_xedoc_home;
+use xkodr_utils_home_dir::find_xkodr_home;
 use xkodr_utils_oss::get_default_model_for_oss_provider;
 
 use super::RemoteAppServerEndpoint;
@@ -254,12 +254,12 @@ async fn start_app_server_for_archive_command(
     let cli_kv_overrides = overrides_cli
         .parse_overrides()
         .map_err(|err| eyre!("failed to parse -c overrides: {err}"))?;
-    let xedoc_home = find_xedoc_home().wrap_err("failed to find Xkodr home")?;
+    let xkodr_home = find_xkodr_home().wrap_err("failed to find Xkodr home")?;
 
     let mut launch_loader_overrides = loader_overrides.clone();
     if let Some(profile_v2) = cli.config_profile_v2.as_ref() {
         launch_loader_overrides.user_config_path = Some(resolve_profile_v2_config_path(
-            xedoc_home.as_path(),
+            xkodr_home.as_path(),
             profile_v2,
         ));
         launch_loader_overrides.user_config_profile = Some(profile_v2.clone());
@@ -272,7 +272,7 @@ async fn start_app_server_for_archive_command(
         cli.bypass_hook_trust,
     );
     let default_daemon = if explicit_remote_endpoint.is_none() && reuse_implicit_local_daemon {
-        super::maybe_probe_default_daemon_socket(xedoc_home.as_path()).await
+        super::maybe_probe_default_daemon_socket(xkodr_home.as_path()).await
     } else {
         None
     };
@@ -287,8 +287,8 @@ async fn start_app_server_for_archive_command(
         .filter(|_| app_server_target.uses_remote_workspace());
 
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        arg0_paths.xedoc_self_exe.clone(),
-        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        arg0_paths.xkodr_self_exe.clone(),
+        arg0_paths.xkodr_linux_sandbox_exe.clone(),
     )
     .wrap_err("failed to resolve local runtime paths")?;
     let environment_manager = EnvironmentManager::from_env(Some(local_runtime_paths))
@@ -305,14 +305,14 @@ async fn start_app_server_for_archive_command(
     let mut loader_overrides = loader_overrides;
     if let Some(profile_v2) = cli.config_profile_v2.as_ref() {
         loader_overrides.user_config_path = Some(resolve_profile_v2_config_path(
-            xedoc_home.as_path(),
+            xkodr_home.as_path(),
             profile_v2,
         ));
         loader_overrides.user_config_profile = Some(profile_v2.clone());
     }
 
     let bootstrap_config = load_config_toml_with_layer_stack(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         config_cwd.as_ref(),
         cli_kv_overrides.clone(),
         ConfigLoadOptions {
@@ -348,8 +348,8 @@ async fn start_app_server_for_archive_command(
                 cwd
             },
             model_provider,
-            xedoc_self_exe: arg0_paths.xedoc_self_exe.clone(),
-            xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe.clone(),
+            xkodr_self_exe: arg0_paths.xkodr_self_exe.clone(),
+            xkodr_linux_sandbox_exe: arg0_paths.xkodr_linux_sandbox_exe.clone(),
             main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe.clone(),
             show_raw_agent_reasoning: cli.oss.then_some(true),
             bypass_hook_trust: cli.bypass_hook_trust.then_some(true),

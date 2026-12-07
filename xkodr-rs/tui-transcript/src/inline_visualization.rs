@@ -24,7 +24,7 @@ use xkodr_protocol::ThreadId;
 
 use self::viewer::materialize_document;
 
-pub const DIRECTIVE_PREFIX: &str = "::xedoc-inline-vis{";
+pub const DIRECTIVE_PREFIX: &str = "::xkodr-inline-vis{";
 const MAX_FRAGMENT_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
@@ -34,8 +34,8 @@ pub struct InlineVisualizationContext {
 }
 
 impl InlineVisualizationContext {
-    pub fn new(xedoc_home: &Path, thread_id: ThreadId) -> Option<Self> {
-        Self::new_with_writable_roots(xedoc_home, thread_id, std::iter::empty())
+    pub fn new(xkodr_home: &Path, thread_id: ThreadId) -> Option<Self> {
+        Self::new_with_writable_roots(xkodr_home, thread_id, std::iter::empty())
     }
 
     pub fn from_config(
@@ -47,14 +47,14 @@ impl InlineVisualizationContext {
             .file_system_sandbox_policy()
             .get_writable_roots_with_cwd(config.cwd.as_path());
         Self::new_with_writable_roots(
-            config.xedoc_home.as_path(),
+            config.xkodr_home.as_path(),
             thread_id,
             writable_roots.iter().map(|root| root.root.as_path()),
         )
     }
 
     fn new_with_writable_roots<'a>(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         thread_id: ThreadId,
         writable_roots: impl IntoIterator<Item = &'a Path>,
     ) -> Option<Self> {
@@ -63,7 +63,7 @@ impl InlineVisualizationContext {
         let timestamp = uuid.get_timestamp()?;
         let (seconds, nanos) = timestamp.to_unix();
         let created_at = DateTime::from_timestamp(i64::try_from(seconds).ok()?, nanos)?;
-        let visualizations_dir = xedoc_home.join("visualizations");
+        let visualizations_dir = xkodr_home.join("visualizations");
         let granted_thread_dirs = writable_roots
             .into_iter()
             .filter(|root| is_visualization_thread_dir(&visualizations_dir, root))
@@ -240,7 +240,7 @@ fn link_placeholder() -> String {
     let mut bytes = [0_u8; 24];
     rand::rng().fill_bytes(&mut bytes);
     let token = URL_SAFE_NO_PAD.encode(bytes);
-    format!("https://xedoc.invalid/inline-visualization/{token}")
+    format!("https://xkodr.invalid/inline-visualization/{token}")
 }
 
 fn parse_directive_file(directive: &str) -> Option<&str> {

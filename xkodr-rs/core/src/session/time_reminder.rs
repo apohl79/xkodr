@@ -1,8 +1,8 @@
 use chrono::DateTime;
 use chrono::Utc;
 use xkodr_features::CurrentTimeReminderDeliveryMode;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::ResponseItem;
 
 use super::session::Session;
@@ -72,7 +72,7 @@ pub(super) async fn maybe_record_current_time_reminder(
     sess: &Session,
     turn_context: &TurnContext,
     window_id: &str,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let Some(config) = turn_context.config.current_time_reminder else {
         return Ok(());
     };
@@ -82,7 +82,7 @@ pub(super) async fn maybe_record_current_time_reminder(
         .time_provider
         .current_time(sess.thread_id)
         .await
-        .map_err(|err| XedocErr::Fatal(format!("failed to read current time: {err:#}")))?;
+        .map_err(|err| XkodrErr::Fatal(format!("failed to read current time: {err:#}")))?;
 
     let reminder_is_due = {
         let mut state = sess.state.lock().await;

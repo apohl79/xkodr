@@ -1571,7 +1571,7 @@
       "type": "boolean"
     },
     "history": {
-      "description": "[UNSTABLE] FOR XEDOC CLOUD - DO NOT USE. If specified, the thread will be resumed with the provided history instead of loaded from disk.",
+      "description": "[UNSTABLE] FOR XKODR CLOUD - DO NOT USE. If specified, the thread will be resumed with the provided history instead of loaded from disk.",
       "items": {
         "$ref": "#/definitions/ResponseItem"
       },

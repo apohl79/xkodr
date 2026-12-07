@@ -38,10 +38,10 @@ async fn delete_runs_session_end_before_removing_transcript() -> Result<()> {
 
 async fn run_removal_session_end_test(operation: &str) -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("persisted answer").await;
-    let xedoc_home = TempDir::new()?;
-    let log_path = write_config_and_hook(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    let log_path = write_config_and_hook(xkodr_home.path(), &server.uri())?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(READ_TIMEOUT, app_server.initialize()).await??;
@@ -112,10 +112,10 @@ async fn run_removal_session_end_test(operation: &str) -> Result<()> {
 #[tokio::test]
 async fn app_server_shutdown_runs_session_end_for_all_loaded_threads() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    let log_path = write_config_and_hook(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    let log_path = write_config_and_hook(xkodr_home.path(), &server.uri())?;
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(READ_TIMEOUT, app_server.initialize()).await??;
@@ -160,9 +160,9 @@ async fn start_thread(app_server: &mut TestAppServer) -> Result<String> {
     Ok(to_response::<ThreadStartResponse>(response)?.thread.id)
 }
 
-fn write_config_and_hook(xedoc_home: &Path, server_uri: &str) -> Result<std::path::PathBuf> {
-    let log_path = xedoc_home.join("session-end.jsonl");
-    let script_path = xedoc_home.join("session-end.py");
+fn write_config_and_hook(xkodr_home: &Path, server_uri: &str) -> Result<std::path::PathBuf> {
+    let log_path = xkodr_home.join("session-end.jsonl");
+    let script_path = xkodr_home.join("session-end.py");
     std::fs::write(
         &script_path,
         format!(
@@ -182,7 +182,7 @@ with Path(r"{}").open("a", encoding="utf-8") as handle:
         ),
     )?;
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"model = "mock-model"
 approval_policy = "never"

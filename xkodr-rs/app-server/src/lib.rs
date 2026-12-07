@@ -65,14 +65,14 @@ use xkodr_config::ConfigLoadError;
 use xkodr_config::TextRange as CoreTextRange;
 use xkodr_core::ExecPolicyError;
 use xkodr_core::check_execpolicy_for_warnings;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_exec_server::EnvironmentManager;
 use xkodr_exec_server::ExecServerRuntimePaths;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_rollout::state_db as rollout_state_db;
 use xkodr_state::log_db;
 
-const SQLITE_RECOVERY_CONFIG_WARNING_SUMMARY: &str = "Xedoc rebuilt its local database.";
+const SQLITE_RECOVERY_CONFIG_WARNING_SUMMARY: &str = "Xkodr rebuilt its local database.";
 
 mod app_server_tracing;
 mod auth_mode;
@@ -131,9 +131,9 @@ pub use crate::transport::auth::WebsocketAuthCliMode;
 pub use xkodr_app_server_transport::run_bridge_connector;
 
 const LOG_FORMAT_ENV_VAR: &str = "LOG_FORMAT";
-const OTEL_SERVICE_NAME: &str = "xedoc-app-server";
+const OTEL_SERVICE_NAME: &str = "xkodr-app-server";
 #[cfg(debug_assertions)]
-const TEST_USER_CONFIG_FILE_ENV_VAR: &str = "XEDOC_APP_SERVER_TEST_USER_CONFIG_FILE";
+const TEST_USER_CONFIG_FILE_ENV_VAR: &str = "XKODR_APP_SERVER_TEST_USER_CONFIG_FILE";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LogFormat {
@@ -358,14 +358,14 @@ fn project_config_warning(config: &Config) -> Option<ConfigWarningNotification> 
         ConfigLayerStackOrdering::LowestPrecedenceFirst,
         /*include_disabled*/ true,
     ) {
-        let ConfigLayerSource::Project { dot_xedoc_folder } = &layer.name else {
+        let ConfigLayerSource::Project { dot_xkodr_folder } = &layer.name else {
             continue;
         };
         let Some(disabled_reason) = &layer.disabled_reason else {
             continue;
         };
         disabled_folders.push((
-            dot_xedoc_folder.as_path().display().to_string(),
+            dot_xkodr_folder.as_path().display().to_string(),
             disabled_reason.clone(),
         ));
     }
@@ -484,20 +484,20 @@ pub async fn run_main_with_transport_options(
             format!("error parsing -c overrides: {e}"),
         )
     })?;
-    let xedoc_home = find_xedoc_home()?;
+    let xkodr_home = find_xkodr_home()?;
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        arg0_paths.xedoc_self_exe.clone(),
-        arg0_paths.xedoc_linux_sandbox_exe.clone(),
+        arg0_paths.xkodr_self_exe.clone(),
+        arg0_paths.xkodr_linux_sandbox_exe.clone(),
     )?;
     let environment_manager = if loader_overrides.ignore_user_config {
         EnvironmentManager::from_env(Some(local_runtime_paths)).await
     } else {
-        EnvironmentManager::from_xedoc_home(xedoc_home.clone(), Some(local_runtime_paths)).await
+        EnvironmentManager::from_xkodr_home(xkodr_home.clone(), Some(local_runtime_paths)).await
     }
     .map(Arc::new)
     .map_err(std::io::Error::other)?;
     let config_manager = ConfigManager::new(
-        xedoc_home.to_path_buf(),
+        xkodr_home.to_path_buf(),
         cli_kv_overrides.clone(),
         loader_overrides,
         strict_config,
@@ -555,7 +555,7 @@ pub async fn run_main_with_transport_options(
     xkodr_core::otel_init::install_sqlite_telemetry(otel.as_ref(), OTEL_SERVICE_NAME);
     let unix_socket_startup_lock = match &transport {
         AppServerTransport::UnixSocket { socket_path } => {
-            let startup_lock_path = app_server_startup_lock_path(&xedoc_home)?;
+            let startup_lock_path = app_server_startup_lock_path(&xkodr_home)?;
             let startup_lock = acquire_app_server_startup_lock(startup_lock_path).await?;
             prepare_control_socket_path(socket_path.as_path()).await?;
             Some(startup_lock)
@@ -642,7 +642,7 @@ pub async fn run_main_with_transport_options(
             None => error!("{}", warning.summary),
         }
     }
-    let installation_id = resolve_installation_id(&config.xedoc_home).await?;
+    let installation_id = resolve_installation_id(&config.xkodr_home).await?;
     let transport_shutdown_token = CancellationToken::new();
     let mut transport_accept_handles = Vec::<JoinHandle<()>>::new();
 
@@ -679,7 +679,7 @@ pub async fn run_main_with_transport_options(
     drop(unix_socket_startup_lock);
 
     let auth_manager =
-        AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ false).await;
+        AuthManager::shared_from_config(&config, /*enable_xkodr_api_key_env*/ false).await;
 
     if transport_accept_handles.is_empty() {
         return Err(std::io::Error::new(
@@ -1141,7 +1141,7 @@ async fn init_sqlite_state_db_with_fresh_start_on_corruption(
 
         let original_error = err.to_string();
         emit_state_db_backup_warning(&format!(
-            "Xedoc local database at {} appears damaged. Moving it into a backup folder so the app server can rebuild it from saved data.",
+            "Xkodr local database at {} appears damaged. Moving it into a backup folder so the app server can rebuild it from saved data.",
             database_path.display()
         ));
         let backups = xkodr_state::backup_runtime_db_for_fresh_start(database_path.as_path())
@@ -1153,7 +1153,7 @@ async fn init_sqlite_state_db_with_fresh_start_on_corruption(
             })?;
         for backup in &backups {
             emit_state_db_backup_warning(&format!(
-                "Moved damaged Xedoc local database file {} to {}",
+                "Moved damaged Xkodr local database file {} to {}",
                 backup.original_path.display(),
                 backup.backup_path.display()
             ));

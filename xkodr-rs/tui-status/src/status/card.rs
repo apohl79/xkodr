@@ -7,7 +7,7 @@ use crate::history_cell::with_border_with_inner_width;
 use crate::legacy_core::config::Config;
 use crate::token_usage::TokenUsage;
 use crate::token_usage::TokenUsageInfo;
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 use chrono::DateTime;
 use chrono::Local;
 use ratatui::prelude::*;
@@ -705,7 +705,7 @@ impl HistoryCell for StatusHistoryCell {
             Span::from(format!("{}x_ ", FieldFormatter::INDENT)).dim(),
             Span::from("E47 Xkodr").bold(),
             Span::from(" ").dim(),
-            Span::from(format!("(v{})", xedoc_cli_version())).dim(),
+            Span::from(format!("(v{})", xkodr_cli_version())).dim(),
         ]));
 
         let available_inner_width = usize::from(width.saturating_sub(4));

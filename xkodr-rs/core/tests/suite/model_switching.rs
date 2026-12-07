@@ -9,16 +9,16 @@ use core_test_support::responses::sse;
 use core_test_support::responses::sse_completed;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use wiremock::MockServer;
 use xkodr_config::types::Personality;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::built_in_model_providers;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_protocol::config_types::ReasoningSummary;
@@ -40,7 +40,7 @@ use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::user_input::UserInput;
 
-fn read_only_user_turn(test: &TestXedoc, items: Vec<UserInput>, model: String) -> Op {
+fn read_only_user_turn(test: &TestXkodr, items: Vec<UserInput>, model: String) -> Op {
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::read_only(), test.cwd_path());
     Op::UserInput {
@@ -145,7 +145,7 @@ async fn configured_responses_provider_switch_drops_foreign_reasoning() -> Resul
 
     let source_provider_id = "configured-source".to_string();
     let target_provider_id = "configured-target".to_string();
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config({
             let source_provider_id = source_provider_id.clone();
             let target_provider_id = target_provider_id.clone();
@@ -165,7 +165,7 @@ async fn configured_responses_provider_switch_drops_foreign_reasoning() -> Resul
 
     test.submit_turn("source turn").await?;
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model_provider_id: Some(target_provider_id),
             ..Default::default()
@@ -201,11 +201,11 @@ async fn model_change_appends_model_instructions_developer_message() -> Result<(
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("gpt-5.2");
+    let mut builder = test_xkodr().with_model("gpt-5.2");
     let test = builder.build(&server).await?;
     let next_model = "gpt-5.4";
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -215,10 +215,10 @@ async fn model_change_appends_model_instructions_developer_message() -> Result<(
             test.session_configured.model.clone(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some(next_model.to_string()),
             ..Default::default()
@@ -226,7 +226,7 @@ async fn model_change_appends_model_instructions_developer_message() -> Result<(
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -236,7 +236,7 @@ async fn model_change_appends_model_instructions_developer_message() -> Result<(
             next_model.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = resp_mock.requests();
     assert_eq!(requests.len(), 2, "expected two model requests");
@@ -266,16 +266,16 @@ async fn model_and_personality_change_only_appends_model_instructions() -> Resul
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
             .expect("test config should allow feature update");
     });
     let test = builder.build(&server).await?;
-    let next_model = "exp-xedoc-personality";
+    let next_model = "exp-xkodr-personality";
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -285,10 +285,10 @@ async fn model_and_personality_change_only_appends_model_instructions() -> Resul
             test.session_configured.model.clone(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some(next_model.to_string()),
             personality: Some(Personality::Pragmatic),
@@ -297,7 +297,7 @@ async fn model_and_personality_change_only_appends_model_instructions() -> Resul
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -307,7 +307,7 @@ async fn model_and_personality_change_only_appends_model_instructions() -> Resul
             next_model.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = resp_mock.requests();
     assert_eq!(requests.len(), 2, "expected two model requests");
@@ -341,7 +341,7 @@ async fn service_tier_change_is_applied_on_next_http_turn() -> Result<()> {
     )
     .await;
 
-    let test = test_xedoc().build(&server).await?;
+    let test = test_xkodr().build(&server).await?;
 
     test.submit_turn_with_service_tier("fast turn", Some(ServiceTier::Fast.request_value()))
         .await?;
@@ -379,7 +379,7 @@ async fn flex_service_tier_is_applied_to_http_turn() -> Result<()> {
     }];
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.model_catalog = Some(ModelsResponse {
@@ -412,7 +412,7 @@ async fn unsupported_service_tier_is_omitted_from_http_turn() -> Result<()> {
     );
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.model_catalog = Some(ModelsResponse {
@@ -443,7 +443,7 @@ async fn unsupported_configured_service_tier_warns_at_session_start() -> Result<
         "no service tiers",
         default_input_modalities(),
     );
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.service_tier = Some(ServiceTier::Flex.request_value().to_string());
@@ -453,7 +453,7 @@ async fn unsupported_configured_service_tier_warns_at_session_start() -> Result<
         });
     let test = builder.build(&server).await?;
 
-    let warning = wait_for_event(&test.xedoc, |event| {
+    let warning = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::Warning(warning)
@@ -491,7 +491,7 @@ async fn default_service_tier_override_is_omitted_from_http_turn() -> Result<()>
     model.default_service_tier = Some(ServiceTier::Fast.request_value().to_string());
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.model_catalog = Some(ModelsResponse {
@@ -530,7 +530,7 @@ async fn null_service_tier_override_is_omitted_from_http_turn_with_catalog_defau
     model.default_service_tier = Some(ServiceTier::Fast.request_value().to_string());
     let resp_mock = mount_sse_once(&server, sse_completed("resp-1")).await;
 
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_model(model_slug)
         .with_config(move |config| {
             config.model_catalog = Some(ModelsResponse {
@@ -586,8 +586,8 @@ async fn model_change_from_multimodal_to_text_strips_prior_media_content() -> Re
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.model = Some(multimodal_model_slug.to_string());
         });
@@ -602,7 +602,7 @@ async fn model_change_from_multimodal_to_text_strips_prior_media_content() -> Re
     let image_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
         .to_string();
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![
@@ -621,9 +621,9 @@ async fn model_change_from_multimodal_to_text_strips_prior_media_content() -> Re
             multimodal_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -633,7 +633,7 @@ async fn model_change_from_multimodal_to_text_strips_prior_media_content() -> Re
             text_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = responses.requests();
     assert_eq!(requests.len(), 2, "expected two model requests");
@@ -706,8 +706,8 @@ async fn generated_image_is_replayed_for_image_capable_models() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.model = Some(image_model_slug.to_string());
         });
@@ -720,7 +720,7 @@ async fn generated_image_is_replayed_for_image_capable_models() -> Result<()> {
         )
         .await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -730,9 +730,9 @@ async fn generated_image_is_replayed_for_image_capable_models() -> Result<()> {
             image_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -742,7 +742,7 @@ async fn generated_image_is_replayed_for_image_capable_models() -> Result<()> {
             image_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = responses.requests();
     assert_eq!(requests.len(), 2, "expected two model requests");
@@ -800,8 +800,8 @@ async fn thread_rollback_after_generated_image_drops_entire_image_turn_history()
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(move |config| {
             config.model = Some(image_model_slug.to_string());
         });
@@ -814,7 +814,7 @@ async fn thread_rollback_after_generated_image_drops_entire_image_turn_history()
         )
         .await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -824,17 +824,17 @@ async fn thread_rollback_after_generated_image_drops_entire_image_turn_history()
             image_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::ThreadRollback { num_turns: 1 })
         .await?;
-    wait_for_event(&test.xedoc, |ev| {
+    wait_for_event(&test.xkodr, |ev| {
         matches!(ev, EventMsg::ThreadRolledBack(_))
     })
     .await;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -844,7 +844,7 @@ async fn thread_rollback_after_generated_image_drops_entire_image_turn_history()
             image_model_slug.to_string(),
         ))
         .await?;
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = responses.requests();
     assert_eq!(requests.len(), 2, "expected two model requests");
@@ -953,8 +953,8 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
     )
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.model = Some(large_model_slug.to_string());
         });
@@ -985,7 +985,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
         Some(smaller_context_window)
     );
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -996,7 +996,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
         ))
         .await?;
 
-    let large_window_event = wait_for_event(&test.xedoc, |event| {
+    let large_window_event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::TokenCount(token_count)
@@ -1017,10 +1017,10 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
             .and_then(|info| info.model_context_window),
         Some(large_effective_window)
     );
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     core_test_support::submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             model: Some(smaller_model_slug.to_string()),
             ..Default::default()
@@ -1028,7 +1028,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
     )
     .await?;
 
-    test.xedoc
+    test.xkodr
         .submit(read_only_user_turn(
             &test,
             vec![UserInput::Text {
@@ -1039,7 +1039,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
         ))
         .await?;
 
-    let smaller_turn_started_event = wait_for_event(&test.xedoc, |event| {
+    let smaller_turn_started_event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::TurnStarted(started)
@@ -1055,7 +1055,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
         Some(smaller_effective_window)
     );
 
-    let smaller_window_event = wait_for_event(&test.xedoc, |event| {
+    let smaller_window_event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::TokenCount(token_count)
@@ -1075,7 +1075,7 @@ async fn model_switch_to_smaller_model_updates_token_context_window() -> Result<
         .and_then(|info| info.model_context_window);
     assert_eq!(smaller_window, Some(smaller_effective_window));
     assert_ne!(smaller_window, Some(large_effective_window));
-    wait_for_event(&test.xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&test.xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     Ok(())
 }

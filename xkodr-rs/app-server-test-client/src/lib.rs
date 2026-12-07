@@ -100,27 +100,27 @@ const NOTIFICATIONS_TO_OPT_OUT: &[&str] = &[
 ];
 const APP_SERVER_GRACEFUL_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const APP_SERVER_GRACEFUL_SHUTDOWN_POLL_INTERVAL: Duration = Duration::from_millis(100);
-const OTEL_SERVICE_NAME: &str = "xedoc-app-server-test-client";
+const OTEL_SERVICE_NAME: &str = "xkodr-app-server-test-client";
 const TRACE_DISABLED_MESSAGE: &str =
-    "Not enabled - enable tracing in $XEDOC_HOME/config.toml to get a trace URL!";
+    "Not enabled - enable tracing in $XKODR_HOME/config.toml to get a trace URL!";
 
-/// Minimal launcher that initializes the Xedoc app-server and logs the handshake.
+/// Minimal launcher that initializes the Xkodr app-server and logs the handshake.
 #[derive(Parser)]
-#[command(author = "Xedoc", version, about = "Bootstrap Xedoc app-server", long_about = None)]
+#[command(author = "Xkodr", version, about = "Bootstrap Xkodr app-server", long_about = None)]
 struct Cli {
-    /// Path to the `xedoc` CLI binary. When set, requests use stdio by
-    /// spawning `xedoc app-server` as a child process.
-    #[arg(long, env = "XEDOC_BIN", global = true)]
-    xedoc_bin: Option<PathBuf>,
+    /// Path to the `xkodr` CLI binary. When set, requests use stdio by
+    /// spawning `xkodr app-server` as a child process.
+    #[arg(long, env = "XKODR_BIN", global = true)]
+    xkodr_bin: Option<PathBuf>,
 
     /// Existing websocket server URL to connect to.
     ///
-    /// If neither `--xedoc-bin` nor `--url` is provided, defaults to
+    /// If neither `--xkodr-bin` nor `--url` is provided, defaults to
     /// `ws://127.0.0.1:4222`.
-    #[arg(long, env = "XEDOC_APP_SERVER_URL", global = true)]
+    #[arg(long, env = "XKODR_APP_SERVER_URL", global = true)]
     url: Option<String>,
 
-    /// Forwarded to the `xedoc` CLI as `--config key=value`. Repeatable.
+    /// Forwarded to the `xkodr` CLI as `--config key=value`. Repeatable.
     ///
     /// Example:
     ///   `--config 'model_providers.mock.base_url="http://localhost:4010/v2"'`
@@ -148,21 +148,21 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum CliCommand {
-    /// Start `xedoc app-server` on a websocket endpoint in the background.
+    /// Start `xkodr app-server` on a websocket endpoint in the background.
     ///
     /// Logs are written to:
-    ///   `/tmp/xedoc-app-server-test-client/`
+    ///   `/tmp/xkodr-app-server-test-client/`
     Serve {
-        /// WebSocket listen URL passed to `xedoc app-server --listen`.
+        /// WebSocket listen URL passed to `xkodr app-server --listen`.
         #[arg(long, default_value = "ws://127.0.0.1:4222")]
         listen: String,
         /// Kill any process listening on the same port before starting.
         #[arg(long, default_value_t = false)]
         kill: bool,
     },
-    /// Send a user message through the Xedoc app-server.
+    /// Send a user message through the Xkodr app-server.
     SendMessage {
-        /// User message to send to Xedoc.
+        /// User message to send to Xkodr.
         user_message: String,
     },
     /// Send a user message through the app-server V2 thread/turn APIs.
@@ -170,14 +170,14 @@ enum CliCommand {
         /// Opt into experimental app-server methods and fields.
         #[arg(long)]
         experimental_api: bool,
-        /// User message to send to Xedoc.
+        /// User message to send to Xkodr.
         user_message: String,
     },
     /// Resume a V2 thread by id, then send a user message.
     ResumeMessageV2 {
         /// Existing thread id to resume.
         thread_id: String,
-        /// User message to send to Xedoc.
+        /// User message to send to Xkodr.
         user_message: String,
     },
     /// Resume a V2 thread and continuously stream notifications/events.
@@ -230,7 +230,7 @@ enum CliCommand {
         /// Use the device-code login flow instead of the browser callback flow.
         #[arg(long, default_value_t = false, conflicts_with = "amazon_bedrock")]
         device_code: bool,
-        /// Use a Xedoc-managed Amazon Bedrock API key.
+        /// Use a Xkodr-managed Amazon Bedrock API key.
         #[arg(long, default_value_t = false, conflicts_with = "device_code")]
         amazon_bedrock: bool,
         /// Amazon Bedrock API key.
@@ -242,10 +242,10 @@ enum CliCommand {
     },
     /// Log out of the current account and wait for the account update.
     TestLogout,
-    /// List the available models from the Xedoc app-server.
+    /// List the available models from the Xkodr app-server.
     #[command(name = "model-list")]
     ModelList,
-    /// List stored threads from the Xedoc app-server.
+    /// List stored threads from the Xkodr app-server.
     #[command(name = "thread-list")]
     ThreadList {
         /// Number of threads to return.
@@ -269,7 +269,7 @@ enum CliCommand {
     #[command(name = "live-elicitation-timeout-pause")]
     LiveElicitationTimeoutPause {
         /// Model passed to `thread/start`.
-        #[arg(long, env = "XEDOC_E2E_MODEL", default_value = "gpt-5")]
+        #[arg(long, env = "XKODR_E2E_MODEL", default_value = "gpt-5")]
         model: String,
         /// Existing workspace path used as the turn cwd.
         #[arg(long, value_name = "path", default_value = ".")]
@@ -292,7 +292,7 @@ enum TestLoginMode {
 
 pub async fn run() -> Result<()> {
     let Cli {
-        xedoc_bin,
+        xkodr_bin,
         url,
         config_overrides,
         dynamic_tools,
@@ -304,19 +304,19 @@ pub async fn run() -> Result<()> {
     match command {
         CliCommand::Serve { listen, kill } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "serve")?;
-            let xedoc_bin = xedoc_bin.unwrap_or_else(|| PathBuf::from("xedoc"));
-            serve(&xedoc_bin, &config_overrides, &listen, kill)
+            let xkodr_bin = xkodr_bin.unwrap_or_else(|| PathBuf::from("xkodr"));
+            serve(&xkodr_bin, &config_overrides, &listen, kill)
         }
         CliCommand::SendMessage { user_message } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "send-message")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             send_message(&endpoint, &config_overrides, user_message).await
         }
         CliCommand::SendMessageV2 {
             experimental_api,
             user_message,
         } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             send_message_v2_endpoint(
                 &endpoint,
                 &config_overrides,
@@ -330,7 +330,7 @@ pub async fn run() -> Result<()> {
             thread_id,
             user_message,
         } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             resume_message_v2(
                 &endpoint,
                 &config_overrides,
@@ -342,31 +342,31 @@ pub async fn run() -> Result<()> {
         }
         CliCommand::ThreadResume { thread_id } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "thread-resume")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             thread_resume_follow(&endpoint, &config_overrides, thread_id).await
         }
         CliCommand::Watch => {
             ensure_dynamic_tools_unused(&dynamic_tools, "watch")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             watch(&endpoint, &config_overrides).await
         }
         CliCommand::TriggerCmdApproval { user_message } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             trigger_cmd_approval(&endpoint, &config_overrides, user_message, &dynamic_tools).await
         }
         CliCommand::TriggerPatchApproval { user_message } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             trigger_patch_approval(&endpoint, &config_overrides, user_message, &dynamic_tools).await
         }
         CliCommand::NoTriggerCmdApproval => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             no_trigger_cmd_approval(&endpoint, &config_overrides, &dynamic_tools).await
         }
         CliCommand::SendFollowUpV2 {
             first_message,
             follow_up_message,
         } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             send_follow_up_v2(
                 &endpoint,
                 &config_overrides,
@@ -381,7 +381,7 @@ pub async fn run() -> Result<()> {
             min_approvals,
             abort_on,
         } => {
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             trigger_zsh_fork_multi_cmd_approval(
                 &endpoint,
                 &config_overrides,
@@ -399,7 +399,7 @@ pub async fn run() -> Result<()> {
             region,
         } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "test-login")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             let mode = if amazon_bedrock {
                 let api_key = api_key.context("--api-key is required with --amazon-bedrock")?;
                 let region = region.context("--region is required with --amazon-bedrock")?;
@@ -413,27 +413,27 @@ pub async fn run() -> Result<()> {
         }
         CliCommand::TestLogout => {
             ensure_dynamic_tools_unused(&dynamic_tools, "test-logout")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             test_logout(&endpoint, &config_overrides).await
         }
         CliCommand::ModelList => {
             ensure_dynamic_tools_unused(&dynamic_tools, "model-list")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             model_list(&endpoint, &config_overrides).await
         }
         CliCommand::ThreadList { limit } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "thread-list")?;
-            let endpoint = resolve_endpoint(xedoc_bin, url)?;
+            let endpoint = resolve_endpoint(xkodr_bin, url)?;
             thread_list(&endpoint, &config_overrides, limit).await
         }
         CliCommand::ThreadIncrementElicitation { thread_id } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "thread-increment-elicitation")?;
-            let url = resolve_shared_websocket_url(xedoc_bin, url, "thread-increment-elicitation")?;
+            let url = resolve_shared_websocket_url(xkodr_bin, url, "thread-increment-elicitation")?;
             thread_increment_elicitation(&url, thread_id)
         }
         CliCommand::ThreadDecrementElicitation { thread_id } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "thread-decrement-elicitation")?;
-            let url = resolve_shared_websocket_url(xedoc_bin, url, "thread-decrement-elicitation")?;
+            let url = resolve_shared_websocket_url(xkodr_bin, url, "thread-decrement-elicitation")?;
             thread_decrement_elicitation(&url, thread_id)
         }
         CliCommand::LiveElicitationTimeoutPause {
@@ -444,7 +444,7 @@ pub async fn run() -> Result<()> {
         } => {
             ensure_dynamic_tools_unused(&dynamic_tools, "live-elicitation-timeout-pause")?;
             live_elicitation_timeout_pause(
-                xedoc_bin,
+                xkodr_bin,
                 url,
                 &config_overrides,
                 model,
@@ -457,7 +457,7 @@ pub async fn run() -> Result<()> {
 }
 
 enum Endpoint {
-    SpawnXedoc(PathBuf),
+    SpawnXkodr(PathBuf),
     ConnectWs(String),
 }
 
@@ -466,12 +466,12 @@ struct BackgroundAppServer {
     url: String,
 }
 
-fn resolve_endpoint(xedoc_bin: Option<PathBuf>, url: Option<String>) -> Result<Endpoint> {
-    if xedoc_bin.is_some() && url.is_some() {
-        bail!("--xedoc-bin and --url are mutually exclusive");
+fn resolve_endpoint(xkodr_bin: Option<PathBuf>, url: Option<String>) -> Result<Endpoint> {
+    if xkodr_bin.is_some() && url.is_some() {
+        bail!("--xkodr-bin and --url are mutually exclusive");
     }
-    if let Some(xedoc_bin) = xedoc_bin {
-        return Ok(Endpoint::SpawnXedoc(xedoc_bin));
+    if let Some(xkodr_bin) = xkodr_bin {
+        return Ok(Endpoint::SpawnXkodr(xkodr_bin));
     }
     if let Some(url) = url {
         return Ok(Endpoint::ConnectWs(url));
@@ -480,13 +480,13 @@ fn resolve_endpoint(xedoc_bin: Option<PathBuf>, url: Option<String>) -> Result<E
 }
 
 fn resolve_shared_websocket_url(
-    xedoc_bin: Option<PathBuf>,
+    xkodr_bin: Option<PathBuf>,
     url: Option<String>,
     command: &str,
 ) -> Result<String> {
-    if xedoc_bin.is_some() {
+    if xkodr_bin.is_some() {
         bail!(
-            "{command} requires --url or an already-running websocket app-server; --xedoc-bin would spawn a private stdio app-server instead"
+            "{command} requires --url or an already-running websocket app-server; --xkodr-bin would spawn a private stdio app-server instead"
         );
     }
 
@@ -494,16 +494,16 @@ fn resolve_shared_websocket_url(
 }
 
 impl BackgroundAppServer {
-    fn spawn(xedoc_bin: &Path, config_overrides: &[String]) -> Result<Self> {
+    fn spawn(xkodr_bin: &Path, config_overrides: &[String]) -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")
             .context("failed to reserve a local port for websocket app-server")?;
         let addr = listener.local_addr()?;
         drop(listener);
 
         let url = format!("ws://{addr}");
-        let mut cmd = Command::new(xedoc_bin);
-        if let Some(xedoc_bin_parent) = xedoc_bin.parent() {
-            let mut path = OsString::from(xedoc_bin_parent.as_os_str());
+        let mut cmd = Command::new(xkodr_bin);
+        if let Some(xkodr_bin_parent) = xkodr_bin.parent() {
+            let mut path = OsString::from(xkodr_bin_parent.as_os_str());
             if let Some(existing_path) = std::env::var_os("PATH") {
                 path.push(":");
                 path.push(existing_path);
@@ -521,7 +521,7 @@ impl BackgroundAppServer {
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .spawn()
-            .with_context(|| format!("failed to start `{}` app-server", xedoc_bin.display()))?;
+            .with_context(|| format!("failed to start `{}` app-server", xkodr_bin.display()))?;
 
         Ok(Self { process, url })
     }
@@ -539,8 +539,8 @@ impl Drop for BackgroundAppServer {
     }
 }
 
-fn serve(xedoc_bin: &Path, config_overrides: &[String], listen: &str, kill: bool) -> Result<()> {
-    let runtime_dir = PathBuf::from("/tmp/xedoc-app-server-test-client");
+fn serve(xkodr_bin: &Path, config_overrides: &[String], listen: &str, kill: bool) -> Result<()> {
+    let runtime_dir = PathBuf::from("/tmp/xkodr-app-server-test-client");
     fs::create_dir_all(&runtime_dir)
         .with_context(|| format!("failed to create runtime dir {}", runtime_dir.display()))?;
     let log_path = runtime_dir.join("app-server.log");
@@ -558,8 +558,8 @@ fn serve(xedoc_bin: &Path, config_overrides: &[String], listen: &str, kill: bool
         .with_context(|| format!("failed to clone log file handle {}", log_path.display()))?;
 
     let mut cmdline = format!(
-        "tail -f /dev/null | RUST_BACKTRACE=full RUST_LOG=warn,xedoc_=trace {}",
-        shell_quote(&xedoc_bin.display().to_string())
+        "tail -f /dev/null | RUST_BACKTRACE=full RUST_LOG=warn,xkodr_=trace {}",
+        shell_quote(&xkodr_bin.display().to_string())
     );
     for override_kv in config_overrides {
         cmdline.push_str(&format!(" --config {}", shell_quote(override_kv)));
@@ -574,11 +574,11 @@ fn serve(xedoc_bin: &Path, config_overrides: &[String], listen: &str, kill: bool
         .stdout(Stdio::from(log_file))
         .stderr(Stdio::from(log_file_stderr))
         .spawn()
-        .with_context(|| format!("failed to start `{}` app-server", xedoc_bin.display()))?;
+        .with_context(|| format!("failed to start `{}` app-server", xkodr_bin.display()))?;
 
     let pid = child.id();
 
-    println!("started xedoc app-server");
+    println!("started xkodr app-server");
     println!("listen: {listen}");
     println!("pid: {pid} (launcher process)");
     println!("log: {}", log_path.display());
@@ -681,12 +681,12 @@ async fn send_message(
 }
 
 pub async fn send_message_v2(
-    xedoc_bin: &Path,
+    xkodr_bin: &Path,
     config_overrides: &[String],
     user_message: String,
     dynamic_tools: &Option<Vec<DynamicToolSpec>>,
 ) -> Result<()> {
-    let endpoint = Endpoint::SpawnXedoc(xedoc_bin.to_path_buf());
+    let endpoint = Endpoint::SpawnXkodr(xkodr_bin.to_path_buf());
     send_message_v2_endpoint(
         &endpoint,
         config_overrides,
@@ -1209,7 +1209,7 @@ async fn with_client<T>(
     command_name: &'static str,
     endpoint: &Endpoint,
     config_overrides: &[String],
-    f: impl FnOnce(&mut XedocClient) -> Result<T>,
+    f: impl FnOnce(&mut XkodrClient) -> Result<T>,
 ) -> Result<T> {
     let tracing = TestClientTracing::initialize(config_overrides).await?;
     let command_span = info_span!(
@@ -1220,7 +1220,7 @@ async fn with_client<T>(
     );
     let trace_summary = command_span.in_scope(|| TraceSummary::capture(tracing.traces_enabled));
     let result = command_span.in_scope(|| {
-        let mut client = XedocClient::connect(endpoint, config_overrides)?;
+        let mut client = XkodrClient::connect(endpoint, config_overrides)?;
         f(&mut client)
     });
     print_trace_summary(&trace_summary);
@@ -1229,7 +1229,7 @@ async fn with_client<T>(
 
 fn thread_increment_elicitation(url: &str, thread_id: String) -> Result<()> {
     let endpoint = Endpoint::ConnectWs(url.to_string());
-    let mut client = XedocClient::connect(&endpoint, &[])?;
+    let mut client = XkodrClient::connect(&endpoint, &[])?;
 
     let initialize = client.initialize()?;
     println!("< initialize response: {initialize:?}");
@@ -1243,7 +1243,7 @@ fn thread_increment_elicitation(url: &str, thread_id: String) -> Result<()> {
 
 fn thread_decrement_elicitation(url: &str, thread_id: String) -> Result<()> {
     let endpoint = Endpoint::ConnectWs(url.to_string());
-    let mut client = XedocClient::connect(&endpoint, &[])?;
+    let mut client = XkodrClient::connect(&endpoint, &[])?;
 
     let initialize = client.initialize()?;
     println!("< initialize response: {initialize:?}");
@@ -1256,7 +1256,7 @@ fn thread_decrement_elicitation(url: &str, thread_id: String) -> Result<()> {
 }
 
 fn live_elicitation_timeout_pause(
-    xedoc_bin: Option<PathBuf>,
+    xkodr_bin: Option<PathBuf>,
     url: Option<String>,
     config_overrides: &[String],
     model: String,
@@ -1272,10 +1272,10 @@ fn live_elicitation_timeout_pause(
     }
 
     let mut _background_server = None;
-    let websocket_url = match (xedoc_bin, url) {
-        (Some(_), Some(_)) => bail!("--xedoc-bin and --url are mutually exclusive"),
-        (Some(xedoc_bin), None) => {
-            let server = BackgroundAppServer::spawn(&xedoc_bin, config_overrides)?;
+    let websocket_url = match (xkodr_bin, url) {
+        (Some(_), Some(_)) => bail!("--xkodr-bin and --url are mutually exclusive"),
+        (Some(xkodr_bin), None) => {
+            let server = BackgroundAppServer::spawn(&xkodr_bin, config_overrides)?;
             let websocket_url = server.url.clone();
             _background_server = Some(server);
             websocket_url
@@ -1297,9 +1297,9 @@ fn live_elicitation_timeout_pause(
         .canonicalize()
         .with_context(|| format!("failed to resolve workspace `{}`", workspace.display()))?;
     let app_server_test_client_bin = std::env::current_exe()
-        .context("failed to resolve xedoc-app-server-test-client binary path")?;
+        .context("failed to resolve xkodr-app-server-test-client binary path")?;
     let endpoint = Endpoint::ConnectWs(websocket_url.clone());
-    let mut client = XedocClient::connect(&endpoint, &[])?;
+    let mut client = XkodrClient::connect(&endpoint, &[])?;
 
     let initialize = client.initialize()?;
     println!("< initialize response: {initialize:?}");
@@ -1459,7 +1459,7 @@ enum ClientTransport {
     },
 }
 
-struct XedocClient {
+struct XkodrClient {
     transport: ClientTransport,
     pending_notifications: VecDeque<JSONRPCNotification>,
     command_approval_behavior: CommandApprovalBehavior,
@@ -1494,27 +1494,27 @@ fn item_started_before_helper_done_is_unexpected(
     !matches!(item, ThreadItem::UserMessage { .. })
 }
 
-impl XedocClient {
+impl XkodrClient {
     fn connect(endpoint: &Endpoint, config_overrides: &[String]) -> Result<Self> {
         match endpoint {
-            Endpoint::SpawnXedoc(xedoc_bin) => Self::spawn_stdio(xedoc_bin, config_overrides),
+            Endpoint::SpawnXkodr(xkodr_bin) => Self::spawn_stdio(xkodr_bin, config_overrides),
             Endpoint::ConnectWs(url) => Self::connect_websocket(url),
         }
     }
 
-    fn spawn_stdio(xedoc_bin: &Path, config_overrides: &[String]) -> Result<Self> {
-        Self::spawn_stdio_with_env(xedoc_bin, config_overrides, &[])
+    fn spawn_stdio(xkodr_bin: &Path, config_overrides: &[String]) -> Result<Self> {
+        Self::spawn_stdio_with_env(xkodr_bin, config_overrides, &[])
     }
 
     fn spawn_stdio_with_env(
-        xedoc_bin: &Path,
+        xkodr_bin: &Path,
         config_overrides: &[String],
         environment: &[(OsString, OsString)],
     ) -> Result<Self> {
-        let xedoc_bin_display = xedoc_bin.display();
-        let mut cmd = Command::new(xedoc_bin);
-        if let Some(xedoc_bin_parent) = xedoc_bin.parent() {
-            let mut path = OsString::from(xedoc_bin_parent.as_os_str());
+        let xkodr_bin_display = xkodr_bin.display();
+        let mut cmd = Command::new(xkodr_bin);
+        if let Some(xkodr_bin_parent) = xkodr_bin.parent() {
+            let mut path = OsString::from(xkodr_bin_parent.as_os_str());
             if let Some(existing_path) = std::env::var_os("PATH") {
                 path.push(":");
                 path.push(existing_path);
@@ -1527,26 +1527,26 @@ impl XedocClient {
         for (name, value) in environment {
             cmd.env(name, value);
         }
-        let mut xedoc_app_server = cmd
+        let mut xkodr_app_server = cmd
             .arg("app-server")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .with_context(|| format!("failed to start `{xedoc_bin_display}` app-server"))?;
+            .with_context(|| format!("failed to start `{xkodr_bin_display}` app-server"))?;
 
-        let stdin = xedoc_app_server
+        let stdin = xkodr_app_server
             .stdin
             .take()
-            .context("xedoc app-server stdin unavailable")?;
-        let stdout = xedoc_app_server
+            .context("xkodr app-server stdin unavailable")?;
+        let stdout = xkodr_app_server
             .stdout
             .take()
-            .context("xedoc app-server stdout unavailable")?;
+            .context("xkodr app-server stdout unavailable")?;
 
         Ok(Self {
             transport: ClientTransport::Stdio {
-                child: xedoc_app_server,
+                child: xkodr_app_server,
                 stdin: Some(stdin),
                 stdout: BufReader::new(stdout),
             },
@@ -1576,7 +1576,7 @@ impl XedocClient {
                     if Instant::now() >= deadline {
                         return Err(err).with_context(|| {
                             format!(
-                                "failed to connect to websocket app-server at `{url}`; if no server is running, start one with `xedoc-app-server-test-client serve --listen {url}`"
+                                "failed to connect to websocket app-server at `{url}`; if no server is running, start one with `xkodr-app-server-test-client serve --listen {url}`"
                             )
                         });
                     }
@@ -1628,8 +1628,8 @@ impl XedocClient {
             request_id: request_id.clone(),
             params: InitializeParams {
                 client_info: ClientInfo {
-                    name: "xedoc-toy-app-server".to_string(),
-                    title: Some("Xedoc Toy App Server".to_string()),
+                    name: "xkodr-toy-app-server".to_string(),
+                    title: Some("Xkodr Toy App Server".to_string()),
                     version: env!("CARGO_PKG_VERSION").to_string(),
                 },
                 capabilities: Some(InitializeCapabilities {
@@ -2169,10 +2169,10 @@ impl XedocClient {
                     writeln!(stdin, "{payload}")?;
                     stdin
                         .flush()
-                        .context("failed to flush payload to xedoc app-server")?;
+                        .context("failed to flush payload to xkodr app-server")?;
                     return Ok(());
                 }
-                bail!("xedoc app-server stdin closed")
+                bail!("xkodr app-server stdin closed")
             }
             ClientTransport::WebSocket { socket, url } => {
                 socket
@@ -2189,9 +2189,9 @@ impl XedocClient {
                 let mut response_line = String::new();
                 let bytes = stdout
                     .read_line(&mut response_line)
-                    .context("failed to read from xedoc app-server")?;
+                    .context("failed to read from xkodr app-server")?;
                 if bytes == 0 {
-                    bail!("xedoc app-server closed stdout");
+                    bail!("xkodr app-server closed stdout");
                 }
                 Ok(response_line)
             }
@@ -2296,7 +2296,7 @@ fn print_trace_summary(trace_summary: &TraceSummary) {
     }
 }
 
-impl Drop for XedocClient {
+impl Drop for XkodrClient {
     fn drop(&mut self) {
         let ClientTransport::Stdio { child, stdin, .. } = &mut self.transport else {
             return;
@@ -2305,14 +2305,14 @@ impl Drop for XedocClient {
         let _ = stdin.take();
 
         if let Ok(Some(status)) = child.try_wait() {
-            println!("[xedoc app-server exited: {status}]");
+            println!("[xkodr app-server exited: {status}]");
             return;
         }
 
         let deadline = SystemTime::now() + APP_SERVER_GRACEFUL_SHUTDOWN_TIMEOUT;
         loop {
             if let Ok(Some(status)) = child.try_wait() {
-                println!("[xedoc app-server exited: {status}]");
+                println!("[xkodr app-server exited: {status}]");
                 return;
             }
 

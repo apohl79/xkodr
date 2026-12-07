@@ -106,7 +106,7 @@ impl MarketplacePolicy {
     pub fn validate_install(
         &self,
         config_layer_stack: &ConfigLayerStack,
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         marketplace_path: &AbsolutePathBuf,
         marketplace_name: &str,
     ) -> Result<(), String> {
@@ -115,7 +115,7 @@ impl MarketplacePolicy {
         }
 
         let root = marketplace_root_dir(marketplace_path).map_err(|err| err.to_string())?;
-        if let Some(expected_name) = managed_marketplace_name(xedoc_home, marketplace_path, &root) {
+        if let Some(expected_name) = managed_marketplace_name(xkodr_home, marketplace_path, &root) {
             return validate_expected_marketplace_name(expected_name, marketplace_name);
         }
 
@@ -138,7 +138,7 @@ impl MarketplacePolicy {
         let configured_root = resolve_configured_marketplace_root(
             marketplace_name,
             marketplace,
-            &marketplace_install_root(xedoc_home),
+            &marketplace_install_root(xkodr_home),
         )
         .ok_or_else(|| {
             format!("configured marketplace `{marketplace_name}` does not have a usable root")
@@ -207,7 +207,7 @@ impl AllowedMarketplaceSource {
 
 pub fn project_effective_user_config(
     config_layer_stack: &ConfigLayerStack,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> Option<toml::Value> {
     let mut user_config = config_layer_stack.effective_user_config()?;
     let policy = MarketplacePolicy::from_requirements(config_layer_stack.requirements());
@@ -215,7 +215,7 @@ pub fn project_effective_user_config(
         return Some(user_config);
     }
     let allowed_marketplace_names =
-        allowed_configured_marketplace_names_with_policy(&user_config, &policy, xedoc_home);
+        allowed_configured_marketplace_names_with_policy(&user_config, &policy, xkodr_home);
     let configured_marketplace_names = user_config
         .get("marketplaces")
         .and_then(toml::Value::as_table)
@@ -247,19 +247,19 @@ pub fn project_effective_user_config(
 
 pub fn allowed_configured_marketplace_names(
     config_layer_stack: &ConfigLayerStack,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> HashSet<String> {
     let Some(user_config) = config_layer_stack.effective_user_config() else {
         return HashSet::new();
     };
     let policy = MarketplacePolicy::from_requirements(config_layer_stack.requirements());
-    allowed_configured_marketplace_names_with_policy(&user_config, &policy, xedoc_home)
+    allowed_configured_marketplace_names_with_policy(&user_config, &policy, xkodr_home)
 }
 
 fn allowed_configured_marketplace_names_with_policy(
     user_config: &toml::Value,
     policy: &MarketplacePolicy,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> HashSet<String> {
     let Some(marketplaces) = user_config
         .get("marketplaces")
@@ -273,7 +273,7 @@ fn allowed_configured_marketplace_names_with_policy(
     marketplaces
         .iter()
         .filter_map(|(marketplace_name, marketplace)| {
-            let allowed = match managed_marketplace_config_name(xedoc_home, marketplace) {
+            let allowed = match managed_marketplace_config_name(xkodr_home, marketplace) {
                 Some(expected_name) => expected_name == marketplace_name,
                 None => policy
                     .validate_configured_marketplace(marketplace_name, marketplace)
@@ -286,9 +286,9 @@ fn allowed_configured_marketplace_names_with_policy(
 
 pub fn configured_plugins_from_stack(
     config_layer_stack: &ConfigLayerStack,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> HashMap<String, PluginConfig> {
-    let Some(user_config) = project_effective_user_config(config_layer_stack, xedoc_home) else {
+    let Some(user_config) = project_effective_user_config(config_layer_stack, xkodr_home) else {
         return HashMap::new();
     };
     let Some(plugins_value) = user_config.get("plugins") else {
@@ -304,7 +304,7 @@ pub fn configured_plugins_from_stack(
 }
 
 pub(crate) fn validate_marketplace_source_for_add(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     requirements: &ConfigRequirements,
     source: &MarketplaceSource,
 ) -> Result<Option<&'static str>, String> {
@@ -313,7 +313,7 @@ pub(crate) fn validate_marketplace_source_for_add(
         return Ok(None);
     }
     if let MarketplaceSource::Local { path } = source
-        && let Some(expected_name) = managed_local_marketplace_name(xedoc_home, path)
+        && let Some(expected_name) = managed_local_marketplace_name(xkodr_home, path)
     {
         return Ok(Some(expected_name));
     }
@@ -447,24 +447,24 @@ fn validate_expected_marketplace_name(
 }
 
 fn managed_marketplace_name(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace_path: &AbsolutePathBuf,
     root: &AbsolutePathBuf,
 ) -> Option<&'static str> {
     if paths_match_after_normalization(
         marketplace_path.as_path(),
-        curated_plugins_api_marketplace_path(xedoc_home),
+        curated_plugins_api_marketplace_path(xkodr_home),
     ) {
         return Some(OPENAI_API_CURATED_MARKETPLACE_NAME);
     }
-    if paths_match_after_normalization(root.as_path(), curated_plugins_repo_path(xedoc_home)) {
+    if paths_match_after_normalization(root.as_path(), curated_plugins_repo_path(xkodr_home)) {
         return Some(OPENAI_CURATED_MARKETPLACE_NAME);
     }
-    managed_local_marketplace_name(xedoc_home, root.as_path())
+    managed_local_marketplace_name(xkodr_home, root.as_path())
 }
 
 fn managed_marketplace_config_name(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     marketplace: &toml::Value,
 ) -> Option<&'static str> {
     if marketplace.get("source_type").and_then(toml::Value::as_str) != Some("local") {
@@ -475,15 +475,15 @@ fn managed_marketplace_config_name(
         .and_then(toml::Value::as_str)
         .map(Path::new)
         .filter(|path| path.is_absolute())?;
-    managed_local_marketplace_name(xedoc_home, path)
+    managed_local_marketplace_name(xkodr_home, path)
 }
 
-fn managed_local_marketplace_name(xedoc_home: &Path, root: &Path) -> Option<&'static str> {
+fn managed_local_marketplace_name(xkodr_home: &Path, root: &Path) -> Option<&'static str> {
     for marketplace_name in [
         OPENAI_BUNDLED_MARKETPLACE_NAME,
         OPENAI_BUNDLED_ALPHA_MARKETPLACE_NAME,
     ] {
-        let expected_root = xedoc_home
+        let expected_root = xkodr_home
             .join(".tmp/bundled-marketplaces")
             .join(marketplace_name);
         if paths_match_after_normalization(root, &expected_root) {
@@ -492,7 +492,7 @@ fn managed_local_marketplace_name(xedoc_home: &Path, root: &Path) -> Option<&'st
     }
 
     let runtime_root = dirs::cache_dir()?
-        .join("xedoc-runtimes/xedoc-primary-runtime/plugins")
+        .join("xkodr-runtimes/xkodr-primary-runtime/plugins")
         .join(OPENAI_PRIMARY_RUNTIME_MARKETPLACE_NAME);
     paths_match_after_normalization(root, &runtime_root)
         .then_some(OPENAI_PRIMARY_RUNTIME_MARKETPLACE_NAME)

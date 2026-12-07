@@ -2,8 +2,8 @@ use xkodr_shell_command::bash::extract_bash_command;
 use xkodr_shell_command::bash::parse_shell_lc_plain_commands;
 use xkodr_shell_command::powershell::extract_powershell_command;
 
-const CANONICAL_BASH_SCRIPT_PREFIX: &str = "__xedoc_shell_script__";
-const CANONICAL_POWERSHELL_SCRIPT_PREFIX: &str = "__xedoc_powershell_script__";
+const CANONICAL_BASH_SCRIPT_PREFIX: &str = "__xkodr_shell_script__";
+const CANONICAL_POWERSHELL_SCRIPT_PREFIX: &str = "__xkodr_powershell_script__";
 
 /// Canonicalize command argv for approval-cache matching.
 ///

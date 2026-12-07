@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 use axum::http::HeaderValue;
 use xkodr_login::default_client::SetOriginatorError;
 use xkodr_login::default_client::USER_AGENT_SUFFIX;
-use xkodr_login::default_client::get_xedoc_user_agent;
+use xkodr_login::default_client::get_xkodr_user_agent;
 use xkodr_login::default_client::set_default_client_residency_requirement;
 use xkodr_login::default_client::set_default_originator;
 
@@ -12,7 +12,7 @@ use super::*;
 use crate::message_processor::ConnectionSessionState;
 use crate::message_processor::InitializedConnectionSessionState;
 
-const NON_ORIGINATING_CLIENT_NAMES: &[&str] = &["xedoc_app_server_daemon", "xedoc-backend"];
+const NON_ORIGINATING_CLIENT_NAMES: &[&str] = &["xkodr_app_server_daemon", "xkodr-backend"];
 
 #[derive(Clone)]
 pub(crate) struct InitializeRequestProcessor {
@@ -80,7 +80,7 @@ impl InitializeRequestProcessor {
         let originator = name.clone();
         let user_agent_suffix = format!("{name}; {version}");
         let mutates_global_identity = !NON_ORIGINATING_CLIENT_NAMES.contains(&name.as_str());
-        let xedoc_home = self.config.xedoc_home.clone();
+        let xkodr_home = self.config.xkodr_home.clone();
         if session
             .initialize(InitializedConnectionSessionState {
                 experimental_api_enabled,
@@ -106,7 +106,7 @@ impl InitializeRequestProcessor {
                     }
                     SetOriginatorError::AlreadyInitialized => {
                         // No-op. This is expected to happen if the originator is already set via env var.
-                        // TODO(owen): Once we remove support for XEDOC_INTERNAL_ORIGINATOR_OVERRIDE,
+                        // TODO(owen): Once we remove support for XKODR_INTERNAL_ORIGINATOR_OVERRIDE,
                         // this will be an unexpected state and we can return a JSON-RPC error indicating
                         // internal server error.
                     }
@@ -118,10 +118,10 @@ impl InitializeRequestProcessor {
             *suffix = Some(user_agent_suffix);
         }
 
-        let user_agent = get_xedoc_user_agent();
+        let user_agent = get_xkodr_user_agent();
         let response = InitializeResponse {
             user_agent,
-            xedoc_home,
+            xkodr_home,
             platform_family: std::env::consts::FAMILY.to_string(),
             platform_os: std::env::consts::OS.to_string(),
         };

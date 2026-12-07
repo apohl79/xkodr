@@ -1,4 +1,4 @@
-//! The main Xedoc TUI chat surface.
+//! The main Xkodr TUI chat surface.
 //!
 //! `ChatWidget` consumes protocol events, builds and updates history cells, and drives rendering
 //! for both the main viewport and overlay UIs.
@@ -78,7 +78,7 @@ use crate::terminal_title::set_terminal_title;
 use crate::text_formatting::proper_join;
 use crate::token_usage::TokenUsage;
 use crate::token_usage::TokenUsageInfo;
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
@@ -131,7 +131,7 @@ use xkodr_app_server_protocol::TurnCompletedNotification;
 use xkodr_app_server_protocol::TurnPlanStepStatus;
 use xkodr_app_server_protocol::TurnStatus;
 use xkodr_app_server_protocol::UserInput;
-use xkodr_app_server_protocol::XedocErrorInfo as AppServerXedocErrorInfo;
+use xkodr_app_server_protocol::XkodrErrorInfo as AppServerXkodrErrorInfo;
 use xkodr_config::ConfigLayerStackOrdering;
 use xkodr_config::Constrained;
 use xkodr_config::ConstraintResult;
@@ -460,7 +460,7 @@ pub struct ChatWidgetInit {
     pub initial_user_message: Option<UserMessage>,
     pub enhanced_keys_supported: bool,
     pub has_chatgpt_account: bool,
-    pub has_xedoc_backend_auth: bool,
+    pub has_xkodr_backend_auth: bool,
     pub model_catalog: Arc<ModelCatalog>,
     pub is_first_run: bool,
     pub status_account_display: Option<StatusAccountDisplay>,
@@ -490,14 +490,14 @@ pub enum ExternalEditorState {
 /// intent (`Op` submissions and `AppEvent` requests).
 ///
 /// It is not responsible for running the agent itself; it reflects progress by updating UI state
-/// and by sending requests back to xedoc-core.
+/// and by sending requests back to xkodr-core.
 ///
 /// Quit/interrupt behavior intentionally spans layers: the bottom pane owns local input routing
 /// (which view gets Ctrl+C), while `ChatWidget` owns process-level decisions such as interrupting
 /// active work, arming the double-press quit shortcut, and requesting shutdown-first exit.
 pub struct ChatWidget {
     app_event_tx: AppEventSender,
-    xedoc_op_target: XedocOpTarget,
+    xkodr_op_target: XkodrOpTarget,
     bottom_pane: BottomPane,
     transcript: TranscriptState,
     /// Live aggregate tool summary used only by optimized tool-call rendering.
@@ -517,7 +517,7 @@ pub struct ChatWidget {
     /// The currently active collaboration mask, if any.
     active_collaboration_mask: Option<CollaborationModeMask>,
     has_chatgpt_account: bool,
-    has_xedoc_backend_auth: bool,
+    has_xkodr_backend_auth: bool,
     model_catalog: Arc<ModelCatalog>,
     session_telemetry: SessionTelemetry,
     session_header: SessionHeader,
@@ -537,8 +537,8 @@ pub struct ChatWidget {
     token_optimizer_stats: TokenOptimizerSessionStats,
     rate_limit_snapshots_by_limit_id: BTreeMap<String, RateLimitSnapshotDisplay>,
     plan_type: Option<PlanType>,
-    xedoc_rate_limit_reached_type: Option<RateLimitReachedType>,
-    xedoc_spend_control_reached: Option<bool>,
+    xkodr_rate_limit_reached_type: Option<RateLimitReachedType>,
+    xkodr_spend_control_reached: Option<bool>,
     rate_limit_warnings: RateLimitWarningState,
     warning_display_state: WarningDisplayState,
     rate_limit_switch_prompt: RateLimitSwitchPromptState,
@@ -706,7 +706,7 @@ pub struct ChatWidget {
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
-enum XedocOpTarget {
+enum XkodrOpTarget {
     Direct(UnboundedSender<AppCommand>),
     AppEvent,
 }
@@ -1270,7 +1270,7 @@ impl ChatWidget {
                 /*reasoning_effort*/ None,
                 /*show_fast_status*/ false,
                 config.cwd.to_path_buf(),
-                xedoc_cli_version(),
+                xkodr_cli_version(),
             )
             .with_yolo_mode(history_cell::is_yolo_mode(config)),
         )
@@ -1592,7 +1592,7 @@ impl ChatWidget {
         ));
     }
 
-    /// Forward a command directly to xedoc.
+    /// Forward a command directly to xkodr.
     pub fn submit_op<T>(&mut self, op: T) -> bool
     where
         T: Into<AppCommand>,
@@ -1611,16 +1611,16 @@ impl ChatWidget {
         if op.is_review() && !self.bottom_pane.is_task_running() {
             self.bottom_pane.set_task_running(/*running*/ true);
         }
-        match &self.xedoc_op_target {
-            XedocOpTarget::Direct(xedoc_op_tx) => {
+        match &self.xkodr_op_target {
+            XkodrOpTarget::Direct(xkodr_op_tx) => {
                 crate::session_log::log_outbound_op(&op);
-                if let Err(e) = xedoc_op_tx.send(op) {
+                if let Err(e) = xkodr_op_tx.send(op) {
                     tracing::error!("failed to submit op: {e}");
                     return false;
                 }
             }
-            XedocOpTarget::AppEvent => {
-                self.app_event_tx.send(AppEvent::XedocOp(op));
+            XkodrOpTarget::AppEvent => {
+                self.app_event_tx.send(AppEvent::XkodrOp(op));
             }
         }
         true

@@ -9,7 +9,7 @@ use crate::protocol::ErrorEvent;
 use crate::protocol::RateLimitReachedType;
 use crate::protocol::RateLimitSnapshot;
 use crate::protocol::TruncationPolicy;
-use crate::protocol::XedocErrorInfo;
+use crate::protocol::XkodrErrorInfo;
 use chrono::DateTime;
 use chrono::Datelike;
 use chrono::Local;
@@ -24,7 +24,7 @@ use xkodr_async_utils::CancelErr;
 use xkodr_utils_string::truncate_middle_chars;
 use xkodr_utils_string::truncate_middle_with_token_budget;
 
-pub type Result<T> = std::result::Result<T, XedocErr>;
+pub type Result<T> = std::result::Result<T, XkodrErr>;
 
 /// Limit UI error messages to a reasonable size while keeping useful context.
 const ERROR_MESSAGE_UI_MAX_BYTES: usize = 2 * 1024;
@@ -65,7 +65,7 @@ pub enum SandboxErr {
 }
 
 #[derive(Error, Debug)]
-pub enum XedocErr {
+pub enum XkodrErr {
     #[error("turn aborted")]
     TurnAborted,
 
@@ -84,7 +84,7 @@ pub enum XedocErr {
     #[error("stream disconnected before completion: {0}")]
     Stream(String, Option<Duration>),
     #[error(
-        "Xedoc ran out of room in the model's context window. Start a new thread or clear earlier history before retrying."
+        "Xkodr ran out of room in the model's context window. Start a new thread or clear earlier history before retrying."
     )]
     ContextWindowExceeded,
     #[error("no thread with id: {0}")]
@@ -101,7 +101,7 @@ pub enum XedocErr {
     #[error("network disconnected: {0}")]
     NetworkDisconnected(String),
     /// Returned by run_command_stream when the child could not be spawned (its stdout/stderr pipes
-    /// could not be captured). Analogous to the previous `XedocError::Spawn` variant.
+    /// could not be captured). Analogous to the previous `XkodrError::Spawn` variant.
     #[error("spawn failed: child stdout/stderr not captured")]
     Spawn,
     /// Returned by run_command_stream when the user pressed Ctrl-C (SIGINT). Session uses this to
@@ -132,7 +132,7 @@ pub enum XedocErr {
     #[error("Quota exceeded. Check your plan and billing details.")]
     QuotaExceeded,
     #[error(
-        "To use Xedoc with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus."
+        "To use Xkodr with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus."
     )]
     UsageNotIncluded,
     #[error("We're currently experiencing high demand, which may cause temporary errors.")]
@@ -146,7 +146,7 @@ pub enum XedocErr {
     /// Sandbox error
     #[error("sandbox error: {0}")]
     Sandbox(#[from] SandboxErr),
-    #[error("xedoc-linux-sandbox was required but not provided")]
+    #[error("xkodr-linux-sandbox was required but not provided")]
     LandlockSandboxExecutableNotProvided,
     #[error("unsupported operation: {0}")]
     UnsupportedOperation(String),
@@ -173,56 +173,56 @@ pub enum XedocErr {
     EnvVar(EnvVarError),
 }
 
-impl From<CancelErr> for XedocErr {
+impl From<CancelErr> for XkodrErr {
     fn from(_: CancelErr) -> Self {
-        XedocErr::TurnAborted
+        XkodrErr::TurnAborted
     }
 }
 
-impl XedocErr {
+impl XkodrErr {
     pub fn is_retryable(&self) -> bool {
         match self {
-            XedocErr::TurnAborted
-            | XedocErr::SessionBudgetExceeded
-            | XedocErr::RepeatedOutputLimit
-            | XedocErr::Interrupted
-            | XedocErr::EnvVar(_)
-            | XedocErr::Fatal(_)
-            | XedocErr::UsageNotIncluded
-            | XedocErr::QuotaExceeded
-            | XedocErr::InvalidImageRequest()
-            | XedocErr::InvalidRequest(_)
-            | XedocErr::RefreshTokenFailed(_)
-            | XedocErr::UnsupportedOperation(_)
-            | XedocErr::Sandbox(_)
-            | XedocErr::LandlockSandboxExecutableNotProvided
-            | XedocErr::RetryLimit(_)
-            | XedocErr::ContextWindowExceeded
-            | XedocErr::ThreadNotFound(_)
-            | XedocErr::AgentLimitReached { .. }
-            | XedocErr::Spawn
-            | XedocErr::SessionConfiguredNotFirstEvent
-            | XedocErr::UsageLimitReached(_)
-            | XedocErr::ServerOverloaded
-            | XedocErr::CyberPolicy { .. } => false,
-            XedocErr::Stream(..)
-            | XedocErr::Timeout
-            | XedocErr::RequestTimeout
-            | XedocErr::NetworkDisconnected(_)
-            | XedocErr::UnexpectedStatus(_)
-            | XedocErr::ResponseStreamFailed(_)
-            | XedocErr::ConnectionFailed(_)
-            | XedocErr::InternalServerError
-            | XedocErr::InternalAgentDied
-            | XedocErr::Io(_)
-            | XedocErr::Json(_)
-            | XedocErr::TokioJoin(_) => true,
+            XkodrErr::TurnAborted
+            | XkodrErr::SessionBudgetExceeded
+            | XkodrErr::RepeatedOutputLimit
+            | XkodrErr::Interrupted
+            | XkodrErr::EnvVar(_)
+            | XkodrErr::Fatal(_)
+            | XkodrErr::UsageNotIncluded
+            | XkodrErr::QuotaExceeded
+            | XkodrErr::InvalidImageRequest()
+            | XkodrErr::InvalidRequest(_)
+            | XkodrErr::RefreshTokenFailed(_)
+            | XkodrErr::UnsupportedOperation(_)
+            | XkodrErr::Sandbox(_)
+            | XkodrErr::LandlockSandboxExecutableNotProvided
+            | XkodrErr::RetryLimit(_)
+            | XkodrErr::ContextWindowExceeded
+            | XkodrErr::ThreadNotFound(_)
+            | XkodrErr::AgentLimitReached { .. }
+            | XkodrErr::Spawn
+            | XkodrErr::SessionConfiguredNotFirstEvent
+            | XkodrErr::UsageLimitReached(_)
+            | XkodrErr::ServerOverloaded
+            | XkodrErr::CyberPolicy { .. } => false,
+            XkodrErr::Stream(..)
+            | XkodrErr::Timeout
+            | XkodrErr::RequestTimeout
+            | XkodrErr::NetworkDisconnected(_)
+            | XkodrErr::UnexpectedStatus(_)
+            | XkodrErr::ResponseStreamFailed(_)
+            | XkodrErr::ConnectionFailed(_)
+            | XkodrErr::InternalServerError
+            | XkodrErr::InternalAgentDied
+            | XkodrErr::Io(_)
+            | XkodrErr::Json(_)
+            | XkodrErr::TokioJoin(_) => true,
             #[cfg(target_os = "linux")]
-            XedocErr::LandlockRuleset(_) | XedocErr::LandlockPathFd(_) => false,
+            XkodrErr::LandlockRuleset(_) | XkodrErr::LandlockPathFd(_) => false,
         }
     }
 
-    /// Minimal shim so that existing `e.downcast_ref::<XedocErr>()` checks continue to compile
+    /// Minimal shim so that existing `e.downcast_ref::<XkodrErr>()` checks continue to compile
     /// after replacing `anyhow::Error` in the return signature. This mirrors the behavior of
     /// `anyhow::Error::downcast_ref` but works directly on our concrete enum.
     pub fn downcast_ref<T: std::any::Any>(&self) -> Option<&T> {
@@ -230,33 +230,33 @@ impl XedocErr {
     }
 
     /// Translate core error to client-facing protocol error.
-    pub fn to_xedoc_protocol_error(&self) -> XedocErrorInfo {
+    pub fn to_xkodr_protocol_error(&self) -> XkodrErrorInfo {
         match self {
-            XedocErr::ContextWindowExceeded => XedocErrorInfo::ContextWindowExceeded,
-            XedocErr::SessionBudgetExceeded => XedocErrorInfo::SessionBudgetExceeded,
-            XedocErr::UsageLimitReached(_)
-            | XedocErr::QuotaExceeded
-            | XedocErr::UsageNotIncluded => XedocErrorInfo::UsageLimitExceeded,
-            XedocErr::ServerOverloaded => XedocErrorInfo::ServerOverloaded,
-            XedocErr::CyberPolicy { .. } => XedocErrorInfo::CyberPolicy,
-            XedocErr::RetryLimit(_) => XedocErrorInfo::ResponseTooManyFailedAttempts {
+            XkodrErr::ContextWindowExceeded => XkodrErrorInfo::ContextWindowExceeded,
+            XkodrErr::SessionBudgetExceeded => XkodrErrorInfo::SessionBudgetExceeded,
+            XkodrErr::UsageLimitReached(_)
+            | XkodrErr::QuotaExceeded
+            | XkodrErr::UsageNotIncluded => XkodrErrorInfo::UsageLimitExceeded,
+            XkodrErr::ServerOverloaded => XkodrErrorInfo::ServerOverloaded,
+            XkodrErr::CyberPolicy { .. } => XkodrErrorInfo::CyberPolicy,
+            XkodrErr::RetryLimit(_) => XkodrErrorInfo::ResponseTooManyFailedAttempts {
                 http_status_code: self.http_status_code_value(),
             },
-            XedocErr::ConnectionFailed(_) => XedocErrorInfo::HttpConnectionFailed {
+            XkodrErr::ConnectionFailed(_) => XkodrErrorInfo::HttpConnectionFailed {
                 http_status_code: self.http_status_code_value(),
             },
-            XedocErr::ResponseStreamFailed(_) => XedocErrorInfo::ResponseStreamConnectionFailed {
+            XkodrErr::ResponseStreamFailed(_) => XkodrErrorInfo::ResponseStreamConnectionFailed {
                 http_status_code: self.http_status_code_value(),
             },
-            XedocErr::RefreshTokenFailed(_) => XedocErrorInfo::Unauthorized,
-            XedocErr::SessionConfiguredNotFirstEvent
-            | XedocErr::InternalServerError
-            | XedocErr::InternalAgentDied => XedocErrorInfo::InternalServerError,
-            XedocErr::UnsupportedOperation(_)
-            | XedocErr::ThreadNotFound(_)
-            | XedocErr::AgentLimitReached { .. } => XedocErrorInfo::BadRequest,
-            XedocErr::Sandbox(_) => XedocErrorInfo::SandboxError,
-            _ => XedocErrorInfo::Other,
+            XkodrErr::RefreshTokenFailed(_) => XkodrErrorInfo::Unauthorized,
+            XkodrErr::SessionConfiguredNotFirstEvent
+            | XkodrErr::InternalServerError
+            | XkodrErr::InternalAgentDied => XkodrErrorInfo::InternalServerError,
+            XkodrErr::UnsupportedOperation(_)
+            | XkodrErr::ThreadNotFound(_)
+            | XkodrErr::AgentLimitReached { .. } => XkodrErrorInfo::BadRequest,
+            XkodrErr::Sandbox(_) => XkodrErrorInfo::SandboxError,
+            _ => XkodrErrorInfo::Other,
         }
     }
 
@@ -268,16 +268,16 @@ impl XedocErr {
         };
         ErrorEvent {
             message,
-            xedoc_error_info: Some(self.to_xedoc_protocol_error()),
+            xkodr_error_info: Some(self.to_xkodr_protocol_error()),
         }
     }
 
     pub fn http_status_code_value(&self) -> Option<u16> {
         let http_status_code = match self {
-            XedocErr::RetryLimit(err) => Some(err.status),
-            XedocErr::UnexpectedStatus(err) => Some(err.status),
-            XedocErr::ConnectionFailed(err) => err.source.status(),
-            XedocErr::ResponseStreamFailed(err) => err.source.status(),
+            XkodrErr::RetryLimit(err) => Some(err.status),
+            XkodrErr::UnexpectedStatus(err) => Some(err.status),
+            XkodrErr::ConnectionFailed(err) => err.source.status(),
+            XkodrErr::ResponseStreamFailed(err) => err.source.status(),
             _ => None,
         };
         http_status_code.as_ref().map(StatusCode::as_u16)
@@ -446,7 +446,7 @@ impl std::fmt::Display for UsageLimitReachedError {
             .and_then(|snapshot| snapshot.limit_name.as_deref())
             .map(str::trim)
             .filter(|name| !name.is_empty())
-            && !limit_name.eq_ignore_ascii_case("xedoc")
+            && !limit_name.eq_ignore_ascii_case("xkodr")
             && !limit_name.eq_ignore_ascii_case("codex")
         {
             return write!(
@@ -514,7 +514,7 @@ impl std::fmt::Display for UsageLimitReachedError {
             }
             Some(PlanType::Known(KnownPlan::Free)) | Some(PlanType::Known(KnownPlan::Go)) => {
                 format!(
-                    "You've hit your usage limit. Upgrade to Plus to continue using Xedoc (https://chatgpt.com/explore/plus),{}",
+                    "You've hit your usage limit. Upgrade to Plus to continue using Xkodr (https://chatgpt.com/explore/plus),{}",
                     retry_suffix_after_or(self.resets_at.as_ref())
                 )
             }
@@ -603,9 +603,9 @@ impl std::fmt::Display for EnvVarError {
     }
 }
 
-pub fn get_error_message_ui(e: &XedocErr) -> String {
+pub fn get_error_message_ui(e: &XkodrErr) -> String {
     let message = match e {
-        XedocErr::Sandbox(SandboxErr::Denied { output, .. }) => {
+        XkodrErr::Sandbox(SandboxErr::Denied { output, .. }) => {
             let aggregated = output.aggregated_output.text.trim();
             if !aggregated.is_empty() {
                 output.aggregated_output.text.clone()
@@ -624,7 +624,7 @@ pub fn get_error_message_ui(e: &XedocErr) -> String {
             }
         }
         // Timeouts are not sandbox errors from a UX perspective; present them plainly.
-        XedocErr::Sandbox(SandboxErr::Timeout { output }) => {
+        XkodrErr::Sandbox(SandboxErr::Timeout { output }) => {
             format!(
                 "error: command timed out after {} ms",
                 output.duration.as_millis()

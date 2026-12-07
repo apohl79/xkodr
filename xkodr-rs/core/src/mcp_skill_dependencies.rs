@@ -83,14 +83,14 @@ pub(crate) async fn maybe_install_mcp_dependencies(
         return;
     }
 
-    let xedoc_home = config.xedoc_home.clone();
+    let xkodr_home = config.xkodr_home.clone();
     let installed = sess.runtime_mcp_servers(config).await;
     let missing = collect_missing_mcp_dependencies(mentioned_skills, &installed);
     if missing.is_empty() {
         return;
     }
 
-    let mut servers = match load_global_mcp_servers(&xedoc_home).await {
+    let mut servers = match load_global_mcp_servers(&xkodr_home).await {
         Ok(servers) => servers,
         Err(err) => {
             warn!("failed to load MCP servers while installing skill dependencies: {err}");
@@ -113,7 +113,7 @@ pub(crate) async fn maybe_install_mcp_dependencies(
         return;
     }
 
-    if let Err(err) = ConfigEditsBuilder::new(&xedoc_home)
+    if let Err(err) = ConfigEditsBuilder::new(&xkodr_home)
         .replace_mcp_servers(&servers)
         .apply()
         .await

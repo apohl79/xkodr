@@ -307,7 +307,7 @@ async fn refresh_token_skips_refresh_when_auth_changed() -> Result<()> {
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -378,7 +378,7 @@ async fn refresh_token_errors_on_account_mismatch() -> Result<()> {
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -555,7 +555,7 @@ async fn auth_reloads_disk_auth_when_cached_auth_is_stale() -> Result<()> {
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -623,7 +623,7 @@ async fn auth_reloads_disk_auth_without_calling_expired_refresh_token() -> Resul
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -893,7 +893,7 @@ async fn refresh_token_reloads_changed_auth_after_permanent_failure() -> Result<
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -1022,7 +1022,7 @@ async fn unauthorized_recovery_reloads_then_refreshes_tokens() -> Result<()> {
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -1122,7 +1122,7 @@ async fn unauthorized_recovery_errors_on_account_mismatch() -> Result<()> {
         bedrock_api_key: None,
     };
     save_auth(
-        ctx.xedoc_home.path(),
+        ctx.xkodr_home.path(),
         &disk_auth,
         AuthCredentialsStoreMode::File,
         AuthKeyringBackendKind::default(),
@@ -1201,21 +1201,21 @@ async fn unauthorized_recovery_requires_chatgpt_auth() -> Result<()> {
 }
 
 struct RefreshTokenTestContext {
-    xedoc_home: TempDir,
+    xkodr_home: TempDir,
     auth_manager: Arc<AuthManager>,
     _env_guard: EnvGuard,
 }
 
 impl RefreshTokenTestContext {
     async fn new(server: &MockServer) -> Result<Self> {
-        let xedoc_home = TempDir::new()?;
+        let xkodr_home = TempDir::new()?;
 
         let endpoint = format!("{}/oauth/token", server.uri());
         let env_guard = EnvGuard::set(REFRESH_TOKEN_URL_OVERRIDE_ENV_VAR, endpoint);
 
         let auth_manager = AuthManager::shared(
-            xedoc_home.path().to_path_buf(),
-            /*enable_xedoc_api_key_env*/ false,
+            xkodr_home.path().to_path_buf(),
+            /*enable_xkodr_api_key_env*/ false,
             AuthCredentialsStoreMode::File,
             /*forced_chatgpt_workspace_id*/ None,
             /*chatgpt_base_url*/ None,
@@ -1225,7 +1225,7 @@ impl RefreshTokenTestContext {
         .await;
 
         Ok(Self {
-            xedoc_home,
+            xkodr_home,
             auth_manager,
             _env_guard: env_guard,
         })
@@ -1233,7 +1233,7 @@ impl RefreshTokenTestContext {
 
     fn load_auth(&self) -> Result<AuthDotJson> {
         load_auth_dot_json(
-            self.xedoc_home.path(),
+            self.xkodr_home.path(),
             AuthCredentialsStoreMode::File,
             AuthKeyringBackendKind::default(),
         )
@@ -1243,7 +1243,7 @@ impl RefreshTokenTestContext {
 
     async fn write_auth(&self, auth_dot_json: &AuthDotJson) -> Result<()> {
         save_auth(
-            self.xedoc_home.path(),
+            self.xkodr_home.path(),
             auth_dot_json,
             AuthCredentialsStoreMode::File,
             AuthKeyringBackendKind::default(),

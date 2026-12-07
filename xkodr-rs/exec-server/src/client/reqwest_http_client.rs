@@ -150,7 +150,7 @@ impl ReqwestHttpRequestRunner {
         }
 
         let request_span = tracing::info_span!(
-            "xedoc.exec_server.http_request",
+            "xkodr.exec_server.http_request",
             otel.kind = "client",
             http.request.method = method.as_str(),
             server.address = url.host_str().unwrap_or_default(),

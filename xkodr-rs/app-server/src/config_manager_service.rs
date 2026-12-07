@@ -337,7 +337,7 @@ impl ConfigManager {
             )
         })?;
         let user_config_toml =
-            deserialize_config_toml_with_base(user_config.clone(), self.xedoc_home()).map_err(
+            deserialize_config_toml_with_base(user_config.clone(), self.xkodr_home()).map_err(
                 |err| {
                     ConfigManagerError::write(
                         ConfigWriteErrorCode::ConfigValidationError,
@@ -670,9 +670,9 @@ fn override_message(layer: &ConfigLayerSource) -> String {
         ConfigLayerSource::EnterpriseManaged { id: _, name } => {
             format!("Overridden by enterprise-managed config: {name}")
         }
-        ConfigLayerSource::Project { dot_xedoc_folder } => format!(
+        ConfigLayerSource::Project { dot_xkodr_folder } => format!(
             "Overridden by project config: {}/{CONFIG_TOML_FILE}",
-            dot_xedoc_folder.display(),
+            dot_xkodr_folder.display(),
         ),
         ConfigLayerSource::SessionFlags => "Overridden by session flags".to_string(),
         ConfigLayerSource::User { file, .. } => {

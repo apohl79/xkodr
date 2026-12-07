@@ -5,12 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "xedoc-app-server"
+name = "xkodr-app-server"
 path = "src/main.rs"
 test = false
 
 [[bin]]
-name = "xedoc-app-server-test-notify-capture"
+name = "xkodr-app-server-test-notify-capture"
 path = "src/bin/notify_capture.rs"
 test = false
 

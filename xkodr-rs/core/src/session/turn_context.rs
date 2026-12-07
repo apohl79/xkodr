@@ -225,9 +225,9 @@ impl Session {
         &self,
         sub_id: String,
         updates: SessionSettingsUpdate,
-    ) -> XedocResult<Arc<TurnContext>> {
+    ) -> XkodrResult<Arc<TurnContext>> {
         let notify_config_contributors = !self.services.extensions.config_contributors().is_empty();
-        let update_result: XedocResult<_> = {
+        let update_result: XkodrResult<_> = {
             let mut state = self.state.lock().await;
             match state.session_configuration.clone().apply(&updates) {
                 Ok(next) => {
@@ -254,7 +254,7 @@ impl Session {
                         new_config,
                     ))
                 }
-                Err(err) => Err(XedocErr::InvalidRequest(err.to_string())),
+                Err(err) => Err(XkodrErr::InvalidRequest(err.to_string())),
             }
         };
 
@@ -267,11 +267,11 @@ impl Session {
                         id: sub_id.clone(),
                         msg: EventMsg::Error(ErrorEvent {
                             message: message.clone(),
-                            xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                            xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
                         }),
                     })
                     .await;
-                    return Err(XedocErr::InvalidRequest(message));
+                    return Err(XkodrErr::InvalidRequest(message));
                 }
             };
         self.emit_config_changed_contributors(previous_config.as_ref(), new_config.as_ref());

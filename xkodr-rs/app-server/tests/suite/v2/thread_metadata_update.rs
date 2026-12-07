@@ -38,11 +38,11 @@ const INVALID_REQUEST_ERROR_CODE: i64 = -32600;
 #[tokio::test]
 async fn thread_metadata_update_patches_git_branch_and_returns_updated_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -136,11 +136,11 @@ async fn thread_metadata_update_patches_git_branch_and_returns_updated_thread() 
 #[tokio::test]
 async fn thread_metadata_update_rejects_empty_git_info_patch() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -185,11 +185,11 @@ async fn thread_metadata_update_rejects_empty_git_info_patch() -> Result<()> {
 #[tokio::test]
 async fn thread_metadata_update_rejects_ephemeral_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -239,13 +239,13 @@ async fn thread_metadata_update_rejects_ephemeral_thread() -> Result<()> {
 #[tokio::test]
 async fn thread_metadata_update_repairs_missing_sqlite_row_for_stored_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
-    let _state_db = init_state_db(xedoc_home.path()).await?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
+    let _state_db = init_state_db(xkodr_home.path()).await?;
 
     let preview = "Stored thread preview";
     let thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         preview,
@@ -254,7 +254,7 @@ async fn thread_metadata_update_repairs_missing_sqlite_row_for_stored_thread() -
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -296,13 +296,13 @@ async fn thread_metadata_update_repairs_missing_sqlite_row_for_stored_thread() -
 #[tokio::test]
 async fn thread_metadata_update_repairs_loaded_thread_without_resetting_summary() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
-    let state_db = init_state_db(xedoc_home.path()).await?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
+    let state_db = init_state_db(xkodr_home.path()).await?;
 
     let preview = "Loaded thread preview";
     let thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-06T08-30-00",
         "2025-01-06T08:30:00Z",
         preview,
@@ -310,7 +310,7 @@ async fn thread_metadata_update_repairs_loaded_thread_without_resetting_summary(
         /*git_info*/ None,
     )?;
     let thread_uuid = ThreadId::from_string(&thread_id)?;
-    let rollout_path = rollout_path(xedoc_home.path(), "2025-01-06T08-30-00", &thread_id);
+    let rollout_path = rollout_path(xkodr_home.path(), "2025-01-06T08-30-00", &thread_id);
     reconcile_rollout(
         Some(&state_db),
         rollout_path.as_path(),
@@ -322,7 +322,7 @@ async fn thread_metadata_update_repairs_loaded_thread_without_resetting_summary(
     .await;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -379,13 +379,13 @@ async fn thread_metadata_update_repairs_loaded_thread_without_resetting_summary(
 #[tokio::test]
 async fn thread_metadata_update_repairs_missing_sqlite_row_for_archived_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
-    let _state_db = init_state_db(xedoc_home.path()).await?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
+    let _state_db = init_state_db(xkodr_home.path()).await?;
 
     let preview = "Archived thread preview";
     let thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-06T08-30-00",
         "2025-01-06T08:30:00Z",
         preview,
@@ -393,9 +393,9 @@ async fn thread_metadata_update_repairs_missing_sqlite_row_for_archived_thread()
         /*git_info*/ None,
     )?;
 
-    let archived_dir = xedoc_home.path().join(ARCHIVED_SESSIONS_SUBDIR);
+    let archived_dir = xkodr_home.path().join(ARCHIVED_SESSIONS_SUBDIR);
     fs::create_dir_all(&archived_dir)?;
-    let archived_source = rollout_path(xedoc_home.path(), "2025-01-06T08-30-00", &thread_id);
+    let archived_source = rollout_path(xkodr_home.path(), "2025-01-06T08-30-00", &thread_id);
     let archived_dest = archived_dir.join(
         archived_source
             .file_name()
@@ -404,7 +404,7 @@ async fn thread_metadata_update_repairs_missing_sqlite_row_for_archived_thread()
     fs::rename(&archived_source, &archived_dest)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -446,11 +446,11 @@ async fn thread_metadata_update_repairs_missing_sqlite_row_for_archived_thread()
 #[tokio::test]
 async fn thread_metadata_update_can_clear_stored_git_fields() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-07T09-15-00",
         "2025-01-07T09:15:00Z",
         "Thread preview",
@@ -461,10 +461,10 @@ async fn thread_metadata_update_can_clear_stored_git_fields() -> Result<()> {
             repository_url: Some("git@example.com:openai/codex.git".to_string()),
         }),
     )?;
-    let _state_db = init_state_db(xedoc_home.path()).await?;
+    let _state_db = init_state_db(xkodr_home.path()).await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -509,16 +509,16 @@ async fn thread_metadata_update_can_clear_stored_git_fields() -> Result<()> {
     Ok(())
 }
 
-async fn init_state_db(xedoc_home: &Path) -> Result<Arc<StateRuntime>> {
-    let state_db = StateRuntime::init(xedoc_home.to_path_buf(), "mock_provider".into()).await?;
+async fn init_state_db(xkodr_home: &Path) -> Result<Arc<StateRuntime>> {
+    let state_db = StateRuntime::init(xkodr_home.to_path_buf(), "mock_provider".into()).await?;
     state_db
         .mark_backfill_complete(/*last_watermark*/ None)
         .await?;
     Ok(state_db)
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

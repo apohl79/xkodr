@@ -1,14 +1,14 @@
-# xedoc-app-server-client
+# xkodr-app-server-client
 
 Shared in-process app-server client used by conversational CLI surfaces:
 
-- `xedoc-exec`
-- `xedoc-tui`
+- `xkodr-exec`
+- `xkodr-tui`
 
 ## Purpose
 
 This crate centralizes startup and lifecycle management for an in-process
-`xedoc-app-server` runtime, so CLI clients do not need to duplicate:
+`xkodr-app-server` runtime, so CLI clients do not need to duplicate:
 
 - app-server bootstrap and initialize handshake
 - in-memory request/event transport wiring

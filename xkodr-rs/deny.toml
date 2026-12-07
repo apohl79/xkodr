@@ -77,11 +77,11 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is unmaintained; pulled in via ratatui/rmcp/starlark used by tui/execpolicy; no fixed release yet" },
     { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill is unmaintained; pulled in via postcard/heapless/pagable under starlark v0.14.2 used by execpolicy/cli/core; no fixed starlark release yet" },
     # TODO(fcoury): remove this exception when syntect drops yaml-rust and bincode, or updates to versions that have fixed the vulnerabilities.
-    { id = "RUSTSEC-2024-0320", reason = "yaml-rust is unmaintained; pulled in via syntect v5.3.0 used by xedoc-tui for syntax highlighting; no fixed release yet" },
-    { id = "RUSTSEC-2025-0141", reason = "bincode is unmaintained; pulled in via syntect v5.3.0 used by xedoc-tui for syntax highlighting; no fixed release yet" },
-    { id = "RUSTSEC-2026-0118", reason = "hickory-proto v0.25.2 is pulled in via rama-dns/rama-tcp used by xedoc-network-proxy; DNSSEC features are not enabled; remove when rama updates to hickory 0.26.1 or hickory-net" },
-    { id = "RUSTSEC-2026-0119", reason = "hickory-proto v0.25.2 is pulled in via rama-dns/rama-tcp used by xedoc-network-proxy; no fixed rama release is available yet; remove when rama updates to hickory 0.26.1 or hickory-net" },
-    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 is unmaintained; pulled in via i18n-embed-fl/age used by xedoc-secrets local storage; remove when xedoc-secrets migrates off age or age drops i18n-embed-fl" },
+    { id = "RUSTSEC-2024-0320", reason = "yaml-rust is unmaintained; pulled in via syntect v5.3.0 used by xkodr-tui for syntax highlighting; no fixed release yet" },
+    { id = "RUSTSEC-2025-0141", reason = "bincode is unmaintained; pulled in via syntect v5.3.0 used by xkodr-tui for syntax highlighting; no fixed release yet" },
+    { id = "RUSTSEC-2026-0118", reason = "hickory-proto v0.25.2 is pulled in via rama-dns/rama-tcp used by xkodr-network-proxy; DNSSEC features are not enabled; remove when rama updates to hickory 0.26.1 or hickory-net" },
+    { id = "RUSTSEC-2026-0119", reason = "hickory-proto v0.25.2 is pulled in via rama-dns/rama-tcp used by xkodr-network-proxy; no fixed rama release is available yet; remove when rama updates to hickory 0.26.1 or hickory-net" },
+    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 is unmaintained; pulled in via i18n-embed-fl/age used by xkodr-secrets local storage; remove when xkodr-secrets migrates off age or age drops i18n-embed-fl" },
     { id = "RUSTSEC-2026-0194", reason = "quick-xml v0.39.4 remains via plist/syntect and wayland-scanner; plist does not exercise the affected APIs and wayland-scanner parses trusted build-time XML; remove when rust-plist#191 and wayland-rs#938 are released" },
     { id = "RUSTSEC-2026-0195", reason = "quick-xml v0.39.4 remains via plist/syntect and wayland-scanner; plist does not exercise the affected APIs and wayland-scanner parses trusted build-time XML; remove when rust-plist#191 and wayland-rs#938 are released" },
 ]
@@ -233,27 +233,27 @@ deny = [
         "tonic",
         "zbus",
     ], reason = "first-party traits must use native async trait methods with explicit Send bounds" },
-    # Migration ratchet: `xedoc-http-client` is the intended reqwest owner. Remove each temporary
+    # Migration ratchet: `xkodr-http-client` is the intended reqwest owner. Remove each temporary
     # wrapper when that crate's direct reqwest dependency is migrated to the shared abstraction.
     { crate = "reqwest", wrappers = [
         # Intended owner.
-        "xedoc-http-client",
+        "xkodr-http-client",
         # Temporary migration exceptions.
-        "xedoc-agent-identity",
-        "xedoc-api",
-        "xedoc-app-server",
-        "xedoc-app-server-daemon",
-        "xedoc-core",
-        "xedoc-core-plugins",
-        "xedoc-exec-server",
-        "xedoc-lmstudio",
-        "xedoc-login",
-        "xedoc-ollama",
-        "xedoc-otel",
-        "xedoc-protocol",
-        "xedoc-responses-api-proxy",
-        "xedoc-rmcp-client",
-        "xedoc-tui",
+        "xkodr-agent-identity",
+        "xkodr-api",
+        "xkodr-app-server",
+        "xkodr-app-server-daemon",
+        "xkodr-core",
+        "xkodr-core-plugins",
+        "xkodr-exec-server",
+        "xkodr-lmstudio",
+        "xkodr-login",
+        "xkodr-ollama",
+        "xkodr-otel",
+        "xkodr-protocol",
+        "xkodr-responses-api-proxy",
+        "xkodr-rmcp-client",
+        "xkodr-tui",
         "core_test_support",
         # Third-party crates that own their reqwest integration. These are not part of the
         # first-party migration count above.
@@ -263,7 +263,7 @@ deny = [
         "rmcp",
         "sentry",
         "webrtc-sys-build",
-    ], reason = "new direct reqwest dependencies must use xedoc-http-client; temporary wrappers track migration debt" },
+    ], reason = "new direct reqwest dependencies must use xkodr-http-client; temporary wrappers track migration debt" },
 ]
 
 # List of features to allow/deny

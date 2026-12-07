@@ -31,7 +31,7 @@ class WebsitePanel {
       if (result.requestId !== this.findInPageRequestId) return;
       this.findMatches = result.matches;
       this.window.webContents.executeJavaScript(
-        `window.xedocPanelFindResult?.(${JSON.stringify(result)}, ${JSON.stringify(this.id)}, ${this.findRequestId})`,
+        `window.xkodrPanelFindResult?.(${JSON.stringify(result)}, ${JSON.stringify(this.id)}, ${this.findRequestId})`,
       ).catch(() => {});
     });
     contents.on("before-input-event", (event, input) => {
@@ -40,7 +40,7 @@ class WebsitePanel {
       event.preventDefault();
       this.window.webContents.focus();
       this.window.webContents.executeJavaScript(
-        `window.xedocOpenFind?.(${JSON.stringify(this.id)})`,
+        `window.xkodrOpenFind?.(${JSON.stringify(this.id)})`,
       ).catch(() => {});
     });
     contents.on("page-title-updated", (_event, title) => {

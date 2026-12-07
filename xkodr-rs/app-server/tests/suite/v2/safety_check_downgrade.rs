@@ -24,7 +24,7 @@ use xkodr_app_server_protocol::TurnModerationMetadataNotification;
 use xkodr_app_server_protocol::TurnStartParams;
 use xkodr_app_server_protocol::TurnStartResponse;
 use xkodr_app_server_protocol::UserInput;
-use xkodr_app_server_protocol::XedocErrorInfo;
+use xkodr_app_server_protocol::XkodrErrorInfo;
 
 const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 const REQUESTED_MODEL: &str = "gpt-5.4";
@@ -46,11 +46,11 @@ async fn openai_model_header_mismatch_emits_model_rerouted_notification_v2() -> 
     let response = responses::sse_response(body).insert_header("OpenAI-Model", SERVER_MODEL);
     let _response_mock = responses::mount_response_once(&server, response).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -116,11 +116,11 @@ async fn cyber_policy_response_emits_typed_error_notification_v2() -> Result<()>
     }));
     let _response_mock = responses::mount_response_once(&server, response).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -162,7 +162,7 @@ async fn cyber_policy_response_emits_typed_error_notification_v2() -> Result<()>
         ErrorNotification {
             error: xkodr_app_server_protocol::TurnError {
                 message: CYBER_POLICY_MESSAGE.to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::CyberPolicy),
+                xkodr_error_info: Some(XkodrErrorInfo::CyberPolicy),
                 additional_details: None,
             },
             will_retry: false,
@@ -196,11 +196,11 @@ async fn response_model_field_mismatch_emits_model_rerouted_notification_v2_when
     let response = responses::sse_response(body).insert_header("OpenAI-Model", REQUESTED_MODEL);
     let _response_mock = responses::mount_response_once(&server, response).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -268,11 +268,11 @@ async fn model_verification_emits_typed_notification_and_warning_v2() -> Result<
     let response = responses::sse_response(body);
     let _response_mock = responses::mount_response_once(&server, response).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -345,11 +345,11 @@ async fn turn_moderation_metadata_emits_typed_notification_v2() -> Result<()> {
     let response = responses::sse_response(body);
     let _response_mock = responses::mount_response_once(&server, response).await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -515,7 +515,7 @@ async fn collect_cyber_policy_error_and_validate_no_reroute(
                     .params
                     .ok_or_else(|| anyhow::anyhow!("error notifications must include params"))?;
                 let payload: ErrorNotification = serde_json::from_value(params)?;
-                if payload.error.xedoc_error_info == Some(XedocErrorInfo::CyberPolicy) {
+                if payload.error.xkodr_error_info == Some(XkodrErrorInfo::CyberPolicy) {
                     error = Some(payload);
                 }
             }
@@ -547,8 +547,8 @@ fn is_warning_user_message_item(item: &ThreadItem) -> bool {
     warning_text_from_item(item).is_some()
 }
 
-fn create_config_toml(xedoc_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

@@ -24,7 +24,7 @@ use crate::FileSystemSandboxContext;
 use crate::fs_helper::FsHelperPayload;
 use crate::fs_helper::FsHelperRequest;
 use crate::fs_helper::FsHelperResponse;
-use crate::fs_helper::XEDOC_FS_HELPER_ARG1;
+use crate::fs_helper::XKODR_FS_HELPER_ARG1;
 use crate::local_file_system::current_sandbox_cwd;
 use crate::rpc::internal_error;
 use crate::rpc::invalid_request;
@@ -107,7 +107,7 @@ impl FileSystemSandboxRunner {
         cwd: &SandboxCwd,
         sandbox_context: &FileSystemSandboxContext,
     ) -> Result<SandboxExecRequest, JSONRPCErrorError> {
-        let helper = &self.runtime_paths.xedoc_self_exe;
+        let helper = &self.runtime_paths.xkodr_self_exe;
         let sandbox_manager = SandboxManager::new();
         let (file_system_policy, network_policy) = permission_profile.to_runtime_permissions();
         let sandbox = sandbox_manager.select_initial(
@@ -118,7 +118,7 @@ impl FileSystemSandboxRunner {
         );
         let command = SandboxCommand {
             program: helper.as_path().as_os_str().to_owned(),
-            args: vec![XEDOC_FS_HELPER_ARG1.to_string()],
+            args: vec![XKODR_FS_HELPER_ARG1.to_string()],
             cwd: cwd.uri.clone(),
             env: self.helper_env.clone(),
             managed_network: None,
@@ -133,7 +133,7 @@ impl FileSystemSandboxRunner {
                 environment_id: None,
                 network: None,
                 sandbox_policy_cwd: &cwd.uri,
-                xedoc_linux_sandbox_exe: self.runtime_paths.xedoc_linux_sandbox_exe.as_deref(),
+                xkodr_linux_sandbox_exe: self.runtime_paths.xkodr_linux_sandbox_exe.as_deref(),
                 use_legacy_landlock: sandbox_context.use_legacy_landlock,
             })
             .map_err(|err| invalid_request(format!("failed to prepare fs sandbox: {err}")))
@@ -175,8 +175,8 @@ fn native_workspace_root(root: &PathUri) -> Result<AbsolutePathBuf, JSONRPCError
 
 fn helper_read_roots(runtime_paths: &ExecServerRuntimePaths) -> Vec<AbsolutePathBuf> {
     let mut roots = Vec::new();
-    for path in std::iter::once(runtime_paths.xedoc_self_exe.as_path())
-        .chain(runtime_paths.xedoc_linux_sandbox_exe.as_deref())
+    for path in std::iter::once(runtime_paths.xkodr_self_exe.as_path())
+        .chain(runtime_paths.xkodr_linux_sandbox_exe.as_deref())
     {
         if let Some(parent) = path.parent()
             && let Ok(root) = AbsolutePathBuf::from_absolute_path(parent)

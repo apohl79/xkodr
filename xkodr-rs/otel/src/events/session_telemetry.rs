@@ -75,8 +75,8 @@ fn trace_field_value<'a>(fields: &'a [(&str, &str)], key: &str) -> Option<&'a st
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AuthEnvTelemetryMetadata {
     pub openai_api_key_env_present: bool,
-    pub xedoc_api_key_env_present: bool,
-    pub xedoc_api_key_env_enabled: bool,
+    pub xkodr_api_key_env_present: bool,
+    pub xkodr_api_key_env_enabled: bool,
     pub provider_env_key_name: Option<String>,
     pub provider_env_key_present: Option<bool>,
     pub refresh_token_url_override_present: bool,
@@ -234,7 +234,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.startup_phase",
+                event.name = "xkodr.startup_phase",
                 startup.phase = phase,
                 startup.status = status,
                 duration_ms = %duration.as_millis(),
@@ -250,7 +250,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.turn_ttft",
+                event.name = "xkodr.turn_ttft",
                 duration_ms = %duration.as_millis(),
             },
             log: {},
@@ -398,10 +398,10 @@ impl SessionTelemetry {
                 handle_responses_span
                     .record("gen_ai.usage.output_tokens", token_usage.output_tokens);
                 handle_responses_span.record(
-                    "xedoc.usage.reasoning_output_tokens",
+                    "xkodr.usage.reasoning_output_tokens",
                     token_usage.reasoning_output_tokens,
                 );
-                handle_responses_span.record("xedoc.usage.total_tokens", token_usage.total_tokens);
+                handle_responses_span.record("xkodr.usage.total_tokens", token_usage.total_tokens);
             }
             _ => {}
         }
@@ -422,11 +422,11 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.conversation_starts",
+                event.name = "xkodr.conversation_starts",
                 provider_name = %provider_name,
                 auth.env_openai_api_key_present = self.metadata.auth_env.openai_api_key_env_present,
-                auth.env_xedoc_api_key_present = self.metadata.auth_env.xedoc_api_key_env_present,
-                auth.env_xedoc_api_key_enabled = self.metadata.auth_env.xedoc_api_key_env_enabled,
+                auth.env_xkodr_api_key_present = self.metadata.auth_env.xkodr_api_key_env_present,
+                auth.env_xkodr_api_key_enabled = self.metadata.auth_env.xkodr_api_key_env_enabled,
                 auth.env_provider_key_name = self.metadata.auth_env.provider_env_key_name.as_deref(),
                 auth.env_provider_key_present = self.metadata.auth_env.provider_env_key_present,
                 auth.env_refresh_token_url_override_present = self.metadata.auth_env.refresh_token_url_override_present,
@@ -517,7 +517,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.api_request",
+                event.name = "xkodr.api_request",
                 duration_ms = %duration.as_millis(),
                 http.response.status_code = status,
                 error.message = error,
@@ -529,8 +529,8 @@ impl SessionTelemetry {
                 auth.recovery_phase = recovery_phase,
                 endpoint = endpoint,
                 auth.env_openai_api_key_present = self.metadata.auth_env.openai_api_key_env_present,
-                auth.env_xedoc_api_key_present = self.metadata.auth_env.xedoc_api_key_env_present,
-                auth.env_xedoc_api_key_enabled = self.metadata.auth_env.xedoc_api_key_env_enabled,
+                auth.env_xkodr_api_key_present = self.metadata.auth_env.xkodr_api_key_env_present,
+                auth.env_xkodr_api_key_enabled = self.metadata.auth_env.xkodr_api_key_env_enabled,
                 auth.env_provider_key_name = self.metadata.auth_env.provider_env_key_name.as_deref(),
                 auth.env_provider_key_present = self.metadata.auth_env.provider_env_key_present,
                 auth.env_refresh_token_url_override_present = self.metadata.auth_env.refresh_token_url_override_present,
@@ -573,7 +573,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.websocket_connect",
+                event.name = "xkodr.websocket_connect",
                 duration_ms = %duration.as_millis(),
                 http.response.status_code = status,
                 success = success_str,
@@ -585,8 +585,8 @@ impl SessionTelemetry {
                 auth.recovery_phase = recovery_phase,
                 endpoint = endpoint,
                 auth.env_openai_api_key_present = self.metadata.auth_env.openai_api_key_env_present,
-                auth.env_xedoc_api_key_present = self.metadata.auth_env.xedoc_api_key_env_present,
-                auth.env_xedoc_api_key_enabled = self.metadata.auth_env.xedoc_api_key_env_enabled,
+                auth.env_xkodr_api_key_present = self.metadata.auth_env.xkodr_api_key_env_present,
+                auth.env_xkodr_api_key_enabled = self.metadata.auth_env.xkodr_api_key_env_enabled,
                 auth.env_provider_key_name = self.metadata.auth_env.provider_env_key_name.as_deref(),
                 auth.env_provider_key_present = self.metadata.auth_env.provider_env_key_present,
                 auth.env_refresh_token_url_override_present = self.metadata.auth_env.refresh_token_url_override_present,
@@ -624,13 +624,13 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.websocket_request",
+                event.name = "xkodr.websocket_request",
                 duration_ms = %duration.as_millis(),
                 success = success_str,
                 error.message = error,
                 auth.env_openai_api_key_present = self.metadata.auth_env.openai_api_key_env_present,
-                auth.env_xedoc_api_key_present = self.metadata.auth_env.xedoc_api_key_env_present,
-                auth.env_xedoc_api_key_enabled = self.metadata.auth_env.xedoc_api_key_env_enabled,
+                auth.env_xkodr_api_key_present = self.metadata.auth_env.xkodr_api_key_env_present,
+                auth.env_xkodr_api_key_enabled = self.metadata.auth_env.xkodr_api_key_env_enabled,
                 auth.env_provider_key_name = self.metadata.auth_env.provider_env_key_name.as_deref(),
                 auth.env_provider_key_present = self.metadata.auth_env.provider_env_key_present,
                 auth.env_refresh_token_url_override_present = self.metadata.auth_env.refresh_token_url_override_present,
@@ -659,7 +659,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.auth_recovery",
+                event.name = "xkodr.auth_recovery",
                 auth.mode = mode,
                 auth.step = step,
                 auth.outcome = outcome,
@@ -799,7 +799,7 @@ impl SessionTelemetry {
         );
         log_event!(
             self,
-            event.name = "xedoc.sse_event",
+            event.name = "xkodr.sse_event",
             event.kind = %kind,
             duration_ms = %duration.as_millis(),
         );
@@ -823,21 +823,21 @@ impl SessionTelemetry {
         match kind {
             Some(kind) => log_event!(
                 self,
-                event.name = "xedoc.sse_event",
+                event.name = "xkodr.sse_event",
                 event.kind = %kind,
                 duration_ms = %duration.as_millis(),
                 error.message = %error,
             ),
             None => log_event!(
                 self,
-                event.name = "xedoc.sse_event",
+                event.name = "xkodr.sse_event",
                 duration_ms = %duration.as_millis(),
                 error.message = %error,
             ),
         }
         trace_event!(
             self,
-            event.name = "xedoc.sse_event",
+            event.name = "xkodr.sse_event",
             event.kind = %kind_str,
             duration_ms = %duration.as_millis(),
             error.message = %error,
@@ -851,7 +851,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.sse_event",
+                event.name = "xkodr.sse_event",
                 event.kind = %"response.completed",
                 error.message = %error,
             },
@@ -864,7 +864,7 @@ impl SessionTelemetry {
         log_and_trace_event!(
             self,
             common: {
-                event.name = "xedoc.sse_event",
+                event.name = "xkodr.sse_event",
                 event.kind = %"response.completed",
                 input_token_count = %usage.input_tokens,
                 output_token_count = %usage.output_tokens,
@@ -910,13 +910,13 @@ impl SessionTelemetry {
 
         log_event!(
             self,
-            event.name = "xedoc.user_prompt",
+            event.name = "xkodr.user_prompt",
             prompt_length = %prompt.chars().count(),
             prompt = %prompt_to_log,
         );
         trace_event!(
             self,
-            event.name = "xedoc.user_prompt",
+            event.name = "xkodr.user_prompt",
             prompt_length = %prompt.chars().count(),
             text_input_count = text_input_count as i64,
             image_input_count = image_input_count as i64,
@@ -933,7 +933,7 @@ impl SessionTelemetry {
     ) {
         log_event!(
             self,
-            event.name = "xedoc.tool_decision",
+            event.name = "xkodr.tool_decision",
             tool_name = %tool_name,
             call_id = %call_id,
             decision = %decision.clone().to_string().to_lowercase(),
@@ -954,7 +954,7 @@ impl SessionTelemetry {
             escalated_duration.map(|duration| duration.as_millis().min(i64::MAX as u128) as i64);
         log_event!(
             self,
-            event.name = "xedoc.sandbox_outcome",
+            event.name = "xkodr.sandbox_outcome",
             tool_name = %tool_name,
             call_id = %call_id,
             outcome = %outcome,
@@ -963,7 +963,7 @@ impl SessionTelemetry {
         );
         trace_event!(
             self,
-            event.name = "xedoc.sandbox_outcome",
+            event.name = "xkodr.sandbox_outcome",
             tool_name = %tool_name,
             call_id = %call_id,
             outcome = %outcome,
@@ -1013,7 +1013,7 @@ impl SessionTelemetry {
     pub fn log_tool_failed(&self, tool_name: &str, error: &str) {
         log_event!(
             self,
-            event.name = "xedoc.tool_result",
+            event.name = "xkodr.tool_result",
             tool_name = %tool_name,
             duration_ms = %Duration::ZERO.as_millis(),
             success = %false,
@@ -1023,7 +1023,7 @@ impl SessionTelemetry {
         );
         trace_event!(
             self,
-            event.name = "xedoc.tool_result",
+            event.name = "xkodr.tool_result",
             tool_name = %tool_name,
             duration_ms = %Duration::ZERO.as_millis(),
             success = %false,
@@ -1058,7 +1058,7 @@ impl SessionTelemetry {
             trace_field_value(extra_trace_fields, "mcp_server_origin").unwrap_or("");
         log_event!(
             self,
-            event.name = "xedoc.tool_result",
+            event.name = "xkodr.tool_result",
             tool_name = %tool_name,
             call_id = %call_id,
             arguments = %arguments,
@@ -1070,7 +1070,7 @@ impl SessionTelemetry {
         );
         trace_event!(
             self,
-            event.name = "xedoc.tool_result",
+            event.name = "xkodr.tool_result",
             tool_name = %tool_name,
             call_id = %call_id,
             duration_ms = %duration.as_millis(),

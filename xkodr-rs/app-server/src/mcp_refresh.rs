@@ -3,7 +3,7 @@ use std::io;
 use std::sync::Arc;
 use tracing::warn;
 use xkodr_core::ThreadManager;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::McpServerRefreshConfig;
 use xkodr_protocol::protocol::Op;
@@ -56,7 +56,7 @@ pub(crate) async fn queue_best_effort_refresh(
 }
 
 async fn build_refresh_config(
-    thread: &XedocThread,
+    thread: &XkodrThread,
     config_manager: &ConfigManager,
 ) -> io::Result<McpServerRefreshConfig> {
     let thread_config = thread.config().await;
@@ -78,7 +78,7 @@ async fn build_refresh_config(
 
 async fn queue_refresh(
     thread_id: ThreadId,
-    thread: Arc<XedocThread>,
+    thread: Arc<XkodrThread>,
     config: McpServerRefreshConfig,
 ) -> io::Result<()> {
     thread

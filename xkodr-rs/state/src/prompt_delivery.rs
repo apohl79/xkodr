@@ -33,12 +33,12 @@ pub struct PromptDeliveryStore {
 
 impl PromptDeliveryStore {
     /// Opens the ledger, propagating corruption and other persistence failures.
-    pub async fn open(xedoc_home: &Path) -> anyhow::Result<Self> {
-        tokio::fs::create_dir_all(xedoc_home).await?;
+    pub async fn open(xkodr_home: &Path) -> anyhow::Result<Self> {
+        tokio::fs::create_dir_all(xkodr_home).await?;
         let sqlite =
-            SqliteConfig::from_sqlite_home(AbsolutePathBuf::try_from(xedoc_home.to_path_buf())?);
+            SqliteConfig::from_sqlite_home(AbsolutePathBuf::try_from(xkodr_home.to_path_buf())?);
         let pool = sqlite
-            .open_read_write_pool(&xedoc_home.join("prompt_delivery_1.sqlite"))
+            .open_read_write_pool(&xkodr_home.join("prompt_delivery_1.sqlite"))
             .await?;
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS prompt_deliveries (

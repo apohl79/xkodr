@@ -4,11 +4,11 @@ use std::path::PathBuf;
 
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(bwrap_available)");
-    println!("cargo:rerun-if-env-changed=XEDOC_BWRAP_SOURCE_DIR");
+    println!("cargo:rerun-if-env-changed=XKODR_BWRAP_SOURCE_DIR");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_ALLOW_CROSS");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR");
-    println!("cargo:rerun-if-env-changed=XEDOC_SKIP_BWRAP_BUILD");
+    println!("cargo:rerun-if-env-changed=XKODR_SKIP_BWRAP_BUILD");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let vendor_dir = manifest_dir.join("../vendor/bubblewrap");
@@ -20,7 +20,7 @@ fn main() {
     }
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    if target_os != "linux" || env::var_os("XEDOC_SKIP_BWRAP_BUILD").is_some() {
+    if target_os != "linux" || env::var_os("XKODR_SKIP_BWRAP_BUILD").is_some() {
         return;
     }
 
@@ -43,7 +43,7 @@ fn try_build_bwrap() -> Result<(), String> {
     std::fs::write(
         &config_h,
         r#"#pragma once
-#define PACKAGE_STRING "bubblewrap built for Xedoc"
+#define PACKAGE_STRING "bubblewrap built for Xkodr"
 "#,
     )
     .map_err(|err| format!("failed to write {}: {err}", config_h.display()))?;
@@ -79,16 +79,16 @@ fn try_build_bwrap() -> Result<(), String> {
 /// Resolve the bubblewrap source directory used for build-time compilation.
 ///
 /// Priority:
-/// 1. `XEDOC_BWRAP_SOURCE_DIR` points at an existing bubblewrap checkout.
+/// 1. `XKODR_BWRAP_SOURCE_DIR` points at an existing bubblewrap checkout.
 /// 2. The vendored bubblewrap tree under `xkodr-rs/vendor/bubblewrap`.
 fn resolve_bwrap_source_dir(manifest_dir: &Path) -> Result<PathBuf, String> {
-    if let Ok(path) = env::var("XEDOC_BWRAP_SOURCE_DIR") {
+    if let Ok(path) = env::var("XKODR_BWRAP_SOURCE_DIR") {
         let src_dir = PathBuf::from(path);
         if src_dir.exists() {
             return Ok(src_dir);
         }
         return Err(format!(
-            "XEDOC_BWRAP_SOURCE_DIR was set but does not exist: {}",
+            "XKODR_BWRAP_SOURCE_DIR was set but does not exist: {}",
             src_dir.display()
         ));
     }
@@ -100,7 +100,7 @@ fn resolve_bwrap_source_dir(manifest_dir: &Path) -> Result<PathBuf, String> {
 
     Err(format!(
         "expected vendored bubblewrap at {}, but it was not found.\n\
-Set XEDOC_BWRAP_SOURCE_DIR to an existing checkout or vendor bubblewrap under xkodr-rs/vendor.",
+Set XKODR_BWRAP_SOURCE_DIR to an existing checkout or vendor bubblewrap under xkodr-rs/vendor.",
         vendor_dir.display()
     ))
 }

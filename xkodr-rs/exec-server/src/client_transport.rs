@@ -34,7 +34,7 @@ use crate::noise_relay::noise_relay_websocket_config;
 use crate::relay::harness_connection_from_websocket;
 use crate::trace_context::current_trace_context_headers;
 
-const ENVIRONMENT_CLIENT_NAME: &str = "xedoc-environment";
+const ENVIRONMENT_CLIENT_NAME: &str = "xkodr-environment";
 
 /// Reopens the transport for one logical exec-server client session.
 ///
@@ -240,11 +240,11 @@ impl ExecServerClient {
     /// retained [`NoiseRendezvousConnectProvider`] so recovery can fetch a fresh
     /// bundle for each reconnect.
     #[tracing::instrument(
-        name = "xedoc.exec_server.remote.harness.connect",
+        name = "xkodr.exec_server.remote.harness.connect",
         skip_all,
         fields(
             otel.kind = "client",
-            otel.name = "xedoc.exec_server.remote.harness.connect",
+            otel.name = "xkodr.exec_server.remote.harness.connect",
         )
     )]
     pub async fn connect_noise_rendezvous(

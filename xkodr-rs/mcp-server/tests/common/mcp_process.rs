@@ -10,7 +10,7 @@ use tokio::process::ChildStdin;
 use tokio::process::ChildStdout;
 
 use anyhow::Context;
-use xkodr_mcp_server::XedocToolCallParam;
+use xkodr_mcp_server::XkodrToolCallParam;
 use xkodr_terminal_detection::user_agent;
 
 use pretty_assertions::assert_eq;
@@ -44,8 +44,8 @@ pub struct McpProcess {
 }
 
 impl McpProcess {
-    pub async fn new(xedoc_home: &Path) -> anyhow::Result<Self> {
-        Self::new_with_env(xedoc_home, &[]).await
+    pub async fn new(xkodr_home: &Path) -> anyhow::Result<Self> {
+        Self::new_with_env(xkodr_home, &[]).await
     }
 
     /// Creates a new MCP process, allowing tests to override or remove
@@ -54,17 +54,17 @@ impl McpProcess {
     /// Pass a tuple of (key, Some(value)) to set/override, or (key, None) to
     /// remove a variable from the child's environment.
     pub async fn new_with_env(
-        xedoc_home: &Path,
+        xkodr_home: &Path,
         env_overrides: &[(&str, Option<&str>)],
     ) -> anyhow::Result<Self> {
-        let program = xkodr_utils_cargo_bin::cargo_bin("xedoc-mcp-server")
-            .context("should find binary for xedoc-mcp-server")?;
+        let program = xkodr_utils_cargo_bin::cargo_bin("xkodr-mcp-server")
+            .context("should find binary for xkodr-mcp-server")?;
         let mut cmd = Command::new(program);
 
         cmd.stdin(Stdio::piped());
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
-        cmd.env("XEDOC_HOME", xedoc_home);
+        cmd.env("XKODR_HOME", xkodr_home);
         cmd.env("RUST_LOG", "debug");
 
         for (k, v) in env_overrides {
@@ -81,7 +81,7 @@ impl McpProcess {
         let mut process = cmd
             .kill_on_drop(true)
             .spawn()
-            .context("xedoc-mcp-server proc should start")?;
+            .context("xkodr-mcp-server proc should start")?;
         let stdin = process
             .stdin
             .take()
@@ -165,8 +165,8 @@ impl McpProcess {
                     },
                 },
                 "serverInfo": {
-                    "name": "xedoc-mcp-server",
-                    "title": "Xedoc",
+                    "name": "xkodr-mcp-server",
+                    "title": "Xkodr",
                     "version": build_version,
                     "user_agent": user_agent
                 },
@@ -186,11 +186,11 @@ impl McpProcess {
 
     /// Returns the id used to make the request so it can be used when
     /// correlating notifications.
-    pub async fn send_xedoc_tool_call(
+    pub async fn send_xkodr_tool_call(
         &mut self,
-        params: XedocToolCallParam,
+        params: XkodrToolCallParam,
     ) -> anyhow::Result<i64> {
-        let xedoc_tool_call_params = CallToolRequestParams::new("xedoc").with_arguments(
+        let xkodr_tool_call_params = CallToolRequestParams::new("xkodr").with_arguments(
             match serde_json::to_value(params)? {
                 serde_json::Value::Object(map) => map,
                 _ => unreachable!("params serialize to object"),
@@ -198,7 +198,7 @@ impl McpProcess {
         );
         self.send_request(
             "tools/call",
-            Some(serde_json::to_value(xedoc_tool_call_params)?),
+            Some(serde_json::to_value(xkodr_tool_call_params)?),
         )
         .await
     }
@@ -309,7 +309,7 @@ impl McpProcess {
     }
 
     /// Reads notifications until a legacy TurnComplete event is observed:
-    /// Method "xedoc/event" with params.msg.type == "task_complete".
+    /// Method "xkodr/event" with params.msg.type == "task_complete".
     pub async fn read_stream_until_legacy_task_complete_notification(
         &mut self,
     ) -> anyhow::Result<JsonRpcNotification<CustomNotification>> {
@@ -319,7 +319,7 @@ impl McpProcess {
             let message = self.read_jsonrpc_message().await?;
             match message {
                 JsonRpcMessage::Notification(notification) => {
-                    let is_match = if notification.notification.method == "xedoc/event" {
+                    let is_match = if notification.notification.method == "xkodr/event" {
                         if let Some(params) = &notification.notification.params {
                             params
                                 .get("msg")
@@ -355,7 +355,7 @@ impl McpProcess {
 
 impl Drop for McpProcess {
     fn drop(&mut self) {
-        // These tests spawn a `xedoc-mcp-server` child process.
+        // These tests spawn a `xkodr-mcp-server` child process.
         //
         // We keep that child alive for the test and rely on Tokio's `kill_on_drop(true)` when this
         // helper is dropped. Tokio documents kill-on-drop as best-effort: dropping requests

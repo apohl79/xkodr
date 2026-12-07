@@ -5,17 +5,17 @@ use predicates::str::contains;
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
 #[test]
 fn strict_config_rejects_unknown_config_override() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["--strict-config", "-c", "foo=bar", "mcp-server"])
         .assert()
         .failure()
@@ -26,15 +26,15 @@ fn strict_config_rejects_unknown_config_override() -> Result<()> {
 
 #[tokio::test]
 async fn features_enable_writes_feature_flag_to_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["features", "enable", "unified_exec"])
         .assert()
         .success()
         .stdout(contains("Enabled feature `unified_exec` in config.toml."));
 
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(config.contains("[features]"));
     assert!(config.contains("unified_exec = true"));
 
@@ -43,15 +43,15 @@ async fn features_enable_writes_feature_flag_to_config() -> Result<()> {
 
 #[tokio::test]
 async fn features_disable_writes_feature_flag_to_config() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["features", "disable", "shell_tool"])
         .assert()
         .success()
         .stdout(contains("Disabled feature `shell_tool` in config.toml."));
 
-    let config = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(config.contains("[features]"));
     assert!(config.contains("shell_tool = false"));
 
@@ -60,9 +60,9 @@ async fn features_disable_writes_feature_flag_to_config() -> Result<()> {
 
 #[tokio::test]
 async fn features_enable_under_development_feature_prints_warning() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     cmd.args(["features", "enable", "runtime_metrics"])
         .assert()
         .success()
@@ -75,9 +75,9 @@ async fn features_enable_under_development_feature_prints_warning() -> Result<()
 
 #[tokio::test]
 async fn features_list_is_sorted_alphabetically_by_feature_name() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let mut cmd = xedoc_command(xedoc_home.path())?;
+    let mut cmd = xkodr_command(xkodr_home.path())?;
     let output = cmd
         .args(["features", "list"])
         .assert()

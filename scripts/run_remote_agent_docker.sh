@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Manage a packaged Linux Xedoc managed remote-agent peer.
+# Manage a packaged Linux Xkodr managed remote-agent peer.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/.." && pwd)"
 dockerfile="$script_dir/remote_agent_docker/Dockerfile"
 if [[ -n "${XKODR_HOME:-}" ]]; then
-  host_xedoc_home="$XKODR_HOME"
+  host_xkodr_home="$XKODR_HOME"
 elif [[ -n "${XEDOC_HOME:-}" ]]; then
-  host_xedoc_home="$XEDOC_HOME"
+  host_xkodr_home="$XEDOC_HOME"
+elif [[ -d "$HOME/.xkodr" ]]; then
+  host_xkodr_home="$HOME/.xkodr"
 elif [[ -d "$HOME/.xedoc" ]]; then
-  host_xedoc_home="$HOME/.xedoc"
+  host_xkodr_home="$HOME/.xedoc"
 else
-  host_xedoc_home="$HOME/.xkodr"
+  host_xkodr_home="$HOME/.xkodr"
 fi
-container_label="com.xedoc.remote-agent-docker-test"
-container_name="xedoc-remote-agent-test"
+container_label="com.xkodr.remote-agent-docker-test"
+container_name="xkodr-remote-agent-test"
 package_zip=""
 target=""
 model="gpt-5.6-luna"
@@ -35,17 +37,17 @@ Usage: scripts/run_remote_agent_docker.sh [start|stop] [options]
 `root` mapped to `/`. It does not trust a copied coordinator certificate: the
 printed, one-time enrollment code is the only automatic managed-pairing
 authorization. When ~/.ssh/id_*.pub exists, the peer also runs an sshd that
-accepts those keys and `xedoc-session remote-agent-enroll` on this machine
+accepts those keys and `xkodr-session remote-agent-enroll` on this machine
 fetches that code over SSH.
 
 `stop` removes the managed-peer container, its harness image, and dangling
 Docker image layers to reclaim Colima disk space.
 
 Options:
-  --package PATH             Linux Xedoc package ZIP (default: newest matching dist ZIP).
+  --package PATH             Linux Xkodr package ZIP (default: newest matching dist ZIP).
   --target TARGET            linux-arm64 or linux-x86_64 (default: Docker server architecture).
   --model MODEL              Model for managed remote tasks (default: gpt-5.6-luna).
-  --name NAME                Container name and hostname (default: xedoc-remote-agent-test).
+  --name NAME                Container name and hostname (default: xkodr-remote-agent-test).
   --normal-port PORT         Host TCP port for peer traffic (default: an available port).
   --pairing-port PORT        Host TCP port for pairing traffic (default: an available port).
   --discovery-port PORT      Host UDP direct-discovery port (default: an available port).
@@ -104,7 +106,7 @@ import sys
 import tempfile
 
 digest = hashlib.sha256(sys.argv[1].encode("utf-8")).hexdigest()[:16]
-print(Path(tempfile.gettempdir()) / f"xedoc-remote-agent-docker-{os.getuid()}-{digest}.json")
+print(Path(tempfile.gettempdir()) / f"xkodr-remote-agent-docker-{os.getuid()}-{digest}.json")
 PY
 }
 discovery_relay_session() {
@@ -113,7 +115,7 @@ import hashlib
 import sys
 
 digest = hashlib.sha256(sys.argv[1].encode("utf-8")).hexdigest()[:16]
-print(f"xedoc-remote-agent-relay-{digest}")
+print(f"xkodr-remote-agent-relay-{digest}")
 PY
 }
 remove_local_discovery_registration() {
@@ -135,7 +137,7 @@ except (OSError, UnicodeError, json.JSONDecodeError):
 host_id = state.get("hostId") if isinstance(state, dict) else None
 port = state.get("port") if isinstance(state, dict) else None
 if isinstance(host_id, str) and isinstance(port, int) and not isinstance(port, bool):
-    directory = Path(tempfile.gettempdir()) / f"xedoc-remote-agent-discovery-{os.getuid()}"
+    directory = Path(tempfile.gettempdir()) / f"xkodr-remote-agent-discovery-{os.getuid()}"
     registration = directory / f"{host_id}.json"
     try:
         value = json.loads(registration.read_text(encoding="utf-8"))
@@ -158,7 +160,7 @@ import tempfile
 state_path = Path(sys.argv[1])
 host_id = sys.argv[2]
 port = int(sys.argv[3])
-directory = Path(tempfile.gettempdir()) / f"xedoc-remote-agent-discovery-{os.getuid()}"
+directory = Path(tempfile.gettempdir()) / f"xkodr-remote-agent-discovery-{os.getuid()}"
 directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 directory.chmod(0o700)
 registration = directory / f"{host_id}.json"
@@ -206,7 +208,7 @@ find_package() {
 from pathlib import Path
 import sys
 items = list(
-    (Path(sys.argv[1]) / "dist" / "xedoc").glob(f"*/xkodr-{sys.argv[2]}-*.zip")
+    (Path(sys.argv[1]) / "dist" / "xkodr").glob(f"*/xkodr-{sys.argv[2]}-*.zip")
 )
 if not items: raise SystemExit(1)
 print(max(items, key=lambda p: p.stat().st_mtime))
@@ -216,7 +218,7 @@ package_target() {
   python3 - "$1" <<'PY'
 import json, sys
 from zipfile import ZipFile
-with ZipFile(sys.argv[1]) as z: print(json.loads(z.read("xedoc-package.json"))["target"])
+with ZipFile(sys.argv[1]) as z: print(json.loads(z.read("xkodr-package.json"))["target"])
 PY
 }
 
@@ -274,8 +276,8 @@ done
 [[ -n "$discovery_port" ]] || discovery_port="$(available_udp_port)"
 [[ -n "$ssh_port" ]] || ssh_port="$(available_tcp_port)"
 for port in "$normal_port" "$pairing_port" "$discovery_port" "$ssh_port"; do valid_port "$port" || fail "invalid port: $port"; done
-[[ -f "$host_xedoc_home/auth.json" ]] || fail "missing $host_xedoc_home/auth.json"
-[[ -d "$host_xedoc_home/secrets" ]] || fail "missing $host_xedoc_home/secrets"
+[[ -f "$host_xkodr_home/auth.json" ]] || fail "missing $host_xkodr_home/auth.json"
+[[ -d "$host_xkodr_home/secrets" ]] || fail "missing $host_xkodr_home/secrets"
 if [[ -z "$advertise_host" ]]; then
   advertise_host="$(outbound_ipv4)" || fail "could not determine a non-loopback outbound IPv4 address; pass --advertise-host"
 fi
@@ -287,7 +289,7 @@ package_zip="$(cd "$(dirname "$package_zip")" && pwd)/$(basename "$package_zip")
 [[ -f "$package_zip" ]] || fail "package does not exist: $package_zip"
 [[ "$(package_target "$package_zip")" == "$triple" ]] || fail "package target does not match $target"
 
-build_context="$(mktemp -d "${TMPDIR:-/tmp}/xedoc-remote-agent-docker.XXXXXX")"
+build_context="$(mktemp -d "${TMPDIR:-/tmp}/xkodr-remote-agent-docker.XXXXXX")"
 trap 'rm -rf "$build_context"' EXIT
 ln "$package_zip" "$build_context/package.zip" 2>/dev/null ||
   cp "$package_zip" "$build_context/package.zip"
@@ -302,11 +304,11 @@ docker run -d --platform "$platform" --name "$container_name" --hostname "$conta
   -p "0.0.0.0:${normal_port}:46000/tcp" -p "0.0.0.0:${pairing_port}:46001/tcp" \
   -p "127.0.0.1:${discovery_port}:${discovery_port}/tcp" \
   -p "127.0.0.1:${ssh_port}:22/tcp" \
-  --mount "type=bind,src=$host_xedoc_home/auth.json,dst=/root/.xedoc/auth.json,readonly" \
-  --mount "type=bind,src=$host_xedoc_home/secrets,dst=/root/.xedoc/secrets,readonly" \
+  --mount "type=bind,src=$host_xkodr_home/auth.json,dst=/root/.xkodr/auth.json,readonly" \
+  --mount "type=bind,src=$host_xkodr_home/secrets,dst=/root/.xkodr/secrets,readonly" \
   --mount "type=bind,src=$script_dir,dst=/e2e,readonly" \
   "$image_name" >/dev/null
-docker exec "$container_name" sh -ceu "cat > /root/.xedoc/config.toml <<'EOF'
+docker exec "$container_name" sh -ceu "cat > /root/.xkodr/config.toml <<'EOF'
 model = \"$model\"
 model_provider = \"openai\"
 approval_policy = \"never\"
@@ -324,10 +326,10 @@ max_wait_seconds = 120
 max_discovery_seconds = 10
 audit_retention_days = 90
 EOF
-mkdir -p /root/.xedoc/remote-agent
-printf '%s\n' 'controller = \"unix:///root/.xedoc/app-server-control/app-server-control.sock\"' > /root/.xedoc/remote-agent/bootstrap.toml
-chmod 700 /root/.xedoc/remote-agent
-chmod 600 /root/.xedoc/remote-agent/bootstrap.toml"
+mkdir -p /root/.xkodr/remote-agent
+printf '%s\n' 'controller = \"unix:///root/.xkodr/app-server-control/app-server-control.sock\"' > /root/.xkodr/remote-agent/bootstrap.toml
+chmod 700 /root/.xkodr/remote-agent
+chmod 600 /root/.xkodr/remote-agent/bootstrap.toml"
 ssh_public_keys="$(cat "$HOME"/.ssh/id_*.pub 2>/dev/null || true)"
 ssh_known_hosts=""
 if [[ -n "$ssh_public_keys" ]]; then
@@ -338,8 +340,8 @@ if [[ -n "$ssh_public_keys" ]]; then
   printf '[127.0.0.1]:%s %s\n' "$ssh_port" \
     "$(docker exec "$container_name" cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d' ' -f1,2)" >"$ssh_known_hosts"
 fi
-docker exec "$container_name" xedoc app-server daemon start
-docker exec "$container_name" xedoc app-server daemon version
+docker exec "$container_name" xkodr app-server daemon start
+docker exec "$container_name" xkodr app-server daemon version
 docker exec -d "$container_name" env PYTHONPATH=/e2e python3 /e2e/remote_agent_docker_e2e.py \
   discovery-relay-server --tcp-port "$discovery_port" --udp-port 43371
 relay_session="$(discovery_relay_session)"
@@ -348,7 +350,7 @@ tmux new-session -d -s "$relay_session" \
   discovery-relay-client --udp-port "$discovery_port" --tcp-port "$discovery_port"
 sleep 0.1
 tmux has-session -t "$relay_session" 2>/dev/null || fail "could not start the local discovery relay"
-peer_host_id="$(docker exec "$container_name" /opt/xedoc/xedoc-resources/remote-agent/runtime/python/bin/python3 -B -c 'import sqlite3; print(sqlite3.connect("/root/.xedoc/remote-agent/peer-state.sqlite3").execute("SELECT host_id FROM identity WHERE singleton = 1").fetchone()[0])')"
+peer_host_id="$(docker exec "$container_name" /opt/xkodr/xkodr-resources/remote-agent/runtime/python/bin/python3 -B -c 'import sqlite3; print(sqlite3.connect("/root/.xkodr/remote-agent/peer-state.sqlite3").execute("SELECT host_id FROM identity WHERE singleton = 1").fetchone()[0])')"
 register_local_discovery "$peer_host_id" "$discovery_port"
 if [[ -n "$ssh_known_hosts" ]]; then
   python3 - "$peer_host_id" "$ssh_port" "$ssh_known_hosts" <<'PY'
@@ -359,7 +361,7 @@ import sys
 import tempfile
 
 host_id, port, known_hosts = sys.argv[1:4]
-directory = Path(tempfile.gettempdir()) / f"xedoc-remote-agent-discovery-{os.getuid()}"
+directory = Path(tempfile.gettempdir()) / f"xkodr-remote-agent-discovery-{os.getuid()}"
 directory.mkdir(mode=0o700, parents=True, exist_ok=True)
 directory.chmod(0o700)
 hint = directory / f"{host_id}.ssh"
@@ -378,12 +380,12 @@ temporary.chmod(0o600)
 temporary.replace(hint)
 PY
 fi
-code="$(docker exec "$container_name" xedoc-remote-agentd enrollment create | python3 -c 'import json,sys; print(json.load(sys.stdin)["code"])')"
+code="$(docker exec "$container_name" xkodr-remote-agentd enrollment create | python3 -c 'import json,sys; print(json.load(sys.stdin)["code"])')"
 cat <<EOF
 ==> Ready: managed peer $container_name
 Enrollment code: $code
 Pair from the coordinator:
-  xedoc-session remote-agent-enroll
+  xkodr-session remote-agent-enroll
 EOF
 if [[ -n "$ssh_known_hosts" ]]; then
   cat <<EOF

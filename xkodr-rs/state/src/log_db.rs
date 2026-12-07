@@ -55,8 +55,8 @@ pub fn default_filter() -> Targets {
         .with_default(LevelFilter::TRACE)
         .with_target("hyper_util", LevelFilter::WARN)
         .with_target("log", LevelFilter::OFF)
-        .with_target("xedoc_otel.log_only", LevelFilter::OFF)
-        .with_target("xedoc_otel.trace_safe", LevelFilter::OFF)
+        .with_target("xkodr_otel.log_only", LevelFilter::OFF)
+        .with_target("xkodr_otel.trace_safe", LevelFilter::OFF)
         .with_target("rmcp::service", LevelFilter::INFO)
         .with_target("xkodr_api::responses_websocket_timing", LevelFilter::OFF)
 }
@@ -210,7 +210,7 @@ where
         }
 
         // The SDK emits DEBUG timer meta-events every second per process; these
-        // were over 30% of retained logs in measured high-fanout Xedoc environments.
+        // were over 30% of retained logs in measured high-fanout Xkodr environments.
         if metadata.target() == "opentelemetry_sdk"
             && matches!(
                 *metadata.level(),

@@ -1,4 +1,4 @@
-//! Constrained protocol types and execution for Xedoc extension scripts.
+//! Constrained protocol types and execution for Xkodr extension scripts.
 
 mod interaction;
 mod invoker;

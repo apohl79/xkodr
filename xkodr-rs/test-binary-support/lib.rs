@@ -6,9 +6,9 @@ use xkodr_arg0::Arg0PathEntryGuard;
 use xkodr_arg0::arg0_dispatch;
 
 pub struct TestBinaryDispatchGuard {
-    _xedoc_home: TempDir,
+    _xkodr_home: TempDir,
     arg0: Arg0PathEntryGuard,
-    _previous_xedoc_home: Option<std::ffi::OsString>,
+    _previous_xkodr_home: Option<std::ffi::OsString>,
 }
 
 impl TestBinaryDispatchGuard {
@@ -24,7 +24,7 @@ pub enum TestBinaryDispatchMode {
 }
 
 pub fn configure_test_binary_dispatch<F>(
-    xedoc_home_prefix: &str,
+    xkodr_home_prefix: &str,
     classify: F,
 ) -> Option<TestBinaryDispatchGuard>
 where
@@ -44,28 +44,28 @@ where
         }
         TestBinaryDispatchMode::Skip => None,
         TestBinaryDispatchMode::InstallAliases => {
-            let xedoc_home = match tempfile::Builder::new().prefix(xedoc_home_prefix).tempdir() {
-                Ok(xedoc_home) => xedoc_home,
-                Err(error) => panic!("failed to create test XEDOC_HOME: {error}"),
+            let xkodr_home = match tempfile::Builder::new().prefix(xkodr_home_prefix).tempdir() {
+                Ok(xkodr_home) => xkodr_home,
+                Err(error) => panic!("failed to create test XKODR_HOME: {error}"),
             };
-            let previous_xedoc_home = std::env::var_os("XEDOC_HOME");
+            let previous_xkodr_home = std::env::var_os("XKODR_HOME");
             let previous_xkodr_home = std::env::var_os("XKODR_HOME");
             // Safety: this runs from a test ctor before test threads begin.
             unsafe {
-                std::env::set_var("XEDOC_HOME", xedoc_home.path());
-                std::env::set_var("XKODR_HOME", xedoc_home.path());
+                std::env::set_var("XKODR_HOME", xkodr_home.path());
+                std::env::set_var("XKODR_HOME", xkodr_home.path());
             }
 
             let arg0 = match arg0_dispatch() {
                 Some(arg0) => arg0,
                 None => panic!("failed to configure arg0 dispatch aliases for test binary"),
             };
-            match previous_xedoc_home.as_ref() {
+            match previous_xkodr_home.as_ref() {
                 Some(value) => unsafe {
-                    std::env::set_var("XEDOC_HOME", value);
+                    std::env::set_var("XKODR_HOME", value);
                 },
                 None => unsafe {
-                    std::env::remove_var("XEDOC_HOME");
+                    std::env::remove_var("XKODR_HOME");
                 },
             }
             match previous_xkodr_home.as_ref() {
@@ -78,9 +78,9 @@ where
             }
 
             Some(TestBinaryDispatchGuard {
-                _xedoc_home: xedoc_home,
+                _xkodr_home: xkodr_home,
                 arg0,
-                _previous_xedoc_home: previous_xedoc_home,
+                _previous_xkodr_home: previous_xkodr_home,
             })
         }
     }

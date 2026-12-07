@@ -76,7 +76,7 @@ pub(crate) enum ShellRuntimeBackend {
     ShellCommandClassic,
     /// zsh-fork backend for the `shell_command` tool.
     ///
-    /// On Unix, attempts to run via the zsh-fork + `xedoc-shell-escalation`
+    /// On Unix, attempts to run via the zsh-fork + `xkodr-shell-escalation`
     /// adapter, with fallback to the standard shell runtime flow if
     /// prerequisites are not met.
     ShellCommandZshFork,
@@ -296,10 +296,10 @@ impl ToolRuntime<ShellRequest, ExecToolCallOutput> for ShellRuntime {
                 managed_network,
                 Some(&req.turn_environment.environment_id),
             )
-            .map_err(ToolError::Xedoc)?;
+            .map_err(ToolError::Xkodr)?;
         let out = execute_env(env, Self::stdout_stream(ctx))
             .await
-            .map_err(ToolError::Xedoc)?;
+            .map_err(ToolError::Xkodr)?;
         Ok(out)
     }
 }

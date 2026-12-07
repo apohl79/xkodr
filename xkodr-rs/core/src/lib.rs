@@ -1,4 +1,4 @@
-//! Root of the `xedoc-core` library.
+//! Root of the `xkodr-core` library.
 
 // Prevent accidental direct writes to stdout/stderr in library code. All
 // user-visible output must go through the appropriate abstraction (e.g.,
@@ -13,26 +13,26 @@ pub(crate) use xkodr_core_client::responses_metadata;
 mod responses_retry;
 pub(crate) mod session;
 pub use session::SteerInputError;
-pub use xkodr_core_client::XedocResponsesMetadata;
+pub use xkodr_core_client::XkodrResponsesMetadata;
 mod compact_hierarchical;
 mod compact_model_fallback;
 mod compact_progress;
 mod compact_remote;
 mod compact_remote_v2;
 mod compact_token_budget;
-mod xedoc_thread;
+mod xkodr_thread;
 pub use session::turn_context::TurnContext;
-pub use xedoc_thread::BackgroundTerminalInfo;
-pub use xedoc_thread::ThreadConfigSnapshot;
-pub use xedoc_thread::TryStartTurnIfIdleError;
-pub use xedoc_thread::TryStartTurnIfIdleRejectionReason;
-pub use xedoc_thread::XedocThread;
-pub use xedoc_thread::XedocThreadSettingsOverrides;
 pub(crate) use xkodr_core_config::config_lock;
+pub use xkodr_thread::BackgroundTerminalInfo;
+pub use xkodr_thread::ThreadConfigSnapshot;
+pub use xkodr_thread::TryStartTurnIfIdleError;
+pub use xkodr_thread::TryStartTurnIfIdleRejectionReason;
+pub use xkodr_thread::XkodrThread;
+pub use xkodr_thread::XkodrThreadSettingsOverrides;
 mod agent;
 mod agent_communication;
 mod command_canonicalization;
-mod xedoc_delegate;
+mod xkodr_delegate;
 pub use xkodr_core_config::config;
 pub mod context;
 mod context_manager;
@@ -117,8 +117,8 @@ pub use xkodr_core_response_items::web_search_action_detail;
 pub type ConversationManager = ThreadManager;
 #[deprecated(note = "use NewThread")]
 pub type NewConversation = NewThread;
-#[deprecated(note = "use XedocThread")]
-pub type XedocConversation = XedocThread;
+#[deprecated(note = "use XkodrThread")]
+pub type XkodrConversation = XkodrThread;
 pub(crate) mod agents_md;
 mod agents_md_manager;
 pub use agents_md::DEFAULT_AGENTS_MD_FILENAME;
@@ -197,8 +197,8 @@ pub use xkodr_core_client::ModelClientSession;
 pub use xkodr_core_client::Prompt;
 pub use xkodr_core_client::ResponseEvent;
 pub use xkodr_core_client::ResponseStream;
-pub use xkodr_core_client::X_XEDOC_INSTALLATION_ID_HEADER;
-pub use xkodr_core_client::X_XEDOC_TURN_METADATA_HEADER;
+pub use xkodr_core_client::X_XKODR_INSTALLATION_ID_HEADER;
+pub use xkodr_core_client::X_XKODR_TURN_METADATA_HEADER;
 pub use xkodr_core_context_manager::content_items_to_text;
 pub use xkodr_prompts::REVIEW_PROMPT;
 pub mod compact;

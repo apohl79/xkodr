@@ -20,7 +20,7 @@ use xkodr_app_server_protocol::FsWatchResponse;
 use xkodr_app_server_protocol::FsWriteFileParams;
 use xkodr_app_server_protocol::JSONRPCNotification;
 use xkodr_app_server_protocol::RequestId;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_URL_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_URL_ENV_VAR;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 #[cfg(unix)]
@@ -36,9 +36,9 @@ const DEFAULT_READ_TIMEOUT: Duration = Duration::from_secs(60);
 const DEFAULT_READ_TIMEOUT: Duration = Duration::from_secs(10);
 const OPTIONAL_FS_CHANGE_TIMEOUT: Duration = Duration::from_secs(2);
 
-async fn initialized_mcp(xedoc_home: &TempDir) -> Result<TestAppServer> {
+async fn initialized_mcp(xkodr_home: &TempDir) -> Result<TestAppServer> {
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -71,11 +71,11 @@ fn absolute_path(path: PathBuf) -> AbsolutePathBuf {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_get_metadata_returns_only_used_fields() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let file_path = xedoc_home.path().join("note.txt");
+    let xkodr_home = TempDir::new()?;
+    let file_path = xkodr_home.path().join("note.txt");
     std::fs::write(&file_path, "hello")?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_get_metadata_request(xkodr_app_server_protocol::FsGetMetadataParams {
             path: absolute_path(file_path.clone()),
@@ -125,13 +125,13 @@ async fn fs_get_metadata_returns_only_used_fields() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_methods_return_error_when_local_environment_is_disabled() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let absolute_file = xedoc_home.path().join("absolute.txt");
+    let xkodr_home = TempDir::new()?;
+    let absolute_file = xkodr_home.path().join("absolute.txt");
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
-        .with_env_overrides(&[(XEDOC_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
+        .with_env_overrides(&[(XKODR_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -149,13 +149,13 @@ async fn fs_methods_return_error_when_local_environment_is_disabled() -> Result<
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_get_metadata_reports_symlink() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let file_path = xedoc_home.path().join("note.txt");
-    let symlink_path = xedoc_home.path().join("note-link.txt");
+    let xkodr_home = TempDir::new()?;
+    let file_path = xkodr_home.path().join("note.txt");
+    let symlink_path = xkodr_home.path().join("note-link.txt");
     std::fs::write(&file_path, "hello")?;
     symlink(&file_path, &symlink_path)?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_get_metadata_request(xkodr_app_server_protocol::FsGetMetadataParams {
             path: absolute_path(symlink_path),
@@ -177,15 +177,15 @@ async fn fs_get_metadata_reports_symlink() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_methods_cover_current_fs_utils_surface() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source_dir = xedoc_home.path().join("source");
+    let xkodr_home = TempDir::new()?;
+    let source_dir = xkodr_home.path().join("source");
     let nested_dir = source_dir.join("nested");
     let source_file = source_dir.join("root.txt");
-    let copied_dir = xedoc_home.path().join("copied");
-    let copy_file_path = xedoc_home.path().join("copy.txt");
+    let copied_dir = xkodr_home.path().join("copied");
+    let copy_file_path = xkodr_home.path().join("copy.txt");
     let nested_file = nested_dir.join("note.txt");
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
 
     let create_directory_request_id = mcp
         .send_fs_create_directory_request(xkodr_app_server_protocol::FsCreateDirectoryParams {
@@ -328,11 +328,11 @@ async fn fs_methods_cover_current_fs_utils_surface() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_write_file_accepts_base64_bytes() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let file_path = xedoc_home.path().join("blob.bin");
+    let xkodr_home = TempDir::new()?;
+    let file_path = xkodr_home.path().join("blob.bin");
     let bytes = [0_u8, 1, 2, 255];
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let write_request_id = mcp
         .send_fs_write_file_request(FsWriteFileParams {
             path: absolute_path(file_path.clone()),
@@ -370,10 +370,10 @@ async fn fs_write_file_accepts_base64_bytes() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_write_file_rejects_invalid_base64() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let file_path = xedoc_home.path().join("blob.bin");
+    let xkodr_home = TempDir::new()?;
+    let file_path = xkodr_home.path().join("blob.bin");
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_write_file_request(FsWriteFileParams {
             path: absolute_path(file_path),
@@ -399,11 +399,11 @@ async fn fs_write_file_rejects_invalid_base64() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_methods_reject_relative_paths() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let absolute_file = xedoc_home.path().join("absolute.txt");
+    let xkodr_home = TempDir::new()?;
+    let absolute_file = xkodr_home.path().join("absolute.txt");
     std::fs::write(&absolute_file, "hello")?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
 
     let read_id = mcp
         .send_raw_request("fs/readFile", Some(json!({ "path": "relative.txt" })))
@@ -523,15 +523,15 @@ async fn fs_methods_reject_relative_paths() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_copy_rejects_directory_without_recursive() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source_dir = xedoc_home.path().join("source");
+    let xkodr_home = TempDir::new()?;
+    let source_dir = xkodr_home.path().join("source");
     std::fs::create_dir_all(&source_dir)?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_copy_request(FsCopyParams {
             source_path: absolute_path(source_dir),
-            destination_path: absolute_path(xedoc_home.path().join("dest")),
+            destination_path: absolute_path(xkodr_home.path().join("dest")),
             recursive: false,
         })
         .await?;
@@ -550,11 +550,11 @@ async fn fs_copy_rejects_directory_without_recursive() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_copy_rejects_copying_directory_into_descendant() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source_dir = xedoc_home.path().join("source");
+    let xkodr_home = TempDir::new()?;
+    let source_dir = xkodr_home.path().join("source");
     std::fs::create_dir_all(source_dir.join("nested"))?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_copy_request(FsCopyParams {
             source_path: absolute_path(source_dir.clone()),
@@ -578,14 +578,14 @@ async fn fs_copy_rejects_copying_directory_into_descendant() -> Result<()> {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_copy_preserves_symlinks_in_recursive_copy() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source_dir = xedoc_home.path().join("source");
+    let xkodr_home = TempDir::new()?;
+    let source_dir = xkodr_home.path().join("source");
     let nested_dir = source_dir.join("nested");
-    let copied_dir = xedoc_home.path().join("copied");
+    let copied_dir = xkodr_home.path().join("copied");
     std::fs::create_dir_all(&nested_dir)?;
     symlink("nested", source_dir.join("nested-link"))?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_copy_request(FsCopyParams {
             source_path: absolute_path(source_dir),
@@ -610,9 +610,9 @@ async fn fs_copy_preserves_symlinks_in_recursive_copy() -> Result<()> {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_copy_ignores_unknown_special_files_in_recursive_copy() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let source_dir = xedoc_home.path().join("source");
-    let copied_dir = xedoc_home.path().join("copied");
+    let xkodr_home = TempDir::new()?;
+    let source_dir = xkodr_home.path().join("source");
+    let copied_dir = xkodr_home.path().join("copied");
     std::fs::create_dir_all(&source_dir)?;
     std::fs::write(source_dir.join("note.txt"), "hello")?;
     let fifo_path = source_dir.join("named-pipe");
@@ -625,7 +625,7 @@ async fn fs_copy_ignores_unknown_special_files_in_recursive_copy() -> Result<()>
         );
     }
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_copy_request(FsCopyParams {
             source_path: absolute_path(source_dir),
@@ -651,8 +651,8 @@ async fn fs_copy_ignores_unknown_special_files_in_recursive_copy() -> Result<()>
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_copy_rejects_standalone_fifo_source() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let fifo_path = xedoc_home.path().join("named-pipe");
+    let xkodr_home = TempDir::new()?;
+    let fifo_path = xkodr_home.path().join("named-pipe");
     let output = Command::new("mkfifo").arg(&fifo_path).output()?;
     if !output.status.success() {
         anyhow::bail!(
@@ -662,11 +662,11 @@ async fn fs_copy_rejects_standalone_fifo_source() -> Result<()> {
         );
     }
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let request_id = mcp
         .send_fs_copy_request(FsCopyParams {
             source_path: absolute_path(fifo_path),
-            destination_path: absolute_path(xedoc_home.path().join("copied")),
+            destination_path: absolute_path(xkodr_home.path().join("copied")),
             recursive: false,
         })
         .await?;
@@ -683,13 +683,13 @@ async fn fs_copy_rejects_standalone_fifo_source() -> Result<()> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_watch_directory_reports_changed_child_paths_and_unwatch_stops_notifications()
 -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let git_dir = xedoc_home.path().join("repo").join(".git");
+    let xkodr_home = TempDir::new()?;
+    let git_dir = xkodr_home.path().join("repo").join(".git");
     let fetch_head = git_dir.join("FETCH_HEAD");
     std::fs::create_dir_all(&git_dir)?;
     std::fs::write(&fetch_head, "old\n")?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let watch_id = "watch-git-dir".to_string();
     let watch_request_id = mcp
         .send_fs_watch_request(xkodr_app_server_protocol::FsWatchParams {
@@ -751,13 +751,13 @@ async fn fs_watch_directory_reports_changed_child_paths_and_unwatch_stops_notifi
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_watch_file_reports_atomic_replace_events() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let git_dir = xedoc_home.path().join("repo").join(".git");
+    let xkodr_home = TempDir::new()?;
+    let git_dir = xkodr_home.path().join("repo").join(".git");
     let head_path = git_dir.join("HEAD");
     std::fs::create_dir_all(&git_dir)?;
     std::fs::write(&head_path, "ref: refs/heads/main\n")?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let watch_id = "watch-head".to_string();
     let watch_request_id = mcp
         .send_fs_watch_request(xkodr_app_server_protocol::FsWatchParams {
@@ -791,12 +791,12 @@ async fn fs_watch_file_reports_atomic_replace_events() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_watch_allows_missing_file_targets() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let git_dir = xedoc_home.path().join("repo").join(".git");
+    let xkodr_home = TempDir::new()?;
+    let git_dir = xkodr_home.path().join("repo").join(".git");
     let fetch_head = git_dir.join("FETCH_HEAD");
     std::fs::create_dir_all(&git_dir)?;
 
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
     let watch_id = "watch-fetch-head".to_string();
     let watch_request_id = mcp
         .send_fs_watch_request(xkodr_app_server_protocol::FsWatchParams {
@@ -830,8 +830,8 @@ async fn fs_watch_allows_missing_file_targets() -> Result<()> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fs_watch_rejects_relative_paths() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
-    let mut mcp = initialized_mcp(&xedoc_home).await?;
+    let xkodr_home = TempDir::new()?;
+    let mut mcp = initialized_mcp(&xkodr_home).await?;
 
     let watch_id = mcp
         .send_raw_request(

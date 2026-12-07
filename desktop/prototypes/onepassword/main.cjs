@@ -11,8 +11,8 @@ require("debug").disable();
 const { installNativeBridge } = require(app.isPackaged ? "./onepassword-native.js" : "../../src/onepassword-native.js");
 
 const extensionId = "aeblfdkhhhdcdjpifhhbdiojplfjncoa";
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), "xedoc-onepassword-profile-"));
-app.setName("Xedoc 1Password Probe");
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "xkodr-onepassword-profile-"));
+app.setName("Xkodr 1Password Probe");
 app.setPath("userData", profile);
 app.setPath("sessionData", profile);
 app.on("window-all-closed", () => app.quit());
@@ -145,10 +145,10 @@ app.whenReady().then(async () => {
   const server = http.createServer((_request, response) => {
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     response.setHeader("Content-Security-Policy", "default-src 'none'; form-action 'none'; style-src 'unsafe-inline'");
-    response.end(`<!doctype html><title>Xedoc dummy login</title>
+    response.end(`<!doctype html><title>Xkodr dummy login</title>
       <style>body{font:18px system-ui;padding:24px;max-width:680px}label{display:block;margin:12px 0}input{font:inherit}code{user-select:all}</style>
       <h1>1Password compatibility probe</h1>
-      <p>This separate experiment never changes normal Xedoc browser sessions.</p>
+      <p>This separate experiment never changes normal Xkodr browser sessions.</p>
       <p>Use <b>1Password → Open 1Password</b> (Cmd+Shift+P).</p>
       <p>For inline suggestions, click a field or use
       <b>1Password → Show autofill suggestions</b> (Cmd+P).
@@ -159,7 +159,7 @@ app.whenReady().then(async () => {
       Return to this window, open 1Password, then choose <b>Autofill</b> for that login.
       Approve 1Password's HTTP confirmation if prompted.</p>
       <p>Searching a real site's login does not make it match this dummy page.
-      <b>Open &amp; Fill</b> to other sites is blocked. Normal Xedoc panels are not
+      <b>Open &amp; Fill</b> to other sites is blocked. Normal Xkodr panels are not
       connected to this experiment.</p>
       <p>Account sign-in opens inside this probe on official 1Password sites only.
       External SSO and unrelated pop-ups are blocked. This temporary session quits after
@@ -172,7 +172,7 @@ app.whenReady().then(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   app.once("before-quit", () => server.close());
   dummyURL = `http://127.0.0.1:${server.address().port}/`;
-  dummy = await createWindow(dummyURL, "Xedoc dummy login");
+  dummy = await createWindow(dummyURL, "Xkodr dummy login");
   extensions.selectTab(dummy.webContents);
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: "1Password", submenu: [

@@ -1,8 +1,8 @@
 # Scripted model-routing architecture
 
-This document defines Xedoc's sole model-router architecture. A configured local
+This document defines Xkodr's sole model-router architecture. A configured local
 script owns router policy, classification, route selection, settings structure,
-and approval content. Xedoc remains the validated interaction host: it manages
+and approval content. Xkodr remains the validated interaction host: it manages
 process lifecycle and turn state, renders constrained UI surfaces, and applies
 only eligible routes.
 
@@ -22,16 +22,16 @@ only eligible routes.
 
 ## Design goals
 
-- Support exactly one router implementation: the configured script. Xedoc has
+- Support exactly one router implementation: the configured script. Xkodr has
   no built-in classifier, ranker, decision engine, or approval-policy fallback.
 - Use a short-lived, JSON-over-stdio command contract shaped like the existing
   status-line command.
 - Make `/model-router` a script-driven settings surface: the script supplies
   menus, values, descriptions, models, policies, and action handling.
 - Let the script decide whether a routing choice needs approval, then supply
-  the approval text and override choices that Xedoc renders.
+  the approval text and override choices that Xkodr renders.
 - Keep routing available from all existing clients, not only the TUI.
-- Preserve Xedoc's authority over mutable turn state, model eligibility,
+- Preserve Xkodr's authority over mutable turn state, model eligibility,
   cancellation, error handling, and diagnostics.
 
 ## Ownership boundary
@@ -44,12 +44,12 @@ The script owns:
 - Whether a route needs approval.
 - Approval copy, options, override choices, and interpretation of user answers.
 
-Xedoc owns:
+Xkodr owns:
 
 - Process lifecycle, timeout, cancellation, stderr diagnostics, and
   output-size limits.
 - Rendering a constrained declarative UI.
-- Turn lifecycle and applying a route only after validation against Xedoc's
+- Turn lifecycle and applying a route only after validation against Xkodr's
   currently eligible provider/model catalog.
 - Preserve the current route if the script fails, times out, or proposes an
   invalid route. This is host failure handling, not an alternate router.
@@ -81,7 +81,7 @@ max_recent_message_bytes = 24576
 ambiguity. There is no built-in backend or migration fallback: every
 model-router decision and interaction is script-owned.
 
-The script persists its own policy and settings. Xedoc does not attempt to
+The script persists its own policy and settings. Xkodr does not attempt to
 translate arbitrary script settings back into `config.toml`.
 
 ### Required settings parity
@@ -115,29 +115,29 @@ baseline.
 
 ## Settings lifecycle
 
-Settings have one explicit round trip for every user action. Xedoc never
+Settings have one explicit round trip for every user action. Xkodr never
 calculates a next settings state or writes a script-owned setting.
 
-1. The user enters `/model-router`. Xedoc invokes `settings.open` and includes
+1. The user enters `/model-router`. Xkodr invokes `settings.open` and includes
    renderer capabilities, the current route, and the current eligible model
    catalog.
 2. The script reads its persisted settings and returns a `menu` interaction
-   with an opaque `continuation` token and a `stateRevision`. Xedoc renders
+   with an opaque `continuation` token and a `stateRevision`. Xkodr renders
    that menu exactly as returned.
 3. The user opens or changes a setting. For example, choosing **Approval
    prompts** opens a script-provided enum form, while choosing **Reporting
    baseline** opens a script-provided model-route form whose options are
    derived from the host catalog.
-4. The user submits a choice. Xedoc invokes `interaction.respond` with the
+4. The user submits a choice. Xkodr invokes `interaction.respond` with the
    continuation token, interaction ID, action ID, field values, and the
    rendered state revision.
 5. The script validates the action against its current settings, persists the
    update atomically, and returns the complete replacement surface with its new
    state revision. It may return a nested menu, the parent menu, a notice, or
    a validation error.
-6. Xedoc validates only the response shape and any host-defined model route,
+6. Xkodr validates only the response shape and any host-defined model route,
    replaces the active view with the returned surface, and does not mutate
-   `config.toml`. If the script rejects the update or returns an error, Xedoc
+   `config.toml`. If the script rejects the update or returns an error, Xkodr
    keeps the last rendered surface and shows the returned error.
 
 For the two requested examples:
@@ -149,7 +149,7 @@ For the two requested examples:
 
 `stateRevision` prevents stale interactions. If another settings action has
 already changed the script state, the script returns a conflict notice plus the
-newest complete menu; Xedoc does not attempt a local merge.
+newest complete menu; Xkodr does not attempt a local merge.
 
 ## Protocol
 
@@ -158,7 +158,7 @@ document on stdout:
 
 ```json
 {
-  "protocol": "xedoc.script/v1",
+  "protocol": "xkodr.script/v1",
   "requestId": "01J...",
   "extension": "model-router",
   "method": "routing.decide",
@@ -172,7 +172,7 @@ structured error:
 
 ```json
 {
-  "protocol": "xedoc.script/v1",
+  "protocol": "xkodr.script/v1",
   "requestId": "01J...",
   "result": { "kind": "route", "...": "..." }
 }
@@ -180,7 +180,7 @@ structured error:
 
 ```json
 {
-  "protocol": "xedoc.script/v1",
+  "protocol": "xkodr.script/v1",
   "requestId": "01J...",
   "result": { "kind": "interaction", "...": "..." }
 }
@@ -188,7 +188,7 @@ structured error:
 
 ```json
 {
-  "protocol": "xedoc.script/v1",
+  "protocol": "xkodr.script/v1",
   "requestId": "01J...",
   "error": { "code": "invalid_request", "message": "..." }
 }
@@ -294,7 +294,7 @@ The script responds with a declarative interaction:
 }
 ```
 
-On selection, Xedoc invokes `interaction.respond`:
+On selection, Xkodr invokes `interaction.respond`:
 
 ```json
 {
@@ -310,12 +310,12 @@ On selection, Xedoc invokes `interaction.respond`:
 ```
 
 The script performs any settings update and returns the replacement surface.
-Thus, the script—not Xedoc—always produces the fresh settings menu after an
+Thus, the script—not Xkodr—always produces the fresh settings menu after an
 action.
 
 ### Generic interactions
 
-Make interaction rendering generic within Xedoc, but expose it initially only
+Make interaction rendering generic within Xkodr, but expose it initially only
 through the `model-router` capability. The supported surface vocabulary is
 intentionally small:
 
@@ -337,11 +337,11 @@ only:
 
 Do not allow arbitrary HTML, terminal escape sequences, callbacks, or host
 command execution. The small surface vocabulary is the reusable extension seam
-for future scriptable Xedoc areas without becoming a general remote UI runtime.
+for future scriptable Xkodr areas without becoming a general remote UI runtime.
 
 ### Routing decisions
 
-For every eligible root or subagent turn, Xedoc calls `routing.decide` with
+For every eligible root or subagent turn, Xkodr calls `routing.decide` with
 bounded context:
 
 ```json
@@ -521,16 +521,16 @@ This is the current approval prompt in declarative form: all visible copy,
 current/proposed route details, button labels, allowed key bindings, override
 field labels, and every category value come from the script. The category IDs
 above are examples; the script supplies the actual axes and allowed values for
-its active policy. Xedoc validates only the constrained surface schema and
+its active policy. Xkodr validates only the constrained surface schema and
 honors bindings that the host advertised as available; it never invents a
 category, a model option, or a shortcut.
 
 Approval follows a two-stage interaction:
 
-1. Xedoc renders the returned confirmation surface. **Enter** accepts,
+1. Xkodr renders the returned confirmation surface. **Enter** accepts,
    **Esc** keeps the current route, and **O** opens the returned override form
    when those bindings were advertised by both host and script.
-2. Xedoc returns the selected action through `interaction.respond`. For an
+2. Xkodr returns the selected action through `interaction.respond`. For an
    override submission it returns every selected category value, for example:
 
    ```json
@@ -550,14 +550,14 @@ Approval follows a two-stage interaction:
    refreshed approval surface with the new proposed route or a `route` result.
    Only that subsequent, validated `route` response can apply a model change.
 
-For an active root turn, Xedoc sets `active: true` and `routeMutable: false`.
-The script may classify or report that input, but Xedoc must reject an attempt
+For an active root turn, Xkodr sets `active: true` and `routeMutable: false`.
+The script may classify or report that input, but Xkodr must reject an attempt
 to mutate the model. Active steering cannot reroute the turn in place.
 
 `routeMutable` is a host-owned guard, not a router setting or a permission the
 script may grant itself:
 
-| Value | When Xedoc sets it | Consequence |
+| Value | When Xkodr sets it | Consequence |
 | --- | --- | --- |
 | `true` | A newly accepted root turn before its model request starts, or a subagent before it is spawned. | A valid script route may replace the pending turn's model, provider, and reasoning effort. |
 | `false` | A user message is steering an already active root turn, or the pending request has otherwise become immutable. | The script may return a no-change decision or diagnostics, but any route-change result is rejected and the current route is retained. |
@@ -568,7 +568,7 @@ script to produce useful reporting or feedback for that input.
 
 ## Validation and failure behavior
 
-Before Xedoc applies any scripted route, it must:
+Before Xkodr applies any scripted route, it must:
 
 1. Verify the decision belongs to the pending turn and has not expired.
 2. Verify provider, model, and reasoning effort are in the host-supplied
@@ -590,7 +590,7 @@ failure:
 ## Integration shape
 
 Put protocol types and the subprocess executor in a small
-`xedoc-script-protocol` crate rather than adding them to the already large core
+`xkodr-script-protocol` crate rather than adding them to the already large core
 crate.
 
 ```mermaid
@@ -619,7 +619,7 @@ as a compatibility fallback.
 | Area | Existing integration point | Scripted-router change |
 | --- | --- | --- |
 | User configuration | [`ModelRouterConfigToml`](../../xkodr-rs/config/src/model_router.rs:93) and the effective feature-gated config in [`core-config`](../../xkodr-rs/core-config/src/config/mod.rs:616) | Configure the direct-exec argv command and host limits. Script-owned settings stay outside `config.toml`; no backend selector is exposed. |
-| Script runtime | [`run_status_line_command`](../../xkodr-rs/tui-status/src/status_line_command.rs:21) is the closest current one-shot stdin/stdout process runner. | Add `xedoc-script-protocol` plus a reusable core-side subprocess executor with request/response schemas, caps, timeout, cancellation, and prompt-free stderr diagnostics. Do not reuse TUI-only status-line code directly. |
+| Script runtime | [`run_status_line_command`](../../xkodr-rs/tui-status/src/status_line_command.rs:21) is the closest current one-shot stdin/stdout process runner. | Add `xkodr-script-protocol` plus a reusable core-side subprocess executor with request/response schemas, caps, timeout, cancellation, and prompt-free stderr diagnostics. Do not reuse TUI-only status-line code directly. |
 | Root routing | [`ModelRouterService::decide_root`](../../xkodr-rs/core/src/model_router.rs:124) is reached from [`root_shadow_routing::decide_for_accepted_input`](../../xkodr-rs/core/src/session/root_shadow_routing.rs:15). | Route every decision through the script host, while retaining host route validation and turn mutation in core. |
 | Active-turn steering | [`steering_bypass_root`](../../xkodr-rs/core/src/model_router.rs:164) is called by the root-routing helper for an active turn. | Send `active` and `routeMutable: false` to the script, but preserve the host bypass: a script result cannot mutate an active turn. |
 | Root approval and resume | [`session/handlers.rs`](../../xkodr-rs/core/src/session/handlers.rs:333) decides whether to park an input behind a router approval. | Generalize its pending approval record into a pending scripted interaction that retains the original operation, turn ID, expiry, and continuation token. Resume only after a validated script route result. |
@@ -632,10 +632,10 @@ as a compatibility fallback.
 | TUI approval | [`model_router_approval.rs`](../../xkodr-rs/tui-overlays/src/bottom_pane/model_router_approval.rs:31) currently owns router-specific keys, classifications, and preview logic. | Replace it with a generic constrained interaction renderer. The script supplies labels, bindings, axes, values, and recomputed preview; the TUI supplies only navigation and submission. |
 | Host-owned report and A/B actions | The TUI opens reports through [`config_update.rs`](../../xkodr-rs/tui/src/config_update.rs:234); app-server report handling and A/B control remain in [`model_router_report_server.rs`](../../xkodr-rs/app-server/src/model_router_report_server.rs:38) and [`thread_processor.rs`](../../xkodr-rs/app-server/src/request_processors/thread_processor.rs:443). | Treat `open-report`, `arm-ab`, and `disable-ab` as explicit, allow-listed host actions returned by a script menu. Do not let a script return an arbitrary URL, shell command, or RPC method. |
 
-The workspace already lists [`xedoc-model-router`](../../xkodr-rs/Cargo.toml:271)
+The workspace already lists [`xkodr-model-router`](../../xkodr-rs/Cargo.toml:271)
 as a first-party dependency. Add the new protocol/runtime crate to the same
 workspace and its Bazel targets, but do not place general extension machinery
-in `xedoc-core`.
+in `xkodr-core`.
 
 ## Execution plan
 
@@ -661,7 +661,7 @@ interaction content.
 5. **Reference script, ranking, packaging, then the tmux matrix.** Implement
    the bundled reference script according to
    [`docs/ranking-system.md`](../ranking-system.md), package and ship it with
-   Xedoc, then run the requested focused tmux matrix: every `/model-router`
+   Xkodr, then run the requested focused tmux matrix: every `/model-router`
    item and config update; all router modes; approval, override, and
    re-classification flows for every changed category; and feedback on/off with
    script-provided classification, confidence, routing/rating calculation, and

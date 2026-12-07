@@ -12,10 +12,10 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_sandbox;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use regex_lite::Regex;
@@ -132,7 +132,7 @@ fn parse_result(item: &Value) -> (Option<i64>, String) {
 }
 
 async fn submit_turn(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     approval_policy: AskForApproval,
     permission_profile: PermissionProfile,
@@ -140,7 +140,7 @@ async fn submit_turn(
     let session_model = test.session_configured.model.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -170,10 +170,10 @@ async fn submit_turn(
 }
 
 async fn expect_request_permissions_event(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_call_id: &str,
 ) -> RequestPermissionProfile {
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::RequestPermissions(_) | EventMsg::TurnComplete(_)
@@ -203,7 +203,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_exec_without_s
     let permission_profile = workspace_write_excluding_tmp();
     let permission_profile_for_config = permission_profile.clone();
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .permissions
@@ -269,7 +269,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_exec_without_s
         granted_permissions,
         normalized_requested_permissions.clone()
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::RequestPermissionsResponse {
             id: "permissions-call".to_string(),
             response: RequestPermissionsResponse {
@@ -279,7 +279,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_exec_without_s
         })
         .await?;
 
-    let completion_event = wait_for_event(&test.xedoc, |event| {
+    let completion_event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -287,14 +287,14 @@ async fn approved_folder_write_request_permissions_unblocks_later_exec_without_s
     })
     .await;
     if let EventMsg::ExecApprovalRequest(approval) = completion_event {
-        test.xedoc
+        test.xkodr
             .submit(Op::ExecApproval {
                 id: approval.effective_approval_id(),
                 turn_id: None,
                 decision: ReviewDecision::Approved,
             })
             .await?;
-        wait_for_event(&test.xedoc, |event| {
+        wait_for_event(&test.xkodr, |event| {
             matches!(event, EventMsg::TurnComplete(_))
         })
         .await;
@@ -327,7 +327,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_apply_patch() 
     let permission_profile = workspace_write_excluding_tmp();
     let permission_profile_for_config = permission_profile.clone();
 
-    let mut builder = test_xedoc().with_config(move |config| {
+    let mut builder = test_xkodr().with_config(move |config| {
         config.permissions.approval_policy = Constrained::allow_any(approval_policy);
         config
             .permissions
@@ -393,7 +393,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_apply_patch() 
         granted_permissions,
         normalized_requested_permissions.clone()
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::RequestPermissionsResponse {
             id: "permissions-call".to_string(),
             response: RequestPermissionsResponse {
@@ -403,7 +403,7 @@ async fn approved_folder_write_request_permissions_unblocks_later_apply_patch() 
         })
         .await?;
 
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ApplyPatchApprovalRequest(_) | EventMsg::TurnComplete(_)

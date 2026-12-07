@@ -8,9 +8,9 @@ use xkodr_config::CONFIG_TOML_FILE;
 use xkodr_core_plugins::installed_marketplaces::marketplace_install_root;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
@@ -42,22 +42,22 @@ fn write_marketplace_source(source: &Path, marker: &str) -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_add_local_directory_source() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     write_marketplace_source(source.path(), "local ref")?;
     let source_parent = source.path().parent().unwrap();
     let source_arg = format!("./{}", source.path().file_name().unwrap().to_string_lossy());
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .current_dir(source_parent)
         .args(["plugin", "marketplace", "add", source_arg.as_str()])
         .assert()
         .success();
 
-    let installed_root = marketplace_install_root(xedoc_home.path()).join("debug");
+    let installed_root = marketplace_install_root(xkodr_home.path()).join("debug");
     assert!(!installed_root.exists());
 
-    let config = std::fs::read_to_string(xedoc_home.path().join(CONFIG_TOML_FILE))?;
+    let config = std::fs::read_to_string(xkodr_home.path().join(CONFIG_TOML_FILE))?;
     let config: toml::Value = toml::from_str(&config)?;
     let expected_source = source.path().canonicalize()?.display().to_string();
     assert_eq!(
@@ -74,13 +74,13 @@ async fn marketplace_add_local_directory_source() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_add_json_prints_add_outcome() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     write_marketplace_source(source.path(), "local ref")?;
     let source_parent = source.path().parent().unwrap();
     let source_arg = format!("./{}", source.path().file_name().unwrap().to_string_lossy());
 
-    let assert = xedoc_command(xedoc_home.path())?
+    let assert = xkodr_command(xkodr_home.path())?
         .current_dir(source_parent)
         .args([
             "plugin",
@@ -109,12 +109,12 @@ async fn marketplace_add_json_prints_add_outcome() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_add_rejects_local_manifest_file_source() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     write_marketplace_source(source.path(), "local ref")?;
     let manifest_path = source.path().join(".agents/plugins/marketplace.json");
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args([
             "plugin",
             "marketplace",
@@ -132,11 +132,11 @@ async fn marketplace_add_rejects_local_manifest_file_source() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_add_rejects_sparse_for_local_directory_source() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let source = TempDir::new()?;
     write_marketplace_source(source.path(), "local ref")?;
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args([
             "plugin",
             "marketplace",

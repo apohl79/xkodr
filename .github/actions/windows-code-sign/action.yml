@@ -6,7 +6,7 @@ inputs:
     required: true
   binaries:
     description: Space-delimited binary basenames to sign.
-    default: "xedoc xedoc-responses-api-proxy xedoc-windows-sandbox-setup xedoc-command-runner"
+    default: "xkodr xkodr-responses-api-proxy xkodr-windows-sandbox-setup xkodr-command-runner"
   client-id:
     description: Azure Trusted Signing client ID.
     required: true

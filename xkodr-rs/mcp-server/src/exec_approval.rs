@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 use serde_json::json;
 use tracing::error;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::parse_command::ParsedCommand;
 use xkodr_protocol::protocol::Op;
@@ -26,16 +26,16 @@ pub struct ExecApprovalElicitRequestParams {
     pub requested_schema: Value,
 
     // These are additional fields the client can use to
-    // correlate the request with the xedoc tool call.
+    // correlate the request with the xkodr tool call.
     #[serde(rename = "threadId")]
     pub thread_id: ThreadId,
-    pub xedoc_elicitation: String,
-    pub xedoc_mcp_tool_call_id: String,
-    pub xedoc_event_id: String,
-    pub xedoc_call_id: String,
-    pub xedoc_command: Vec<String>,
-    pub xedoc_cwd: PathBuf,
-    pub xedoc_parsed_cmd: Vec<ParsedCommand>,
+    pub xkodr_elicitation: String,
+    pub xkodr_mcp_tool_call_id: String,
+    pub xkodr_event_id: String,
+    pub xkodr_call_id: String,
+    pub xkodr_command: Vec<String>,
+    pub xkodr_cwd: PathBuf,
+    pub xkodr_parsed_cmd: Vec<ParsedCommand>,
 }
 
 // TODO(mbolin): ExecApprovalResponse does not conform to ElicitResult. See:
@@ -52,19 +52,19 @@ pub(crate) async fn handle_exec_approval_request(
     command: Vec<String>,
     cwd: PathBuf,
     outgoing: Arc<crate::outgoing_message::OutgoingMessageSender>,
-    xedoc: Arc<XedocThread>,
+    xkodr: Arc<XkodrThread>,
     request_id: RequestId,
     tool_call_id: String,
     event_id: String,
     call_id: String,
     approval_id: String,
-    xedoc_parsed_cmd: Vec<ParsedCommand>,
+    xkodr_parsed_cmd: Vec<ParsedCommand>,
     thread_id: ThreadId,
 ) {
     let escaped_command =
         shlex::try_join(command.iter().map(String::as_str)).unwrap_or_else(|_| command.join(" "));
     let message = format!(
-        "Allow Xedoc to run `{escaped_command}` in `{cwd}`?",
+        "Allow Xkodr to run `{escaped_command}` in `{cwd}`?",
         cwd = cwd.to_string_lossy()
     );
 
@@ -72,13 +72,13 @@ pub(crate) async fn handle_exec_approval_request(
         message,
         requested_schema: json!({"type":"object","properties":{}}),
         thread_id,
-        xedoc_elicitation: "exec-approval".to_string(),
-        xedoc_mcp_tool_call_id: tool_call_id.clone(),
-        xedoc_event_id: event_id.clone(),
-        xedoc_call_id: call_id,
-        xedoc_command: command,
-        xedoc_cwd: cwd,
-        xedoc_parsed_cmd,
+        xkodr_elicitation: "exec-approval".to_string(),
+        xkodr_mcp_tool_call_id: tool_call_id.clone(),
+        xkodr_event_id: event_id.clone(),
+        xkodr_call_id: call_id,
+        xkodr_command: command,
+        xkodr_cwd: cwd,
+        xkodr_parsed_cmd,
     };
     let params_json = match serde_json::to_value(&params) {
         Ok(value) => value,
@@ -100,11 +100,11 @@ pub(crate) async fn handle_exec_approval_request(
 
     // Listen for the response on a separate task so we don't block the main agent loop.
     {
-        let xedoc = xedoc.clone();
+        let xkodr = xkodr.clone();
         let approval_id = approval_id.clone();
         let event_id = event_id.clone();
         tokio::spawn(async move {
-            on_exec_approval_response(approval_id, event_id, on_response, xedoc).await;
+            on_exec_approval_response(approval_id, event_id, on_response, xkodr).await;
         });
     }
 }
@@ -113,7 +113,7 @@ async fn on_exec_approval_response(
     approval_id: String,
     event_id: String,
     receiver: tokio::sync::oneshot::Receiver<serde_json::Value>,
-    xedoc: Arc<XedocThread>,
+    xkodr: Arc<XkodrThread>,
 ) {
     let response = receiver.await;
     let value = match response {
@@ -124,7 +124,7 @@ async fn on_exec_approval_response(
         }
     };
 
-    // Try to deserialize `value` and then make the appropriate call to `xedoc`.
+    // Try to deserialize `value` and then make the appropriate call to `xkodr`.
     let response = serde_json::from_value::<ExecApprovalResponse>(value).unwrap_or_else(|err| {
         error!("failed to deserialize ExecApprovalResponse: {err}");
         // If we cannot deserialize the response, we deny the request to be
@@ -134,7 +134,7 @@ async fn on_exec_approval_response(
         }
     });
 
-    if let Err(err) = xedoc
+    if let Err(err) = xkodr
         .submit(Op::ExecApproval {
             id: approval_id,
             turn_id: Some(event_id),

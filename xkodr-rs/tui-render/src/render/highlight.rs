@@ -10,7 +10,7 @@
 //! | `THEME` | `OnceLock<RwLock<Theme>>` | Active color theme, swappable at runtime |
 //! | `THEME_REVISION` | `AtomicU64` | Invalidates rendered-content caches after theme swaps |
 //! | `THEME_OVERRIDE` | `OnceLock<Option<String>>` | Persisted user preference (write-once) |
-//! | `XEDOC_HOME` | `OnceLock<Option<PathBuf>>` | Root for custom `.tmTheme` discovery |
+//! | `XKODR_HOME` | `OnceLock<Option<PathBuf>>` | Root for custom `.tmTheme` discovery |
 //!
 //! **Lifecycle:** call [`set_theme_override`] once at startup (after the final
 //! config is resolved) to persist the user preference and seed the `THEME`
@@ -53,7 +53,7 @@ static SYNTAX_SET: OnceLock<SyntaxSet> = OnceLock::new();
 static THEME: OnceLock<RwLock<Theme>> = OnceLock::new();
 static THEME_REVISION: AtomicU64 = AtomicU64::new(0);
 static THEME_OVERRIDE: OnceLock<Option<String>> = OnceLock::new();
-static XEDOC_HOME: OnceLock<Option<PathBuf>> = OnceLock::new();
+static XKODR_HOME: OnceLock<Option<PathBuf>> = OnceLock::new();
 
 // -- Embedded non-two-face themes --------------------------------------------
 
@@ -87,10 +87,10 @@ fn syntax_set() -> &'static SyntaxSet {
 // time — long before it reaches users.  A runtime warning would be
 // unactionable noise since users can't fix upstream themes.
 
-/// Set the user-configured syntax theme override and xedoc home path.
+/// Set the user-configured syntax theme override and xkodr home path.
 ///
 /// Call this with the **final resolved config** (after onboarding, resume, and
-/// fork reloads complete). The first call persists `name` and `xedoc_home` in
+/// fork reloads complete). The first call persists `name` and `xkodr_home` in
 /// `OnceLock`s used by startup/default theme resolution.
 ///
 /// Subsequent calls cannot change the persisted `OnceLock` values, but they
@@ -98,17 +98,17 @@ fn syntax_set() -> &'static SyntaxSet {
 ///
 /// Returns user-facing warnings for actionable configuration issues, such as
 /// unknown/invalid theme names or duplicate override persistence.
-pub fn set_theme_override(name: Option<String>, xedoc_home: Option<PathBuf>) -> Option<String> {
-    let warning = validate_theme_name(name.as_deref(), xedoc_home.as_deref());
+pub fn set_theme_override(name: Option<String>, xkodr_home: Option<PathBuf>) -> Option<String> {
+    let warning = validate_theme_name(name.as_deref(), xkodr_home.as_deref());
     let override_set_ok = THEME_OVERRIDE.set(name.clone()).is_ok();
-    let xedoc_home_set_ok = XEDOC_HOME.set(xedoc_home.clone()).is_ok();
+    let xkodr_home_set_ok = XKODR_HOME.set(xkodr_home.clone()).is_ok();
     if THEME.get().is_some() {
         set_syntax_theme(resolve_theme_with_override(
             name.as_deref(),
-            xedoc_home.as_deref(),
+            xkodr_home.as_deref(),
         ));
     }
-    if !override_set_ok || !xedoc_home_set_ok {
+    if !override_set_ok || !xkodr_home_set_ok {
         // This should never happen in practice — set_theme_override is only
         // called once at startup.  Keep as a debug breadcrumb in case a second
         // call site is added in the future.
@@ -119,18 +119,18 @@ pub fn set_theme_override(name: Option<String>, xedoc_home: Option<PathBuf>) -> 
 
 /// Check whether a theme name resolves to a bundled theme or a custom
 /// `.tmTheme` file.  Returns a user-facing warning when it does not.
-pub fn validate_theme_name(name: Option<&str>, xedoc_home: Option<&Path>) -> Option<String> {
+pub fn validate_theme_name(name: Option<&str>, xkodr_home: Option<&Path>) -> Option<String> {
     let name = name?;
-    let custom_theme_path_display = xedoc_home
+    let custom_theme_path_display = xkodr_home
         .map(|home| custom_theme_path(name, home).display().to_string())
-        .unwrap_or_else(|| format!("$XEDOC_HOME/themes/{name}.tmTheme"));
+        .unwrap_or_else(|| format!("$XKODR_HOME/themes/{name}.tmTheme"));
     // Bundled (two_face) and embedded themes always resolve.
     if parse_theme_name(name).is_some() || load_embedded_theme(name).is_some() {
         return None;
     }
     // Custom themes must parse successfully; an unreadable/invalid file should
     // still surface a startup warning so users can diagnose configuration issues.
-    if let Some(home) = xedoc_home {
+    if let Some(home) = xkodr_home {
         let custom_path = custom_theme_path(name, home);
         if custom_path.is_file() {
             if load_custom_theme(name, home).is_some() {
@@ -189,13 +189,13 @@ fn parse_theme_name(name: &str) -> Option<EmbeddedThemeName> {
 }
 
 /// Build the expected path for a custom theme file.
-fn custom_theme_path(name: &str, xedoc_home: &Path) -> PathBuf {
-    xedoc_home.join("themes").join(format!("{name}.tmTheme"))
+fn custom_theme_path(name: &str, xkodr_home: &Path) -> PathBuf {
+    xkodr_home.join("themes").join(format!("{name}.tmTheme"))
 }
 
-/// Try to load a custom `.tmTheme` file from `{xedoc_home}/themes/{name}.tmTheme`.
-fn load_custom_theme(name: &str, xedoc_home: &Path) -> Option<Theme> {
-    ThemeSet::get_theme(custom_theme_path(name, xedoc_home)).ok()
+/// Try to load a custom `.tmTheme` file from `{xkodr_home}/themes/{name}.tmTheme`.
+fn load_custom_theme(name: &str, xkodr_home: &Path) -> Option<Theme> {
+    ThemeSet::get_theme(custom_theme_path(name, xkodr_home)).ok()
 }
 
 fn adaptive_default_theme_selection() -> (EmbeddedThemeName, &'static str) {
@@ -219,7 +219,7 @@ pub fn adaptive_default_theme_name() -> &'static str {
 
 /// Build the theme from current override/default-theme settings.
 /// Extracted from the old `theme()` init closure so it can be reused.
-fn resolve_theme_with_override(name: Option<&str>, xedoc_home: Option<&Path>) -> Theme {
+fn resolve_theme_with_override(name: Option<&str>, xkodr_home: Option<&Path>) -> Theme {
     let ts = two_face::theme::extra();
 
     // Honor user-configured theme if valid.
@@ -232,8 +232,8 @@ fn resolve_theme_with_override(name: Option<&str>, xedoc_home: Option<&Path>) ->
         if let Some(theme) = load_embedded_theme(name) {
             return theme;
         }
-        // 3. Try loading {XEDOC_HOME}/themes/{name}.tmTheme from disk.
-        if let Some(home) = xedoc_home
+        // 3. Try loading {XKODR_HOME}/themes/{name}.tmTheme from disk.
+        if let Some(home) = xkodr_home
             && let Some(theme) = load_custom_theme(name, home)
         {
             return theme;
@@ -248,10 +248,10 @@ fn resolve_theme_with_override(name: Option<&str>, xedoc_home: Option<&Path>) ->
 /// Extracted from the old `theme()` init closure so it can be reused.
 fn build_default_theme() -> Theme {
     let name = THEME_OVERRIDE.get().and_then(|name| name.as_deref());
-    let xedoc_home = XEDOC_HOME
+    let xkodr_home = XKODR_HOME
         .get()
-        .and_then(|xedoc_home| xedoc_home.as_deref());
-    resolve_theme_with_override(name, xedoc_home)
+        .and_then(|xkodr_home| xkodr_home.as_deref());
+    resolve_theme_with_override(name, xkodr_home)
 }
 
 fn theme_lock() -> &'static RwLock<Theme> {
@@ -352,7 +352,7 @@ pub fn configured_theme_name() -> String {
         if parse_theme_name(name).is_some() || load_embedded_theme(name).is_some() {
             return name.clone();
         }
-        if let Some(Some(home)) = XEDOC_HOME.get()
+        if let Some(Some(home)) = XKODR_HOME.get()
             && load_custom_theme(name, home).is_some()
         {
             return name.clone();
@@ -363,7 +363,7 @@ pub fn configured_theme_name() -> String {
 
 /// Resolve a theme name to a `Theme` (bundled or custom). Returns `None`
 /// when the name is unknown and no matching `.tmTheme` file exists.
-pub fn resolve_theme_by_name(name: &str, xedoc_home: Option<&Path>) -> Option<Theme> {
+pub fn resolve_theme_by_name(name: &str, xkodr_home: Option<&Path>) -> Option<Theme> {
     let ts = two_face::theme::extra();
     // Two_face bundled theme?
     if let Some(embedded) = parse_theme_name(name) {
@@ -374,7 +374,7 @@ pub fn resolve_theme_by_name(name: &str, xedoc_home: Option<&Path>) -> Option<Th
         return Some(theme);
     }
     // Custom .tmTheme file?
-    if let Some(home) = xedoc_home
+    if let Some(home) = xkodr_home
         && let Some(theme) = load_custom_theme(name, home)
     {
         return Some(theme);
@@ -383,7 +383,7 @@ pub fn resolve_theme_by_name(name: &str, xedoc_home: Option<&Path>) -> Option<Th
 }
 
 /// A theme available in the picker, either bundled or loaded from a custom
-/// `.tmTheme` file under `{XEDOC_HOME}/themes/`.
+/// `.tmTheme` file under `{XKODR_HOME}/themes/`.
 pub struct ThemeEntry {
     /// Kebab-case identifier used for config persistence and theme resolution.
     pub name: String,
@@ -393,8 +393,8 @@ pub struct ThemeEntry {
 }
 
 /// List all available theme names: bundled themes + custom `.tmTheme` files
-/// found in `{xedoc_home}/themes/`.
-pub fn list_available_themes(xedoc_home: Option<&Path>) -> Vec<ThemeEntry> {
+/// found in `{xkodr_home}/themes/`.
+pub fn list_available_themes(xkodr_home: Option<&Path>) -> Vec<ThemeEntry> {
     let mut entries: Vec<ThemeEntry> = BUILTIN_THEME_NAMES
         .iter()
         .map(|name| ThemeEntry {
@@ -408,7 +408,7 @@ pub fn list_available_themes(xedoc_home: Option<&Path>) -> Vec<ThemeEntry> {
         .collect();
 
     // Discover custom themes on disk, deduplicating against builtins.
-    if let Some(home) = xedoc_home {
+    if let Some(home) = xkodr_home {
         let themes_dir = home.join("themes");
         if let Ok(read_dir) = std::fs::read_dir(&themes_dir) {
             for entry in read_dir.flatten() {

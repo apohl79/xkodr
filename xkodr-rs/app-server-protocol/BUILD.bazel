@@ -1,6 +1,6 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "app-server-protocol",
     crate_name = "xkodr_app_server_protocol",
     test_data_extra = glob(

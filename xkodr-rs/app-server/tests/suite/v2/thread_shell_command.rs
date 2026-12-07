@@ -37,7 +37,7 @@ use xkodr_app_server_protocol::TurnStartParams;
 use xkodr_app_server_protocol::TurnStartResponse;
 use xkodr_app_server_protocol::UserInput as V2UserInput;
 use xkodr_core::shell::default_user_shell;
-use xkodr_exec_server::XEDOC_EXEC_SERVER_URL_ENV_VAR;
+use xkodr_exec_server::XKODR_EXEC_SERVER_URL_ENV_VAR;
 use xkodr_features::FEATURES;
 use xkodr_features::Feature;
 
@@ -47,21 +47,21 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 async fn thread_shell_command_history_responses_exclude_persisted_command_executions() -> Result<()>
 {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
     let server = create_mock_responses_server_sequence(vec![]).await;
     create_config_toml(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.as_path())
+        .with_xkodr_home(xkodr_home.as_path())
         // thread/shellCommand intentionally executes on the app-server host.
         .without_auto_env()
         .build()
@@ -188,21 +188,21 @@ async fn thread_shell_command_history_responses_exclude_persisted_command_execut
 #[tokio::test]
 async fn thread_shell_command_returns_error_when_local_environment_is_disabled() -> Result<()> {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let server = create_mock_responses_server_sequence(vec![]).await;
     create_config_toml(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.as_path())
+        .with_xkodr_home(xkodr_home.as_path())
         // This test intentionally exercises thread/shellCommand without a local host environment.
         .without_auto_env()
-        .with_env_overrides(&[(XEDOC_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
+        .with_env_overrides(&[(XKODR_EXEC_SERVER_URL_ENV_VAR, Some("none"))])
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -233,8 +233,8 @@ async fn thread_shell_command_returns_error_when_local_environment_is_disabled()
 #[tokio::test]
 async fn thread_shell_command_uses_existing_active_turn() -> Result<()> {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -253,14 +253,14 @@ async fn thread_shell_command_uses_existing_active_turn() -> Result<()> {
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.as_path())
+        .with_xkodr_home(xkodr_home.as_path())
         // thread/shellCommand intentionally joins the app-server's host-local active turn.
         .without_auto_env()
         .build()
@@ -494,7 +494,7 @@ async fn wait_for_command_execution_output_delta(
 }
 
 fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
     feature_flags: &BTreeMap<Feature, bool>,
@@ -512,7 +512,7 @@ fn create_config_toml(
         .collect::<Vec<_>>()
         .join("\n");
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

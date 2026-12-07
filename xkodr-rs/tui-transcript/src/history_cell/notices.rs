@@ -39,7 +39,7 @@ impl HistoryCell for UpdateAvailableHistoryCell {
                 padded_emoji("✨").bold().cl_cyan(),
                 "Update available!".bold().cl_cyan(),
                 " ",
-                format!("{} -> {}", xedoc_cli_version(), self.latest_version).bold(),
+                format!("{} -> {}", xkodr_cli_version(), self.latest_version).bold(),
             ],
             update_instruction,
             "",
@@ -67,7 +67,7 @@ impl HistoryCell for UpdateAvailableHistoryCell {
             Line::from("Update available!"),
             Line::from(format!(
                 "{} -> {}",
-                xedoc_cli_version(),
+                xkodr_cli_version(),
                 self.latest_version
             )),
             Line::from(update_instruction),

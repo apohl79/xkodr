@@ -1,4 +1,4 @@
-//! Model-visible tool schemas shared by Xedoc core tool runtimes.
+//! Model-visible tool schemas shared by Xkodr core tool runtimes.
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 

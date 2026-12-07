@@ -257,7 +257,7 @@ impl ChatWidget {
         self.frame_requester.schedule_frame();
     }
 
-    /// Clears the terminal title Xedoc most recently wrote, if any.
+    /// Clears the terminal title Xkodr most recently wrote, if any.
     ///
     /// This does not attempt to restore the shell or terminal's previous title;
     /// it only clears the managed title and updates the cache after a successful
@@ -552,7 +552,7 @@ impl ChatWidget {
             });
 
         json!({
-            "harness": "xedoc",
+            "harness": "xkodr",
             "session_id": self.thread_id.map(|id| id.to_string()),
             "transcript_path": self.current_rollout_path.as_ref().map(|path| path.display().to_string()),
             "cwd": cwd.display().to_string(),
@@ -569,7 +569,7 @@ impl ChatWidget {
                 "project_dir": project_dir.display().to_string(),
                 "added_dirs": [],
             },
-            "version": xedoc_cli_version(),
+            "version": xkodr_cli_version(),
             "output_style": {
                 "name": "default",
             },
@@ -639,8 +639,8 @@ impl ChatWidget {
             )
             .iter()
             .find_map(|layer| match &layer.name {
-                ConfigLayerSource::Project { dot_xedoc_folder } => {
-                    dot_xedoc_folder.as_path().parent().map(Path::to_path_buf)
+                ConfigLayerSource::Project { dot_xkodr_folder } => {
+                    dot_xkodr_folder.as_path().parent().map(Path::to_path_buf)
                 }
                 _ => None,
             })
@@ -808,7 +808,7 @@ impl ChatWidget {
             StatusLineItem::FiveHourLimit => {
                 let (window, is_secondary) = self
                     .rate_limit_snapshots_by_limit_id
-                    .get("xedoc")
+                    .get("xkodr")
                     .and_then(five_hour_status_window)?;
                 let label = limit_label_for_window(window.window_minutes, is_secondary);
                 self.status_line_limit_display(Some(window), &label)
@@ -816,12 +816,12 @@ impl ChatWidget {
             StatusLineItem::WeeklyLimit => {
                 let (window, is_secondary) = self
                     .rate_limit_snapshots_by_limit_id
-                    .get("xedoc")
+                    .get("xkodr")
                     .and_then(weekly_status_window)?;
                 let label = limit_label_for_window(window.window_minutes, is_secondary);
                 self.status_line_limit_display(Some(window), &label)
             }
-            StatusLineItem::XedocVersion => Some(xedoc_cli_version().to_string()),
+            StatusLineItem::XkodrVersion => Some(xkodr_cli_version().to_string()),
             StatusLineItem::ContextWindowSize => self
                 .status_line_context_window_size()
                 .map(|cws| format!("{} window", format_tokens_compact(cws))),
@@ -885,7 +885,7 @@ impl ChatWidget {
             StatusSurfacePreviewItem::ContextUsed => StatusLineItem::ContextUsed,
             StatusSurfacePreviewItem::FiveHourLimit => StatusLineItem::FiveHourLimit,
             StatusSurfacePreviewItem::WeeklyLimit => StatusLineItem::WeeklyLimit,
-            StatusSurfacePreviewItem::XedocVersion => StatusLineItem::XedocVersion,
+            StatusSurfacePreviewItem::XkodrVersion => StatusLineItem::XkodrVersion,
             StatusSurfacePreviewItem::ContextWindowSize => StatusLineItem::ContextWindowSize,
             StatusSurfacePreviewItem::UsedTokens => StatusLineItem::UsedTokens,
             StatusSurfacePreviewItem::TotalInputTokens => StatusLineItem::TotalInputTokens,
@@ -952,8 +952,8 @@ impl ChatWidget {
             TerminalTitleItem::WeeklyLimit => self
                 .status_line_value_for_item(StatusLineItem::WeeklyLimit)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
-            TerminalTitleItem::XedocVersion => self
-                .status_line_value_for_item(StatusLineItem::XedocVersion)
+            TerminalTitleItem::XkodrVersion => self
+                .status_line_value_for_item(StatusLineItem::XkodrVersion)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::UsedTokens => self
                 .status_line_value_for_item(StatusLineItem::UsedTokens)
@@ -1120,7 +1120,7 @@ impl ChatWidget {
 fn five_hour_status_window(
     snapshot: &RateLimitSnapshotDisplay,
 ) -> Option<(&RateLimitWindowDisplay, bool)> {
-    find_primary_xedoc_window(snapshot, "5h")
+    find_primary_xkodr_window(snapshot, "5h")
         .or_else(|| secondary_window_with_label_when_weekly_is_available(snapshot, "5h"))
         .or_else(|| non_weekly_primary_window(snapshot))
         .or_else(|| non_weekly_secondary_window_when_primary_is_weekly(snapshot))
@@ -1129,11 +1129,11 @@ fn five_hour_status_window(
 fn weekly_status_window(
     snapshot: &RateLimitSnapshotDisplay,
 ) -> Option<(&RateLimitWindowDisplay, bool)> {
-    find_xedoc_window(snapshot, "weekly")
+    find_xkodr_window(snapshot, "weekly")
         .or_else(|| snapshot.secondary.as_ref().map(|window| (window, true)))
 }
 
-fn find_xedoc_window<'a>(
+fn find_xkodr_window<'a>(
     snapshot: &'a RateLimitSnapshotDisplay,
     label: &str,
 ) -> Option<(&'a RateLimitWindowDisplay, bool)> {
@@ -1152,7 +1152,7 @@ fn find_xedoc_window<'a>(
     None
 }
 
-fn find_primary_xedoc_window<'a>(
+fn find_primary_xkodr_window<'a>(
     snapshot: &'a RateLimitSnapshotDisplay,
     label: &str,
 ) -> Option<(&'a RateLimitWindowDisplay, bool)> {
@@ -1168,7 +1168,7 @@ fn secondary_window_with_label_when_weekly_is_available<'a>(
     snapshot: &'a RateLimitSnapshotDisplay,
     label: &str,
 ) -> Option<(&'a RateLimitWindowDisplay, bool)> {
-    find_xedoc_window(snapshot, "weekly")?;
+    find_xkodr_window(snapshot, "weekly")?;
 
     let secondary = snapshot.secondary.as_ref()?;
     if matches_window_label(secondary, label) {

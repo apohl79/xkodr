@@ -21,9 +21,9 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[tokio::test]
 async fn permission_profile_list_returns_builtin_and_configured_profiles() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 default_permissions = "dev"
 
@@ -42,7 +42,7 @@ description = "Inspect without writes."
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -95,12 +95,12 @@ description = "Inspect without writes."
 
 #[tokio::test]
 async fn permission_profile_list_resolves_project_profiles_and_paginates() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let workspace = TempDir::new()?;
     let project_config_dir = workspace.path().join(".xedoc");
     std::fs::create_dir_all(&project_config_dir)?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 default_permissions = ":workspace"
 "#,
@@ -115,10 +115,10 @@ description = "Project-scoped profile."
 ":workspace_roots" = "write"
 "#,
     )?;
-    set_project_trust_level(xedoc_home.path(), workspace.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), workspace.path(), TrustLevel::Trusted)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -182,7 +182,7 @@ description = "Project-scoped profile."
 #[tokio::test]
 async fn permission_profile_list_discovers_project_profiles_without_default_selection() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let workspace = TempDir::new()?;
     let project_config_dir = workspace.path().join(".xedoc");
     std::fs::create_dir_all(&project_config_dir)?;
@@ -196,10 +196,10 @@ description = "Project-scoped profile."
 ":workspace_roots" = "write"
 "#,
     )?;
-    set_project_trust_level(xedoc_home.path(), workspace.path(), TrustLevel::Trusted)?;
+    set_project_trust_level(xkodr_home.path(), workspace.path(), TrustLevel::Trusted)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;

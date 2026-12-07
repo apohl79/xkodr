@@ -13,14 +13,14 @@ use serde::Deserialize;
 use std::path::Path;
 use xkodr_login::default_client::create_client;
 
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 
 pub(crate) use crate::updates_cache::dismiss_version;
 
 const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/apohl79/xkodr/releases/latest";
 
 pub fn get_upgrade_version(config: &Config) -> Option<String> {
-    if !config.check_for_update_on_startup || is_source_build_version(xedoc_cli_version()) {
+    if !config.check_for_update_on_startup || is_source_build_version(xkodr_cli_version()) {
         return None;
     }
 
@@ -42,7 +42,7 @@ pub fn get_upgrade_version(config: &Config) -> Option<String> {
     }
 
     info.and_then(|info| {
-        if is_newer(&info.latest_version, xedoc_cli_version()).unwrap_or(false) {
+        if is_newer(&info.latest_version, xkodr_cli_version()).unwrap_or(false) {
             Some(info.latest_version)
         } else {
             None
@@ -93,13 +93,13 @@ async fn fetch_latest_github_release_version() -> anyhow::Result<String> {
 /// Returns the cached version to show in a popup, respecting per-version dismissal.
 /// App startup refreshes metadata after the popup closes to avoid racing dismissal writes.
 pub fn get_upgrade_version_for_popup(config: &Config) -> Option<String> {
-    if !config.check_for_update_on_startup || is_source_build_version(xedoc_cli_version()) {
+    if !config.check_for_update_on_startup || is_source_build_version(xkodr_cli_version()) {
         return None;
     }
 
     let info = read_version_info(&version_filepath(config)).ok()?;
     if info.dismissed_version.as_deref() == Some(info.latest_version.as_str())
-        || !is_newer(&info.latest_version, xedoc_cli_version()).unwrap_or(false)
+        || !is_newer(&info.latest_version, xkodr_cli_version()).unwrap_or(false)
     {
         return None;
     }

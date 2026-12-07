@@ -1,4 +1,4 @@
-//! Persist Xedoc session rollouts (.jsonl) so sessions can be replayed or inspected later.
+//! Persist Xkodr session rollouts (.jsonl) so sessions can be replayed or inspected later.
 
 use std::collections::HashSet;
 use std::fs;
@@ -304,7 +304,7 @@ enum ThreadListRepairMode {
 }
 
 impl RolloutRecorder {
-    /// List threads (rollout files) under the provided Xedoc home directory.
+    /// List threads (rollout files) under the provided Xkodr home directory.
     #[allow(clippy::too_many_arguments)]
     pub async fn list_threads(
         state_db_ctx: Option<StateDbHandle>,
@@ -450,7 +450,7 @@ impl RolloutRecorder {
         repair_mode: ThreadListRepairMode,
         search_term: Option<&str>,
     ) -> std::io::Result<ThreadsPage> {
-        let xedoc_home = config.xedoc_home();
+        let xkodr_home = config.xkodr_home();
         let archived = match archive_filter {
             ThreadListArchiveFilter::Active => false,
             ThreadListArchiveFilter::Archived => true,
@@ -462,7 +462,7 @@ impl RolloutRecorder {
         if matches!(repair_mode, ThreadListRepairMode::StateDbOnly) {
             return Ok(state_db::list_threads_db(
                 state_db_ctx.as_deref(),
-                xedoc_home,
+                xkodr_home,
                 page_size,
                 cursor,
                 sort_key,
@@ -489,7 +489,7 @@ impl RolloutRecorder {
         let fs_page = match sort_direction {
             SortDirection::Asc => {
                 list_threads_from_files_asc(
-                    xedoc_home,
+                    xkodr_home,
                     page_size,
                     cursor,
                     sort_key,
@@ -504,7 +504,7 @@ impl RolloutRecorder {
             }
             SortDirection::Desc => {
                 list_threads_from_files_desc(
-                    xedoc_home,
+                    xkodr_home,
                     page_size.saturating_mul(2),
                     cursor,
                     sort_key,
@@ -570,7 +570,7 @@ impl RolloutRecorder {
 
         let db_page = state_db::list_threads_db(
             state_db_ctx.as_deref(),
-            xedoc_home,
+            xkodr_home,
             page_size,
             cursor,
             sort_key,
@@ -598,7 +598,7 @@ impl RolloutRecorder {
                 }
                 if let Some(repaired_db_page) = state_db::list_threads_db(
                     state_db_ctx.as_deref(),
-                    xedoc_home,
+                    xkodr_home,
                     page_size,
                     cursor,
                     sort_key,
@@ -637,7 +637,7 @@ impl RolloutRecorder {
                 if sort_key == ThreadSortKey::RecencyAt {
                     if let Some(repaired_db_page) = state_db::list_threads_db(
                         state_db_ctx.as_deref(),
-                        xedoc_home,
+                        xkodr_home,
                         page_size,
                         cursor,
                         sort_key,
@@ -707,7 +707,7 @@ impl RolloutRecorder {
         default_provider: &str,
         filter_cwd: Option<&Path>,
     ) -> std::io::Result<Option<PathBuf>> {
-        let xedoc_home = config.xedoc_home();
+        let xkodr_home = config.xkodr_home();
         let cwd_filter = filter_cwd.map(Path::to_path_buf);
         let mut fallback_reason = state_db_ctx.is_none().then_some("db_unavailable");
         if state_db_ctx.is_some() {
@@ -715,7 +715,7 @@ impl RolloutRecorder {
             loop {
                 let Some(db_page) = state_db::list_threads_db(
                     state_db_ctx.as_deref(),
-                    xedoc_home,
+                    xkodr_home,
                     page_size,
                     db_cursor.as_ref(),
                     sort_key,
@@ -755,7 +755,7 @@ impl RolloutRecorder {
         let mut cursor = cursor.cloned();
         loop {
             let page = get_threads(
-                xedoc_home,
+                xkodr_home,
                 page_size,
                 cursor.as_ref(),
                 sort_key,
@@ -1275,7 +1275,7 @@ fn fill_missing_thread_item_metadata(item: &mut ThreadItem, state_item: ThreadIt
 
 #[allow(clippy::too_many_arguments)]
 async fn list_threads_from_files_desc(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -1295,7 +1295,7 @@ async fn list_threads_from_files_desc(
 
         loop {
             let mut page = list_threads_from_files_desc_unfiltered(
-                xedoc_home,
+                xkodr_home,
                 scan_page_size,
                 page_cursor.as_ref(),
                 sort_key,
@@ -1308,7 +1308,7 @@ async fn list_threads_from_files_desc(
             .await?;
             scanned_files = scanned_files.saturating_add(page.num_scanned_files);
             reached_scan_cap |= page.reached_scan_cap;
-            filter_thread_items_by_search_term(xedoc_home, &mut page.items, Some(search_term))
+            filter_thread_items_by_search_term(xkodr_home, &mut page.items, Some(search_term))
                 .await?;
             matching_items.extend(page.items);
             page_cursor = page.next_cursor;
@@ -1337,7 +1337,7 @@ async fn list_threads_from_files_desc(
     }
 
     list_threads_from_files_desc_unfiltered(
-        xedoc_home,
+        xkodr_home,
         page_size,
         cursor,
         sort_key,
@@ -1352,7 +1352,7 @@ async fn list_threads_from_files_desc(
 
 #[allow(clippy::too_many_arguments)]
 async fn list_threads_from_files_desc_unfiltered(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -1363,7 +1363,7 @@ async fn list_threads_from_files_desc_unfiltered(
     archived: bool,
 ) -> std::io::Result<ThreadsPage> {
     if archived {
-        let root = xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR);
+        let root = xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR);
         get_threads_in_root(
             root,
             page_size,
@@ -1380,7 +1380,7 @@ async fn list_threads_from_files_desc_unfiltered(
         .await
     } else {
         get_threads(
-            xedoc_home,
+            xkodr_home,
             page_size,
             cursor,
             sort_key,
@@ -1395,7 +1395,7 @@ async fn list_threads_from_files_desc_unfiltered(
 
 #[allow(clippy::too_many_arguments)]
 async fn list_threads_from_files_asc(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -1413,7 +1413,7 @@ async fn list_threads_from_files_asc(
     let scan_page_size = page_size.saturating_mul(8).clamp(256, 2048);
     loop {
         let page = list_threads_from_files_desc(
-            xedoc_home,
+            xkodr_home,
             scan_page_size,
             page_cursor.as_ref(),
             sort_key,
@@ -1434,7 +1434,7 @@ async fn list_threads_from_files_asc(
         }
     }
 
-    filter_thread_items_by_search_term(xedoc_home, &mut all_items, search_term).await?;
+    filter_thread_items_by_search_term(xkodr_home, &mut all_items, search_term).await?;
 
     let mut keyed_items = all_items
         .into_iter()
@@ -1482,7 +1482,7 @@ async fn list_threads_from_files_asc(
 }
 
 async fn filter_thread_items_by_search_term(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     items: &mut Vec<ThreadItem>,
     search_term: Option<&str>,
 ) -> std::io::Result<()> {
@@ -1497,7 +1497,7 @@ async fn filter_thread_items_by_search_term(
         .iter()
         .filter_map(|item| item.thread_id)
         .collect::<HashSet<_>>();
-    let thread_names = find_thread_names_by_ids(xedoc_home, &thread_ids).await?;
+    let thread_names = find_thread_names_by_ids(xkodr_home, &thread_ids).await?;
     items.retain(|item| {
         item.thread_id
             .and_then(|thread_id| thread_names.get(&thread_id))
@@ -1559,7 +1559,7 @@ fn precompute_log_file_info(
     // Resolve ~/.xkodr/sessions/YYYY/MM/DD path.
     let timestamp = OffsetDateTime::now_local()
         .map_err(|e| IoError::other(format!("failed to get local time: {e}")))?;
-    let mut dir = config.xedoc_home().to_path_buf();
+    let mut dir = config.xkodr_home().to_path_buf();
     dir.push(SESSIONS_SUBDIR);
     dir.push(timestamp.year().to_string());
     dir.push(format!("{:02}", u8::from(timestamp.month())));

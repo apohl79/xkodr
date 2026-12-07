@@ -117,12 +117,12 @@ fn schema_root() -> Result<PathBuf> {
 
     // Sanity check that the JSON fixtures resolve to the same schema root.
     let json_bundle =
-        xkodr_utils_cargo_bin::find_resource!("schema/json/xedoc_app_server_protocol.schemas.json")
+        xkodr_utils_cargo_bin::find_resource!("schema/json/xkodr_app_server_protocol.schemas.json")
             .context("resolve JSON schema bundle")?;
     let json_root = json_bundle
         .parent()
         .and_then(|p| p.parent())
-        .context("derive schema root from schema/json/xedoc_app_server_protocol.schemas.json")?;
+        .context("derive schema root from schema/json/xkodr_app_server_protocol.schemas.json")?;
     anyhow::ensure!(
         schema_root == json_root,
         "schema roots disagree: typescript={} json={}",

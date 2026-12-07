@@ -264,7 +264,7 @@ async fn handle_approved_mcp_tool_call(
         .unwrap_or_else(|| JsonValue::Object(serde_json::Map::new()));
     let result = async {
         let request_meta = build_mcp_tool_call_request_meta(
-            crate::X_XEDOC_TURN_METADATA_HEADER,
+            crate::X_XKODR_TURN_METADATA_HEADER,
             turn_context
                 .turn_metadata_state
                 .current_meta_value_for_mcp_request(McpTurnMetadataContext {
@@ -384,7 +384,7 @@ async fn augment_mcp_tool_request_meta_with_sandbox_state(
     let permission_profile = turn_context.permission_profile();
     let sandbox_state = serde_json::to_value(SandboxState {
         permission_profile,
-        xedoc_linux_sandbox_exe: step_context.mcp.config().xedoc_linux_sandbox_exe.clone(),
+        xkodr_linux_sandbox_exe: step_context.mcp.config().xkodr_linux_sandbox_exe.clone(),
         sandbox_cwd,
         use_legacy_landlock: step_context.mcp.config().use_legacy_landlock,
     })?;

@@ -11,22 +11,22 @@ use xkodr_otel::SessionTelemetry;
 use xkodr_otel::sanitize_metric_tag_value;
 use xkodr_protocol::mcp::CallToolResult;
 
-const MCP_CALL_COUNT_METRIC: &str = "xedoc.mcp.call";
-const MCP_CALL_DURATION_METRIC: &str = "xedoc.mcp.call.duration_ms";
-const MCP_CALL_ERROR_COUNT_METRIC: &str = "xedoc.mcp.call.error";
+const MCP_CALL_COUNT_METRIC: &str = "xkodr.mcp.call";
+const MCP_CALL_DURATION_METRIC: &str = "xkodr.mcp.call.duration_ms";
+const MCP_CALL_ERROR_COUNT_METRIC: &str = "xkodr.mcp.call.error";
 const MCP_CALL_ERROR_TYPE_MCP_REQUEST: &str = "mcp_request";
 const MCP_CALL_ERROR_TYPE_TOOL_RESULT: &str = "tool_result";
 const MCP_CALL_ERROR_CODE_UNKNOWN: &str = "unknown";
 const MCP_CALL_ERROR_CODE_MAX_CHARS: usize = 256;
 const MCP_CALL_ERROR_TYPE_SPAN_ATTR: &str = "error.type";
-const MCP_CALL_ERROR_CODE_SPAN_ATTR: &str = "xedoc.mcp.error.code";
-const MCP_RESULT_TELEMETRY_META_KEY: &str = "xedoc/telemetry";
+const MCP_CALL_ERROR_CODE_SPAN_ATTR: &str = "xkodr.mcp.error.code";
+const MCP_RESULT_TELEMETRY_META_KEY: &str = "xkodr/telemetry";
 const MCP_RESULT_TELEMETRY_SPAN_KEY: &str = "span";
 const MCP_RESULT_TELEMETRY_TARGET_ID_KEY: &str = "target_id";
 const MCP_RESULT_TELEMETRY_DID_TRIGGER_SERVER_USER_FLOW_KEY: &str = "did_trigger_server_user_flow";
-const MCP_RESULT_TELEMETRY_TARGET_ID_SPAN_ATTR: &str = "xedoc.mcp.target.id";
+const MCP_RESULT_TELEMETRY_TARGET_ID_SPAN_ATTR: &str = "xkodr.mcp.target.id";
 const MCP_RESULT_TELEMETRY_SERVER_USER_FLOW_SPAN_ATTR: &str =
-    "xedoc.mcp.server_user_flow.triggered";
+    "xkodr.mcp.server_user_flow.triggered";
 const MCP_RESULT_TELEMETRY_TARGET_ID_MAX_CHARS: usize = 256;
 
 /// Classifies the outcome of an MCP tool call for telemetry.
@@ -247,10 +247,10 @@ pub fn mcp_tool_call_span(
         turn.id = turn_id,
         server.address = Empty,
         server.port = Empty,
-        xedoc.mcp.target.id = Empty,
-        xedoc.mcp.server_user_flow.triggered = Empty,
+        xkodr.mcp.target.id = Empty,
+        xkodr.mcp.server_user_flow.triggered = Empty,
         error.type = Empty,
-        xedoc.mcp.error.code = Empty,
+        xkodr.mcp.error.code = Empty,
     );
     record_server_fields(&span, fields.server_origin);
     span

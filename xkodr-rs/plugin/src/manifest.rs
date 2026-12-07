@@ -1,6 +1,6 @@
 use xkodr_config::HooksFile;
 
-/// Context declarations that Xedoc injects into API inference requests.
+/// Context declarations that Xkodr injects into API inference requests.
 ///
 /// Declared in `plugin.json` under the `context` key. These are read once at
 /// plugin load time and become permanent, position-aware instruction blocks

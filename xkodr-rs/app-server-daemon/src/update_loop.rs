@@ -40,7 +40,7 @@ use crate::managed_install::ExecutableIdentity;
 #[cfg(unix)]
 use crate::managed_install::executable_identity;
 #[cfg(unix)]
-use crate::managed_install::resolved_managed_xedoc_bin;
+use crate::managed_install::resolved_managed_xkodr_bin;
 
 #[cfg(unix)]
 const INITIAL_UPDATE_DELAY: Duration = Duration::from_secs(5 * 60);
@@ -98,8 +98,8 @@ async fn update_once(
     install_latest_standalone().await?;
 
     let daemon = Daemon::from_environment(crate::DaemonTarget::Current)?;
-    let managed_xedoc_bin = resolved_managed_xedoc_bin(&daemon.managed_xedoc_bin).await?;
-    let managed_identity = executable_identity(&managed_xedoc_bin).await?;
+    let managed_xkodr_bin = resolved_managed_xkodr_bin(&daemon.managed_xkodr_bin).await?;
+    let managed_identity = executable_identity(&managed_xkodr_bin).await?;
     let (restart_mode, updater_refresh_mode) =
         update_modes_for_identities(running_updater_identity, &managed_identity);
 
@@ -108,7 +108,7 @@ async fn update_once(
             return Ok(UpdateLoopControl::Stop);
         }
         match daemon
-            .try_restart_if_running(restart_mode, updater_refresh_mode, &managed_xedoc_bin)
+            .try_restart_if_running(restart_mode, updater_refresh_mode, &managed_xkodr_bin)
             .await?
         {
             RestartIfRunningOutcome::Busy => {
@@ -144,14 +144,14 @@ fn update_modes_for_identities(
 }
 
 #[cfg(unix)]
-pub(crate) fn reexec_managed_updater(managed_xedoc_bin: &std::path::Path) -> Result<()> {
-    let err = StdCommand::new(managed_xedoc_bin)
+pub(crate) fn reexec_managed_updater(managed_xkodr_bin: &std::path::Path) -> Result<()> {
+    let err = StdCommand::new(managed_xkodr_bin)
         .args(["app-server", "daemon", "pid-update-loop"])
         .exec();
     Err(err).with_context(|| {
         format!(
-            "failed to replace updater with managed Xedoc binary {}",
-            managed_xedoc_bin.display()
+            "failed to replace updater with managed Xkodr binary {}",
+            managed_xkodr_bin.display()
         )
     })
 }
@@ -160,38 +160,38 @@ pub(crate) fn reexec_managed_updater(managed_xedoc_bin: &std::path::Path) -> Res
 async fn install_latest_standalone() -> Result<()> {
     let script = reqwest::get(INSTALLER_URL)
         .await
-        .context("failed to fetch standalone Xedoc updater")?
+        .context("failed to fetch standalone Xkodr updater")?
         .error_for_status()
-        .context("standalone Xedoc updater request failed")?
+        .context("standalone Xkodr updater request failed")?
         .bytes()
         .await
-        .context("failed to read standalone Xedoc updater")?;
+        .context("failed to read standalone Xkodr updater")?;
 
     let mut child = Command::new("/bin/sh")
         .arg("-s")
-        .env("XEDOC_NON_INTERACTIVE", "1")
+        .env("XKODR_NON_INTERACTIVE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .context("failed to invoke standalone Xedoc updater")?;
+        .context("failed to invoke standalone Xkodr updater")?;
     let mut stdin = child
         .stdin
         .take()
-        .context("standalone Xedoc updater stdin was unavailable")?;
+        .context("standalone Xkodr updater stdin was unavailable")?;
     stdin
         .write_all(&script)
         .await
-        .context("failed to pass standalone Xedoc updater to shell")?;
+        .context("failed to pass standalone Xkodr updater to shell")?;
     drop(stdin);
     let status = child
         .wait()
         .await
-        .context("failed to wait for standalone Xedoc updater")?;
+        .context("failed to wait for standalone Xkodr updater")?;
 
     if status.success() {
         Ok(())
     } else {
-        anyhow::bail!("standalone Xedoc updater exited with status {status}")
+        anyhow::bail!("standalone Xkodr updater exited with status {status}")
     }
 }

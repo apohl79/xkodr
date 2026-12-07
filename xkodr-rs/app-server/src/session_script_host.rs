@@ -216,8 +216,8 @@ async fn launch_session_script(
     command
         .args(args)
         .envs(environment.iter().cloned())
-        .env("XEDOC_SESSION_SCRIPT_ID", script_id)
-        .env("XEDOC_SESSION_SCRIPT_THREAD_ID", thread_id.to_string())
+        .env("XKODR_SESSION_SCRIPT_ID", script_id)
+        .env("XKODR_SESSION_SCRIPT_THREAD_ID", thread_id.to_string())
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

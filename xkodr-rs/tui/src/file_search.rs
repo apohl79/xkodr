@@ -2,7 +2,7 @@
 //!
 //! `ChatComposer` publishes every change of the `@token` as
 //! `AppEvent::StartFileSearch(query)`. This manager routes ordinary tokens to
-//! a single `xedoc-file-search` session rooted at the current search dir. It
+//! a single `xkodr-file-search` session rooted at the current search dir. It
 //! handles path-like tokens such as `~`, `../`, `./`, and absolute paths with
 //! shell-style direct disk completion.
 

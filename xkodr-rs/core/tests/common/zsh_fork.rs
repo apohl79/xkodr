@@ -9,9 +9,9 @@ use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
 use xkodr_protocol::protocol::AskForApproval;
 
-use crate::test_xedoc::TestXedoc;
-use crate::test_xedoc::TestXedocBuilder;
-use crate::test_xedoc::test_xedoc;
+use crate::test_xkodr::TestXkodr;
+use crate::test_xkodr::TestXkodrBuilder;
+use crate::test_xkodr::test_xkodr;
 
 #[derive(Clone)]
 pub struct ZshForkRuntime {
@@ -56,9 +56,9 @@ pub fn zsh_fork_runtime(test_name: &str) -> Result<Option<ZshForkRuntime>> {
         );
         return Ok(None);
     }
-    let Ok(main_execve_wrapper_exe) = xkodr_utils_cargo_bin::cargo_bin("xedoc-execve-wrapper")
+    let Ok(main_execve_wrapper_exe) = xkodr_utils_cargo_bin::cargo_bin("xkodr-execve-wrapper")
     else {
-        eprintln!("skipping {test_name}: unable to resolve `xedoc-execve-wrapper` binary");
+        eprintln!("skipping {test_name}: unable to resolve `xkodr-execve-wrapper` binary");
         return Ok(None);
     };
 
@@ -74,7 +74,7 @@ pub async fn build_zsh_fork_test<F>(
     approval_policy: AskForApproval,
     permission_profile: PermissionProfile,
     pre_build_hook: F,
-) -> Result<TestXedoc>
+) -> Result<TestXkodr>
 where
     F: FnOnce(&Path) + Send + 'static,
 {
@@ -95,7 +95,7 @@ pub async fn build_unified_exec_zsh_fork_test<F>(
     approval_policy: AskForApproval,
     permission_profile: PermissionProfile,
     pre_build_hook: F,
-) -> Result<TestXedoc>
+) -> Result<TestXkodr>
 where
     F: FnOnce(&Path) + Send + 'static,
 {
@@ -122,8 +122,8 @@ where
 pub fn zsh_fork_test_builder(
     runtime: ZshForkRuntime,
     approval_policy: AskForApproval,
-) -> TestXedocBuilder {
-    test_xedoc().with_config(move |config| {
+) -> TestXkodrBuilder {
+    test_xkodr().with_config(move |config| {
         runtime.apply_to_config(config, approval_policy);
     })
 }

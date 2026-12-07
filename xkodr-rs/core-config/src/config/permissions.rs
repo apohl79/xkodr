@@ -7,7 +7,7 @@ pub(crate) use xkodr_core_config_runtime::permissions::apply_network_proxy_featu
 pub(crate) use xkodr_core_config_runtime::permissions::builtin_permission_profile;
 pub(crate) use xkodr_core_config_runtime::permissions::compile_permission_profile_selection;
 pub(crate) use xkodr_core_config_runtime::permissions::compile_permission_profile_workspace_roots;
-pub(crate) use xkodr_core_config_runtime::permissions::get_readable_roots_required_for_xedoc_runtime;
+pub(crate) use xkodr_core_config_runtime::permissions::get_readable_roots_required_for_xkodr_runtime;
 pub(crate) use xkodr_core_config_runtime::permissions::is_builtin_permission_profile_name;
 pub(crate) use xkodr_core_config_runtime::permissions::network_proxy_config_for_profile_selection;
 pub(crate) use xkodr_core_config_runtime::permissions::validate_user_permission_profile_names;

@@ -6,8 +6,8 @@ import type { ThreadId } from "./ThreadId";
 
 export type ExecCommandApprovalParams = { conversationId: ThreadId,
 /**
- * Use to correlate this with [xedoc_protocol::protocol::ExecCommandBeginEvent]
- * and [xedoc_protocol::protocol::ExecCommandEndEvent].
+ * Use to correlate this with [xkodr_protocol::protocol::ExecCommandBeginEvent]
+ * and [xkodr_protocol::protocol::ExecCommandEndEvent].
  */
 callId: string,
 /**

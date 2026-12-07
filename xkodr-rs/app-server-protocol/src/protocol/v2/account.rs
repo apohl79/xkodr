@@ -34,7 +34,7 @@ pub enum Account {
     AmazonBedrock {
         #[serde(default, rename = "usesCodexManagedCredentials")]
         #[ts(rename = "usesCodexManagedCredentials")]
-        uses_xedoc_managed_credentials: bool,
+        uses_xkodr_managed_credentials: bool,
     },
 }
 
@@ -50,9 +50,9 @@ impl From<ProviderAccount> for Account {
             ProviderAccount::ApiKey => Self::ApiKey {},
             ProviderAccount::Chatgpt { email, plan_type } => Self::Chatgpt { email, plan_type },
             ProviderAccount::AmazonBedrock {
-                uses_xedoc_managed_credentials,
+                uses_xkodr_managed_credentials,
             } => Self::AmazonBedrock {
-                uses_xedoc_managed_credentials,
+                uses_xkodr_managed_credentials,
             },
         }
     }
@@ -85,7 +85,7 @@ pub enum LoginAccountParams {
     #[ts(rename = "chatgptDeviceCode")]
     ChatgptDeviceCode,
     /// [UNSTABLE] FOR OPENAI INTERNAL USE ONLY - DO NOT USE.
-    /// The access token must contain the same scopes that Xedoc-managed ChatGPT auth tokens have.
+    /// The access token must contain the same scopes that Xkodr-managed ChatGPT auth tokens have.
     #[experimental("account/login/start.chatgptAuthTokens")]
     #[serde(rename = "chatgptAuthTokens", rename_all = "camelCase")]
     #[ts(rename = "chatgptAuthTokens", rename_all = "camelCase")]
@@ -97,7 +97,7 @@ pub enum LoginAccountParams {
         chatgpt_account_id: String,
         /// Optional plan type supplied by the client.
         ///
-        /// When `null`, Xedoc attempts to derive the plan type from access-token
+        /// When `null`, Xkodr attempts to derive the plan type from access-token
         /// claims. If unavailable, the plan defaults to `unknown`.
         #[ts(optional = nullable)]
         chatgpt_plan_type: Option<String>,
@@ -117,7 +117,7 @@ pub enum LoginAppBrand {
     #[default]
     #[serde(rename = "codex")]
     #[ts(rename = "codex")]
-    Xedoc,
+    Xkodr,
     Chatgpt,
 }
 
@@ -261,7 +261,7 @@ pub struct LogoutAccountResponse {}
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
 pub enum ChatgptAuthTokensRefreshReason {
-    /// Xedoc attempted a backend request and received `401 Unauthorized`.
+    /// Xkodr attempted a backend request and received `401 Unauthorized`.
     Unauthorized,
 }
 
@@ -270,7 +270,7 @@ pub enum ChatgptAuthTokensRefreshReason {
 #[ts(export_to = "v2/")]
 pub struct ChatgptAuthTokensRefreshParams {
     pub reason: ChatgptAuthTokensRefreshReason,
-    /// Workspace/account identifier that Xedoc was previously using.
+    /// Workspace/account identifier that Xkodr was previously using.
     ///
     /// Clients that manage multiple accounts/workspaces can use this as a hint
     /// to refresh the token for the correct workspace.

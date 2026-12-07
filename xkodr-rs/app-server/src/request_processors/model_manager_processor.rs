@@ -23,7 +23,7 @@ use xkodr_app_server_protocol::ModelProviderOauthStartResponse;
 use xkodr_core::config::Config;
 use xkodr_login::AuthManager;
 use xkodr_login::ProviderCredentialStore;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ANTHROPIC_PROVIDER_ID;
 use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 use xkodr_models_manager::instructions::load_prompt_override;
@@ -150,7 +150,7 @@ impl ModelManagerRequestProcessor {
                         None,
                     );
                     let base_instructions =
-                        load_prompt_override(&self.config.xedoc_home, &provider_id, &model_id)
+                        load_prompt_override(&self.config.xkodr_home, &provider_id, &model_id)
                             .unwrap_or(resolved.base_instructions);
                     ManagedModelSettings {
                         id: model_id,
@@ -288,8 +288,8 @@ impl ModelManagerRequestProcessor {
         base_instructions: &str,
         default_instructions: &str,
     ) -> io::Result<()> {
-        let prompt_path = prompt_override_path(&self.config.xedoc_home, provider_id, model_id);
-        if load_prompt_override(&self.config.xedoc_home, provider_id, model_id).as_deref()
+        let prompt_path = prompt_override_path(&self.config.xkodr_home, provider_id, model_id);
+        if load_prompt_override(&self.config.xkodr_home, provider_id, model_id).as_deref()
             == Some(base_instructions)
         {
             return Ok(());
@@ -319,7 +319,7 @@ impl ModelManagerRequestProcessor {
             let _operation_guard = self.anthropic_oauth_operation_lock.lock().await;
             cancel_active_anthropic_oauth_login(&self.anthropic_oauth_login_state).await;
             replace_anthropic_oauth_with_api_key(
-                &anthropic_accounts_directory(&self.config.xedoc_home),
+                &anthropic_accounts_directory(&self.config.xkodr_home),
                 &self.credentials,
                 &self.anthropic_oauth_login_state,
                 &params.api_key,
@@ -363,7 +363,7 @@ impl ModelManagerRequestProcessor {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         oauth_login_state.generation += 1;
         let deleted = clear_anthropic_oauth_credentials(&anthropic_accounts_directory(
-            &self.config.xedoc_home,
+            &self.config.xkodr_home,
         ))
         .map_err(credential_error)?;
         drop(oauth_login_state);
@@ -401,7 +401,7 @@ impl ModelManagerRequestProcessor {
             (login, oauth_login_generation, auth_url)
         };
         let transport = RouteAwareAuthHttpTransport::new(self.config.http_client_factory());
-        let accounts_directory = anthropic_accounts_directory(&self.config.xedoc_home);
+        let accounts_directory = anthropic_accounts_directory(&self.config.xkodr_home);
         let credentials = self.credentials.clone();
         let oauth_login_state = Arc::clone(&self.anthropic_oauth_login_state);
         tokio::spawn(async move {
@@ -436,7 +436,7 @@ impl ModelManagerRequestProcessor {
         if provider_id == OPENAI_PROVIDER_ID {
             return Ok(matches!(
                 self.auth_manager.auth_cached(),
-                Some(XedocAuth::ApiKey(_))
+                Some(XkodrAuth::ApiKey(_))
             ));
         }
         self.credentials
@@ -448,14 +448,14 @@ impl ModelManagerRequestProcessor {
         if provider_id == OPENAI_PROVIDER_ID {
             return Ok(matches!(
                 self.auth_manager.auth_cached(),
-                Some(XedocAuth::Chatgpt(_)) | Some(XedocAuth::ChatgptAuthTokens(_))
+                Some(XkodrAuth::Chatgpt(_)) | Some(XkodrAuth::ChatgptAuthTokens(_))
             ));
         }
         if provider_id != ANTHROPIC_PROVIDER_ID {
             return Ok(false);
         }
         let loaded = load_anthropic_oauth_credentials(&anthropic_accounts_directory(
-            &self.config.xedoc_home,
+            &self.config.xkodr_home,
         ))
         .map_err(|error| {
             internal_error(format!(
@@ -631,10 +631,10 @@ fn provider_mut<'a>(
     })
 }
 
-fn anthropic_accounts_directory(xedoc_home: &std::path::Path) -> PathBuf {
+fn anthropic_accounts_directory(xkodr_home: &std::path::Path) -> PathBuf {
     ANTHROPIC_ACCOUNTS_PATH
         .into_iter()
-        .fold(xedoc_home.to_path_buf(), |path, component| {
+        .fold(xkodr_home.to_path_buf(), |path, component| {
             path.join(component)
         })
 }

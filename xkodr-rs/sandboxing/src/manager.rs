@@ -2,7 +2,7 @@
 use crate::bwrap::WSL1_BWRAP_WARNING;
 #[cfg(target_os = "linux")]
 use crate::bwrap::is_wsl1;
-use crate::landlock::XEDOC_LINUX_SANDBOX_ARG0;
+use crate::landlock::XKODR_LINUX_SANDBOX_ARG0;
 use crate::landlock::allow_network_for_proxy;
 use crate::landlock::create_linux_sandbox_command_args_for_permission_profile;
 use crate::policy_transforms::effective_permission_profile;
@@ -118,7 +118,7 @@ pub struct SandboxTransformRequest<'a> {
     // to make shared ownership explicit across runtime/sandbox plumbing.
     pub network: Option<&'a NetworkProxy>,
     pub sandbox_policy_cwd: &'a PathUri,
-    pub xedoc_linux_sandbox_exe: Option<&'a Path>,
+    pub xkodr_linux_sandbox_exe: Option<&'a Path>,
     pub use_legacy_landlock: bool,
 }
 
@@ -200,7 +200,7 @@ impl std::fmt::Display for SandboxTransformError {
                 "sandbox policy cwd URI `{cwd}` is not valid on this host: {source}"
             ),
             Self::MissingLinuxSandboxExecutable => {
-                write!(f, "missing xedoc-linux-sandbox executable path")
+                write!(f, "missing xkodr-linux-sandbox executable path")
             }
             Self::EnvironmentNetworkProxy(err) => {
                 write!(f, "failed to prepare environment network proxy: {err}")
@@ -287,7 +287,7 @@ impl SandboxManager {
             environment_id,
             network,
             sandbox_policy_cwd,
-            xedoc_linux_sandbox_exe,
+            xkodr_linux_sandbox_exe,
             use_legacy_landlock,
         } = request;
         #[cfg(target_os = "macos")]
@@ -339,7 +339,7 @@ impl SandboxManager {
             SandboxType::MacosSeatbelt => return Err(SandboxTransformError::SeatbeltUnavailable),
             SandboxType::LinuxSeccomp => {
                 let pending = pending_sandboxed_request?;
-                let exe = xedoc_linux_sandbox_exe
+                let exe = xkodr_linux_sandbox_exe
                     .ok_or(SandboxTransformError::MissingLinuxSandboxExecutable)?;
                 let allow_proxy_network = allow_network_for_proxy(enforce_managed_network);
                 #[cfg(target_os = "linux")]
@@ -475,9 +475,9 @@ fn os_string_to_command_component(value: OsString) -> String {
 }
 
 fn linux_sandbox_arg0_override(exe: &Path) -> String {
-    if exe.file_name().and_then(|name| name.to_str()) == Some(XEDOC_LINUX_SANDBOX_ARG0) {
+    if exe.file_name().and_then(|name| name.to_str()) == Some(XKODR_LINUX_SANDBOX_ARG0) {
         os_string_to_command_component(exe.as_os_str().to_owned())
     } else {
-        XEDOC_LINUX_SANDBOX_ARG0.to_string()
+        XKODR_LINUX_SANDBOX_ARG0.to_string()
     }
 }

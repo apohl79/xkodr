@@ -6,7 +6,7 @@ use std::process;
 async fn main() -> anyhow::Result<()> {
     let mut args = env::args_os().skip(1);
     let Some(socket_path) = args.next() else {
-        eprintln!("Usage: xedoc-stdio-to-uds <socket-path>");
+        eprintln!("Usage: xkodr-stdio-to-uds <socket-path>");
         process::exit(1);
     };
 

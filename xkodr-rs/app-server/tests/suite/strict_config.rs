@@ -5,19 +5,19 @@ use tempfile::TempDir;
 
 #[test]
 fn strict_config_rejects_unknown_config_fields_for_standalone_app_server() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     std::fs::write(
-        xedoc_home.path().join("config.toml"),
+        xkodr_home.path().join("config.toml"),
         r#"
 foo = "bar"
 "#,
     )?;
 
-    let output = Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc-app-server")?)
-        .env("XEDOC_HOME", xedoc_home.path())
+    let output = Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr-app-server")?)
+        .env("XKODR_HOME", xkodr_home.path())
         .env(
-            "XEDOC_APP_SERVER_MANAGED_CONFIG_PATH",
-            xedoc_home.path().join("managed_config.toml"),
+            "XKODR_APP_SERVER_MANAGED_CONFIG_PATH",
+            xkodr_home.path().join("managed_config.toml"),
         )
         .args(["--strict-config", "--listen", "off"])
         .output()?;

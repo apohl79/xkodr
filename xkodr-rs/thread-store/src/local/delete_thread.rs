@@ -30,7 +30,7 @@ pub(super) async fn delete_thread(
     let state_db_ctx = store.state_db().await;
     let mut rollout_paths = Vec::new();
     match find_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         thread_id_str.as_str(),
         state_db_ctx.as_deref(),
     )
@@ -45,7 +45,7 @@ pub(super) async fn delete_thread(
         }
     }
     match find_archived_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         thread_id_str.as_str(),
         state_db_ctx.as_deref(),
     )
@@ -70,7 +70,7 @@ pub(super) async fn delete_thread(
     for rollout_path in rollout_paths {
         delete_rollout_file(store, rollout_path.as_path(), thread_id)?;
     }
-    remove_thread_name_entries(store.config.xedoc_home.as_path(), thread_id)
+    remove_thread_name_entries(store.config.xkodr_home.as_path(), thread_id)
         .await
         .map_err(|err| ThreadStoreError::Internal {
             message: format!("failed to delete thread name index entries for {thread_id}: {err}"),
@@ -104,13 +104,13 @@ fn delete_rollout_path(
     thread_id: xkodr_protocol::ThreadId,
 ) -> ThreadStoreResult<bool> {
     let canonical_rollout_path = scoped_rollout_path(
-        store.config.xedoc_home.join(SESSIONS_SUBDIR),
+        store.config.xkodr_home.join(SESSIONS_SUBDIR),
         rollout_path,
         "sessions",
     )
     .or_else(|_| {
         scoped_rollout_path(
-            store.config.xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR),
+            store.config.xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR),
             rollout_path,
             "archived sessions",
         )

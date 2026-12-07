@@ -1,7 +1,7 @@
-//! Registry of model providers supported by Xedoc.
+//! Registry of model providers supported by Xkodr.
 //!
 //! Providers can be defined in two places:
-//!   1. Built-in defaults compiled into the binary so Xedoc works out-of-the-box.
+//!   1. Built-in defaults compiled into the binary so Xkodr works out-of-the-box.
 //!   2. User-defined entries inside `~/.xkodr/config.toml` under the `model_providers`
 //!      key. These override or extend the defaults at runtime.
 
@@ -20,8 +20,8 @@ use xkodr_api::is_azure_responses_provider;
 use xkodr_protocol::auth::AuthMode;
 use xkodr_protocol::config_types::ModelProviderAuthInfo;
 use xkodr_protocol::error::EnvVarError;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 
 const DEFAULT_STREAM_IDLE_TIMEOUT_MS: u64 = 300_000;
 const DEFAULT_STREAM_MAX_RETRIES: u64 = 5;
@@ -35,14 +35,14 @@ const MAX_REQUEST_MAX_RETRIES: u64 = 100;
 const OPENAI_PROVIDER_NAME: &str = "OpenAI";
 const OPENAI_ACTOR_AUTHORIZATION_HEADER: &str = "x-openai-actor-authorization";
 pub const OPENAI_PROVIDER_ID: &str = "openai";
-pub const CHATGPT_XEDOC_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
+pub const CHATGPT_XKODR_BASE_URL: &str = "https://chatgpt.com/backend-api/codex";
 const AMAZON_BEDROCK_PROVIDER_NAME: &str = "Amazon Bedrock";
 pub const AMAZON_BEDROCK_PROVIDER_ID: &str = "amazon-bedrock";
 pub const AMAZON_BEDROCK_GPT_6_1_TERRA_MODEL_ID: &str = "openai.gpt-6.1-terra";
 pub const AMAZON_BEDROCK_DEFAULT_BASE_URL: &str =
     "https://bedrock-mantle.us-east-1.api.aws/openai/v1";
 const AMAZON_BEDROCK_MANTLE_CLIENT_AGENT_HEADER: &str = "x-amzn-mantle-client-agent";
-const AMAZON_BEDROCK_MANTLE_CLIENT_AGENT_VALUE: &str = "xedoc";
+const AMAZON_BEDROCK_MANTLE_CLIENT_AGENT_VALUE: &str = "xkodr";
 const ANTHROPIC_PROVIDER_NAME: &str = "Anthropic";
 pub const ANTHROPIC_PROVIDER_ID: &str = "anthropic";
 const ANTHROPIC_DEFAULT_BASE_URL: &str = "https://api.anthropic.com/v1";
@@ -163,7 +163,7 @@ pub struct ModelProviderInfo {
 
     /// Per-model token pricing in USD per 1M tokens.
     ///
-    /// When set, Xedoc tracks session cost in USD using the token usage
+    /// When set, Xkodr tracks session cost in USD using the token usage
     /// reported by the API. If a model used at runtime has no entry here,
     /// its usage is not priced. Cached input tokens use
     /// `cached_input_price_per_1m_tokens` when provided; otherwise cached
@@ -323,7 +323,7 @@ impl ModelProviderInfo {
         }
     }
 
-    fn build_header_map(&self) -> XedocResult<HeaderMap> {
+    fn build_header_map(&self) -> XkodrResult<HeaderMap> {
         let capacity = self.http_headers.as_ref().map_or(0, HashMap::len)
             + self.env_http_headers.as_ref().map_or(0, HashMap::len);
         let mut headers = HeaderMap::with_capacity(capacity);
@@ -350,7 +350,7 @@ impl ModelProviderInfo {
         Ok(headers)
     }
 
-    pub fn to_api_provider(&self, auth_mode: Option<AuthMode>) -> XedocResult<ApiProvider> {
+    pub fn to_api_provider(&self, auth_mode: Option<AuthMode>) -> XkodrResult<ApiProvider> {
         let default_base_url = if matches!(
             auth_mode,
             Some(
@@ -361,7 +361,7 @@ impl ModelProviderInfo {
                     | AuthMode::PersonalAccessToken
             )
         ) {
-            CHATGPT_XEDOC_BASE_URL
+            CHATGPT_XKODR_BASE_URL
         } else {
             "https://api.openai.com/v1"
         };
@@ -392,14 +392,14 @@ impl ModelProviderInfo {
     /// If `env_key` is Some, returns the API key for this provider if present
     /// (and non-empty) in the environment. If `env_key` is required but
     /// cannot be found, returns an error.
-    pub fn api_key(&self) -> XedocResult<Option<String>> {
+    pub fn api_key(&self) -> XkodrResult<Option<String>> {
         match &self.env_key {
             Some(env_key) => {
                 let api_key = std::env::var(env_key)
                     .ok()
                     .filter(|v| !v.trim().is_empty())
                     .ok_or_else(|| {
-                        XedocErr::EnvVar(EnvVarError {
+                        XkodrErr::EnvVar(EnvVarError {
                             var: env_key.clone(),
                             instructions: self.env_key_instructions.clone(),
                         })
@@ -745,22 +745,22 @@ other non-default provider fields are not supported"
 }
 
 pub fn create_oss_provider(default_provider_port: u16, wire_api: WireApi) -> ModelProviderInfo {
-    // These XEDOC_OSS_ environment variables are experimental: we may
+    // These XKODR_OSS_ environment variables are experimental: we may
     // switch to reading values from config.toml instead.
-    let default_xedoc_oss_base_url = format!(
-        "http://localhost:{xedoc_oss_port}/v1",
-        xedoc_oss_port = std::env::var("XEDOC_OSS_PORT")
+    let default_xkodr_oss_base_url = format!(
+        "http://localhost:{xkodr_oss_port}/v1",
+        xkodr_oss_port = std::env::var("XKODR_OSS_PORT")
             .ok()
             .filter(|value| !value.trim().is_empty())
             .and_then(|value| value.parse::<u16>().ok())
             .unwrap_or(default_provider_port)
     );
 
-    let xedoc_oss_base_url = std::env::var("XEDOC_OSS_BASE_URL")
+    let xkodr_oss_base_url = std::env::var("XKODR_OSS_BASE_URL")
         .ok()
         .filter(|v| !v.trim().is_empty())
-        .unwrap_or(default_xedoc_oss_base_url);
-    create_oss_provider_with_base_url(&xedoc_oss_base_url, wire_api)
+        .unwrap_or(default_xkodr_oss_base_url);
+    create_oss_provider_with_base_url(&xkodr_oss_base_url, wire_api)
 }
 
 pub fn create_oss_provider_with_base_url(base_url: &str, wire_api: WireApi) -> ModelProviderInfo {

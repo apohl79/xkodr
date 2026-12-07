@@ -25,15 +25,15 @@ const DEFAULT_READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs
 
 #[tokio::test]
 async fn thread_delete_deletes_spawned_descendants() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let parent_id = create_delete_test_rollout(xedoc_home.path(), /*minute*/ 0, "parent")?;
-    let child_id = create_delete_test_rollout(xedoc_home.path(), /*minute*/ 1, "child")?;
+    let parent_id = create_delete_test_rollout(xkodr_home.path(), /*minute*/ 0, "parent")?;
+    let child_id = create_delete_test_rollout(xkodr_home.path(), /*minute*/ 1, "child")?;
     let grandchild_id =
-        create_delete_test_rollout(xedoc_home.path(), /*minute*/ 2, "grandchild")?;
+        create_delete_test_rollout(xkodr_home.path(), /*minute*/ 2, "grandchild")?;
 
     let state_db =
-        StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into()).await?;
+        StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into()).await?;
     let parent_thread_id = ThreadId::from_string(&parent_id)?;
     let child_thread_id = ThreadId::from_string(&child_id)?;
     let grandchild_thread_id = ThreadId::from_string(&grandchild_id)?;
@@ -56,7 +56,7 @@ async fn thread_delete_deletes_spawned_descendants() -> Result<()> {
     }
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -92,7 +92,7 @@ async fn thread_delete_deletes_spawned_descendants() -> Result<()> {
 
     for thread_id in [parent_thread_id, child_thread_id, grandchild_thread_id] {
         let rollout_path = find_thread_path_by_id_str(
-            xedoc_home.path(),
+            xkodr_home.path(),
             &thread_id.to_string(),
             /*state_db_ctx*/ None,
         )
@@ -111,9 +111,9 @@ async fn thread_delete_deletes_spawned_descendants() -> Result<()> {
     Ok(())
 }
 
-fn create_delete_test_rollout(xedoc_home: &Path, minute: u8, preview: &str) -> Result<String> {
+fn create_delete_test_rollout(xkodr_home: &Path, minute: u8, preview: &str) -> Result<String> {
     create_fake_rollout(
-        xedoc_home,
+        xkodr_home,
         &format!("2025-01-01T00-{minute:02}-00"),
         &format!("2025-01-01T00:{minute:02}:00Z"),
         preview,
@@ -124,10 +124,10 @@ fn create_delete_test_rollout(xedoc_home: &Path, minute: u8, preview: &str) -> R
 
 #[tokio::test]
 async fn thread_delete_handles_live_threads_before_rollout_exists() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -142,7 +142,7 @@ async fn thread_delete_handles_live_threads_before_rollout_exists() -> Result<()
     .await??;
     let persisted_thread = to_response::<ThreadStartResponse>(start_resp)?.thread;
     let rollout_path = find_thread_path_by_id_str(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &persisted_thread.id,
         /*state_db_ctx*/ None,
     )

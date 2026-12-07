@@ -99,7 +99,7 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
 
     // Seed auth.json with stale API key + tokens that should be overwritten.
     let stale_auth = serde_json::json!({
@@ -112,17 +112,17 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
         }
     });
     std::fs::write(
-        xedoc_home.join("auth.json"),
+        xkodr_home.join("auth.json"),
         serde_json::to_string_pretty(&stale_auth)?,
     )?;
 
     let state = "test_state_123".to_string();
 
     // Run server in background
-    let server_home = xedoc_home.clone();
+    let server_home = xkodr_home.clone();
 
     let opts = ServerOptions {
-        xedoc_home: server_home,
+        xkodr_home: server_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -163,7 +163,7 @@ async fn end_to_end_login_flow_persists_auth_json() -> Result<()> {
     server.block_until_done().await?;
 
     // Validate auth.json
-    let auth_path = xedoc_home.join("auth.json");
+    let auth_path = xkodr_home.join("auth.json");
     let data = std::fs::read_to_string(&auth_path)?;
     let json: serde_json::Value = serde_json::from_str(&data)?;
     // The following assert is here because of the old oauth flow that exchanges tokens for an
@@ -187,7 +187,7 @@ async fn hosted_login_redirects_to_configured_open_app_url() -> Result<()> {
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
     let tmp = tempdir()?;
     let server = run_login_server(ServerOptions {
-        xedoc_home: tmp.path().to_path_buf(),
+        xkodr_home: tmp.path().to_path_buf(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -226,21 +226,21 @@ async fn hosted_login_redirects_to_configured_open_app_url() -> Result<()> {
 }
 
 #[tokio::test]
-async fn creates_missing_xedoc_home_dir() -> Result<()> {
+async fn creates_missing_xkodr_home_dir() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let (issuer_addr, _issuer_handle) = start_mock_issuer(WORKSPACE_ID_ALLOWED);
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().join("missing-subdir"); // does not exist
+    let xkodr_home = tmp.path().join("missing-subdir"); // does not exist
 
     let state = "state2".to_string();
 
     // Run server in background
-    let server_home = xedoc_home.clone();
+    let server_home = xkodr_home.clone();
     let opts = ServerOptions {
-        xedoc_home: server_home,
+        xkodr_home: server_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -263,7 +263,7 @@ async fn creates_missing_xedoc_home_dir() -> Result<()> {
 
     server.block_until_done().await?;
 
-    let auth_path = xedoc_home.join("auth.json");
+    let auth_path = xkodr_home.join("auth.json");
     assert!(
         auth_path.exists(),
         "auth.json should be created even if parent dir was missing"
@@ -279,11 +279,11 @@ async fn login_server_includes_forced_workspaces_as_one_query_param() -> Result<
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
     let state = "state-multi".to_string();
 
     let opts = ServerOptions {
-        xedoc_home,
+        xkodr_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -323,11 +323,11 @@ async fn forced_chatgpt_workspace_id_mismatch_blocks_login() -> Result<()> {
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
     let state = "state-mismatch".to_string();
 
     let opts = ServerOptions {
-        xedoc_home: xedoc_home.clone(),
+        xkodr_home: xkodr_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -369,7 +369,7 @@ async fn forced_chatgpt_workspace_id_mismatch_blocks_login() -> Result<()> {
     let err = result.unwrap_err();
     assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
 
-    let auth_path = xedoc_home.join("auth.json");
+    let auth_path = xkodr_home.join("auth.json");
     assert!(
         !auth_path.exists(),
         "auth.json should not be written when the workspace mismatches"
@@ -386,11 +386,11 @@ async fn oauth_access_denied_missing_entitlement_blocks_login_with_clear_error()
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
     let state = "state-entitlement".to_string();
 
     let opts = ServerOptions {
-        xedoc_home: xedoc_home.clone(),
+        xkodr_home: xkodr_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -414,8 +414,8 @@ async fn oauth_access_denied_missing_entitlement_blocks_login_with_clear_error()
     assert!(resp.status().is_success());
     let body = resp.text().await?;
     assert!(
-        body.contains("You do not have access to Xedoc"),
-        "error body should clearly explain the Xedoc access denial"
+        body.contains("You do not have access to Xkodr"),
+        "error body should clearly explain the Xkodr access denial"
     );
     assert!(
         body.contains("Contact your workspace administrator"),
@@ -440,7 +440,7 @@ async fn oauth_access_denied_missing_entitlement_blocks_login_with_clear_error()
         "terminal error should also tell the user what to do next"
     );
 
-    let auth_path = xedoc_home.join("auth.json");
+    let auth_path = xkodr_home.join("auth.json");
     assert!(
         !auth_path.exists(),
         "auth.json should not be written when oauth callback is denied"
@@ -457,11 +457,11 @@ async fn oauth_access_denied_unknown_reason_uses_generic_error_page() -> Result<
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let tmp = tempdir()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
     let state = "state-generic-denial".to_string();
 
     let opts = ServerOptions {
-        xedoc_home: xedoc_home.clone(),
+        xkodr_home: xkodr_home.clone(),
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -493,7 +493,7 @@ async fn oauth_access_denied_unknown_reason_uses_generic_error_page() -> Result<
         "generic oauth denial should preserve the oauth error details"
     );
     assert!(
-        body.contains("Return to Xedoc to retry"),
+        body.contains("Return to Xkodr to retry"),
         "generic oauth denial should keep the generic help text"
     );
     assert!(
@@ -505,11 +505,11 @@ async fn oauth_access_denied_unknown_reason_uses_generic_error_page() -> Result<
         "generic oauth denial should include the oauth error description"
     );
     assert!(
-        !body.contains("You do not have access to Xedoc"),
+        !body.contains("You do not have access to Xkodr"),
         "generic oauth denial should not show the entitlement-specific title"
     );
     assert!(
-        !body.contains("get access to Xedoc"),
+        !body.contains("get access to Xkodr"),
         "generic oauth denial should not show the entitlement-specific admin guidance"
     );
 
@@ -523,7 +523,7 @@ async fn oauth_access_denied_unknown_reason_uses_generic_error_page() -> Result<
         "terminal error should preserve generic oauth details"
     );
 
-    let auth_path = xedoc_home.join("auth.json");
+    let auth_path = xkodr_home.join("auth.json");
     assert!(
         !auth_path.exists(),
         "auth.json should not be written when oauth callback is denied"
@@ -559,7 +559,7 @@ async fn falls_back_to_registered_fallback_port_when_default_port_is_in_use() ->
         let server = default_port_server.clone();
         thread::spawn(move || {
             while let Ok(req) = server.recv() {
-                let _ = req.respond(tiny_http::Response::from_string("not xedoc"));
+                let _ = req.respond(tiny_http::Response::from_string("not xkodr"));
             }
         })
     };
@@ -608,10 +608,10 @@ async fn cancels_previous_login_server_when_port_is_in_use() -> Result<()> {
     let issuer = format!("http://{}:{}", issuer_addr.ip(), issuer_addr.port());
 
     let first_tmp = tempdir()?;
-    let first_xedoc_home = first_tmp.path().to_path_buf();
+    let first_xkodr_home = first_tmp.path().to_path_buf();
 
     let first_opts = ServerOptions {
-        xedoc_home: first_xedoc_home,
+        xkodr_home: first_xkodr_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),
@@ -632,10 +632,10 @@ async fn cancels_previous_login_server_when_port_is_in_use() -> Result<()> {
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     let second_tmp = tempdir()?;
-    let second_xedoc_home = second_tmp.path().to_path_buf();
+    let second_xkodr_home = second_tmp.path().to_path_buf();
 
     let second_opts = ServerOptions {
-        xedoc_home: second_xedoc_home,
+        xkodr_home: second_xkodr_home,
         cli_auth_credentials_store_mode: AuthCredentialsStoreMode::File,
         auth_route_config: None,
         client_id: xkodr_login::CLIENT_ID.to_string(),

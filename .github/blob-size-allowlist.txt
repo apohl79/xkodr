@@ -1,10 +1,10 @@
 # Paths are matched exactly, relative to the repository root.
 # Keep this list short and limited to intentional large checked-in assets.
 
-.github/xedoc-cli-splash.png
+.github/xkodr-cli-splash.png
 MODULE.bazel.lock
-xkodr-rs/app-server-protocol/schema/json/xedoc_app_server_protocol.schemas.json
-xkodr-rs/app-server-protocol/schema/json/xedoc_app_server_protocol.v2.schemas.json
+xkodr-rs/app-server-protocol/schema/json/xkodr_app_server_protocol.schemas.json
+xkodr-rs/app-server-protocol/schema/json/xkodr_app_server_protocol.v2.schemas.json
 xkodr-rs/tui/tests/fixtures/oss-story.jsonl
 xkodr-rs/tui_app_server/tests/fixtures/oss-story.jsonl
 xkodr-rs/tui/src/app.rs

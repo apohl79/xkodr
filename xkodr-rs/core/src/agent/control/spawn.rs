@@ -100,7 +100,7 @@ async fn load_agent_model_context(
     state: &ThreadManagerState,
     thread_id: ThreadId,
     history_mode: ThreadHistoryMode,
-) -> XedocResult<Option<Vec<RolloutItem>>> {
+) -> XkodrResult<Option<Vec<RolloutItem>>> {
     match history_mode {
         ThreadHistoryMode::Legacy => Ok(state
             .read_stored_thread(ReadThreadParams {
@@ -128,7 +128,7 @@ impl AgentControl {
         &self,
         config: &Config,
         session_source: &SessionSource,
-    ) -> XedocResult<AbPairCapacityReservation> {
+    ) -> XkodrResult<AbPairCapacityReservation> {
         self.ensure_execution_capacity(MultiAgentVersion::V2, session_source)?;
         let state = self.upgrade()?;
         let first_residency = self
@@ -199,7 +199,7 @@ impl AgentControl {
                     .map(AgentPath::try_from)
                     .transpose()
                     .map_err(|err| {
-                        XedocErr::InvalidRequest(format!("invalid stored agent path: {err}"))
+                        XkodrErr::InvalidRequest(format!("invalid stored agent path: {err}"))
                     })?;
                 let mut reservation = self.state.reserve_spawn_slot(/*max_threads*/ None)?;
                 let mut metadata = self.prepare_agent_metadata(
@@ -215,7 +215,7 @@ impl AgentControl {
                 )?;
                 metadata.agent_id = Some(thread_id);
                 reservation.commit(metadata);
-                Ok::<(), XedocErr>(())
+                Ok::<(), XkodrErr>(())
             }
             .await;
             if let Err(err) = restore_result {
@@ -231,7 +231,7 @@ impl AgentControl {
         initial_input: Vec<UserInput>,
         session_source: Option<SessionSource>,
         options: SpawnAgentOptions, // TODO(jif) drop with new fork.
-    ) -> XedocResult<LiveAgent> {
+    ) -> XkodrResult<LiveAgent> {
         Box::pin(self.spawn_agent_internal(
             config,
             SpawnInitialInput::UserInput(initial_input),
@@ -249,7 +249,7 @@ impl AgentControl {
         context: AgentCommunicationContext,
         session_source: Option<SessionSource>,
         options: SpawnAgentOptions,
-    ) -> XedocResult<LiveAgent> {
+    ) -> XkodrResult<LiveAgent> {
         Box::pin(self.spawn_agent_internal(
             config,
             SpawnInitialInput::InterAgentCommunication(communication, context),
@@ -265,7 +265,7 @@ impl AgentControl {
         config: Config,
         session_source: Option<SessionSource>,
         options: SpawnAgentOptions,
-    ) -> XedocResult<LiveAgent> {
+    ) -> XkodrResult<LiveAgent> {
         Box::pin(self.spawn_agent_internal(
             config,
             SpawnInitialInput::UserInput(Vec::new()),
@@ -282,7 +282,7 @@ impl AgentControl {
         communication: InterAgentCommunication,
         context: AgentCommunicationContext,
         barrier_id: String,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         let state = self.upgrade()?;
         self.submit_staged_inter_agent_communication(
             agent_id,
@@ -298,7 +298,7 @@ impl AgentControl {
         &self,
         agent_id: ThreadId,
         barrier_id: String,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         let state = self.upgrade()?;
         self.handle_thread_request_result(
             agent_id,
@@ -314,7 +314,7 @@ impl AgentControl {
         &self,
         first_agent_id: ThreadId,
         second_agent_id: ThreadId,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         self.ensure_execution_capacity_for_turn_start(first_agent_id, true)
             .await?;
         self.ensure_execution_capacity_for_turn_start(second_agent_id, true)
@@ -326,7 +326,7 @@ impl AgentControl {
         &self,
         first_agent_id: ThreadId,
         second_agent_id: ThreadId,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         let state = self.upgrade()?;
         let (first, second) = tokio::join!(
             state.send_op(first_agent_id, Op::StartPendingWork),
@@ -347,7 +347,7 @@ impl AgentControl {
         &self,
         config: Config,
         thread_id: ThreadId,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         let io_lock = self.v2_agent_io_lock(thread_id);
         let _guard = io_lock.lock().await;
         self.ensure_v2_agent_loaded_locked(config, thread_id).await
@@ -357,14 +357,14 @@ impl AgentControl {
         &self,
         mut config: Config,
         thread_id: ThreadId,
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         let state = self.upgrade()?;
         if state.get_thread(thread_id).await.is_ok() {
             self.touch_loaded_v2_residency(&state, thread_id).await;
             return Ok(());
         }
         if self.state.agent_metadata_for_thread(thread_id).is_none() {
-            return Err(XedocErr::ThreadNotFound(thread_id));
+            return Err(XkodrErr::ThreadNotFound(thread_id));
         }
 
         let stored_thread = state
@@ -381,14 +381,14 @@ impl AgentControl {
         let stored_parent_thread_id = stored_thread.parent_thread_id;
         let history = load_agent_model_context(&state, thread_id, stored_thread.history_mode)
             .await?
-            .ok_or(XedocErr::ThreadNotFound(thread_id))?;
+            .ok_or(XkodrErr::ThreadNotFound(thread_id))?;
         let initial_history = InitialHistory::Resumed(ResumedHistory {
             conversation_id: thread_id,
             history: Arc::new(history),
             rollout_path: stored_thread.rollout_path,
         });
         if initial_history.get_multi_agent_version() != Some(MultiAgentVersion::V2) {
-            return Err(XedocErr::ThreadNotFound(thread_id));
+            return Err(XkodrErr::ThreadNotFound(thread_id));
         }
         let (session_source, _) = initial_history
             .get_resumed_session_sources()
@@ -411,20 +411,20 @@ impl AgentControl {
 
             apply_role_to_config(&mut config, Some(&role_name))
                 .await
-                .map_err(XedocErr::InvalidRequest)?;
+                .map_err(XkodrErr::InvalidRequest)?;
             config
                 .permissions
                 .approval_policy
                 .set(runtime_approval_policy)
                 .map_err(|err| {
-                    XedocErr::InvalidRequest(format!("approval_policy is invalid: {err}"))
+                    XkodrErr::InvalidRequest(format!("approval_policy is invalid: {err}"))
                 })?;
             config.cwd = runtime_cwd;
             config
                 .permissions
                 .set_permission_profile_from_session_snapshot(runtime_permission_profile)
                 .map_err(|err| {
-                    XedocErr::InvalidRequest(format!("permission_profile is invalid: {err}"))
+                    XkodrErr::InvalidRequest(format!("permission_profile is invalid: {err}"))
                 })?;
         }
         let stored_model_provider = config
@@ -432,7 +432,7 @@ impl AgentControl {
             .get(&stored_model_provider_id)
             .cloned()
             .ok_or_else(|| {
-                XedocErr::InvalidRequest(format!(
+                XkodrErr::InvalidRequest(format!(
                     "model provider `{stored_model_provider_id}` for thread {thread_id} is unavailable"
                 ))
             })?;
@@ -495,7 +495,7 @@ impl AgentControl {
         session_source: Option<SessionSource>,
         mut options: SpawnAgentOptions,
         defer_initial_input: bool,
-    ) -> XedocResult<LiveAgent> {
+    ) -> XkodrResult<LiveAgent> {
         let state = self.upgrade()?;
         let multi_agent_version = state
             .effective_multi_agent_version_for_spawn(
@@ -685,18 +685,18 @@ impl AgentControl {
         options: &SpawnAgentOptions,
         inheritance: SpawnAgentThreadInheritance,
         multi_agent_version: MultiAgentVersion,
-    ) -> XedocResult<crate::thread_manager::NewThread> {
+    ) -> XkodrResult<crate::thread_manager::NewThread> {
         let SpawnAgentThreadInheritance {
             environments: inherited_environments,
             exec_policy: inherited_exec_policy,
         } = inheritance;
         if options.fork_parent_spawn_call_id.is_none() {
-            return Err(XedocErr::Fatal(
+            return Err(XkodrErr::Fatal(
                 "spawn_agent fork requires a parent spawn call id".to_string(),
             ));
         }
         let Some(fork_mode) = options.fork_mode.as_ref() else {
-            return Err(XedocErr::Fatal(
+            return Err(XkodrErr::Fatal(
                 "spawn_agent fork requires a fork mode".to_string(),
             ));
         };
@@ -704,7 +704,7 @@ impl AgentControl {
             parent_thread_id, ..
         }) = &session_source
         else {
-            return Err(XedocErr::Fatal(
+            return Err(XkodrErr::Fatal(
                 "spawn_agent fork requires a thread-spawn session source".to_string(),
             ));
         };
@@ -753,7 +753,7 @@ impl AgentControl {
                 load_agent_model_context(state, parent_thread_id, parent_metadata.history_mode)
                     .await?
                     .ok_or_else(|| {
-                        XedocErr::Fatal(format!(
+                        XkodrErr::Fatal(format!(
                             "parent thread history unavailable for fork: {parent_thread_id}"
                         ))
                     })?;
@@ -892,7 +892,7 @@ impl AgentControl {
         config: Config,
         thread_id: ThreadId,
         session_source: SessionSource,
-    ) -> XedocResult<ThreadId> {
+    ) -> XkodrResult<ThreadId> {
         let root_depth = thread_spawn_depth(&session_source).unwrap_or(0);
         let (resumed_thread_id, resumed_multi_agent_version) = Box::pin(
             self.resume_single_agent_from_rollout(config.clone(), thread_id, session_source),
@@ -967,7 +967,7 @@ impl AgentControl {
         config: Config,
         thread_id: ThreadId,
         session_source: SessionSource,
-    ) -> XedocResult<(ThreadId, MultiAgentVersion)> {
+    ) -> XkodrResult<(ThreadId, MultiAgentVersion)> {
         let state = self.upgrade()?;
         let stored_thread = state
             .read_stored_thread(ReadThreadParams {
@@ -981,12 +981,12 @@ impl AgentControl {
             .as_deref()
             .map(AgentPath::try_from)
             .transpose()
-            .map_err(|err| XedocErr::InvalidRequest(format!("invalid stored agent path: {err}")))?;
+            .map_err(|err| XkodrErr::InvalidRequest(format!("invalid stored agent path: {err}")))?;
         let resumed_agent_nickname = stored_thread.agent_nickname.clone();
         let resumed_agent_role = stored_thread.agent_role.clone();
         let history = load_agent_model_context(&state, thread_id, stored_thread.history_mode)
             .await?
-            .ok_or(XedocErr::ThreadNotFound(thread_id))?;
+            .ok_or(XkodrErr::ThreadNotFound(thread_id))?;
         let initial_history = InitialHistory::Resumed(ResumedHistory {
             conversation_id: thread_id,
             history: Arc::new(history),

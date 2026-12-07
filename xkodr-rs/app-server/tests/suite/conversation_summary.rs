@@ -72,9 +72,9 @@ fn normalized_summary_path(mut summary: ConversationSummary) -> Result<Conversat
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn get_conversation_summary_by_thread_id_reads_rollout() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         FILENAME_TS,
         META_RFC3339,
         PREVIEW,
@@ -85,14 +85,14 @@ async fn get_conversation_summary_by_thread_id_reads_rollout() -> Result<()> {
     let expected = expected_summary(
         thread_id,
         normalized_canonical_path(rollout_path(
-            xedoc_home.path(),
+            xkodr_home.path(),
             FILENAME_TS,
             &conversation_id,
         ))?,
     );
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -116,9 +116,9 @@ async fn get_conversation_summary_by_thread_id_reads_rollout() -> Result<()> {
 
 #[tokio::test]
 async fn get_conversation_summary_by_thread_id_reads_pathless_store_thread() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let store_id = Uuid::new_v4().to_string();
-    create_config_toml_with_in_memory_thread_store(xedoc_home.path(), &store_id)?;
+    create_config_toml_with_in_memory_thread_store(xkodr_home.path(), &store_id)?;
     let store = InMemoryThreadStore::for_id(store_id.clone());
     let _in_memory_store = InMemoryThreadStoreId { store_id };
     let thread_id = ThreadId::from_string("00000000-0000-4000-8000-000000000125")?;
@@ -148,8 +148,8 @@ async fn get_conversation_summary_by_thread_id_reads_pathless_store_thread() -> 
 
     let loader_overrides = LoaderOverrides::without_managed_config_for_tests();
     let config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
-        .fallback_cwd(Some(xedoc_home.path().to_path_buf()))
+        .xkodr_home(xkodr_home.path().to_path_buf())
+        .fallback_cwd(Some(xkodr_home.path().to_path_buf()))
         .loader_overrides(loader_overrides.clone())
         .build()
         .await?;
@@ -166,10 +166,10 @@ async fn get_conversation_summary_by_thread_id_reads_pathless_store_thread() -> 
         environment_manager: Arc::new(EnvironmentManager::default_for_tests()),
         config_warnings: Vec::new(),
         session_source: SessionSource::Cli,
-        enable_xedoc_api_key_env: false,
+        enable_xkodr_api_key_env: false,
         initialize: InitializeParams {
             client_info: ClientInfo {
-                name: "xedoc-app-server-tests".to_string(),
+                name: "xkodr-app-server-tests".to_string(),
                 title: None,
                 version: "0.1.0".to_string(),
             },
@@ -203,11 +203,11 @@ async fn get_conversation_summary_by_thread_id_reads_pathless_store_thread() -> 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn get_conversation_summary_by_relative_rollout_path_resolves_from_xedoc_home() -> Result<()>
+async fn get_conversation_summary_by_relative_rollout_path_resolves_from_xkodr_home() -> Result<()>
 {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         FILENAME_TS,
         META_RFC3339,
         PREVIEW,
@@ -215,12 +215,12 @@ async fn get_conversation_summary_by_relative_rollout_path_resolves_from_xedoc_h
         /*git_info*/ None,
     )?;
     let thread_id = ThreadId::from_string(&conversation_id)?;
-    let rollout_path = rollout_path(xedoc_home.path(), FILENAME_TS, &conversation_id);
-    let relative_path = rollout_path.strip_prefix(xedoc_home.path())?.to_path_buf();
+    let rollout_path = rollout_path(xkodr_home.path(), FILENAME_TS, &conversation_id);
+    let relative_path = rollout_path.strip_prefix(xkodr_home.path())?.to_path_buf();
     let expected = expected_summary(thread_id, normalized_canonical_path(rollout_path)?);
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -253,11 +253,11 @@ impl Drop for InMemoryThreadStoreId {
 }
 
 fn create_config_toml_with_in_memory_thread_store(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     store_id: &str,
 ) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

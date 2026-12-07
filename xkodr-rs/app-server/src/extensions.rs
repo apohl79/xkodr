@@ -60,7 +60,7 @@ pub(crate) fn thread_extensions(
     xkodr_mcp_extension::install_executor_plugins(&mut builder, environment_manager);
     xkodr_web_search_extension::install(&mut builder, auth_manager.clone());
     xkodr_image_generation_extension::install(&mut builder, auth_manager, |config: &Config| {
-        Some(config.xedoc_home.clone())
+        Some(config.xkodr_home.clone())
     });
     let skill_providers = xkodr_skills_extension::SkillProviders::new()
         .with_executor_provider(executor_skill_provider)

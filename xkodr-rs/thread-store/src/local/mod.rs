@@ -110,7 +110,7 @@ impl LiveWriterLocks {
 /// as cwd and provider is supplied when live persistence is opened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalThreadStoreConfig {
-    pub xedoc_home: PathBuf,
+    pub xkodr_home: PathBuf,
     pub sqlite_home: PathBuf,
     /// Provider used only when older local metadata does not contain one.
     pub default_model_provider_id: String,
@@ -119,7 +119,7 @@ pub struct LocalThreadStoreConfig {
 impl LocalThreadStoreConfig {
     pub fn from_config(config: &impl xkodr_rollout::RolloutConfigView) -> Self {
         Self {
-            xedoc_home: config.xedoc_home().to_path_buf(),
+            xkodr_home: config.xkodr_home().to_path_buf(),
             sqlite_home: config.sqlite_home().to_path_buf(),
             default_model_provider_id: config.model_provider_id().to_string(),
         }
@@ -222,7 +222,7 @@ impl LocalThreadStore {
         if let Ok(rollout_path) = live_writer::rollout_path(self, params.thread_id).await
             && !params.include_archived
             && helpers::rollout_path_is_archived(
-                self.config.xedoc_home.as_path(),
+                self.config.xkodr_home.as_path(),
                 rollout_path.as_path(),
             )
         {

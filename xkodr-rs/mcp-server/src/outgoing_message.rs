@@ -118,7 +118,7 @@ impl OutgoingMessageSender {
         };
 
         self.send_notification(OutgoingNotification {
-            method: "xedoc/event".to_string(),
+            method: "xkodr/event".to_string(),
             params: Some(params.clone()),
         })
         .await;

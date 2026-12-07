@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use std::time::Instant;
 
-const TTL_MODE_ENV_VAR: &str = "XEDOC_ANTHROPIC_CACHE_TTL";
+const TTL_MODE_ENV_VAR: &str = "XKODR_ANTHROPIC_CACHE_TTL";
 const IDLE_GAP_FOR_LONG_TTL: Duration = Duration::from_secs(4 * 60);
 const SESSION_FORGET_AFTER: Duration = Duration::from_secs(2 * 60 * 60);
 const MAX_TRACKED_SESSIONS: usize = 512;

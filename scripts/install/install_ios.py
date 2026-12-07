@@ -12,7 +12,7 @@ import tempfile
 
 
 def device_command(*arguments):
-    with tempfile.TemporaryDirectory(prefix="xedoc-devices-") as directory:
+    with tempfile.TemporaryDirectory(prefix="xkodr-devices-") as directory:
         output = Path(directory) / "result.json"
         subprocess.run(
             ["xcrun", "devicectl", *arguments, "--json-output", str(output)],
@@ -58,7 +58,7 @@ def read_signed_app(app):
 
 
 def provision_app(app, info, profile, udid, directory):
-    project = app.parent / "ios-project/Xedoc.xcodeproj"
+    project = app.parent / "ios-project/Xkodr.xcodeproj"
     if not project.is_dir():
         raise ValueError(
             "This release has no automatic-provisioning project. "
@@ -69,7 +69,7 @@ def provision_app(app, info, profile, udid, directory):
         raise ValueError("The app's signing team could not be determined.")
     team = teams[0]
     build_root = Path(tempfile.mkdtemp(prefix="sign-", dir=directory))
-    archive = build_root / "Xedoc.xcarchive"
+    archive = build_root / "Xkodr.xcarchive"
     options = build_root / "ExportOptions.plist"
     with options.open("wb") as source:
         plistlib.dump(
@@ -91,7 +91,7 @@ def provision_app(app, info, profile, udid, directory):
         "-project",
         str(project),
         "-scheme",
-        "Xedoc",
+        "Xkodr",
         "-configuration",
         "Release",
         "-derivedDataPath",
@@ -149,7 +149,7 @@ def provision_app(app, info, profile, udid, directory):
         raise ValueError("Expected exactly one exported Ad Hoc iOS app.")
     unpacked = build_root / "unpacked"
     subprocess.run(["ditto", "-x", "-k", str(packages[0]), str(unpacked)], check=True)
-    signed_app = unpacked / "Payload/Xedoc.app"
+    signed_app = unpacked / "Payload/Xkodr.app"
     signed_info, signed_profile = read_signed_app(signed_app)
     if (
         signed_profile.get("TeamIdentifier") != teams
@@ -170,13 +170,13 @@ def provision_app(app, info, profile, udid, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("app", type=Path, help="Signed Xedoc.app directory")
+    parser.add_argument("app", type=Path, help="Signed Xkodr.app directory")
     args = parser.parse_args()
     app = args.app.resolve()
     info, profile = read_signed_app(app)
     failed = False
     with (
-        tempfile.TemporaryDirectory(prefix="xedoc-ios-install-") as directory,
+        tempfile.TemporaryDirectory(prefix="xkodr-ios-install-") as directory,
         open("/dev/tty") as terminal_input,
         open("/dev/tty", "w") as terminal_output,
     ):

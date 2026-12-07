@@ -15,12 +15,12 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::stdio_server_bin;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_mcp_server;
 use tempfile::TempDir;
 use wiremock::MockServer;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
 
@@ -134,7 +134,7 @@ async fn explicit_plugin_mentions_expose_plugin_mcp_tools() -> Result<()> {
     let server = start_mock_server().await;
     let mock = mount_plugin_tool_search_turn(&server).await;
 
-    let xedoc_home = Arc::new(TempDir::new()?);
+    let xkodr_home = Arc::new(TempDir::new()?);
     let rmcp_test_server_bin = match stdio_server_bin() {
         Ok(bin) => bin,
         Err(err) => {
@@ -142,20 +142,20 @@ async fn explicit_plugin_mentions_expose_plugin_mcp_tools() -> Result<()> {
             return Ok(());
         }
     };
-    write_plugin_skill_plugin(xedoc_home.as_ref());
-    write_plugin_mcp_plugin(xedoc_home.as_ref(), &rmcp_test_server_bin);
+    write_plugin_skill_plugin(xkodr_home.as_ref());
+    write_plugin_mcp_plugin(xkodr_home.as_ref(), &rmcp_test_server_bin);
 
-    let mut builder = test_xedoc()
-        .with_home(xedoc_home)
-        .with_auth(XedocAuth::from_api_key("Test API Key"));
-    let test_xedoc = builder
+    let mut builder = test_xkodr()
+        .with_home(xkodr_home)
+        .with_auth(XkodrAuth::from_api_key("Test API Key"));
+    let test_xkodr = builder
         .build(&server)
         .await
         .expect("create new conversation");
-    let xedoc = Arc::clone(&test_xedoc.xedoc);
-    wait_for_mcp_server(&xedoc, "sample").await?;
+    let xkodr = Arc::clone(&test_xkodr.xkodr);
+    wait_for_mcp_server(&xkodr, "sample").await?;
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![xkodr_protocol::user_input::UserInput::Mention {
                 name: "sample".into(),
@@ -167,7 +167,7 @@ async fn explicit_plugin_mentions_expose_plugin_mcp_tools() -> Result<()> {
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     let requests = mock.requests();
     let request = &requests[0];

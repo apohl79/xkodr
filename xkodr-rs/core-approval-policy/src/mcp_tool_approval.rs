@@ -51,7 +51,7 @@ pub enum McpToolApprovalDecision {
 pub struct McpToolApprovalMetadata {
     /// MCP annotations that determine whether approval is required.
     pub annotations: Option<ToolAnnotations>,
-    /// Stable Xedoc App connector identifier.
+    /// Stable Xkodr App connector identifier.
     pub connector_id: Option<String>,
     /// Connector link identifier.
     pub link_id: Option<String>,
@@ -67,7 +67,7 @@ pub struct McpToolApprovalMetadata {
     pub tool_title: Option<String>,
     /// Human-readable MCP tool description.
     pub tool_description: Option<String>,
-    /// Resource URI rendered by a Xedoc App tool.
+    /// Resource URI rendered by a Xkodr App tool.
     pub mcp_app_resource_uri: Option<String>,
 }
 
@@ -87,7 +87,7 @@ pub struct McpToolApprovalPromptOptions {
 pub struct McpToolApprovalKey {
     /// MCP server that owns the tool.
     pub server: String,
-    /// Stable Xedoc App connector identifier, when one applies.
+    /// Stable Xkodr App connector identifier, when one applies.
     pub connector_id: Option<String>,
     /// MCP tool name.
     pub tool_name: String,
@@ -167,7 +167,7 @@ pub const MCP_TOOL_APPROVAL_ACCEPT: &str = "Allow";
 pub const MCP_TOOL_APPROVAL_ACCEPT_FOR_SESSION: &str = "Allow for this session";
 /// Synthetic marker for a guardian denial in the legacy prompt path.
 #[doc(hidden)]
-pub const MCP_TOOL_APPROVAL_DECLINE_SYNTHETIC: &str = "__xedoc_mcp_decline__";
+pub const MCP_TOOL_APPROVAL_DECLINE_SYNTHETIC: &str = "__xkodr_mcp_decline__";
 
 /// Label approving MCP tool calls in future sessions.
 #[doc(hidden)]

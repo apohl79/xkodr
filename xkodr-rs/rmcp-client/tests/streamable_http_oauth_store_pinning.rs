@@ -178,7 +178,7 @@ impl CredentialBuilderApi for TestCredentialBuilder {
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn auto_store_remains_pinned_across_session_recovery() -> anyhow::Result<()> {
     let (_server, base_url) = spawn_streamable_http_server().await?;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
     let status = Command::new(std::env::current_exe()?)
         .args([
@@ -187,7 +187,7 @@ async fn auto_store_remains_pinned_across_session_recovery() -> anyhow::Result<(
             "--ignored",
             "--nocapture",
         ])
-        .env("XEDOC_HOME", xedoc_home.path())
+        .env("XKODR_HOME", xkodr_home.path())
         .env(CHILD_SERVER_URL_ENV, &base_url)
         .status()
         .await?;

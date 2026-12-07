@@ -5,17 +5,17 @@ use serde_json::json;
 use std::path::Path;
 use tempfile::TempDir;
 
-fn xedoc_command(xedoc_home: &Path) -> Result<assert_cmd::Command> {
-    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xedoc")?);
-    cmd.env("XEDOC_HOME", xedoc_home);
+fn xkodr_command(xkodr_home: &Path) -> Result<assert_cmd::Command> {
+    let mut cmd = assert_cmd::Command::new(xkodr_utils_cargo_bin::cargo_bin("xkodr")?);
+    cmd.env("XKODR_HOME", xkodr_home);
     Ok(cmd)
 }
 
 #[tokio::test]
 async fn marketplace_upgrade_runs_under_plugin() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args(["plugin", "marketplace", "upgrade"])
         .assert()
         .success()
@@ -26,9 +26,9 @@ async fn marketplace_upgrade_runs_under_plugin() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_upgrade_json_prints_upgrade_outcome() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    let assert = xedoc_command(xedoc_home.path())?
+    let assert = xkodr_command(xkodr_home.path())?
         .args(["plugin", "marketplace", "upgrade", "--json"])
         .assert()
         .success();
@@ -49,9 +49,9 @@ async fn marketplace_upgrade_json_prints_upgrade_outcome() -> Result<()> {
 
 #[tokio::test]
 async fn marketplace_upgrade_no_longer_runs_at_top_level() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
 
-    xedoc_command(xedoc_home.path())?
+    xkodr_command(xkodr_home.path())?
         .args(["marketplace", "upgrade"])
         .assert()
         .failure()

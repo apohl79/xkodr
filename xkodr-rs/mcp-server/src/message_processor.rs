@@ -24,26 +24,26 @@ use xkodr_core::ThreadManager;
 use xkodr_core::config::Config;
 use xkodr_exec_server::EnvironmentManager;
 use xkodr_extension_api::ExtensionRegistryBuilder;
-use xkodr_home::XedocHomeUserInstructionsProvider;
+use xkodr_home::XkodrHomeUserInstructionsProvider;
 use xkodr_login::AuthManager;
 use xkodr_login::default_client::USER_AGENT_SUFFIX;
-use xkodr_login::default_client::get_xedoc_user_agent;
+use xkodr_login::default_client::get_xkodr_user_agent;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::Submission;
 
 use crate::outgoing_message::OutgoingMessageSender;
-use crate::xedoc_tool_config::XedocToolCallParam;
-use crate::xedoc_tool_config::XedocToolCallReplyParam;
-use crate::xedoc_tool_config::create_tool_for_xedoc_tool_call_param;
-use crate::xedoc_tool_config::create_tool_for_xedoc_tool_call_reply_param;
+use crate::xkodr_tool_config::XkodrToolCallParam;
+use crate::xkodr_tool_config::XkodrToolCallReplyParam;
+use crate::xkodr_tool_config::create_tool_for_xkodr_tool_call_param;
+use crate::xkodr_tool_config::create_tool_for_xkodr_tool_call_reply_param;
 
 pub(crate) struct MessageProcessor {
     outgoing: Arc<OutgoingMessageSender>,
     initialized: bool,
     arg0_paths: Arg0DispatchPaths,
     thread_manager: Arc<ThreadManager>,
-    running_requests_id_to_xedoc_uuid: Arc<Mutex<HashMap<RequestId, ThreadId>>>,
+    running_requests_id_to_xkodr_uuid: Arc<Mutex<HashMap<RequestId, ThreadId>>>,
 }
 
 impl MessageProcessor {
@@ -60,17 +60,17 @@ impl MessageProcessor {
         let outgoing = Arc::new(outgoing);
         let auth_manager = AuthManager::shared_from_config(
             config.as_ref(),
-            /*enable_xedoc_api_key_env*/ false,
+            /*enable_xkodr_api_key_env*/ false,
         )
         .await;
-        let user_instructions_provider = Arc::new(XedocHomeUserInstructionsProvider::new(
-            config.xedoc_home.clone(),
+        let user_instructions_provider = Arc::new(XkodrHomeUserInstructionsProvider::new(
+            config.xkodr_home.clone(),
         ));
         let mut extensions = ExtensionRegistryBuilder::<Config>::new();
         xkodr_image_generation_extension::install(
             &mut extensions,
             auth_manager.clone(),
-            |config: &Config| Some(config.xedoc_home.clone()),
+            |config: &Config| Some(config.xkodr_home.clone()),
         );
         let thread_manager = Arc::new(ThreadManager::new(
             config.as_ref(),
@@ -90,7 +90,7 @@ impl MessageProcessor {
             initialized: false,
             arg0_paths,
             thread_manager,
-            running_requests_id_to_xedoc_uuid: Arc::new(Mutex::new(HashMap::new())),
+            running_requests_id_to_xkodr_uuid: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -229,9 +229,9 @@ impl MessageProcessor {
         }
 
         let server_info =
-            Implementation::new("xedoc-mcp-server", env!("CARGO_PKG_VERSION")).with_title("Xedoc");
+            Implementation::new("xkodr-mcp-server", env!("CARGO_PKG_VERSION")).with_title("Xkodr");
 
-        // Preserve Xedoc's existing non-spec `serverInfo.user_agent` field.
+        // Preserve Xkodr's existing non-spec `serverInfo.user_agent` field.
         let mut server_info_value = match serde_json::to_value(&server_info) {
             Ok(value) => value,
             Err(err) => {
@@ -248,7 +248,7 @@ impl MessageProcessor {
             }
         };
         if let serde_json::Value::Object(ref mut obj) = server_info_value {
-            obj.insert("user_agent".to_string(), json!(get_xedoc_user_agent()));
+            obj.insert("user_agent".to_string(), json!(get_xkodr_user_agent()));
         }
 
         let capabilities = ServerCapabilities::builder()
@@ -324,8 +324,8 @@ impl MessageProcessor {
         let result = rmcp::model::ListToolsResult {
             meta: None,
             tools: vec![
-                create_tool_for_xedoc_tool_call_param(),
-                create_tool_for_xedoc_tool_call_reply_param(),
+                create_tool_for_xkodr_tool_call_param(),
+                create_tool_for_xkodr_tool_call_reply_param(),
             ],
             next_cursor: None,
         };
@@ -340,9 +340,9 @@ impl MessageProcessor {
         } = params;
 
         match name.as_ref() {
-            "xedoc" => self.handle_tool_call_xedoc(id, arguments).await,
-            "xedoc-reply" => {
-                self.handle_tool_call_xedoc_session_reply(id, arguments)
+            "xkodr" => self.handle_tool_call_xkodr(id, arguments).await,
+            "xkodr-reply" => {
+                self.handle_tool_call_xkodr_session_reply(id, arguments)
                     .await
             }
             _ => {
@@ -354,19 +354,19 @@ impl MessageProcessor {
         }
     }
 
-    async fn handle_tool_call_xedoc(
+    async fn handle_tool_call_xkodr(
         &self,
         id: RequestId,
         arguments: Option<rmcp::model::JsonObject>,
     ) {
         let arguments = arguments.map(serde_json::Value::Object);
         let (initial_prompt, config): (String, Config) = match arguments {
-            Some(json_val) => match serde_json::from_value::<XedocToolCallParam>(json_val) {
+            Some(json_val) => match serde_json::from_value::<XkodrToolCallParam>(json_val) {
                 Ok(tool_cfg) => match tool_cfg.into_config(self.arg0_paths.clone()).await {
                     Ok(cfg) => cfg,
                     Err(e) => {
                         let result = CallToolResult::error(vec![rmcp::model::Content::text(
-                            format!("Failed to load Xedoc configuration from overrides: {e}"),
+                            format!("Failed to load Xkodr configuration from overrides: {e}"),
                         )]);
                         self.outgoing.send_response(id, result).await;
                         return;
@@ -374,7 +374,7 @@ impl MessageProcessor {
                 },
                 Err(e) => {
                     let result = CallToolResult::error(vec![rmcp::model::Content::text(format!(
-                        "Failed to parse configuration for Xedoc tool: {e}"
+                        "Failed to parse configuration for Xkodr tool: {e}"
                     ))]);
                     self.outgoing.send_response(id, result).await;
                     return;
@@ -382,7 +382,7 @@ impl MessageProcessor {
             },
             None => {
                 let result = CallToolResult::error(vec![rmcp::model::Content::text(
-                    "Missing arguments for xedoc tool-call; the `prompt` field is required.",
+                    "Missing arguments for xkodr tool-call; the `prompt` field is required.",
                 )]);
                 self.outgoing.send_response(id, result).await;
                 return;
@@ -392,25 +392,25 @@ impl MessageProcessor {
         // Clone outgoing and server to move into async task.
         let outgoing = self.outgoing.clone();
         let thread_manager = self.thread_manager.clone();
-        let running_requests_id_to_xedoc_uuid = self.running_requests_id_to_xedoc_uuid.clone();
+        let running_requests_id_to_xkodr_uuid = self.running_requests_id_to_xkodr_uuid.clone();
 
-        // Spawn an async task to handle the Xedoc session so that we do not
+        // Spawn an async task to handle the Xkodr session so that we do not
         // block the synchronous message-processing loop.
         task::spawn(async move {
-            // Run the Xedoc session and stream events back to the client.
-            crate::xedoc_tool_runner::run_xedoc_tool_session(
+            // Run the Xkodr session and stream events back to the client.
+            crate::xkodr_tool_runner::run_xkodr_tool_session(
                 id,
                 initial_prompt,
                 config,
                 outgoing,
                 thread_manager,
-                running_requests_id_to_xedoc_uuid,
+                running_requests_id_to_xkodr_uuid,
             )
             .await;
         });
     }
 
-    async fn handle_tool_call_xedoc_session_reply(
+    async fn handle_tool_call_xkodr_session_reply(
         &self,
         request_id: RequestId,
         arguments: Option<rmcp::model::JsonObject>,
@@ -419,13 +419,13 @@ impl MessageProcessor {
         tracing::info!("tools/call -> params: {:?}", arguments);
 
         // parse arguments
-        let xedoc_tool_call_reply_param: XedocToolCallReplyParam = match arguments {
-            Some(json_val) => match serde_json::from_value::<XedocToolCallReplyParam>(json_val) {
+        let xkodr_tool_call_reply_param: XkodrToolCallReplyParam = match arguments {
+            Some(json_val) => match serde_json::from_value::<XkodrToolCallReplyParam>(json_val) {
                 Ok(params) => params,
                 Err(e) => {
-                    tracing::error!("Failed to parse Xedoc tool call reply parameters: {e}");
+                    tracing::error!("Failed to parse Xkodr tool call reply parameters: {e}");
                     let result = CallToolResult::error(vec![rmcp::model::Content::text(format!(
-                        "Failed to parse configuration for Xedoc tool: {e}"
+                        "Failed to parse configuration for Xkodr tool: {e}"
                     ))]);
                     self.outgoing.send_response(request_id, result).await;
                     return;
@@ -433,17 +433,17 @@ impl MessageProcessor {
             },
             None => {
                 tracing::error!(
-                    "Missing arguments for xedoc-reply tool-call; the `thread_id` and `prompt` fields are required."
+                    "Missing arguments for xkodr-reply tool-call; the `thread_id` and `prompt` fields are required."
                 );
                 let result = CallToolResult::error(vec![rmcp::model::Content::text(
-                    "Missing arguments for xedoc-reply tool-call; the `thread_id` and `prompt` fields are required.",
+                    "Missing arguments for xkodr-reply tool-call; the `thread_id` and `prompt` fields are required.",
                 )]);
                 self.outgoing.send_response(request_id, result).await;
                 return;
             }
         };
 
-        let thread_id = match xedoc_tool_call_reply_param.get_thread_id() {
+        let thread_id = match xkodr_tool_call_reply_param.get_thread_id() {
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("Failed to parse thread_id: {e}");
@@ -457,13 +457,13 @@ impl MessageProcessor {
 
         // Clone outgoing to move into async task.
         let outgoing = self.outgoing.clone();
-        let running_requests_id_to_xedoc_uuid = self.running_requests_id_to_xedoc_uuid.clone();
+        let running_requests_id_to_xkodr_uuid = self.running_requests_id_to_xkodr_uuid.clone();
 
-        let xedoc = match self.thread_manager.get_thread(thread_id).await {
+        let xkodr = match self.thread_manager.get_thread(thread_id).await {
             Ok(c) => c,
             Err(_) => {
                 tracing::warn!("Session not found for thread_id: {thread_id}");
-                let result = crate::xedoc_tool_runner::create_call_tool_result_with_thread_id(
+                let result = crate::xkodr_tool_runner::create_call_tool_result_with_thread_id(
                     thread_id,
                     format!("Session not found for thread_id: {thread_id}"),
                     Some(true),
@@ -474,19 +474,19 @@ impl MessageProcessor {
         };
 
         // Spawn the long-running reply handler.
-        let prompt = xedoc_tool_call_reply_param.prompt.clone();
+        let prompt = xkodr_tool_call_reply_param.prompt.clone();
         tokio::spawn({
             let outgoing = outgoing.clone();
-            let running_requests_id_to_xedoc_uuid = running_requests_id_to_xedoc_uuid.clone();
+            let running_requests_id_to_xkodr_uuid = running_requests_id_to_xkodr_uuid.clone();
 
             async move {
-                crate::xedoc_tool_runner::run_xedoc_tool_session_reply(
+                crate::xkodr_tool_runner::run_xkodr_tool_session_reply(
                     thread_id,
-                    xedoc,
+                    xkodr,
                     outgoing,
                     request_id,
                     prompt,
-                    running_requests_id_to_xedoc_uuid,
+                    running_requests_id_to_xkodr_uuid,
                 )
                 .await;
             }
@@ -525,7 +525,7 @@ impl MessageProcessor {
 
         // Obtain the thread id while holding the first lock, then release.
         let thread_id = {
-            let map_guard = self.running_requests_id_to_xedoc_uuid.lock().await;
+            let map_guard = self.running_requests_id_to_xkodr_uuid.lock().await;
             match map_guard.get(&request_id) {
                 Some(id) => *id,
                 None => {
@@ -536,8 +536,8 @@ impl MessageProcessor {
         };
         tracing::info!("thread_id: {thread_id}");
 
-        // Obtain the Xedoc thread from the server.
-        let xedoc_arc = match self.thread_manager.get_thread(thread_id).await {
+        // Obtain the Xkodr thread from the server.
+        let xkodr_arc = match self.thread_manager.get_thread(thread_id).await {
             Ok(c) => c,
             Err(_) => {
                 tracing::warn!("Session not found for thread_id: {thread_id}");
@@ -545,8 +545,8 @@ impl MessageProcessor {
             }
         };
 
-        // Submit interrupt to Xedoc.
-        if let Err(e) = xedoc_arc
+        // Submit interrupt to Xkodr.
+        if let Err(e) = xkodr_arc
             .submit_with_id(Submission {
                 id: request_id_string,
                 op: xkodr_protocol::protocol::Op::Interrupt,
@@ -555,11 +555,11 @@ impl MessageProcessor {
             })
             .await
         {
-            tracing::error!("Failed to submit interrupt to Xedoc: {e}");
+            tracing::error!("Failed to submit interrupt to Xkodr: {e}");
             return;
         }
         // unregister the id so we don't keep it in the map
-        self.running_requests_id_to_xedoc_uuid
+        self.running_requests_id_to_xkodr_uuid
             .lock()
             .await
             .remove(&request_id);

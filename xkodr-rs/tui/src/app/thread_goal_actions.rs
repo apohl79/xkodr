@@ -110,8 +110,8 @@ impl App {
             return;
         };
 
-        let xedoc_home = app_server.xedoc_home_path(&self.config.xedoc_home);
-        match goal_files::objective_text_for_edit(app_server, xedoc_home.as_ref(), &goal.objective)
+        let xkodr_home = app_server.xkodr_home_path(&self.config.xkodr_home);
+        match goal_files::objective_text_for_edit(app_server, xkodr_home.as_ref(), &goal.objective)
             .await
         {
             Ok(objective) => goal.objective = objective,
@@ -132,7 +132,7 @@ impl App {
         draft: goal_files::GoalDraft,
         mode: ThreadGoalSetMode,
     ) {
-        let xedoc_home = app_server.xedoc_home_path(&self.config.xedoc_home);
+        let xkodr_home = app_server.xkodr_home_path(&self.config.xkodr_home);
         let mode = if matches!(mode, ThreadGoalSetMode::ConfirmIfExists) {
             let result = app_server.thread_goal_get(thread_id).await;
             if self.current_displayed_thread_id() != Some(thread_id) {
@@ -160,7 +160,7 @@ impl App {
 
         let (objective, output_dir) = match goal_files::materialize_goal_draft(
             app_server,
-            xedoc_home.as_ref(),
+            xkodr_home.as_ref(),
             draft,
         )
         .await

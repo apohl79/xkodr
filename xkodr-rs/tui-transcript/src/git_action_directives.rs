@@ -1,4 +1,4 @@
-//! Xedoc App directives embedded in assistant markdown.
+//! Xkodr App directives embedded in assistant markdown.
 
 use std::collections::HashMap;
 use std::collections::HashSet;

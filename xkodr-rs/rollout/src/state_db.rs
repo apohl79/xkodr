@@ -39,7 +39,7 @@ const STARTUP_BACKFILL_WAIT_TIMEOUT: Duration = Duration::from_secs(30);
 pub async fn init(config: &impl RolloutConfigView) -> Option<StateDbHandle> {
     let config = RolloutConfig::from_view(config);
     match try_init_with_roots(
-        config.xedoc_home,
+        config.xkodr_home,
         config.sqlite_home,
         config.model_provider_id,
     )
@@ -60,7 +60,7 @@ pub async fn init(config: &impl RolloutConfigView) -> Option<StateDbHandle> {
 pub async fn try_init(config: &impl RolloutConfigView) -> anyhow::Result<StateDbHandle> {
     let config = RolloutConfig::from_view(config);
     try_init_with_roots(
-        config.xedoc_home,
+        config.xkodr_home,
         config.sqlite_home,
         config.model_provider_id,
     )
@@ -68,12 +68,12 @@ pub async fn try_init(config: &impl RolloutConfigView) -> anyhow::Result<StateDb
 }
 
 async fn try_init_with_roots(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     sqlite_home: PathBuf,
     default_model_provider_id: String,
 ) -> anyhow::Result<StateDbHandle> {
     try_init_with_roots_inner(
-        xedoc_home,
+        xkodr_home,
         sqlite_home,
         default_model_provider_id,
         /*backfill_lease_seconds*/ None,
@@ -82,7 +82,7 @@ async fn try_init_with_roots(
 }
 
 async fn try_init_with_roots_inner(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     sqlite_home: PathBuf,
     default_model_provider_id: String,
     backfill_lease_seconds: Option<i64>,
@@ -96,14 +96,14 @@ async fn try_init_with_roots_inner(
                     sqlite_home.display()
                 )
             })?;
-    if let Err(err) = rebase_migrated_home_rollout_paths(&runtime, &xedoc_home).await {
+    if let Err(err) = rebase_migrated_home_rollout_paths(&runtime, &xkodr_home).await {
         runtime.close().await;
         return Err(err).context("failed to rebase rollout paths after home migration");
     }
     let backfill_gate_started = Instant::now();
     let backfill_gate_result = wait_for_backfill_gate(
         runtime.as_ref(),
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         default_model_provider_id.as_str(),
         backfill_lease_seconds,
     )
@@ -122,7 +122,7 @@ async fn try_init_with_roots_inner(
 
 async fn wait_for_backfill_gate(
     runtime: &xkodr_state::StateRuntime,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     default_model_provider_id: &str,
     backfill_lease_seconds: Option<i64>,
 ) -> anyhow::Result<()> {
@@ -132,7 +132,7 @@ async fn wait_for_backfill_gate(
         let backfill_state = runtime.get_backfill_state().await.map_err(|err| {
             anyhow::anyhow!(
                 "failed to read backfill state at {}: {err}",
-                xedoc_home.display()
+                xkodr_home.display()
             )
         })?;
         if backfill_state.status == xkodr_state::BackfillStatus::Complete {
@@ -142,18 +142,18 @@ async fn wait_for_backfill_gate(
         if let Some(backfill_lease_seconds) = backfill_lease_seconds {
             metadata::backfill_sessions_with_lease(
                 runtime,
-                xedoc_home,
+                xkodr_home,
                 default_model_provider_id,
                 backfill_lease_seconds,
             )
             .await;
         } else {
-            metadata::backfill_sessions(runtime, xedoc_home, default_model_provider_id).await;
+            metadata::backfill_sessions(runtime, xkodr_home, default_model_provider_id).await;
         }
         let backfill_state = runtime.get_backfill_state().await.map_err(|err| {
             anyhow::anyhow!(
                 "failed to read backfill state at {} after startup backfill: {err}",
-                xedoc_home.display()
+                xkodr_home.display()
             )
         })?;
         if backfill_state.status == xkodr_state::BackfillStatus::Complete {
@@ -162,7 +162,7 @@ async fn wait_for_backfill_gate(
         if wait_started.elapsed() >= STARTUP_BACKFILL_WAIT_TIMEOUT {
             return Err(anyhow::anyhow!(
                 "timed out waiting for state db backfill at {} after {:?} (status: {})",
-                xedoc_home.display(),
+                xkodr_home.display(),
                 STARTUP_BACKFILL_WAIT_TIMEOUT,
                 backfill_state.status.as_str()
             ));
@@ -171,7 +171,7 @@ async fn wait_for_backfill_gate(
         let message = format!(
             "state db backfill is {} at {}; waiting up to {:?} before retrying startup initialization",
             backfill_state.status.as_str(),
-            xedoc_home.display(),
+            xkodr_home.display(),
             STARTUP_BACKFILL_WAIT_TIMEOUT,
         );
         if reported_wait {
@@ -224,7 +224,7 @@ pub async fn get_state_db(config: &impl RolloutConfigView) -> Option<StateDbHand
             return None;
         }
     };
-    if let Err(err) = rebase_migrated_home_rollout_paths(&runtime, config.xedoc_home()).await {
+    if let Err(err) = rebase_migrated_home_rollout_paths(&runtime, config.xkodr_home()).await {
         warn!("failed to rebase rollout paths after home migration: {err:#}");
         runtime.close().await;
         xkodr_state::record_fallback("get_state_db", "db_error", /*telemetry_override*/ None);
@@ -264,14 +264,14 @@ pub fn sqlite_telemetry_recorder(
 
 async fn require_backfill_complete(
     runtime: StateDbHandle,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> Option<StateDbHandle> {
     match runtime.get_backfill_state().await {
         Ok(state) if state.status == xkodr_state::BackfillStatus::Complete => Some(runtime),
         Ok(state) => {
             warn!(
                 "state db backfill not complete at {} (status: {})",
-                xedoc_home.display(),
+                xkodr_home.display(),
                 state.status.as_str()
             );
             xkodr_state::record_fallback(
@@ -284,7 +284,7 @@ async fn require_backfill_complete(
         Err(err) => {
             warn!(
                 "failed to read backfill state at {}: {err}",
-                xedoc_home.display()
+                xkodr_home.display()
             );
             xkodr_state::record_fallback(
                 "get_state_db",
@@ -315,7 +315,7 @@ pub fn normalize_cwd_for_state_db(cwd: &Path) -> PathBuf {
 #[allow(clippy::too_many_arguments)]
 pub async fn list_thread_ids_db(
     context: Option<&xkodr_state::StateRuntime>,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -325,11 +325,11 @@ pub async fn list_thread_ids_db(
     stage: &str,
 ) -> Option<Vec<ThreadId>> {
     let ctx = context?;
-    if ctx.xedoc_home() != xedoc_home {
+    if ctx.xkodr_home() != xkodr_home {
         warn!(
-            "state db xedoc_home mismatch: expected {}, got {}",
-            ctx.xedoc_home().display(),
-            xedoc_home.display()
+            "state db xkodr_home mismatch: expected {}, got {}",
+            ctx.xkodr_home().display(),
+            xkodr_home.display()
         );
     }
 
@@ -370,7 +370,7 @@ pub async fn list_thread_ids_db(
 #[allow(clippy::too_many_arguments)]
 pub async fn list_threads_db(
     context: Option<&xkodr_state::StateRuntime>,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     page_size: usize,
     cursor: Option<&Cursor>,
     sort_key: ThreadSortKey,
@@ -383,11 +383,11 @@ pub async fn list_threads_db(
     search_term: Option<&str>,
 ) -> Option<xkodr_state::ThreadsPage> {
     let ctx = context?;
-    if ctx.xedoc_home() != xedoc_home {
+    if ctx.xkodr_home() != xkodr_home {
         warn!(
-            "state db xedoc_home mismatch: expected {}, got {}",
-            ctx.xedoc_home().display(),
-            xedoc_home.display()
+            "state db xkodr_home mismatch: expected {}, got {}",
+            ctx.xkodr_home().display(),
+            xkodr_home.display()
         );
     }
 

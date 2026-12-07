@@ -1,6 +1,6 @@
 ---
 name: schedule-session
-description: Create a recurring Xedoc session task with the native scheduler on macOS, Windows, or Linux.
+description: Create a recurring Xkodr session task with the native scheduler on macOS, Windows, or Linux.
 ---
 
 # Schedule Session
@@ -26,7 +26,7 @@ together when structured input is available:
   run unattended. Creating the schedule does not itself grant that authority.
 
 For `resume`, the installer reads the current session ID only from
-`XEDOC_THREAD_ID` in the invoking agent's environment and fails if it is
+`XKODR_THREAD_ID` in the invoking agent's environment and fails if it is
 missing or invalid. Never infer the ID from another job, a copied example, or
 the latest session in the directory. Do not store secrets in the task text.
 
@@ -55,15 +55,15 @@ python3 scripts/create_job.py \
 
 For custom times, include `--schedule custom --calendar-json '<JSON array>'`.
 For `fresh`, omit `--session-id`; for `resume`, let the installer read
-`XEDOC_THREAD_ID`.
+`XKODR_THREAD_ID`.
 
 The installer creates a uniquely named per-user job and does not update or
 remove existing jobs. It saves the runner and a private job configuration
-under `$XEDOC_HOME/scheduled-sessions/`, then registers the job with the
+under `$XKODR_HOME/scheduled-sessions/`, then registers the job with the
 platform's native scheduler. The runner starts the local app-server daemon
 before submitting work through the controller API.
 
-Each run uses the installing user's session and XEDOC_HOME. It does not add
+Each run uses the installing user's session and XKODR_HOME. It does not add
 approvals, enable Matrix, or bypass authentication and permission checks.
 Scheduled work may wait or fail if the user is logged out, credentials are
 expired, or an interactive permission is required. In `resume` mode, an idle

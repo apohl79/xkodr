@@ -34,7 +34,7 @@ use xkodr_execpolicy::RuleMatch;
 use xkodr_features::Feature;
 use xkodr_hooks::PermissionRequestDecision;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::exec_output::StreamOutput;
 use xkodr_protocol::models::AdditionalPermissionProfile;
@@ -138,7 +138,7 @@ pub(super) async fn try_run_zsh_fork(
             managed_network_for_sandbox_permissions(req.network.as_ref(), req.sandbox_permissions),
             Some(&req.turn_environment.environment_id),
         )
-        .map_err(ToolError::Xedoc)?;
+        .map_err(ToolError::Xkodr)?;
     let crate::sandboxing::ExecRequest {
         command,
         cwd: sandbox_cwd,
@@ -187,7 +187,7 @@ pub(super) async fn try_run_zsh_fork(
         network_environment_id,
         arg0,
         sandbox_policy_cwd,
-        xedoc_linux_sandbox_exe: ctx.turn.config.xedoc_linux_sandbox_exe.clone(),
+        xkodr_linux_sandbox_exe: ctx.turn.config.xkodr_linux_sandbox_exe.clone(),
         use_legacy_landlock: ctx.turn.config.features.use_legacy_landlock(),
     };
     let main_execve_wrapper_exe = ctx
@@ -297,7 +297,7 @@ pub(crate) async fn prepare_unified_exec_zsh_fork(
         network_environment_id: exec_request.network_environment_id.clone(),
         arg0: exec_request.arg0.clone(),
         sandbox_policy_cwd,
-        xedoc_linux_sandbox_exe: ctx.turn.config.xedoc_linux_sandbox_exe.clone(),
+        xkodr_linux_sandbox_exe: ctx.turn.config.xkodr_linux_sandbox_exe.clone(),
         use_legacy_landlock: ctx.turn.config.features.use_legacy_landlock(),
     };
     let escalation_policy = CoreShellActionProvider {
@@ -742,7 +742,7 @@ struct CoreShellCommandExecutor {
     network_environment_id: Option<String>,
     arg0: Option<String>,
     sandbox_policy_cwd: AbsolutePathBuf,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     use_legacy_landlock: bool,
 }
 
@@ -795,7 +795,7 @@ impl CoreShellCommandExecutor {
         let mut exec_env = self.env.clone();
         // `env_overlay` comes from `EscalationSession::env()`, so merge only the
         // wrapper/socket variables into the base shell environment.
-        for var in ["XEDOC_ESCALATE_SOCKET", "EXEC_WRAPPER"] {
+        for var in ["XKODR_ESCALATE_SOCKET", "EXEC_WRAPPER"] {
             if let Some(value) = env_overlay.get(var) {
                 exec_env.insert(var.to_string(), value.clone());
             }
@@ -943,7 +943,7 @@ impl CoreShellCommandExecutor {
             environment_id: self.network_environment_id.as_deref(),
             network: self.network.as_ref(),
             sandbox_policy_cwd: &sandbox_policy_cwd,
-            xedoc_linux_sandbox_exe: self.xedoc_linux_sandbox_exe.as_deref(),
+            xkodr_linux_sandbox_exe: self.xkodr_linux_sandbox_exe.as_deref(),
             use_legacy_landlock: self.use_legacy_landlock,
         })?;
         let mut exec_request =
@@ -957,7 +957,7 @@ impl CoreShellCommandExecutor {
                 .map_err(|err| {
                     let environment_id =
                         self.network_environment_id.as_deref().unwrap_or("default");
-                    XedocErr::Io(io::Error::other(format!(
+                    XkodrErr::Io(io::Error::other(format!(
                         "failed to prepare network proxy for environment `{environment_id}`: {err}"
                     )))
                 })?;
@@ -1019,13 +1019,13 @@ fn map_exec_result(
     };
 
     if result.timed_out {
-        return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Timeout {
+        return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Timeout {
             output: Box::new(output),
         })));
     }
 
     if is_likely_sandbox_denied(sandbox, &output) {
-        return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+        return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
             output: Box::new(output),
             network_policy_decision: None,
         })));

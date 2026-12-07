@@ -45,7 +45,7 @@ impl TurnRequestProcessor {
         let resolved_thread_id =
             ThreadId::from_string(thread_id).map_err(|err| invalid_request(err.to_string()))?;
         let thread_id = resolved_thread_id.to_string();
-        let store = PromptDeliveryStore::open(&self.config.xedoc_home)
+        let store = PromptDeliveryStore::open(&self.config.xkodr_home)
             .await
             .map_err(|err| delivery_error(internal_error(err.to_string()), "unknown"))?;
         payload.sort_all_objects();
@@ -111,7 +111,7 @@ impl TurnRequestProcessor {
         let thread_id = ThreadId::from_string(&params.thread_id)
             .map_err(|err| invalid_request(err.to_string()))?
             .to_string();
-        let record = PromptDeliveryStore::open(&self.config.xedoc_home)
+        let record = PromptDeliveryStore::open(&self.config.xkodr_home)
             .await
             .map_err(|err| internal_error(err.to_string()))?
             .read(&thread_id, &params.client_user_message_id)

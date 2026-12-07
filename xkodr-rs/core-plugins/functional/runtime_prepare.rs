@@ -14,7 +14,7 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> anyhow::Result<()> {
     let args = std::env::args().collect::<Vec<_>>();
-    let home = PathBuf::from(std::env::var("XEDOC_HOME")?);
+    let home = PathBuf::from(std::env::var("XKODR_HOME")?);
     let path = home.join("config.toml");
     let config = toml::from_str(&std::fs::read_to_string(&path)?)?;
     let stack = ConfigLayerStack::new(

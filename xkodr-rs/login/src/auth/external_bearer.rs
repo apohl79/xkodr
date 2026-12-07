@@ -1,7 +1,7 @@
 use super::manager::ExternalAuth;
 use super::manager::ExternalAuthFuture;
 use super::manager::ExternalAuthRefreshContext;
-use super::manager::XedocAuth;
+use super::manager::XkodrAuth;
 use std::fmt;
 use std::io;
 use std::path::Path;
@@ -29,7 +29,7 @@ impl BearerTokenRefresher {
         clippy::await_holding_invalid_type,
         reason = "external bearer cache misses intentionally hold cached_token across the provider command to avoid duplicate refreshes"
     )]
-    async fn resolve(&self) -> io::Result<XedocAuth> {
+    async fn resolve(&self) -> io::Result<XkodrAuth> {
         let access_token = {
             let mut cached = self.state.cached_token.lock().await;
             if let Some(cached_token) = cached.as_ref() {
@@ -38,7 +38,7 @@ impl BearerTokenRefresher {
                     None => true,
                 };
                 if should_use_cached_token {
-                    return Ok(XedocAuth::from_api_key(cached_token.access_token.as_str()));
+                    return Ok(XkodrAuth::from_api_key(cached_token.access_token.as_str()));
                 }
             }
 
@@ -49,26 +49,26 @@ impl BearerTokenRefresher {
             });
             access_token
         };
-        Ok(XedocAuth::from_api_key(access_token.as_str()))
+        Ok(XkodrAuth::from_api_key(access_token.as_str()))
     }
 
-    async fn refresh(&self, _context: ExternalAuthRefreshContext) -> io::Result<XedocAuth> {
+    async fn refresh(&self, _context: ExternalAuthRefreshContext) -> io::Result<XkodrAuth> {
         let access_token = run_provider_auth_command(&self.state.config).await?;
         let mut cached = self.state.cached_token.lock().await;
         *cached = Some(CachedExternalBearerToken {
             access_token: access_token.clone(),
             fetched_at: Instant::now(),
         });
-        Ok(XedocAuth::from_api_key(access_token.as_str()))
+        Ok(XkodrAuth::from_api_key(access_token.as_str()))
     }
 }
 
 impl ExternalAuth for BearerTokenRefresher {
-    fn resolve(&self) -> ExternalAuthFuture<'_, XedocAuth> {
+    fn resolve(&self) -> ExternalAuthFuture<'_, XkodrAuth> {
         Box::pin(BearerTokenRefresher::resolve(self))
     }
 
-    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XedocAuth> {
+    fn refresh(&self, context: ExternalAuthRefreshContext) -> ExternalAuthFuture<'_, XkodrAuth> {
         Box::pin(BearerTokenRefresher::refresh(self, context))
     }
 }

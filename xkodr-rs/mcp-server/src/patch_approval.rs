@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 use serde_json::json;
 use tracing::error;
-use xkodr_core::XedocThread;
+use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::FileChange;
 use xkodr_protocol::protocol::Op;
@@ -24,15 +24,15 @@ pub struct PatchApprovalElicitRequestParams {
     pub requested_schema: Value,
     #[serde(rename = "threadId")]
     pub thread_id: ThreadId,
-    pub xedoc_elicitation: String,
-    pub xedoc_mcp_tool_call_id: String,
-    pub xedoc_event_id: String,
-    pub xedoc_call_id: String,
+    pub xkodr_elicitation: String,
+    pub xkodr_mcp_tool_call_id: String,
+    pub xkodr_event_id: String,
+    pub xkodr_call_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub xedoc_reason: Option<String>,
+    pub xkodr_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub xedoc_grant_root: Option<PathBuf>,
-    pub xedoc_changes: HashMap<PathBuf, FileChange>,
+    pub xkodr_grant_root: Option<PathBuf>,
+    pub xkodr_changes: HashMap<PathBuf, FileChange>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -47,7 +47,7 @@ pub(crate) async fn handle_patch_approval_request(
     grant_root: Option<PathBuf>,
     changes: HashMap<PathBuf, FileChange>,
     outgoing: Arc<OutgoingMessageSender>,
-    xedoc: Arc<XedocThread>,
+    xkodr: Arc<XkodrThread>,
     request_id: RequestId,
     tool_call_id: String,
     event_id: String,
@@ -58,19 +58,19 @@ pub(crate) async fn handle_patch_approval_request(
     if let Some(r) = &reason {
         message_lines.push(r.clone());
     }
-    message_lines.push("Allow Xedoc to apply proposed code changes?".to_string());
+    message_lines.push("Allow Xkodr to apply proposed code changes?".to_string());
 
     let params = PatchApprovalElicitRequestParams {
         message: message_lines.join("\n"),
         requested_schema: json!({"type":"object","properties":{}}),
         thread_id,
-        xedoc_elicitation: "patch-approval".to_string(),
-        xedoc_mcp_tool_call_id: tool_call_id.clone(),
-        xedoc_event_id: event_id.clone(),
-        xedoc_call_id: call_id,
-        xedoc_reason: reason,
-        xedoc_grant_root: grant_root,
-        xedoc_changes: changes,
+        xkodr_elicitation: "patch-approval".to_string(),
+        xkodr_mcp_tool_call_id: tool_call_id.clone(),
+        xkodr_event_id: event_id.clone(),
+        xkodr_call_id: call_id,
+        xkodr_reason: reason,
+        xkodr_grant_root: grant_root,
+        xkodr_changes: changes,
     };
     let params_json = match serde_json::to_value(&params) {
         Ok(value) => value,
@@ -92,10 +92,10 @@ pub(crate) async fn handle_patch_approval_request(
 
     // Listen for the response on a separate task so we don't block the main agent loop.
     {
-        let xedoc = xedoc.clone();
+        let xkodr = xkodr.clone();
         let approval_id = approval_id.clone();
         tokio::spawn(async move {
-            on_patch_approval_response(approval_id, on_response, xedoc).await;
+            on_patch_approval_response(approval_id, on_response, xkodr).await;
         });
     }
 }
@@ -103,14 +103,14 @@ pub(crate) async fn handle_patch_approval_request(
 pub(crate) async fn on_patch_approval_response(
     approval_id: String,
     receiver: tokio::sync::oneshot::Receiver<serde_json::Value>,
-    xedoc: Arc<XedocThread>,
+    xkodr: Arc<XkodrThread>,
 ) {
     let response = receiver.await;
     let value = match response {
         Ok(value) => value,
         Err(err) => {
             error!("request failed: {err:?}");
-            if let Err(submit_err) = xedoc
+            if let Err(submit_err) = xkodr
                 .submit(Op::PatchApproval {
                     id: approval_id.clone(),
                     decision: ReviewDecision::denied("approval request failed"),
@@ -130,7 +130,7 @@ pub(crate) async fn on_patch_approval_response(
         }
     });
 
-    if let Err(err) = xedoc
+    if let Err(err) = xkodr
         .submit(Op::PatchApproval {
             id: approval_id,
             decision: response.decision,

@@ -33,7 +33,7 @@ use xkodr_protocol::protocol::ThreadSettingsOverrides;
 use xkodr_protocol::protocol::ThreadSettingsSnapshot;
 use xkodr_protocol::protocol::TurnAbortReason;
 use xkodr_protocol::protocol::WarningEvent;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::request_permissions::RequestPermissionsResponse;
 use xkodr_protocol::request_user_input::RequestUserInputResponse;
 use xkodr_script_protocol::Action;
@@ -96,7 +96,7 @@ pub async fn update_thread_settings(
                 id: sub_id,
                 msg: EventMsg::Error(ErrorEvent {
                     message: format!("invalid thread settings override: {err}"),
-                    xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                    xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
                 }),
             })
             .await;
@@ -211,7 +211,7 @@ pub(super) async fn user_input_or_turn_inner(
             id: sub_id,
             msg: EventMsg::Error(ErrorEvent {
                 message: format!("invalid thread settings override: {err}"),
-                xedoc_error_info: Some(XedocErrorInfo::BadRequest),
+                xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
             }),
         })
         .await;
@@ -1201,7 +1201,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
             id: sub_id,
             msg: EventMsg::Error(ErrorEvent {
                 message: "num_turns must be >= 1".to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
             }),
         })
         .await;
@@ -1214,7 +1214,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
             id: sub_id,
             msg: EventMsg::Error(ErrorEvent {
                 message: "Cannot rollback while a turn is in progress.".to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
             }),
         })
         .await;
@@ -1229,7 +1229,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
                 id: turn_context.sub_id.clone(),
                 msg: EventMsg::Error(ErrorEvent {
                     message: "thread rollback requires persisted thread history".to_string(),
-                    xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                    xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
                 }),
             })
             .await;
@@ -1241,7 +1241,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
             id: turn_context.sub_id.clone(),
             msg: EventMsg::Error(ErrorEvent {
                 message: format!("failed to flush thread persistence for rollback replay: {err}"),
-                xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
             }),
         })
         .await;
@@ -1255,7 +1255,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
                 id: turn_context.sub_id.clone(),
                 msg: EventMsg::Error(ErrorEvent {
                     message: format!("failed to load thread history for rollback replay: {err}"),
-                    xedoc_error_info: Some(XedocErrorInfo::ThreadRollbackFailed),
+                    xkodr_error_info: Some(XkodrErrorInfo::ThreadRollbackFailed),
                 }),
             })
             .await;
@@ -1285,7 +1285,7 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
             turn_context.as_ref(),
             EventMsg::Warning(WarningEvent {
                 message: format!(
-                    "Rolled the thread back, but failed to save the rollback marker. Xedoc will continue retrying. Error: {err}"
+                    "Rolled the thread back, but failed to save the rollback marker. Xkodr will continue retrying. Error: {err}"
                 ),
             }),
         )
@@ -1327,7 +1327,7 @@ async fn emit_thread_stop_lifecycle(sess: &Session) {
 
 pub async fn shutdown(sess: &Arc<Session>, sub_id: String) -> bool {
     shutdown_session_runtime(sess).await;
-    info!("Shutting down Xedoc instance");
+    info!("Shutting down Xkodr instance");
     let history = sess.clone_history().await;
     let turn_count = history
         .raw_items()
@@ -1335,7 +1335,7 @@ pub async fn shutdown(sess: &Arc<Session>, sub_id: String) -> bool {
         .filter(|item| is_user_turn_boundary(item))
         .count();
     sess.services.session_telemetry.counter(
-        "xedoc.conversation.turn.count",
+        "xkodr.conversation.turn.count",
         i64::try_from(turn_count).unwrap_or(0),
         &[],
     );
@@ -1352,7 +1352,7 @@ pub async fn shutdown(sess: &Arc<Session>, sub_id: String) -> bool {
             id: sub_id.clone(),
             msg: EventMsg::Error(ErrorEvent {
                 message: "Failed to shutdown thread persistence".to_string(),
-                xedoc_error_info: Some(XedocErrorInfo::Other),
+                xkodr_error_info: Some(XkodrErrorInfo::Other),
             }),
         };
         sess.send_event_raw(event).await;
@@ -1393,7 +1393,7 @@ pub async fn review(
                 id: sub_id,
                 msg: EventMsg::Error(ErrorEvent {
                     message: err.to_string(),
-                    xedoc_error_info: Some(XedocErrorInfo::Other),
+                    xkodr_error_info: Some(XkodrErrorInfo::Other),
                 }),
             };
             sess.send_event(&turn_context, event.msg).await;
@@ -1615,7 +1615,7 @@ pub(super) fn submission_dispatch_span(sub: &Submission) -> tracing::Span {
         "submission_dispatch",
         otel.name = span_name.as_str(),
         submission.id = sub.id.as_str(),
-        xedoc.op = op_name
+        xkodr.op = op_name
     );
     if let Some(trace) = sub.trace.as_ref()
         && !set_parent_from_w3c_trace_context(&dispatch_span, trace)

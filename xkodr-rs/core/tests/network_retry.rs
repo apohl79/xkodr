@@ -4,13 +4,13 @@ use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::streaming_sse::StreamingSseChunk;
 use core_test_support::streaming_sse::start_streaming_sse_server;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use tokio::sync::oneshot;
 use tokio::time::Duration;
 use tokio::time::advance;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::user_input::UserInput;
@@ -65,25 +65,25 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
     ])
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(0);
     });
     let fixture = builder
         .build_with_streaming_server(&server)
         .await
-        .expect("build test Xedoc");
-    let xedoc = fixture.xedoc;
-    xedoc.submit(input("preserve this turn")).await.unwrap();
+        .expect("build test Xkodr");
+    let xkodr = fixture.xkodr;
+    xkodr.submit(input("preserve this turn")).await.unwrap();
 
-    wait_for_event(&xedoc, |event| {
+    wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::ExecCommandBegin(_))
     })
     .await;
     server.wait_for_request_count(2).await;
     drop(disconnect_first);
     let first_retry_state =
-        wait_for_event(&xedoc, |event| matches!(event, EventMsg::StreamError(_))).await;
+        wait_for_event(&xkodr, |event| matches!(event, EventMsg::StreamError(_))).await;
     let EventMsg::StreamError(first_retry_state) = first_retry_state else {
         unreachable!();
     };
@@ -98,7 +98,7 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
     tokio::time::resume();
     drop(disconnect_second);
     let second_retry_state =
-        wait_for_event(&xedoc, |event| matches!(event, EventMsg::StreamError(_))).await;
+        wait_for_event(&xkodr, |event| matches!(event, EventMsg::StreamError(_))).await;
     let EventMsg::StreamError(second_retry_state) = second_retry_state else {
         unreachable!();
     };
@@ -112,7 +112,7 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
 
     let mut later_tool_executions = 0;
     loop {
-        let event = xedoc
+        let event = xkodr
             .next_event()
             .await
             .expect("event stream remains open")
@@ -145,30 +145,30 @@ async fn interrupt_cancels_pending_network_retry() {
 
     let (disconnect, gate) = oneshot::channel();
     let (server, _) = start_streaming_sse_server(vec![disconnected_stream(gate)]).await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(0);
     });
     let fixture = builder
         .build_with_streaming_server(&server)
         .await
-        .expect("build test Xedoc");
-    let xedoc = fixture.xedoc;
-    xedoc
+        .expect("build test Xkodr");
+    let xkodr = fixture.xkodr;
+    xkodr
         .submit(input("cancel while disconnected"))
         .await
         .unwrap();
 
     server.wait_for_request_count(1).await;
     drop(disconnect);
-    let retry_state = wait_for_event(&xedoc, |event| {
+    let retry_state = wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::StreamError(error) if error.message.contains("Network disconnected"))
     })
     .await;
     assert!(matches!(retry_state, EventMsg::StreamError(_)));
 
-    xedoc.submit(Op::Interrupt).await.unwrap();
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnAborted(_))).await;
+    xkodr.submit(Op::Interrupt).await.unwrap();
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnAborted(_))).await;
     tokio::time::pause();
     advance(NETWORK_RETRY_DELAY * 2).await;
     assert_eq!(server.requests().await.len(), 1);
@@ -197,8 +197,8 @@ async fn classic_remote_compaction_retries_network_disconnect() {
     ])
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.model_provider.request_max_retries = Some(0);
             config.model_provider.stream_max_retries = Some(0);
@@ -206,18 +206,18 @@ async fn classic_remote_compaction_retries_network_disconnect() {
     let fixture = builder
         .build_with_streaming_server(&server)
         .await
-        .expect("build test Xedoc");
-    let xedoc = fixture.xedoc;
-    xedoc
+        .expect("build test Xkodr");
+    let xkodr = fixture.xkodr;
+    xkodr
         .submit(input("retain compaction context"))
         .await
         .unwrap();
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
+    xkodr.submit(Op::Compact).await.unwrap();
     server.wait_for_request_count(2).await;
     drop(disconnect);
-    let retry_state = wait_for_event(&xedoc, |event| {
+    let retry_state = wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::StreamError(error) if error.message.contains("Network disconnected"))
     })
     .await;
@@ -227,7 +227,7 @@ async fn classic_remote_compaction_retries_network_disconnect() {
     advance(NETWORK_RETRY_DELAY).await;
     server.wait_for_request_count(3).await;
     tokio::time::resume();
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let requests = server.requests().await;
     assert_eq!(requests.len(), 3);
@@ -265,8 +265,8 @@ async fn v2_remote_compaction_retries_network_disconnect() {
     ])
     .await;
 
-    let mut builder = test_xedoc()
-        .with_auth(XedocAuth::create_dummy_chatgpt_auth_for_testing())
+    let mut builder = test_xkodr()
+        .with_auth(XkodrAuth::create_dummy_chatgpt_auth_for_testing())
         .with_config(|config| {
             config.model_provider.request_max_retries = Some(0);
             config.model_provider.stream_max_retries = Some(0);
@@ -275,15 +275,15 @@ async fn v2_remote_compaction_retries_network_disconnect() {
     let fixture = builder
         .build_with_streaming_server(&server)
         .await
-        .expect("build test Xedoc");
-    let xedoc = fixture.xedoc;
-    xedoc.submit(input("retain v2 context")).await.unwrap();
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+        .expect("build test Xkodr");
+    let xkodr = fixture.xkodr;
+    xkodr.submit(input("retain v2 context")).await.unwrap();
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
-    xedoc.submit(Op::Compact).await.unwrap();
+    xkodr.submit(Op::Compact).await.unwrap();
     server.wait_for_request_count(2).await;
     drop(disconnect);
-    let retry_state = wait_for_event(&xedoc, |event| {
+    let retry_state = wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::StreamError(_) | EventMsg::Error(_))
     })
     .await;
@@ -296,7 +296,7 @@ async fn v2_remote_compaction_retries_network_disconnect() {
     advance(NETWORK_RETRY_DELAY).await;
     server.wait_for_request_count(3).await;
     tokio::time::resume();
-    let completion = wait_for_event(&xedoc, |event| {
+    let completion = wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_) | EventMsg::Error(_))
     })
     .await;

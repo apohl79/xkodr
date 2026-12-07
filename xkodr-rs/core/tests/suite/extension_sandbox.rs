@@ -5,9 +5,9 @@ use anyhow::Result;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_sandbox;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::json;
@@ -21,7 +21,7 @@ use xkodr_extension_api::ExtensionRegistry;
 use xkodr_extension_api::ExtensionRegistryBuilder;
 use xkodr_features::Feature;
 use xkodr_image_generation_extension::install as install_image_generation_extension;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::config_types::WebSearchMode;
 use xkodr_protocol::models::FileSystemPermissions;
 use xkodr_protocol::models::PermissionProfile;
@@ -49,7 +49,7 @@ const TINY_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAD
 const TINY_PNG_DATA_URL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 
 fn image_generation_extensions(
-    auth: &XedocAuth,
+    auth: &XkodrAuth,
     resolve_save_root: impl Fn(&Config) -> Option<AbsolutePathBuf> + Send + Sync + 'static,
 ) -> Arc<ExtensionRegistry<Config>> {
     let auth_manager = xkodr_core::test_support::auth_manager_from_auth(auth.clone());
@@ -63,9 +63,9 @@ async fn extension_tool_receives_turn_environment_sandbox() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = responses::start_mock_server().await;
-    let auth = XedocAuth::create_dummy_chatgpt_auth_for_testing();
-    let extensions = image_generation_extensions(&auth, |config| Some(config.xedoc_home.clone()));
-    let mut builder = test_xedoc()
+    let auth = XkodrAuth::create_dummy_chatgpt_auth_for_testing();
+    let extensions = image_generation_extensions(&auth, |config| Some(config.xkodr_home.clone()));
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_extensions(extensions)
         .with_model_info_override("gpt-5.4", |model_info| {
@@ -157,7 +157,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
         .mount(&server)
         .await;
 
-    let auth = XedocAuth::create_dummy_chatgpt_auth_for_testing();
+    let auth = XkodrAuth::create_dummy_chatgpt_auth_for_testing();
     let extensions = image_generation_extensions(&auth, |_config| None);
     let base_permission_profile = PermissionProfile::workspace_write_with(
         &[],
@@ -166,7 +166,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
         /*exclude_slash_tmp*/ true,
     );
     let permission_profile_for_config = base_permission_profile.clone();
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_auth(auth)
         .with_extensions(extensions)
         .with_model_info_override("gpt-5.4", |model_info| {
@@ -241,7 +241,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
 
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(base_permission_profile, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "request access and edit the image".to_string(),
@@ -267,7 +267,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
             },
         })
         .await?;
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::RequestPermissions(_) | EventMsg::TurnComplete(_)
@@ -278,7 +278,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
         panic!("expected request_permissions before turn completion");
     };
     assert_eq!(request.call_id, permissions_call_id);
-    test.xedoc
+    test.xkodr
         .submit(Op::RequestPermissionsResponse {
             id: permissions_call_id.to_string(),
             response: RequestPermissionsResponse {
@@ -287,7 +287,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -303,7 +303,7 @@ async fn extension_tool_uses_granted_turn_permissions_without_local_persistence(
             "image_url": TINY_PNG_DATA_URL,
         }])
     );
-    assert!(!test.config.xedoc_home.join("generated_images").exists());
+    assert!(!test.config.xkodr_home.join("generated_images").exists());
 
     Ok(())
 }

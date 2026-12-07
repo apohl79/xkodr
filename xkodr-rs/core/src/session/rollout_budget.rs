@@ -1,8 +1,8 @@
 use super::session::Session;
 use super::turn_context::TurnContext;
 use crate::context::ContextualUserFragment;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::TokenUsage;
 
 pub(super) async fn maybe_record_reminder(
@@ -23,14 +23,14 @@ pub(super) async fn maybe_record_reminder(
 }
 
 impl Session {
-    pub(crate) fn record_rollout_budget_usage(&self, usage: &TokenUsage) -> XedocResult<()> {
+    pub(crate) fn record_rollout_budget_usage(&self, usage: &TokenUsage) -> XkodrResult<()> {
         if self
             .services
             .agent_control
             .rollout_budget()
             .record_usage(usage)
         {
-            return Err(XedocErr::SessionBudgetExceeded);
+            return Err(XkodrErr::SessionBudgetExceeded);
         }
         Ok(())
     }

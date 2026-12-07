@@ -14,7 +14,7 @@ use crate::tui::Tui;
 use crate::tui::TuiEvent;
 use crate::update_action::UpdateAction;
 use crate::updates;
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 use color_eyre::Result;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
@@ -112,7 +112,7 @@ impl UpdatePromptScreen {
         Self {
             request_frame,
             latest_version,
-            current_version: xedoc_cli_version().to_string(),
+            current_version: xkodr_cli_version().to_string(),
             update_action,
             highlighted: UpdateSelection::UpdateNow,
             selection: None,

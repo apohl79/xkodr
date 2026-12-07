@@ -1,6 +1,6 @@
-# xedoc-otel
+# xkodr-otel
 
-`xedoc-otel` is the OpenTelemetry integration crate for Xedoc. It provides:
+`xkodr-otel` is the OpenTelemetry integration crate for Xkodr. It provides:
 
 - Provider wiring for log/trace/metric exporters (`xkodr_otel::OtelProvider`
   and `xkodr_otel::provider`).
@@ -23,9 +23,9 @@ use tracing_subscriber::prelude::*;
 
 let settings = OtelSettings {
     environment: "dev".to_string(),
-    service_name: "xedoc-cli".to_string(),
+    service_name: "xkodr-cli".to_string(),
     service_version: env!("CARGO_PKG_VERSION").to_string(),
-    xedoc_home: std::path::PathBuf::from("/tmp"),
+    xkodr_home: std::path::PathBuf::from("/tmp"),
     exporter: OtelExporter::OtlpHttp {
         endpoint: "https://otlp.example.com".to_string(),
         headers: std::collections::HashMap::new(),
@@ -65,7 +65,7 @@ beta = "two"
 
 Configured tracestate members and encoded values must be valid W3C tracestate.
 Each nested table is encoded as semicolon-separated `key:value` fields inside
-that member. If propagated trace context already has the named member, Xedoc
+that member. If propagated trace context already has the named member, Xkodr
 upserts configured fields and preserves other fields in that member. This
 config shape does not support setting opaque tracestate member values. Invalid
 trace metadata entries are ignored during config load and reported as startup
@@ -74,7 +74,7 @@ warnings.
 ## SessionTelemetry (events)
 
 `SessionTelemetry` adds consistent metadata to tracing events and helps record
-Xedoc-specific session events. Rich session/business events should go through
+Xkodr-specific session events. Rich session/business events should go through
 `SessionTelemetry`; subsystem-owned audit events can stay with the owning subsystem.
 
 ```rust
@@ -109,11 +109,11 @@ In-memory (tests):
 let exporter = InMemoryMetricExporter::default();
 let metrics = MetricsClient::new(MetricsConfig::in_memory(
     "test",
-    "xedoc-cli",
+    "xkodr-cli",
     env!("CARGO_PKG_VERSION"),
     exporter.clone(),
 ))?;
-metrics.counter("xedoc.turns", 1, &[("model", "gpt-5.1")])?;
+metrics.counter("xkodr.turns", 1, &[("model", "gpt-5.1")])?;
 metrics.shutdown()?; // flushes in-memory exporter
 ```
 

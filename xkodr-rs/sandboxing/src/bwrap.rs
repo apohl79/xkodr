@@ -14,16 +14,16 @@ use xkodr_protocol::models::PermissionProfile;
 
 const SYSTEM_BWRAP_PROGRAM: &str = "bwrap";
 const MISSING_BWRAP_WARNING: &str = concat!(
-    "Xedoc could not find bubblewrap on PATH. ",
+    "Xkodr could not find bubblewrap on PATH. ",
     "Install bubblewrap with your OS package manager. ",
     "See the sandbox prerequisites: ",
     "https://developers.openai.com/codex/concepts/sandboxing#prerequisites. ",
-    "Xedoc will use the bundled bubblewrap in the meantime.",
+    "Xkodr will use the bundled bubblewrap in the meantime.",
 );
 const USER_NAMESPACE_WARNING: &str =
-    "Xedoc's Linux sandbox uses bubblewrap and needs access to create user namespaces.";
+    "Xkodr's Linux sandbox uses bubblewrap and needs access to create user namespaces.";
 pub(crate) const WSL1_BWRAP_WARNING: &str = concat!(
-    "Xedoc's Linux sandbox uses bubblewrap, which is not supported on WSL1 ",
+    "Xkodr's Linux sandbox uses bubblewrap, which is not supported on WSL1 ",
     "because WSL1 cannot create the required user namespaces. ",
     "Use WSL2 for sandboxed shell commands."
 );

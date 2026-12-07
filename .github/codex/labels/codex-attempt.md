@@ -4,6 +4,6 @@ If a code change is required, create a new branch, commit the fix, and open a pu
 
 Here is the original GitHub issue that triggered this run:
 
-### {XEDOC_ACTION_ISSUE_TITLE}
+### {XKODR_ACTION_ISSUE_TITLE}
 
-{XEDOC_ACTION_ISSUE_BODY}
+{XKODR_ACTION_ISSUE_BODY}

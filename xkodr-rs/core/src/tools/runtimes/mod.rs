@@ -2,7 +2,7 @@
 Module: runtimes
 
 Concrete ToolRuntime implementations for specific tools. Shared execution
-helpers live in `xedoc-core-exec` so they can be reused without depending on
+helpers live in `xkodr-core-exec` so they can be reused without depending on
 the session host.
 */
 pub(crate) use xkodr_core_exec::tool_runtime::*;

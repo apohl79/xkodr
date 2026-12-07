@@ -16,7 +16,7 @@ pub struct LocalAgentGraphStore {
 impl std::fmt::Debug for LocalAgentGraphStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LocalAgentGraphStore")
-            .field("xedoc_home", &self.state_db.xedoc_home())
+            .field("xkodr_home", &self.state_db.xkodr_home())
             .finish_non_exhaustive()
     }
 }

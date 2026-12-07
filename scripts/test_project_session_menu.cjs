@@ -57,7 +57,7 @@ module.exports = async function verifyProjectSessionMenu(page) {
   await open();
   await trigger.click();
   await isClosed();
-  await page.evaluate(() => window.xedocOpenSessionMenu());
+  await page.evaluate(() => window.xkodrOpenSessionMenu());
   await isOpen();
   await selected("new-session");
   await page.locator("#new-session").hover();
@@ -95,7 +95,7 @@ module.exports = async function verifyProjectSessionMenu(page) {
   await open();
   await page.frameLocator("#session-frames iframe:not([hidden])").locator("body").evaluate(node =>
     node.ownerDocument.defaultView.parent.postMessage({
-      type: "xedoc-session-activity", title: "A longer fixture session title", turnActive: false,
+      type: "xkodr-session-activity", title: "A longer fixture session title", turnActive: false,
     }, location.origin));
   await isClosed();
   await page.locator('.session-tab[data-thread-id="new-1"] .session-title')

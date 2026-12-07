@@ -12,7 +12,7 @@ use tracing::trace_span;
 use tracing::warn;
 
 use crate::client::ModelClientSession;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::session::INITIAL_SUBMIT_ID;
 use crate::session::session::Session;
 use crate::session::turn::build_prompt;
@@ -20,11 +20,11 @@ use crate::session::turn::built_tools;
 use xkodr_otel::STARTUP_PREWARM_AGE_AT_FIRST_TURN_METRIC;
 use xkodr_otel::STARTUP_PREWARM_DURATION_METRIC;
 use xkodr_otel::SessionTelemetry;
-use xkodr_protocol::error::Result as XedocResult;
+use xkodr_protocol::error::Result as XkodrResult;
 use xkodr_protocol::models::BaseInstructions;
 
 pub(crate) struct SessionStartupPrewarmHandle {
-    task: AbortOnDropHandle<XedocResult<ModelClientSession>>,
+    task: AbortOnDropHandle<XkodrResult<ModelClientSession>>,
     started_at: Instant,
     timeout: Duration,
 }
@@ -40,7 +40,7 @@ pub(crate) enum SessionStartupPrewarmResolution {
 
 impl SessionStartupPrewarmHandle {
     pub(crate) fn new(
-        task: JoinHandle<XedocResult<ModelClientSession>>,
+        task: JoinHandle<XkodrResult<ModelClientSession>>,
         started_at: Instant,
         timeout: Duration,
     ) -> Self {
@@ -156,7 +156,7 @@ impl SessionStartupPrewarmHandle {
     }
 
     fn resolution_from_join_result(
-        result: std::result::Result<XedocResult<ModelClientSession>, tokio::task::JoinError>,
+        result: std::result::Result<XkodrResult<ModelClientSession>, tokio::task::JoinError>,
         started_at: Instant,
     ) -> SessionStartupPrewarmResolution {
         match result {
@@ -250,7 +250,7 @@ impl Session {
     }
 }
 
-async fn schedule_startup_prewarm_inner(session: Arc<Session>) -> XedocResult<ModelClientSession> {
+async fn schedule_startup_prewarm_inner(session: Arc<Session>) -> XkodrResult<ModelClientSession> {
     session.ensure_model_catalog_ready().await?;
     let prewarm_started_at = Instant::now();
     let startup_turn_context = session
@@ -298,7 +298,7 @@ async fn schedule_startup_prewarm_inner(session: Arc<Session>) -> XedocResult<Mo
         .to_responses_metadata(
             session.installation_id.clone(),
             window_id,
-            XedocResponsesRequestKind::Prewarm,
+            XkodrResponsesRequestKind::Prewarm,
         );
     let mut client_session = session
         .model_client_session_for_turn(startup_turn_context.as_ref())

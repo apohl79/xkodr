@@ -7,7 +7,7 @@ Scope: `xkodr-rs` (in-process; no proxy, no ML)
 ## 1. Summary
 
 Tool outputs (shell, `apply_patch`, MCP results, subagent results) are the largest
-uncontrolled contributor to input tokens in an agent session. Today xedoc bounds them
+uncontrolled contributor to input tokens in an agent session. Today xkodr bounds them
 with a size-only head/tail truncation
 (`xkodr-rs/utils/output-truncation/src/lib.rs`) that neither understands the payload
 nor lets the model recover what was cut.
@@ -49,7 +49,7 @@ Non-goals (for now)
 
 ## 3. Background
 
-### 3.1 What exists in xedoc today
+### 3.1 What exists in xkodr today
 
 | Concern | Where | Notes |
 |---|---|---|
@@ -81,10 +81,10 @@ tool handler ──► ToolOutput (core-tool-output)
                     │  raw text / content items, tool name, call_id
                     ▼
             ┌──────────────────────────────┐
-            │ xedoc-tool-output-reduce      │   new crate
+            │ xkodr-tool-output-reduce      │   new crate
             │  Router: detect payload kind  │   json | log | diff | table | code | prose | binary-ish
             │  Reducers (ordered pipeline)  │   normalize → dedup → kind-specific → budget fit
-            │  Spiller: original → disk     │   $XEDOC_HOME/tool_outputs/<thread>/<call_id>.txt
+            │  Spiller: original → disk     │   $XKODR_HOME/tool_outputs/<thread>/<call_id>.txt
             │  Report: ReductionRecord      │   bytes/tokens in/out, kind, reducers, duration
             └──────────────────────────────┘
                     │ reduced payload + header
@@ -112,10 +112,10 @@ Sampling-time aging (compress older items harder in `for_prompt`) is deliberatel
 deferred to a gated phase (§6, Phase 6) because it is a history rewrite with a
 measurable cache-miss cost.
 
-### 4.2 Crate: `xedoc-tool-output-reduce`
+### 4.2 Crate: `xkodr-tool-output-reduce`
 
-New workspace crate (not `xedoc-core`), depends only on `xedoc-protocol`,
-`xedoc-utils-output-truncation`, `xedoc-utils-string`, `serde_json`.
+New workspace crate (not `xkodr-core`), depends only on `xkodr-protocol`,
+`xkodr-utils-output-truncation`, `xkodr-utils-string`, `serde_json`.
 
 Public API (small):
 
@@ -149,15 +149,15 @@ Reducers (all deterministic, all idempotent):
 Header emitted to the model when anything was reduced:
 
 ```
-Note: output reduced by xedoc (json: 5,812 → 940 tokens; 3 of 412 items shown).
-Full output: ~/.xedoc/tool_outputs/<thread>/<call_id>.txt
+Note: output reduced by xkodr (json: 5,812 → 940 tokens; 3 of 412 items shown).
+Full output: ~/.xkodr/tool_outputs/<thread>/<call_id>.txt
 ```
 
 The header is bounded, stable in shape, and tells the model exactly how to recover.
 
 ### 4.3 Reversibility (spill)
 
-- Originals are written to `$XEDOC_HOME/tool_outputs/<thread_id>/<call_id>.txt` only
+- Originals are written to `$XKODR_HOME/tool_outputs/<thread_id>/<call_id>.txt` only
   when a reduction actually changed the payload.
 - Retention: prune on session start, keep last N MiB / M days (config).
 - The model reads originals via ordinary shell tools; reading a spill path is detected
@@ -264,10 +264,10 @@ unknown (`cost n/a`) in per-model and per-reduction views; they are not treated 
   `partial` and read from raw rows. The report is bounded to 366 days.
 - `/status` → one extra line: `Token optimizer: on (balanced) · saved ~12.4k tokens
   this session`.
-- OTel: `xedoc.tool_output.reduction.tokens_in/out` counters,
-  `xedoc.tool_output.reduction.duration_us` histogram, `…retrieval` counter, tagged
+- OTel: `xkodr.tool_output.reduction.tokens_in/out` counters,
+  `xkodr.tool_output.reduction.duration_us` histogram, `…retrieval` counter, tagged
   with `kind`, `reducer`, `level`, `tool`.
-- `xedoc debug token-optimizer export --json` for offline analysis.
+- `xkodr debug token-optimizer export --json` for offline analysis.
 
 ### 5.4 Durable report and retention
 
@@ -277,10 +277,10 @@ Raw reduction rows remain the short-horizon source and are pruned by the existin
 The report folds complete days on demand in one idempotent transaction; today's UTC day
 is included only as a clearly marked partial view from raw rows. `reset-stats` clears
 raw session/lifetime metrics but intentionally preserves the durable rollup. Use
-`xedoc report-token-savings --purge` to explicitly delete the rollup and reset its
+`xkodr report-token-savings --purge` to explicitly delete the rollup and reset its
 high-water mark.
 
-Because folding is on demand, run `xedoc report-token-savings` (or the equivalent
+Because folding is on demand, run `xkodr report-token-savings` (or the equivalent
 in-TUI report/app-server request) at least once within each 30-day raw-retention
 window if long-term reporting is required. There is no background scheduler.
 
@@ -300,7 +300,7 @@ before any content is changed.
 
 ### Phase 0 — Skeleton and control surface
 
-- New crate `xedoc-tool-output-reduce` with `reduce()` as a pass-through.
+- New crate `xkodr-tool-output-reduce` with `reduce()` as a pass-through.
 - `[token_usage_optimizer]` config, `Feature::TokenUsageOptimizer`, schema update
   (`just write-config-schema`).
 - `/token-usage-optimizer` with `on|off|level|status` (no stats yet); persistence via the
@@ -372,7 +372,7 @@ before any content is changed.
 - Reducers: unit tests in dedicated `*_tests.rs` files, comparing whole outputs; a
   property-style check that `reduce(reduce(x)) == reduce(x)` and
   `len(reduce(x)) <= len(x)`.
-- Agent behaviour: integration tests under `core/suite` with `test_xedoc` and the
+- Agent behaviour: integration tests under `core/suite` with `test_xkodr` and the
   `responses` mocks, asserting the exact `function_call_output` body the model sees.
 - UI: `insta` snapshots for the status panel, stats view, and `/status` line.
 - Cross-platform: spill paths and pruning exercised on Windows in CI.

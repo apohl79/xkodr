@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Use before every computer-use interaction through the `@computer-use` MCP session, including desktop clicks, typing, keyboard shortcuts, screenshots, and window management. Do not use `cua_repl`. Keep effects local to the intended target on a shared desktop; avoid interrupting Xedoc, this agent, other agents, or the user's work.
+description: Use before every computer-use interaction through the `@computer-use` MCP session, including desktop clicks, typing, keyboard shortcuts, screenshots, and window management. Do not use `cua_repl`. Keep effects local to the intended target on a shared desktop; avoid interrupting Xkodr, this agent, other agents, or the user's work.
 ---
 
 # Computer use on a shared desktop
@@ -15,7 +15,7 @@ still the one you last observed.
    Read each tool's schema before its first use. Prefer read-only inspection or
    a narrower app/resource API over desktop input.
 2. Identify the exact app, window, and control for the authorized task from
-   fresh state. Treat Xedoc, terminals, editors, and other agent sessions as
+   fresh state. Treat Xkodr, terminals, editors, and other agent sessions as
    protected unless that exact surface is the requested target. Use read-only
    inventory first. Only running apps can be controlled; launching one requires
    explicit authorization.

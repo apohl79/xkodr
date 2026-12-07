@@ -5,7 +5,7 @@ use xkodr_core::config::Config;
 use xkodr_protocol::protocol::SessionConfiguredEvent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum XedocStatus {
+pub enum XkodrStatus {
     Running,
     InitiateShutdown,
 }
@@ -20,10 +20,10 @@ pub(crate) trait EventProcessor {
     );
 
     /// Handle a single typed app-server notification emitted by the agent.
-    fn process_server_notification(&mut self, notification: ServerNotification) -> XedocStatus;
+    fn process_server_notification(&mut self, notification: ServerNotification) -> XkodrStatus;
 
     /// Handle a local exec warning that is not represented as an app-server notification.
-    fn process_warning(&mut self, message: String) -> XedocStatus;
+    fn process_warning(&mut self, message: String) -> XkodrStatus;
 
     fn print_final_output(&mut self) {}
 }

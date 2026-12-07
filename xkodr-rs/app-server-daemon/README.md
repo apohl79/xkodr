@@ -1,9 +1,9 @@
-# xedoc-app-server-daemon
+# xkodr-app-server-daemon
 
-> `xedoc-app-server-daemon` is experimental and its lifecycle contract may
+> `xkodr-app-server-daemon` is experimental and its lifecycle contract may
 > change.
 
-`xedoc-app-server-daemon` backs the machine-readable `xedoc app-server`
+`xkodr-app-server-daemon` backs the machine-readable `xkodr app-server`
 lifecycle commands that run a managed app-server on the Unix control socket.
 
 ## Platform support
@@ -15,11 +15,11 @@ support Windows lifecycle management.
 ## Commands
 
 ```sh
-xedoc app-server daemon start
-xedoc app-server daemon restart
-xedoc app-server daemon stop
-xedoc app-server daemon version
-xedoc app-server daemon bootstrap
+xkodr app-server daemon start
+xkodr app-server daemon restart
+xkodr app-server daemon stop
+xkodr app-server daemon version
+xkodr app-server daemon bootstrap
 ```
 
 On success, every command writes exactly one JSON object to stdout. Consumers
@@ -33,7 +33,7 @@ For a new remote machine:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/apohl79/xkodr/main/scripts/install/install.sh | sh
-$HOME/.xedoc/packages/standalone/current/xedoc app-server daemon bootstrap
+$HOME/.xkodr/packages/standalone/current/xkodr app-server daemon bootstrap
 ```
 
 `bootstrap` requires the standalone managed install. It starts app-server as a
@@ -41,13 +41,13 @@ pidfile-backed detached process and launches a detached updater loop.
 
 ## Installation and update cases
 
-The daemon assumes Xedoc is installed through `install.sh` and always launches
-the standalone managed binary under `XEDOC_HOME`.
+The daemon assumes Xkodr is installed through `install.sh` and always launches
+the standalone managed binary under `XKODR_HOME`.
 
 | Situation | What starts | Does this daemon fetch new binaries? | Does a running app-server eventually move to a newer binary on its own? |
 | --- | --- | --- | --- |
-| `install.sh` has run, but only `start` is used | `start` uses `XEDOC_HOME/packages/standalone/current/xedoc` | No | No. The managed path is used when starting or restarting, but no updater is installed. |
-| `install.sh` has run, then `bootstrap` is used | The pidfile backend uses `XEDOC_HOME/packages/standalone/current/xedoc` | Yes. Bootstrap launches a detached updater loop that runs `install.sh` hourly. | Yes, while that updater process is alive and app-server is already running. After a successful fetch, the updater restarts app-server with the refreshed binary and only then replaces its own process image. |
+| `install.sh` has run, but only `start` is used | `start` uses `XKODR_HOME/packages/standalone/current/xkodr` | No | No. The managed path is used when starting or restarting, but no updater is installed. |
+| `install.sh` has run, then `bootstrap` is used | The pidfile backend uses `XKODR_HOME/packages/standalone/current/xkodr` | Yes. Bootstrap launches a detached updater loop that runs `install.sh` hourly. | Yes, while that updater process is alive and app-server is already running. After a successful fetch, the updater restarts app-server with the refreshed binary and only then replaces its own process image. |
 | Some other tool updates the managed binary path | The next fresh start or restart uses the updated file at that path | Only if `bootstrap` is active, because the updater still runs `install.sh` on its normal cadence. | Without `bootstrap`, no. With `bootstrap`, the next successful updater pass compares the managed binary contents after `install.sh` runs; if app-server is running and they differ from the updater's current image, it refreshes app-server first and then itself. |
 
 ### Standalone installs
@@ -86,13 +86,13 @@ JSON-RPC initialize handshake on the Unix control socket.
 `stop` sends a graceful termination request first, then sends a second
 termination signal after the grace window if the process is still alive.
 
-All mutating lifecycle commands are serialized per `XEDOC_HOME`, so a concurrent
+All mutating lifecycle commands are serialized per `XKODR_HOME`, so a concurrent
 `start`, `restart`, `stop`, or `bootstrap` does not race another in-flight
 lifecycle operation.
 
 ## State
 
-The daemon stores its local state under `XEDOC_HOME/app-server-daemon/`:
+The daemon stores its local state under `XKODR_HOME/app-server-daemon/`:
 
 - `app-server.pid` for the app-server process record
 - `app-server-updater.pid` for the pid-backed standalone updater loop

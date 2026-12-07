@@ -8,13 +8,13 @@ use crate::compact::RemoteCompactionHistoryEncryption;
 use crate::compact::ensure_fixed_instructions_fit;
 use crate::compact_remote::trim_function_call_history_to_fit_context_window;
 use crate::responses_metadata::CompactionTurnMetadata;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn::built_tools;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
-use xkodr_protocol::error::Result as XedocResult;
+use xkodr_protocol::error::Result as XkodrResult;
 use xkodr_protocol::models::ResponseItem;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::RawResponseCompletedEvent;
@@ -35,7 +35,7 @@ pub(super) async fn run_remote_compact_v2_attempt(
     client_session: Option<&mut ModelClientSession>,
     history_encryption: RemoteCompactionHistoryEncryption,
     compaction_metadata: CompactionTurnMetadata,
-) -> XedocResult<RemoteCompactV2Attempt> {
+) -> XkodrResult<RemoteCompactV2Attempt> {
     let turn_context = &step_context.turn;
     let mut history = sess.clone_history().await;
     let base_instructions = Session::base_instructions_for_turn(turn_context.as_ref());
@@ -81,7 +81,7 @@ pub(super) async fn run_remote_compact_v2_attempt(
     let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
         sess.installation_id.clone(),
         window_id,
-        XedocResponsesRequestKind::Compaction(compaction_metadata),
+        XkodrResponsesRequestKind::Compaction(compaction_metadata),
     );
     let mut owned_client_session = None;
     let client_session = match client_session {

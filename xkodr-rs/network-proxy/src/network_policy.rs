@@ -9,8 +9,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-const AUDIT_TARGET: &str = "xedoc_otel.network_proxy";
-const POLICY_DECISION_EVENT_NAME: &str = "xedoc.network_proxy.policy_decision";
+const AUDIT_TARGET: &str = "xkodr_otel.network_proxy";
+const POLICY_DECISION_EVENT_NAME: &str = "xkodr.network_proxy.policy_decision";
 const POLICY_SCOPE_DOMAIN: &str = "domain";
 const POLICY_SCOPE_NON_DOMAIN: &str = "non_domain";
 const POLICY_DECISION_ALLOW: &str = "allow";

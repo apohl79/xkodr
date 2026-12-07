@@ -148,7 +148,7 @@ use xkodr_tui_status::status::StatusAccountDisplay;
 use xkodr_tui_status::status::plan_type_display_name;
 use xkodr_tui_transcript::session_state::MessageHistoryMetadata;
 use xkodr_tui_transcript::session_state::ThreadSessionState;
-use xkodr_tui_transcript::version::xedoc_cli_version;
+use xkodr_tui_transcript::version::xkodr_cli_version;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_path_uri::PathUri;
 
@@ -161,8 +161,8 @@ pub async fn connect_remote_app_server(
 ) -> color_eyre::Result<AppServerClient> {
     let app_server = RemoteAppServerClient::connect(RemoteAppServerConnectArgs {
         endpoint,
-        client_name: "xedoc-tui".to_string(),
-        client_version: xedoc_cli_version().to_string(),
+        client_name: "xkodr-tui".to_string(),
+        client_version: xkodr_cli_version().to_string(),
         experimental_api: true,
         mcp_server_openai_form_elicitation: false,
         opt_out_notification_methods: Vec::new(),
@@ -325,8 +325,8 @@ impl AppServerSession {
         Ok(())
     }
 
-    pub fn xedoc_home_path(&self, local_xedoc_home: &AbsolutePathBuf) -> Option<AppServerPath> {
-        self.client.xedoc_home(local_xedoc_home)
+    pub fn xkodr_home_path(&self, local_xkodr_home: &AbsolutePathBuf) -> Option<AppServerPath> {
+        self.client.xkodr_home(local_xkodr_home)
     }
 
     pub fn server_version(&self) -> Option<&str> {
@@ -2086,7 +2086,7 @@ async fn thread_session_state_from_thread_response(
         .transpose()
         .map_err(|err| format!("forked_from_id is invalid: {err}"))?;
     let history_config =
-        xkodr_message_history::HistoryConfig::new(config.xedoc_home.clone(), &config.history);
+        xkodr_message_history::HistoryConfig::new(config.xkodr_home.clone(), &config.history);
     let (log_id, entry_count) = xkodr_message_history::history_metadata(&history_config).await;
     Ok(ThreadSessionState {
         thread_id,

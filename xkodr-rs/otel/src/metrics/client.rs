@@ -42,7 +42,7 @@ use tracing::debug;
 use xkodr_utils_string::sanitize_metric_tag_value;
 
 const ENV_ATTRIBUTE: &str = "env";
-const METER_NAME: &str = "xedoc";
+const METER_NAME: &str = "xkodr";
 const MILLISECOND_DURATION_UNIT: &str = "ms";
 const MILLISECOND_DURATION_DESCRIPTION: &str = "Duration in milliseconds.";
 const MILLISECOND_DURATION_BOUNDARIES: &[f64] = &[
@@ -276,7 +276,7 @@ impl MetricsClientInner {
     }
 }
 
-/// OpenTelemetry metrics client used by Xedoc.
+/// OpenTelemetry metrics client used by Xkodr.
 #[derive(Clone, Debug)]
 pub struct MetricsClient(std::sync::Arc<MetricsClientInner>);
 

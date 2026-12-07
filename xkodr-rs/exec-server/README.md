@@ -1,22 +1,22 @@
-# xedoc-exec-server
+# xkodr-exec-server
 
-`xedoc-exec-server` is the library backing `xedoc exec-server`, a small
+`xkodr-exec-server` is the library backing `xkodr exec-server`, a small
 JSON-RPC server for spawning and controlling subprocesses through
-`xedoc-utils-pty`.
+`xkodr-utils-pty`.
 
 It provides:
 
-- a CLI entrypoint: `xedoc exec-server`
+- a CLI entrypoint: `xkodr exec-server`
 - a Rust client: `ExecServerClient`
 - a small protocol module with shared request/response types
 
 This crate owns the transport, protocol, and filesystem/process handlers. The
-top-level `xedoc` binary owns hidden helper dispatch for sandboxed
-filesystem operations and `xedoc-linux-sandbox`.
+top-level `xkodr` binary owns hidden helper dispatch for sandboxed
+filesystem operations and `xkodr-linux-sandbox`.
 
 ## Transport
 
-The server speaks the exec-specific `xedoc-exec-server-protocol` message
+The server speaks the exec-specific `xkodr-exec-server-protocol` message
 envelope on the wire.
 
 The CLI entrypoint supports:
@@ -28,18 +28,18 @@ Remote mode registers the local exec-server with the environment registry,
 then reconnects to the service-provided rendezvous websocket as the environment.
 Remote communication uses the Noise relay contract; the registry and harness
 must support it.
-It uses the standard Xedoc ChatGPT sign-in state; run `xedoc login` first when
+It uses the standard Xkodr ChatGPT sign-in state; run `xkodr login` first when
 remote registration needs authentication. Containerized callers that receive an
-Agent Identity JWT in `XEDOC_ACCESS_TOKEN` can opt into that auth path with
-`--use-agent-identity-auth`; Xedoc then registers an Agent task and sends the
+Agent Identity JWT in `XKODR_ACCESS_TOKEN` can opt into that auth path with
+`--use-agent-identity-auth`; Xkodr then registers an Agent task and sends the
 derived AgentAssertion headers on the registry request.
 
-Alternatively, API users can instead use `XEDOC_API_KEY`;
-Xedoc sends it as a bearer token on the registration request. For example:
+Alternatively, API users can instead use `XKODR_API_KEY`;
+Xkodr sends it as a bearer token on the registration request. For example:
 
 ```sh
-XEDOC_API_KEY="$OPENAI_API_KEY" \
-xedoc exec-server \
+XKODR_API_KEY="$OPENAI_API_KEY" \
+xkodr exec-server \
   --remote ... \
   --environment-id "$ENVIRONMENT_ID"
 ```
@@ -52,8 +52,8 @@ Wire framing:
 ## Remote Relay Message Format
 
 In remote mode, the harness and environment communicate through rendezvous using
-`xedoc.exec_server.relay.v1.RelayMessageFrame`; the checked-in schema is in
-`src/proto/xedoc.exec_server.relay.v1.proto`. The relay frame carries stream
+`xkodr.exec_server.relay.v1.RelayMessageFrame`; the checked-in schema is in
+`src/proto/xkodr.exec_server.relay.v1.proto`. The relay frame carries stream
 identity plus endpoint-owned reliability metadata:
 
 ```text
@@ -177,7 +177,7 @@ Field definitions:
 - `env`: environment variables passed to the child process.
 - `tty`: when `true`, spawn a PTY-backed interactive process.
 - `pipeStdin`: when `true`, keep non-PTY stdin writable via `process/write`.
-- `arg0`: optional argv0 override forwarded to `xedoc-utils-pty`.
+- `arg0`: optional argv0 override forwarded to `xkodr-utils-pty`.
 
 Response:
 
@@ -363,7 +363,7 @@ callers must convert them to `file:` URIs before sending requests:
 
 Each filesystem request accepts an optional `sandbox` object. When `sandbox`
 contains a `ReadOnly` or `WorkspaceWrite` policy, the operation runs in a
-hidden helper process launched from the top-level `xedoc` executable and
+hidden helper process launched from the top-level `xkodr` executable and
 prepared through the shared sandbox transform path. Helper requests and
 responses are passed over stdin/stdout.
 
@@ -401,9 +401,9 @@ The crate exports:
   registration mode
 
 Callers must pass `ExecServerRuntimePaths` to `run_main()`. The top-level
-`xedoc exec-server` command builds these paths from the `xedoc` arg0 dispatch
+`xkodr exec-server` command builds these paths from the `xkodr` arg0 dispatch
 state. `RemoteEnvironmentConfig::new(...)` also takes the auth provider that
-remote registration should use; the CLI builds that provider from Xedoc auth
+remote registration should use; the CLI builds that provider from Xkodr auth
 state before starting remote mode.
 
 ## Example session

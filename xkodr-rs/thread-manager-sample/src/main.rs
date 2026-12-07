@@ -48,12 +48,12 @@ use xkodr_core_api::TuiNotificationSettings;
 use xkodr_core_api::UriBasedFileOpener;
 use xkodr_core_api::UserInput;
 use xkodr_core_api::WebSearchMode;
-use xkodr_core_api::XedocHomeUserInstructionsProvider;
-use xkodr_core_api::XedocThread;
+use xkodr_core_api::XkodrHomeUserInstructionsProvider;
+use xkodr_core_api::XkodrThread;
 use xkodr_core_api::arg0_dispatch_or_else;
 use xkodr_core_api::build_models_manager;
 use xkodr_core_api::built_in_model_providers;
-use xkodr_core_api::find_xedoc_home;
+use xkodr_core_api::find_xkodr_home;
 use xkodr_core_api::init_state_db;
 use xkodr_core_api::install_image_generation_extension;
 use xkodr_core_api::item_event_to_server_notification;
@@ -64,8 +64,8 @@ use xkodr_core_api::thread_store_from_config;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "xedoc-thread-manager-sample",
-    about = "Run one Xedoc turn through ThreadManager and print mapped notifications as newline-delimited JSON."
+    name = "xkodr-thread-manager-sample",
+    about = "Run one Xkodr turn through ThreadManager and print mapped notifications as newline-delimited JSON."
 )]
 struct Args {
     /// Override the model for this run.
@@ -82,7 +82,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 async fn run_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
-    if let Err(err) = set_default_originator("xedoc_thread_manager_sample".to_string()) {
+    if let Err(err) = set_default_originator("xkodr_thread_manager_sample".to_string()) {
         tracing::warn!("failed to set originator: {err:?}");
     }
 
@@ -109,23 +109,23 @@ async fn run_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
     let state_db = init_state_db(&config).await;
 
     let auth_manager =
-        AuthManager::shared_from_config(&config, /*enable_xedoc_api_key_env*/ false).await;
+        AuthManager::shared_from_config(&config, /*enable_xkodr_api_key_env*/ false).await;
     let local_runtime_paths = ExecServerRuntimePaths::from_optional_paths(
-        config.xedoc_self_exe.clone(),
-        config.xedoc_linux_sandbox_exe.clone(),
+        config.xkodr_self_exe.clone(),
+        config.xkodr_linux_sandbox_exe.clone(),
     )?;
     let thread_store = thread_store_from_config(&config, state_db.clone());
     let environment_manager = Arc::new(
-        EnvironmentManager::from_xedoc_home(config.xedoc_home.clone(), Some(local_runtime_paths))
+        EnvironmentManager::from_xkodr_home(config.xkodr_home.clone(), Some(local_runtime_paths))
             .await?,
     );
-    let installation_id = resolve_installation_id(&config.xedoc_home).await?;
-    let user_instructions_provider = Arc::new(XedocHomeUserInstructionsProvider::new(
-        config.xedoc_home.clone(),
+    let installation_id = resolve_installation_id(&config.xkodr_home).await?;
+    let user_instructions_provider = Arc::new(XkodrHomeUserInstructionsProvider::new(
+        config.xkodr_home.clone(),
     ));
     let mut extensions = ExtensionRegistryBuilder::<Config>::new();
     install_image_generation_extension(&mut extensions, auth_manager.clone(), |config: &Config| {
-        Some(config.xedoc_home.clone())
+        Some(config.xkodr_home.clone())
     });
     let thread_manager = ThreadManager::new(
         &config,
@@ -146,7 +146,7 @@ async fn run_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
     } = thread_manager
         .start_thread(config)
         .await
-        .context("start Xedoc thread")?;
+        .context("start Xkodr thread")?;
 
     let thread_id_string = thread_id.to_string();
     let turn_output = run_turn(&thread, &thread_id_string, prompt).await;
@@ -154,13 +154,13 @@ async fn run_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
     let _ = thread_manager.remove_thread(&thread_id).await;
 
     turn_output?;
-    shutdown_result.context("shut down Xedoc thread")?;
+    shutdown_result.context("shut down Xkodr thread")?;
 
     Ok(())
 }
 
 fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::Result<Config> {
-    let xedoc_home = find_xedoc_home().context("find Xedoc home")?;
+    let xkodr_home = find_xkodr_home().context("find Xkodr home")?;
     let cwd = AbsolutePathBuf::current_dir().context("resolve current directory")?;
     let model_provider_id = OPENAI_PROVIDER_ID.to_string();
     let model_providers = built_in_model_providers(/*openai_base_url*/ None);
@@ -230,7 +230,7 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         mcp_oauth_callback_port: None,
         mcp_oauth_callback_url: None,
         model_providers,
-        model_registry: SharedModelRegistry::load_or_create(xedoc_home.as_path())?,
+        model_registry: SharedModelRegistry::load_or_create(xkodr_home.as_path())?,
         project_doc_max_bytes: 32 * 1024,
         project_doc_fallback_filenames: Vec::new(),
         tool_output_token_limit: None,
@@ -241,19 +241,19 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         agent_interrupt_message_enabled: false,
         agent_max_depth: 1,
         agent_roles: BTreeMap::new(),
-        sqlite_home: xedoc_home.to_path_buf(),
-        log_dir: xedoc_home.join("log").to_path_buf(),
+        sqlite_home: xkodr_home.to_path_buf(),
+        log_dir: xkodr_home.join("log").to_path_buf(),
         config_lock_export_dir: None,
-        config_lock_allow_xedoc_version_mismatch: false,
+        config_lock_allow_xkodr_version_mismatch: false,
         config_lock_save_fields_resolved_from_model_catalog: true,
         config_lock_toml: None,
-        xedoc_home,
+        xkodr_home,
         history: History::default(),
         ephemeral: true,
         extra_config: None,
         file_opener: UriBasedFileOpener::VsCode,
-        xedoc_self_exe: arg0_paths.xedoc_self_exe,
-        xedoc_linux_sandbox_exe: arg0_paths.xedoc_linux_sandbox_exe,
+        xkodr_self_exe: arg0_paths.xkodr_self_exe,
+        xkodr_linux_sandbox_exe: arg0_paths.xkodr_linux_sandbox_exe,
         main_execve_wrapper_exe: arg0_paths.main_execve_wrapper_exe,
         zsh_path: None,
         model_reasoning_effort: None,
@@ -294,7 +294,7 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
     Ok(config)
 }
 
-async fn run_turn(thread: &XedocThread, thread_id: &str, prompt: String) -> anyhow::Result<()> {
+async fn run_turn(thread: &XkodrThread, thread_id: &str, prompt: String) -> anyhow::Result<()> {
     thread
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
@@ -312,7 +312,7 @@ async fn run_turn(thread: &XedocThread, thread_id: &str, prompt: String) -> anyh
     let mut current_turn_id: Option<String> = None;
     let mut stdout = std::io::stdout().lock();
     loop {
-        let event = thread.next_event().await.context("read Xedoc event")?;
+        let event = thread.next_event().await.context("read Xkodr event")?;
         let notification = match &event.msg {
             EventMsg::TurnStarted(event) => {
                 current_turn_id = Some(event.turn_id.clone());

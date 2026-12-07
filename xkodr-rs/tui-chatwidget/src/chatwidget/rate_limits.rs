@@ -1,7 +1,7 @@
 //! Rate-limit warning, prompt, and notice surfaces for `ChatWidget`.
 
 use super::*;
-use xkodr_app_server_protocol::XedocErrorInfo as AppServerXedocErrorInfo;
+use xkodr_app_server_protocol::XkodrErrorInfo as AppServerXkodrErrorInfo;
 
 pub(super) const NUDGE_MODEL_SLUG: &str = "gpt-6-luna";
 pub(super) const RATE_LIMIT_SWITCH_PROMPT_THRESHOLD: f64 = 90.0;
@@ -90,20 +90,20 @@ pub(super) enum RateLimitErrorKind {
 }
 
 pub(super) fn app_server_rate_limit_error_kind(
-    info: &AppServerXedocErrorInfo,
+    info: &AppServerXkodrErrorInfo,
 ) -> Option<RateLimitErrorKind> {
     match info {
-        AppServerXedocErrorInfo::ServerOverloaded => Some(RateLimitErrorKind::ServerOverloaded),
-        AppServerXedocErrorInfo::UsageLimitExceeded => Some(RateLimitErrorKind::UsageLimit),
-        AppServerXedocErrorInfo::ResponseTooManyFailedAttempts {
+        AppServerXkodrErrorInfo::ServerOverloaded => Some(RateLimitErrorKind::ServerOverloaded),
+        AppServerXkodrErrorInfo::UsageLimitExceeded => Some(RateLimitErrorKind::UsageLimit),
+        AppServerXkodrErrorInfo::ResponseTooManyFailedAttempts {
             http_status_code: Some(429),
         } => Some(RateLimitErrorKind::Generic),
         _ => None,
     }
 }
 
-pub(super) fn is_app_server_cyber_policy_error(info: &AppServerXedocErrorInfo) -> bool {
-    matches!(info, AppServerXedocErrorInfo::CyberPolicy)
+pub(super) fn is_app_server_cyber_policy_error(info: &AppServerXkodrErrorInfo) -> bool {
+    matches!(info, AppServerXkodrErrorInfo::CyberPolicy)
 }
 
 #[derive(Clone, Copy)]
@@ -135,7 +135,7 @@ impl ChatWidget {
             let limit_id = snapshot
                 .limit_id
                 .clone()
-                .unwrap_or_else(|| "xedoc".to_string());
+                .unwrap_or_else(|| "xkodr".to_string());
             let limit_label = snapshot
                 .limit_name
                 .clone()
@@ -165,22 +165,22 @@ impl ChatWidget {
                 };
             self.plan_type = snapshot.plan_type.or(self.plan_type);
 
-            let is_xedoc_limit =
-                limit_id.eq_ignore_ascii_case("xedoc") || limit_id.eq_ignore_ascii_case("codex");
-            if is_xedoc_limit
+            let is_xkodr_limit =
+                limit_id.eq_ignore_ascii_case("xkodr") || limit_id.eq_ignore_ascii_case("codex");
+            if is_xkodr_limit
                 && (matches!(source, RateLimitSnapshotSource::AccountUsage)
                     || snapshot.spend_control_reached.is_some())
             {
-                self.xedoc_spend_control_reached = snapshot.spend_control_reached;
+                self.xkodr_spend_control_reached = snapshot.spend_control_reached;
             }
-            if (is_xedoc_limit && matches!(source, RateLimitSnapshotSource::AccountUsage))
+            if (is_xkodr_limit && matches!(source, RateLimitSnapshotSource::AccountUsage))
                 || snapshot.rate_limit_reached_type.is_some()
             {
-                self.xedoc_rate_limit_reached_type = snapshot.rate_limit_reached_type;
+                self.xkodr_rate_limit_reached_type = snapshot.rate_limit_reached_type;
             }
-            let workspace_limit_reached = self.xedoc_spend_control_reached == Some(true)
+            let workspace_limit_reached = self.xkodr_spend_control_reached == Some(true)
                 || matches!(
-                    self.xedoc_rate_limit_reached_type,
+                    self.xkodr_rate_limit_reached_type,
                     Some(
                         RateLimitReachedType::WorkspaceOwnerCreditsDepleted
                             | RateLimitReachedType::WorkspaceMemberCreditsDepleted
@@ -193,7 +193,7 @@ impl ChatWidget {
                     .credits
                     .as_ref()
                     .is_some_and(has_usable_workspace_credits);
-            if is_xedoc_limit && has_workspace_credits {
+            if is_xkodr_limit && has_workspace_credits {
                 match self.rate_limit_switch_prompt {
                     RateLimitSwitchPromptState::Pending => {
                         self.rate_limit_switch_prompt = RateLimitSwitchPromptState::Idle;
@@ -205,7 +205,7 @@ impl ChatWidget {
                     RateLimitSwitchPromptState::Idle => {}
                 }
             }
-            let should_warn_about_rate_limit_usage = is_xedoc_limit && !has_workspace_credits;
+            let should_warn_about_rate_limit_usage = is_xkodr_limit && !has_workspace_credits;
             let warnings = if should_warn_about_rate_limit_usage {
                 self.rate_limit_warnings.take_warnings(
                     snapshot
@@ -229,7 +229,7 @@ impl ChatWidget {
                 vec![]
             };
 
-            let high_usage = is_xedoc_limit
+            let high_usage = is_xkodr_limit
                 && (snapshot
                     .secondary
                     .as_ref()
@@ -269,8 +269,8 @@ impl ChatWidget {
             }
         } else {
             self.rate_limit_snapshots_by_limit_id.clear();
-            self.xedoc_rate_limit_reached_type = None;
-            self.xedoc_spend_control_reached = None;
+            self.xkodr_rate_limit_reached_type = None;
+            self.xkodr_spend_control_reached = None;
         }
         self.refresh_status_line();
     }
@@ -315,7 +315,7 @@ impl ChatWidget {
         let default_effort: ReasoningEffortConfig = preset.default_reasoning_effort;
 
         let switch_actions: Vec<SelectionAction> = vec![Box::new(move |tx| {
-            tx.send(AppEvent::XedocOp(AppCommand::override_turn_context(
+            tx.send(AppEvent::XkodrOp(AppCommand::override_turn_context(
                 /*cwd*/ None,
                 /*approval_policy*/ None,
                 /*permission_profile*/ None,

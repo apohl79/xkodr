@@ -11,7 +11,7 @@ use xkodr_protocol::protocol::ThreadHistoryMode;
 
 const THREAD_LIST_DEFAULT_LIMIT: usize = 25;
 const THREAD_LIST_MAX_LIMIT: usize = 100;
-const XEDOC_TUI_CLIENT_NAME: &str = "xedoc-tui";
+const XKODR_TUI_CLIENT_NAME: &str = "xkodr-tui";
 const THREAD_ROLLBACK_DEPRECATION_SUMMARY: &str =
     "thread/rollback is deprecated and will be removed soon";
 
@@ -795,7 +795,7 @@ impl ThreadRequestProcessor {
         params: ThreadRollbackParams,
         app_server_client_name: Option<&str>,
     ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
-        if app_server_client_name != Some(XEDOC_TUI_CLIENT_NAME) {
+        if app_server_client_name != Some(XKODR_TUI_CLIENT_NAME) {
             self.send_thread_rollback_deprecation_notice(request_id.connection_id)
                 .await;
         }
@@ -910,7 +910,7 @@ impl ThreadRequestProcessor {
     async fn load_thread(
         &self,
         thread_id: &str,
-    ) -> Result<(ThreadId, Arc<XedocThread>), JSONRPCErrorError> {
+    ) -> Result<(ThreadId, Arc<XkodrThread>), JSONRPCErrorError> {
         // Resolve the core conversation handle from a v2 thread id string.
         let thread_id = ThreadId::from_string(thread_id)
             .map_err(|err| invalid_request(format!("invalid thread id: {err}")))?;
@@ -935,7 +935,7 @@ impl ThreadRequestProcessor {
     }
 
     async fn set_app_server_client_info(
-        thread: &XedocThread,
+        thread: &XkodrThread,
         app_server_client_name: Option<String>,
         app_server_client_version: Option<String>,
     ) -> Result<(), JSONRPCErrorError> {
@@ -1038,7 +1038,7 @@ impl ThreadRequestProcessor {
             thread_watch_manager: self.thread_watch_manager.clone(),
             thread_list_state_permit: self.thread_list_state_permit.clone(),
             fallback_model_provider: self.config.model_provider_id.clone(),
-            xedoc_home: self.config.xedoc_home.to_path_buf(),
+            xkodr_home: self.config.xkodr_home.to_path_buf(),
             skills_watcher: Arc::clone(&self.skills_watcher),
         }
     }
@@ -1074,7 +1074,7 @@ impl ThreadRequestProcessor {
     async fn ensure_listener_task_running(
         &self,
         conversation_id: ThreadId,
-        conversation: Arc<XedocThread>,
+        conversation: Arc<XkodrThread>,
         thread_state: Arc<Mutex<ThreadState>>,
     ) -> Result<(), JSONRPCErrorError> {
         super::thread_lifecycle::ensure_listener_task_running(
@@ -1165,7 +1165,7 @@ impl ThreadRequestProcessor {
             thread_watch_manager: self.thread_watch_manager.clone(),
             thread_list_state_permit: self.thread_list_state_permit.clone(),
             fallback_model_provider: self.config.model_provider_id.clone(),
-            xedoc_home: self.config.xedoc_home.to_path_buf(),
+            xkodr_home: self.config.xkodr_home.to_path_buf(),
             skills_watcher: Arc::clone(&self.skills_watcher),
         };
         let request_trace = request_context.request_trace();
@@ -1245,9 +1245,9 @@ impl ThreadRequestProcessor {
     async fn submit_core_op(
         &self,
         request_id: &ConnectionRequestId,
-        thread: &XedocThread,
+        thread: &XkodrThread,
         op: Op,
-    ) -> XedocResult<String> {
+    ) -> XkodrResult<String> {
         thread
             .submit_with_trace(op, self.request_trace_context(request_id).await)
             .await
@@ -1309,7 +1309,7 @@ impl ThreadRequestProcessor {
             let cli_overrides_with_trust;
             let cli_overrides_for_reload = if let Err(err) =
                 xkodr_core::config::set_project_trust_level(
-                    &listener_task_context.xedoc_home,
+                    &listener_task_context.xkodr_home,
                     trust_target.as_path(),
                     TrustLevel::Trusted,
                 ) {
@@ -1429,8 +1429,8 @@ impl ThreadRequestProcessor {
             ))
             .await
             .map_err(|err| match err {
-                XedocErr::InvalidRequest(message) => invalid_request(message),
-                XedocErr::UnsupportedOperation(message) => method_not_found(message),
+                XkodrErr::InvalidRequest(message) => invalid_request(message),
+                XkodrErr::UnsupportedOperation(message) => method_not_found(message),
                 err => internal_error(format!("error creating thread: {err}")),
             })?;
         let session_telemetry = thread.session_telemetry();
@@ -1535,7 +1535,7 @@ impl ThreadRequestProcessor {
         let notif = thread_started_notification(thread);
         if let Some(key) = creation_id.as_deref() {
             let cached: Result<&ThreadStartResponse, &JSONRPCErrorError> = Ok(&response);
-            xkodr_state::PromptDeliveryStore::open(&listener_task_context.xedoc_home)
+            xkodr_state::PromptDeliveryStore::open(&listener_task_context.xkodr_home)
                 .await
                 .map_err(|err| internal_error(err.to_string()))?
                 .finish(
@@ -1600,7 +1600,7 @@ impl ThreadRequestProcessor {
             approval_policy: approval_policy
                 .map(xkodr_app_server_protocol::AskForApproval::to_core),
             sandbox_mode: sandbox.map(SandboxMode::to_core),
-            xedoc_linux_sandbox_exe: self.arg0_paths.xedoc_linux_sandbox_exe.clone(),
+            xkodr_linux_sandbox_exe: self.arg0_paths.xkodr_linux_sandbox_exe.clone(),
             main_execve_wrapper_exe: self.arg0_paths.main_execve_wrapper_exe.clone(),
             base_instructions,
             developer_instructions,
@@ -1751,7 +1751,7 @@ impl ThreadRequestProcessor {
             .decrement_out_of_band_elicitation_count()
             .await
             .map_err(|err| match err {
-                XedocErr::InvalidRequest(message) => invalid_request(message),
+                XkodrErr::InvalidRequest(message) => invalid_request(message),
                 err => internal_error(format!(
                     "failed to decrement out-of-band elicitation counter: {err}"
                 )),
@@ -2589,7 +2589,7 @@ impl ThreadRequestProcessor {
         &self,
         thread_id: ThreadId,
         include_turns: bool,
-        loaded_thread: &XedocThread,
+        loaded_thread: &XkodrThread,
         persisted_thread: Option<Thread>,
     ) -> Result<Thread, ThreadReadViewError> {
         let config_snapshot = loaded_thread.config_snapshot().await;
@@ -2626,7 +2626,7 @@ impl ThreadRequestProcessor {
         thread_id: ThreadId,
         thread: &mut Thread,
         include_turns: bool,
-        loaded_thread: &XedocThread,
+        loaded_thread: &XkodrThread,
     ) -> Result<(), ThreadReadViewError> {
         self.attach_thread_name(thread_id, thread).await;
 
@@ -3429,12 +3429,12 @@ impl ThreadRequestProcessor {
         {
             Ok(NewThread {
                 thread_id,
-                thread: xedoc_thread,
+                thread: xkodr_thread,
                 session_configured,
                 ..
             }) => {
                 if let Err(err) = Self::set_app_server_client_info(
-                    xedoc_thread.as_ref(),
+                    xkodr_thread.as_ref(),
                     app_server_client_name,
                     app_server_client_version,
                 )
@@ -3443,7 +3443,7 @@ impl ThreadRequestProcessor {
                     self.outgoing.send_error(request_id, err).await;
                     return Ok(None);
                 }
-                let instruction_sources = xedoc_thread.legacy_instruction_sources().await;
+                let instruction_sources = xkodr_thread.legacy_instruction_sources().await;
                 let SessionConfiguredEvent { rollout_path, .. } = session_configured;
                 let Some(rollout_path) = rollout_path else {
                     let error =
@@ -3501,7 +3501,7 @@ impl ThreadRequestProcessor {
                 let mut thread = match self
                     .load_thread_from_resume_source_or_send_internal(
                         thread_id,
-                        xedoc_thread.as_ref(),
+                        xkodr_thread.as_ref(),
                         &response_history,
                         rollout_path.as_path(),
                         resume_source_thread,
@@ -3517,7 +3517,7 @@ impl ThreadRequestProcessor {
                         return Ok(None);
                     }
                 };
-                thread.thread_source = xedoc_thread
+                thread.thread_source = xkodr_thread
                     .config_snapshot()
                     .await
                     .thread_source
@@ -3539,7 +3539,7 @@ impl ThreadRequestProcessor {
                     /*has_live_in_progress_turn*/ false,
                     /*active_turn_id*/ None,
                 );
-                let config_snapshot = xedoc_thread.config_snapshot().await;
+                let config_snapshot = xkodr_thread.config_snapshot().await;
                 let (turns_backwards_cursor, items_backwards_cursor) =
                     if matches!(config_snapshot.history_mode, ThreadHistoryMode::Paginated) {
                         match Self::paginated_resume_backwards_cursors(
@@ -3616,12 +3616,12 @@ impl ThreadRequestProcessor {
                     &self.outgoing,
                     connection_id,
                     thread_id,
-                    xedoc_thread.as_ref(),
+                    xkodr_thread.as_ref(),
                     token_usage_turn_id,
                 )
                 .await;
                 self.thread_goal_processor
-                    .emit_resume_goal_snapshot_and_continue(thread_id, xedoc_thread.as_ref())
+                    .emit_resume_goal_snapshot_and_continue(thread_id, xkodr_thread.as_ref())
                     .await;
                 Ok(Some(thread_id))
             }
@@ -4016,7 +4016,7 @@ impl ThreadRequestProcessor {
         if stored_thread.archived_at.is_some() {
             let thread_id = stored_thread.thread_id;
             return Err(invalid_request(format!(
-                "session {thread_id} is archived. Run `xedoc unarchive {thread_id}` to unarchive it first."
+                "session {thread_id} is archived. Run `xkodr unarchive {thread_id}` to unarchive it first."
             )));
         }
 
@@ -4081,7 +4081,7 @@ impl ThreadRequestProcessor {
     async fn load_thread_from_resume_source_or_send_internal(
         &self,
         thread_id: ThreadId,
-        thread: &XedocThread,
+        thread: &XkodrThread,
         thread_history: &InitialHistory,
         rollout_path: &Path,
         resume_source_thread: Option<StoredThread>,
@@ -4368,10 +4368,10 @@ impl ThreadRequestProcessor {
             )
             .await
             .map_err(|err| match err {
-                XedocErr::Io(_) | XedocErr::Json(_) => {
+                XkodrErr::Io(_) | XkodrErr::Json(_) => {
                     invalid_request(format!("failed to load thread {source_thread_id}: {err}"))
                 }
-                XedocErr::InvalidRequest(message) => invalid_request(message),
+                XkodrErr::InvalidRequest(message) => invalid_request(message),
                 err => internal_error(format!("error forking thread: {err}")),
             })?;
 
@@ -5055,7 +5055,7 @@ fn stored_turn_to_api_turn(
     };
     let error = turn.error.map(|error| TurnError {
         message: error.message,
-        xedoc_error_info: error.xedoc_error_info,
+        xkodr_error_info: error.xkodr_error_info,
         additional_details: error.additional_details,
     });
     let items = turn
@@ -5196,13 +5196,13 @@ fn conversation_summary_rollout_path_read_error(
     }
 }
 
-pub(super) fn core_thread_write_error(operation: &str, err: XedocErr) -> JSONRPCErrorError {
+pub(super) fn core_thread_write_error(operation: &str, err: XkodrErr) -> JSONRPCErrorError {
     match err {
-        XedocErr::ThreadNotFound(thread_id) => {
+        XkodrErr::ThreadNotFound(thread_id) => {
             invalid_request(format!("thread not found: {thread_id}"))
         }
-        XedocErr::InvalidRequest(message) => invalid_request(message),
-        XedocErr::UnsupportedOperation(message) => method_not_found(message),
+        XkodrErr::InvalidRequest(message) => invalid_request(message),
+        XkodrErr::UnsupportedOperation(message) => method_not_found(message),
         err => internal_error(format!("failed to {operation}: {err}")),
     }
 }
@@ -5448,7 +5448,7 @@ fn paginate_background_terminals(
 fn build_thread_from_loaded_snapshot(
     thread_id: ThreadId,
     config_snapshot: &ThreadConfigSnapshot,
-    loaded_thread: &XedocThread,
+    loaded_thread: &XkodrThread,
 ) -> Thread {
     build_thread_from_snapshot(
         thread_id,

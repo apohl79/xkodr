@@ -75,16 +75,16 @@ async fn standalone_image_generation_returns_saved_path_hint_to_model() -> Resul
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -205,15 +205,15 @@ async fn standalone_image_generation_failure_emits_terminal_item() -> Result<()>
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt"),
         AuthCredentialsStoreMode::File,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -262,8 +262,8 @@ async fn standalone_image_edit_uses_attached_model_visible_image() -> Result<()>
         "remote executors use different imagegen storage approaches, so host-local image paths are unavailable"
     );
 
-    let edit_request = run_image_edit_test(|xedoc_home| {
-        let image_path = xedoc_home.join("attached.png");
+    let edit_request = run_image_edit_test(|xkodr_home| {
+        let image_path = xkodr_home.join("attached.png");
         std::fs::write(&image_path, TINY_PNG_BYTES)?;
         Ok((
             json!({
@@ -339,8 +339,8 @@ async fn run_image_edit_test(
     let server = responses::start_mock_server().await;
     mount_image_edit_response(&server).await;
 
-    let xedoc_home = TempDir::new()?;
-    let (arguments, input) = input(xedoc_home.path())?;
+    let xkodr_home = TempDir::new()?;
+    let (arguments, input) = input(xkodr_home.path())?;
     let response_mock = responses::mount_sse_sequence(
         &server,
         vec![
@@ -362,15 +362,15 @@ async fn run_image_edit_test(
     )
     .await;
 
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
     write_chatgpt_auth(
-        xedoc_home.path(),
+        xkodr_home.path(),
         ChatGptAuthFixture::new("access-chatgpt"),
         AuthCredentialsStoreMode::File,
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[("OPENAI_API_KEY", None)])
         .build()
         .await?;
@@ -491,9 +491,9 @@ async fn mount_image_edit_response(server: &MockServer) {
         .await;
 }
 
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"

@@ -103,7 +103,7 @@ for tool in zip python3 shasum; do
     exit 1
   fi
 done
-retry_script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../scripts" && pwd)/xedoc_release_retry.py"
+retry_script="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../scripts" && pwd)/xkodr_release_retry.py"
 if [[ ! -r "$retry_script" ]]; then
   echo "Missing release retry helper: $retry_script" >&2
   exit 1
@@ -204,8 +204,8 @@ if [[ "$notarization_backend" == "notarytool" ]]; then
       add_notarytool_profile_candidate "$candidate"
     done
     add_notarytool_profile_candidate "app-notary"
-    add_notarytool_profile_candidate "xedoc-notary"
-    add_notarytool_profile_candidate "xedoc"
+    add_notarytool_profile_candidate "xkodr-notary"
+    add_notarytool_profile_candidate "xkodr"
     add_notarytool_profile_candidate "notarytool"
   fi
 

@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from xedoc_package.remote_agent_payload import build_payload_archive
+from xkodr_package.remote_agent_payload import build_payload_archive
 
 
 class Catalog:
@@ -92,16 +92,16 @@ def main():
             build_payload_archive(payload, force=False)
         sys.path.insert(0, str(payload))
 
-        from xedoc_remote_agent.errors import BrokerError, ErrorCode
-        from xedoc_remote_agent.extension import RemoteAgentExtension
-        from xedoc_remote_agent.ipc import LocalIpcClient, LocalIpcServer
-        from xedoc_remote_agent.models import BrokerConfig, BrokerLimits, Workspace
-        from xedoc_remote_agent.peer import PeerService
-        from xedoc_remote_agent.peer_protocol import PeerEndpoint
-        from xedoc_remote_agent.peer_sessions import PeerSessionOperations
-        from xedoc_remote_agent.peer_state import Grant, PeerState
-        from xedoc_remote_agent.peer_transport import PeerServer
-        from xedoc_remote_agent.workspaces import WorkspaceRegistry
+        from xkodr_remote_agent.errors import BrokerError, ErrorCode
+        from xkodr_remote_agent.extension import RemoteAgentExtension
+        from xkodr_remote_agent.ipc import LocalIpcClient, LocalIpcServer
+        from xkodr_remote_agent.models import BrokerConfig, BrokerLimits, Workspace
+        from xkodr_remote_agent.peer import PeerService
+        from xkodr_remote_agent.peer_protocol import PeerEndpoint
+        from xkodr_remote_agent.peer_sessions import PeerSessionOperations
+        from xkodr_remote_agent.peer_state import Grant, PeerState
+        from xkodr_remote_agent.peer_transport import PeerServer
+        from xkodr_remote_agent.workspaces import WorkspaceRegistry
 
         limits = BrokerLimits(8, 65536, 65536, 30, 15, 7)
         roots = {name: root / name for name in ("allowed", "blocked")}
@@ -224,12 +224,12 @@ def main():
                 max_message_bytes=65536,
                 max_result_bytes=65536,
                 peer_service=coordinator,
-                xedoc_home=root / "coordinator",
+                xkodr_home=root / "coordinator",
             )
             ipc_server.start()
             extension = RemoteAgentExtension(
                 LocalIpcClient(
-                    xedoc_home=root / "coordinator",
+                    xkodr_home=root / "coordinator",
                     max_message_bytes=65536,
                     max_result_bytes=65536,
                 ),

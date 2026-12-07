@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch::Receiver;
 use tokio::time::Instant;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_tools::ToolSpec;
 
 use tokio::time::timeout_at;
@@ -130,7 +130,7 @@ impl Handler {
                     }
                     status_rxs.push((*id, rx));
                 }
-                Err(XedocErr::ThreadNotFound(_)) => {
+                Err(XkodrErr::ThreadNotFound(_)) => {
                     initial_final_statuses.push((*id, AgentStatus::NotFound));
                 }
                 Err(err) => {

@@ -330,7 +330,7 @@ fn skill_roots_from_layer_stack_inner(
                 }
             }
             ConfigLayerSource::User { .. } => {
-                // Deprecated user skills location (`$XEDOC_HOME/skills`), kept for backward
+                // Deprecated user skills location (`$XKODR_HOME/skills`), kept for backward
                 // compatibility.
                 roots.push(SkillRoot {
                     path: config_folder.join(SKILLS_DIR_NAME),
@@ -353,7 +353,7 @@ fn skill_roots_from_layer_stack_inner(
                     });
                 }
 
-                // Embedded system skills are cached under `$XEDOC_HOME/skills/.system` and are a
+                // Embedded system skills are cached under `$XKODR_HOME/skills/.system` and are a
                 // special case (not a config layer).
                 roots.push(SkillRoot {
                     path: system_cache_root_dir(&config_folder),
@@ -365,8 +365,8 @@ fn skill_roots_from_layer_stack_inner(
                 });
             }
             ConfigLayerSource::System { .. } => {
-                // The system config layer lives under `/etc/xedoc/` on Unix, so treat
-                // `/etc/xedoc/skills` as admin-scoped skills.
+                // The system config layer lives under `/etc/xkodr/` on Unix, so treat
+                // `/etc/xkodr/skills` as admin-scoped skills.
                 roots.push(SkillRoot {
                     path: config_folder.join(SKILLS_DIR_NAME),
                     scope: SkillScope::Admin,

@@ -175,8 +175,8 @@ struct RuntimeDbSpec {
 }
 
 impl RuntimeDbSpec {
-    fn path(self, xedoc_home: &Path) -> PathBuf {
-        xedoc_home.join(self.filename)
+    fn path(self, xkodr_home: &Path) -> PathBuf {
+        xkodr_home.join(self.filename)
     }
 }
 
@@ -222,7 +222,7 @@ pub struct RuntimeDbPath {
 
 #[derive(Clone)]
 pub struct StateRuntime {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     default_provider: String,
     pool: Arc<sqlx::SqlitePool>,
     logs_pool: Arc<sqlx::SqlitePool>,
@@ -807,14 +807,14 @@ impl StateRuntime {
         Ok(())
     }
 
-    /// Initialize the state runtime using the provided Xedoc home and default provider.
+    /// Initialize the state runtime using the provided Xkodr home and default provider.
     ///
-    /// This opens (and migrates) the SQLite databases under `xedoc_home`.
+    /// This opens (and migrates) the SQLite databases under `xkodr_home`.
     /// Logs and paginated thread history live in dedicated files to reduce
     /// lock contention with the rest of the state store.
-    pub async fn init(xedoc_home: PathBuf, default_provider: String) -> anyhow::Result<Arc<Self>> {
+    pub async fn init(xkodr_home: PathBuf, default_provider: String) -> anyhow::Result<Arc<Self>> {
         Self::init_inner(
-            xedoc_home,
+            xkodr_home,
             default_provider,
             /*telemetry_override*/ None,
         )
@@ -822,18 +822,18 @@ impl StateRuntime {
     }
 
     async fn init_inner(
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         default_provider: String,
         telemetry_override: Option<&dyn DbTelemetry>,
     ) -> anyhow::Result<Arc<Self>> {
-        let sqlite = SqliteConfig::from_sqlite_home(AbsolutePathBuf::try_from(xedoc_home.clone())?);
-        tokio::fs::create_dir_all(&xedoc_home).await?;
+        let sqlite = SqliteConfig::from_sqlite_home(AbsolutePathBuf::try_from(xkodr_home.clone())?);
+        tokio::fs::create_dir_all(&xkodr_home).await?;
         let state_migrator = runtime_state_migrator();
         let logs_migrator = runtime_logs_migrator();
         let goals_migrator = runtime_goals_migrator();
-        let state_path = STATE_DB.path(xedoc_home.as_path());
-        let logs_path = LOGS_DB.path(xedoc_home.as_path());
-        let goals_path = GOALS_DB.path(xedoc_home.as_path());
+        let state_path = STATE_DB.path(xkodr_home.as_path());
+        let logs_path = LOGS_DB.path(xkodr_home.as_path());
+        let goals_path = GOALS_DB.path(xkodr_home.as_path());
         let pool = match open_state_sqlite(
             &sqlite,
             &state_path,
@@ -939,7 +939,7 @@ impl StateRuntime {
             thread_goals: GoalStore::new(Arc::clone(&goals_pool)),
             pool,
             logs_pool,
-            xedoc_home,
+            xkodr_home,
             default_provider,
             thread_updated_at_millis: Arc::new(AtomicI64::new(thread_updated_at_millis)),
             thread_recency_at_millis: Arc::new(AtomicI64::new(thread_recency_at_millis)),
@@ -955,9 +955,9 @@ impl StateRuntime {
         Ok(runtime)
     }
 
-    /// Return the configured Xedoc home directory for this runtime.
-    pub fn xedoc_home(&self) -> &Path {
-        self.xedoc_home.as_path()
+    /// Return the configured Xkodr home directory for this runtime.
+    pub fn xkodr_home(&self) -> &Path {
+        self.xkodr_home.as_path()
     }
 
     pub fn thread_goals(&self) -> &GoalStore {
@@ -1267,40 +1267,40 @@ pub fn state_db_filename() -> String {
     STATE_DB.filename.to_string()
 }
 
-pub fn state_db_path(xedoc_home: &Path) -> PathBuf {
-    STATE_DB.path(xedoc_home)
+pub fn state_db_path(xkodr_home: &Path) -> PathBuf {
+    STATE_DB.path(xkodr_home)
 }
 
 pub fn logs_db_filename() -> String {
     LOGS_DB.filename.to_string()
 }
 
-pub fn logs_db_path(xedoc_home: &Path) -> PathBuf {
-    LOGS_DB.path(xedoc_home)
+pub fn logs_db_path(xkodr_home: &Path) -> PathBuf {
+    LOGS_DB.path(xkodr_home)
 }
 
 pub fn goals_db_filename() -> String {
     GOALS_DB.filename.to_string()
 }
 
-pub fn goals_db_path(xedoc_home: &Path) -> PathBuf {
-    GOALS_DB.path(xedoc_home)
+pub fn goals_db_path(xkodr_home: &Path) -> PathBuf {
+    GOALS_DB.path(xkodr_home)
 }
 
 pub fn thread_history_db_filename() -> String {
     THREAD_HISTORY_DB.filename.to_string()
 }
 
-pub fn thread_history_db_path(xedoc_home: &Path) -> PathBuf {
-    THREAD_HISTORY_DB.path(xedoc_home)
+pub fn thread_history_db_path(xkodr_home: &Path) -> PathBuf {
+    THREAD_HISTORY_DB.path(xkodr_home)
 }
 
-pub fn runtime_db_paths(xedoc_home: &Path) -> Vec<RuntimeDbPath> {
+pub fn runtime_db_paths(xkodr_home: &Path) -> Vec<RuntimeDbPath> {
     RUNTIME_DBS
         .iter()
         .map(|spec| RuntimeDbPath {
             label: spec.label,
-            path: spec.path(xedoc_home),
+            path: spec.path(xkodr_home),
         })
         .collect()
 }

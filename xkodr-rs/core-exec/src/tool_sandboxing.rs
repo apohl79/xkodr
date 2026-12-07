@@ -7,7 +7,7 @@ use crate::sandboxing::SandboxPermissions;
 use tokio_util::sync::CancellationToken;
 use xkodr_file_system::FileSystemSandboxContext;
 use xkodr_network_proxy::NetworkProxy;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::permissions::FileSystemSandboxKind;
 use xkodr_protocol::permissions::FileSystemSandboxPolicy;
 use xkodr_protocol::protocol::AskForApproval;
@@ -149,8 +149,8 @@ pub trait Sandboxable {
 pub enum ToolError {
     /// The request was rejected before execution.
     Rejected(String),
-    /// Xedoc failed while preparing or running the request.
-    Xedoc(XedocErr),
+    /// Xkodr failed while preparing or running the request.
+    Xkodr(XkodrErr),
 }
 
 /// Materialized sandbox state for one execution attempt.
@@ -173,7 +173,7 @@ pub struct SandboxAttempt<'a> {
     /// Workspace roots available to the sandbox.
     pub workspace_roots: &'a [PathUri],
     /// Optional Linux sandbox executable.
-    pub xedoc_linux_sandbox_exe: Option<&'a std::path::PathBuf>,
+    pub xkodr_linux_sandbox_exe: Option<&'a std::path::PathBuf>,
     /// Whether legacy Landlock behavior is enabled.
     pub use_legacy_landlock: bool,
     /// Cancellation token for managed-network denials.
@@ -200,7 +200,7 @@ impl<'a> SandboxAttempt<'a> {
         options: ExecOptions,
         network: Option<&NetworkProxy>,
         environment_id: Option<&str>,
-    ) -> Result<ExecRequest, XedocErr> {
+    ) -> Result<ExecRequest, XkodrErr> {
         let network = self.network_proxy(network);
         let request = self
             .manager
@@ -212,12 +212,12 @@ impl<'a> SandboxAttempt<'a> {
                 environment_id,
                 network,
                 sandbox_policy_cwd: self.sandbox_cwd,
-                xedoc_linux_sandbox_exe: self
-                    .xedoc_linux_sandbox_exe
+                xkodr_linux_sandbox_exe: self
+                    .xkodr_linux_sandbox_exe
                     .map(std::path::PathBuf::as_path),
                 use_legacy_landlock: self.use_legacy_landlock,
             })
-            .map_err(XedocErr::from)?;
+            .map_err(XkodrErr::from)?;
         Ok(ExecRequest::from_sandbox_exec_request(request, options))
     }
 
@@ -227,7 +227,7 @@ impl<'a> SandboxAttempt<'a> {
         &self,
         command: SandboxCommand,
         options: ExecOptions,
-    ) -> Result<ExecRequest, XedocErr> {
+    ) -> Result<ExecRequest, XkodrErr> {
         let managed_network = command.managed_network.clone();
         let exec_server_permissions = effective_permission_profile(
             self.exec_server_permissions,
@@ -243,10 +243,10 @@ impl<'a> SandboxAttempt<'a> {
                 environment_id: None,
                 network: None,
                 sandbox_policy_cwd: self.sandbox_cwd,
-                xedoc_linux_sandbox_exe: None,
+                xkodr_linux_sandbox_exe: None,
                 use_legacy_landlock: self.use_legacy_landlock,
             })
-            .map_err(XedocErr::from)?;
+            .map_err(XkodrErr::from)?;
         let mut exec_request = ExecRequest::from_sandbox_exec_request(request, options);
         exec_request.exec_server_managed_network = managed_network;
         if self.sandbox_requested {

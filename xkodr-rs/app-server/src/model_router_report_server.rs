@@ -29,7 +29,7 @@ use crate::error_code::internal_error;
 use crate::request_processors::ModelRouterReportRequestProcessor;
 
 const CAPABILITY_TTL: Duration = Duration::from_secs(/*secs*/ 300);
-const CAPABILITY_HEADER: &str = "x-xedoc-report-capability";
+const CAPABILITY_HEADER: &str = "x-xkodr-report-capability";
 const CACHE_CONTROL: HeaderValue = HeaderValue::from_static("no-store");
 const CONTENT_SECURITY_POLICY: HeaderValue = HeaderValue::from_static(
     "default-src 'none'; base-uri 'none'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self'",

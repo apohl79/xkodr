@@ -2,10 +2,10 @@
 
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use responses::ev_assistant_message;
@@ -31,16 +31,16 @@ const SCHEMA: &str = r#"
 "#;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn xedoc_returns_json_result_for_gpt5() -> anyhow::Result<()> {
-    xedoc_returns_json_result("gpt-5.4".to_string()).await
+async fn xkodr_returns_json_result_for_gpt5() -> anyhow::Result<()> {
+    xkodr_returns_json_result("gpt-5.4".to_string()).await
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn xedoc_returns_json_result_for_gpt5_xedoc() -> anyhow::Result<()> {
-    xedoc_returns_json_result("gpt-5.4".to_string()).await
+async fn xkodr_returns_json_result_for_gpt5_xkodr() -> anyhow::Result<()> {
+    xkodr_returns_json_result("gpt-5.4".to_string()).await
 }
 
-async fn xedoc_returns_json_result(model: String) -> anyhow::Result<()> {
+async fn xkodr_returns_json_result(model: String) -> anyhow::Result<()> {
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
@@ -70,13 +70,13 @@ async fn xedoc_returns_json_result(model: String) -> anyhow::Result<()> {
     };
     responses::mount_sse_once_match(&server, match_json_text_param, sse1).await;
 
-    let TestXedoc { xedoc, config, .. } = test_xedoc().build(&server).await?;
+    let TestXkodr { xkodr, config, .. } = test_xkodr().build(&server).await?;
     let cwd = config.cwd.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
 
     // 1) Normal user input – should hit server once.
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "hello world".into(),
@@ -103,7 +103,7 @@ async fn xedoc_returns_json_result(model: String) -> anyhow::Result<()> {
         })
         .await?;
 
-    let message = wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::AgentMessage(_))).await;
+    let message = wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::AgentMessage(_))).await;
     if let EventMsg::AgentMessage(message) = message {
         let json: serde_json::Value = serde_json::from_str(&message.message)?;
         assert_eq!(

@@ -715,8 +715,8 @@ fn write_skill_config_selector(table: &mut TomlTable, selector: &SkillConfigSele
 }
 
 /// Persist edits using a blocking strategy.
-pub fn apply_blocking(xedoc_home: &Path, edits: &[ConfigEdit]) -> anyhow::Result<()> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+pub fn apply_blocking(xkodr_home: &Path, edits: &[ConfigEdit]) -> anyhow::Result<()> {
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     apply_blocking_to_resolved_file(&config_path, edits)
 }
 
@@ -773,8 +773,8 @@ pub struct ConfigEditsBuilder {
 }
 
 impl ConfigEditsBuilder {
-    pub fn new(xedoc_home: &Path) -> Self {
-        Self::for_config_path(&xedoc_home.join(CONFIG_TOML_FILE))
+    pub fn new(xkodr_home: &Path) -> Self {
+        Self::for_config_path(&xkodr_home.join(CONFIG_TOML_FILE))
     }
 
     pub fn for_config(config: &crate::config::Config) -> Self {
@@ -782,7 +782,7 @@ impl ConfigEditsBuilder {
             .config_layer_stack
             .get_user_config_file()
             .map(xkodr_utils_absolute_path::AbsolutePathBuf::to_path_buf)
-            .unwrap_or_else(|| config.xedoc_home.join(CONFIG_TOML_FILE).to_path_buf());
+            .unwrap_or_else(|| config.xkodr_home.join(CONFIG_TOML_FILE).to_path_buf());
         Self::for_config_path(&config_path)
     }
 

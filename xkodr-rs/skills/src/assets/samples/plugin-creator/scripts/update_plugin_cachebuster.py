@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rewrite a local plugin version to a single Xedoc cachebuster suffix."""
+"""Rewrite a local plugin version to a single Xkodr cachebuster suffix."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-CACHEBUSTER_PREFIX = "xedoc"
+CACHEBUSTER_PREFIX = "xkodr"
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Rewrite a local plugin's version so it preserves everything before '+' and uses "
-            "a single +xedoc.<cachebuster> suffix."
+            "a single +xkodr.<cachebuster> suffix."
         )
     )
     parser.add_argument("plugin_path", help="Path to the plugin root directory")

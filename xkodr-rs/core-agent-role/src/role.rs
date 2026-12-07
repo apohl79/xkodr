@@ -93,7 +93,7 @@ async fn load_role_layer_toml(
             .map(str::to_owned)
             .ok_or(anyhow!("No corresponding config content"))?;
         let role_config_toml: TomlValue = toml::from_str(&role_config_contents)?;
-        (role_config_toml, config.xedoc_home.as_path())
+        (role_config_toml, config.xkodr_home.as_path())
     } else {
         let role_config_contents = tokio::fs::read_to_string(config_file).await?;
         let role_config_base = config_file
@@ -147,7 +147,7 @@ mod reload {
                 preserve_current_provider,
                 preserve_current_service_tier,
             ),
-            config.xedoc_home.clone(),
+            config.xkodr_home.clone(),
             config_layer_stack,
         )
         .await?;
@@ -180,7 +180,7 @@ mod reload {
     ) -> anyhow::Result<ConfigToml> {
         Ok(deserialize_config_toml_with_base(
             config_layer_stack.effective_config(),
-            &config.xedoc_home,
+            &config.xkodr_home,
         )?)
     }
 
@@ -222,7 +222,7 @@ mod reload {
             ),
             model_provider: preserve_current_provider.then(|| config.model_provider_id.clone()),
             service_tier: preserve_current_service_tier.then(|| config.service_tier.clone()),
-            xedoc_linux_sandbox_exe: config.xedoc_linux_sandbox_exe.clone(),
+            xkodr_linux_sandbox_exe: config.xkodr_linux_sandbox_exe.clone(),
             main_execve_wrapper_exe: config.main_execve_wrapper_exe.clone(),
             ..Default::default()
         }

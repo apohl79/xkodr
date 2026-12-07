@@ -48,9 +48,9 @@ rustPlatform.buildRustPackage (_: {
   };
 
   meta = with lib; {
-    description = "Xedoc command‑line interface rust implementation";
+    description = "Xkodr command‑line interface rust implementation";
     license = licenses.asl20;
     homepage = "https://github.com/openai/codex";
-    mainProgram = "xedoc";
+    mainProgram = "xkodr";
   };
 })

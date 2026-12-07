@@ -1,6 +1,6 @@
-# xedoc-network-proxy
+# xkodr-network-proxy
 
-`xedoc-network-proxy` is Xedoc's local network policy enforcement proxy. It runs:
+`xkodr-network-proxy` is Xkodr's local network policy enforcement proxy. It runs:
 
 - an HTTP proxy (default `127.0.0.1:3128`)
 - a SOCKS5 proxy (default `127.0.0.1:8081`, enabled by default)
@@ -11,7 +11,7 @@ It enforces an allow/deny policy and a "limited" mode intended for read-only net
 
 ### 1) Configure
 
-`xedoc-network-proxy` reads from Xedoc's merged `config.toml` (via `xedoc-core` config loading).
+`xkodr-network-proxy` reads from Xkodr's merged `config.toml` (via `xkodr-core` config loading).
 
 Network settings live under the selected permissions profile. Example config:
 
@@ -35,7 +35,7 @@ dangerously_allow_non_loopback_proxy = false
 mode = "full" # default when unset; use "limited" for read-only mode
 # HTTPS MITM is enabled automatically when `mode = "limited"` or when MITM hooks are configured.
 # The CA private key remains in proxy memory. When MITM is active, spawned commands receive CA
-# bundle env vars pointing at immutable public files under $XEDOC_HOME/proxy/ so common HTTPS
+# bundle env vars pointing at immutable public files under $XKODR_HOME/proxy/ so common HTTPS
 # clients trust the managed CA.
 
 # If false, local/private networking is rejected. Explicit allowlisting of local IP literals
@@ -116,7 +116,7 @@ through the same host allowlist/denylist checks.
 
 ## Library API
 
-`xedoc-network-proxy` can be embedded as a library with a thin API:
+`xkodr-network-proxy` can be embedded as a library with a thin API:
 
 ```rust
 use xkodr_network_proxy::{NetworkProxy, NetworkDecision, NetworkPolicyRequest};
@@ -157,12 +157,12 @@ the decider can auto-allow network requests originating from that command.
 
 ## OTEL Audit Events (embedded/managed)
 
-When `xedoc-network-proxy` is embedded in managed Xedoc runtime, policy decisions emit structured
-OTEL-compatible events with `target=xedoc_otel.network_proxy`.
+When `xkodr-network-proxy` is embedded in managed Xkodr runtime, policy decisions emit structured
+OTEL-compatible events with `target=xkodr_otel.network_proxy`.
 
 Event name:
 
-- `xedoc.network_proxy.policy_decision`
+- `xkodr.network_proxy.policy_decision`
   - emitted for each policy decision (`domain` and `non_domain`).
   - `network.policy.scope = "domain"` for host-policy evaluations (`evaluate_host_policy`).
   - `network.policy.scope = "non_domain"` for mode-guard/proxy-state checks (including unix-socket guard paths and unix-socket allow decisions).
@@ -203,7 +203,7 @@ Audit events intentionally avoid logging full URL/path/query data.
 
 ## Security notes (important)
 
-This section documents the protections implemented by `xedoc-network-proxy`, and the boundaries of
+This section documents the protections implemented by `xkodr-network-proxy`, and the boundaries of
 what it can reasonably guarantee.
 
 - Allowlist-first policy: if `domains` has no `allow` entries, requests are blocked until an allowlist is configured.

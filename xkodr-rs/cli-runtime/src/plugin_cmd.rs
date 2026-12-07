@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::path::PathBuf;
 use xkodr_core::config::Config;
-use xkodr_core::config::find_xedoc_home;
+use xkodr_core::config::find_xkodr_home;
 use xkodr_core_plugins::ConfiguredMarketplace;
 use xkodr_core_plugins::OPENAI_BUNDLED_MARKETPLACE_NAME;
 use xkodr_core_plugins::PluginInstallOutcome;
@@ -22,8 +22,8 @@ use xkodr_core_plugins::marketplace::MarketplacePluginAuthPolicy;
 use xkodr_core_plugins::marketplace::MarketplacePluginInstallPolicy;
 use xkodr_core_plugins::marketplace::MarketplacePluginSource;
 use xkodr_core_plugins::marketplace::find_marketplace_manifest_path;
-use xkodr_login::XedocAuth;
-use xkodr_login::auth::read_xedoc_api_key_from_env;
+use xkodr_login::XkodrAuth;
+use xkodr_login::auth::read_xkodr_api_key_from_env;
 use xkodr_plugin::PluginId;
 use xkodr_plugin::validate_plugin_segment;
 use xkodr_protocol::auth::AuthMode;
@@ -127,7 +127,7 @@ pub async fn run_plugin_add(
     args: AddPluginArgs,
 ) -> Result<()> {
     let PluginCommandContext {
-        xedoc_home,
+        xkodr_home,
         plugins_input,
         manager,
     } = load_plugin_command_context(overrides).await?;
@@ -143,7 +143,7 @@ pub async fn run_plugin_add(
     } = parse_plugin_selection(plugin, marketplace_name)?;
     let marketplace = find_marketplace_for_plugin(
         &manager,
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &plugins_input,
         &marketplace_name,
         &plugin_name,
@@ -205,7 +205,7 @@ pub async fn run_plugin_list(
     args: ListPluginsArgs,
 ) -> Result<()> {
     let PluginCommandContext {
-        xedoc_home,
+        xkodr_home,
         plugins_input,
         manager,
         ..
@@ -214,7 +214,7 @@ pub async fn run_plugin_list(
         .list_marketplaces_for_config(&plugins_input, &[], /*include_openai_curated*/ true)
         .context("failed to list marketplace plugins")?;
     ensure_configured_marketplace_snapshots_loaded(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &plugins_input,
         &outcome.errors,
         /*marketplace_name*/ None,
@@ -229,7 +229,7 @@ pub async fn run_plugin_list(
                 .is_none_or(|name| marketplace.name == *name)
         })
         .collect::<Vec<_>>();
-    let marketplace_sources = configured_marketplace_sources(&plugins_input, xedoc_home.as_path());
+    let marketplace_sources = configured_marketplace_sources(&plugins_input, xkodr_home.as_path());
 
     if args.json {
         let output = JsonPluginListOutput::from_marketplaces(
@@ -481,7 +481,7 @@ pub(crate) struct JsonMarketplaceSource {
 
 pub(crate) fn configured_marketplace_sources(
     plugins_input: &PluginsConfigInput,
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> HashMap<String, JsonMarketplaceSource> {
     let Some(user_config) = plugins_input.config_layer_stack.effective_user_config() else {
         return HashMap::new();
@@ -493,7 +493,7 @@ pub(crate) fn configured_marketplace_sources(
         return HashMap::new();
     };
     let allowed_marketplace_names =
-        allowed_configured_marketplace_names(&plugins_input.config_layer_stack, xedoc_home);
+        allowed_configured_marketplace_names(&plugins_input.config_layer_stack, xkodr_home);
 
     marketplaces
         .iter()
@@ -577,7 +577,7 @@ impl JsonPluginRemoveOutput {
 }
 
 struct PluginCommandContext {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     plugins_input: PluginsConfigInput,
     manager: PluginsManager,
 }
@@ -585,28 +585,28 @@ struct PluginCommandContext {
 async fn load_plugin_command_context(
     overrides: Vec<(String, toml::Value)>,
 ) -> Result<PluginCommandContext> {
-    let xedoc_home = find_xedoc_home().context("failed to resolve XEDOC_HOME")?;
+    let xkodr_home = find_xkodr_home().context("failed to resolve XKODR_HOME")?;
     let config = Config::load_with_cli_overrides(overrides)
         .await
         .context("failed to load configuration")?;
     let plugins_input = config.plugins_config_input();
-    let manager = PluginsManager::new(xedoc_home.to_path_buf());
+    let manager = PluginsManager::new(xkodr_home.to_path_buf());
     manager.set_auth_mode(load_cli_auth_mode(&config).await);
     Ok(PluginCommandContext {
-        xedoc_home: xedoc_home.to_path_buf(),
+        xkodr_home: xkodr_home.to_path_buf(),
         plugins_input,
         manager,
     })
 }
 
 pub(crate) async fn load_cli_auth_mode(config: &Config) -> Option<AuthMode> {
-    if let Some(api_key) = read_xedoc_api_key_from_env() {
-        return Some(XedocAuth::from_api_key(&api_key).api_auth_mode());
+    if let Some(api_key) = read_xkodr_api_key_from_env() {
+        return Some(XkodrAuth::from_api_key(&api_key).api_auth_mode());
     }
 
     let auth_route_config = config.auth_route_config();
-    XedocAuth::from_auth_storage(
-        &config.xedoc_home,
+    XkodrAuth::from_auth_storage(
+        &config.xkodr_home,
         config.cli_auth_credentials_store_mode,
         Some(&config.chatgpt_base_url),
         config.auth_keyring_backend_kind(),
@@ -664,7 +664,7 @@ fn parse_plugin_selection(
 
 fn find_marketplace_for_plugin(
     manager: &PluginsManager,
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     plugins_input: &PluginsConfigInput,
     marketplace_name: &str,
     plugin_name: &str,
@@ -673,7 +673,7 @@ fn find_marketplace_for_plugin(
         .list_marketplaces_for_config(plugins_input, &[], /*include_openai_curated*/ true)
         .context("failed to list marketplace plugins")?;
     ensure_configured_marketplace_snapshots_loaded(
-        xedoc_home,
+        xkodr_home,
         plugins_input,
         &outcome.errors,
         Some(marketplace_name),
@@ -706,13 +706,13 @@ pub(crate) struct ConfiguredMarketplaceSnapshotIssue {
 }
 
 fn ensure_configured_marketplace_snapshots_loaded(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     plugins_input: &PluginsConfigInput,
     load_errors: &[MarketplaceListError],
     marketplace_name: Option<&str>,
 ) -> Result<()> {
     let issues = configured_marketplace_snapshot_issues(
-        xedoc_home,
+        xkodr_home,
         plugins_input,
         load_errors,
         marketplace_name,
@@ -737,7 +737,7 @@ fn ensure_configured_marketplace_snapshots_loaded(
 }
 
 pub(crate) fn configured_marketplace_snapshot_issues(
-    xedoc_home: &std::path::Path,
+    xkodr_home: &std::path::Path,
     plugins_input: &PluginsConfigInput,
     load_errors: &[MarketplaceListError],
     marketplace_name: Option<&str>,
@@ -752,9 +752,9 @@ pub(crate) fn configured_marketplace_snapshot_issues(
         return Vec::new();
     };
     let allowed_marketplace_names =
-        allowed_configured_marketplace_names(&plugins_input.config_layer_stack, xedoc_home);
+        allowed_configured_marketplace_names(&plugins_input.config_layer_stack, xkodr_home);
 
-    let default_install_root = marketplace_install_root(xedoc_home);
+    let default_install_root = marketplace_install_root(xkodr_home);
     let mut manifest_paths = Vec::new();
     let mut issues = Vec::new();
     for (configured_name, marketplace) in configured_marketplaces {
@@ -803,7 +803,7 @@ pub(crate) fn configured_marketplace_snapshot_issues(
         match find_marketplace_manifest_path(&root) {
             Some(path) => manifest_paths.push((configured_name.clone(), path)),
             None => {
-                if is_implicit_system_marketplace_root(configured_name, xedoc_home, &root) {
+                if is_implicit_system_marketplace_root(configured_name, xkodr_home, &root) {
                     continue;
                 }
                 issues.push(ConfiguredMarketplaceSnapshotIssue {
@@ -832,7 +832,7 @@ pub(crate) fn configured_marketplace_snapshot_issues(
 
 fn is_implicit_system_marketplace_root(
     marketplace_name: &str,
-    _xedoc_home: &Path,
+    _xkodr_home: &Path,
     root: &Path,
 ) -> bool {
     if matches!(
@@ -847,8 +847,8 @@ fn is_implicit_system_marketplace_root(
         && path_ends_with(
             root,
             &[
-                "xedoc-runtimes",
-                "xedoc-primary-runtime",
+                "xkodr-runtimes",
+                "xkodr-primary-runtime",
                 "plugins",
                 marketplace_name,
             ],

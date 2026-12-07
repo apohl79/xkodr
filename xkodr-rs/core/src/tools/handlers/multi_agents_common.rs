@@ -11,7 +11,7 @@ use serde_json::Value as JsonValue;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_protocol::AgentPath;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::models::BaseInstructions;
 use xkodr_protocol::models::ResponseInputItem;
 use xkodr_protocol::openai_models::ModelPreset;
@@ -71,25 +71,25 @@ where
         .to_response_item(call_id, payload)
 }
 
-pub(crate) fn collab_spawn_error(err: XedocErr) -> FunctionCallError {
+pub(crate) fn collab_spawn_error(err: XkodrErr) -> FunctionCallError {
     match err {
-        XedocErr::UnsupportedOperation(message) if message == "thread manager dropped" => {
+        XkodrErr::UnsupportedOperation(message) if message == "thread manager dropped" => {
             FunctionCallError::RespondToModel("collab manager unavailable".to_string())
         }
-        XedocErr::UnsupportedOperation(message) => FunctionCallError::RespondToModel(message),
+        XkodrErr::UnsupportedOperation(message) => FunctionCallError::RespondToModel(message),
         err => FunctionCallError::RespondToModel(format!("collab spawn failed: {err}")),
     }
 }
 
-pub(crate) fn collab_agent_error(agent_id: ThreadId, err: XedocErr) -> FunctionCallError {
+pub(crate) fn collab_agent_error(agent_id: ThreadId, err: XkodrErr) -> FunctionCallError {
     match err {
-        XedocErr::ThreadNotFound(id) => {
+        XkodrErr::ThreadNotFound(id) => {
             FunctionCallError::RespondToModel(format!("agent with id {id} not found"))
         }
-        XedocErr::InternalAgentDied => {
+        XkodrErr::InternalAgentDied => {
             FunctionCallError::RespondToModel(format!("agent with id {agent_id} is closed"))
         }
-        XedocErr::UnsupportedOperation(_) => {
+        XkodrErr::UnsupportedOperation(_) => {
             FunctionCallError::RespondToModel("collab manager unavailable".to_string())
         }
         err => FunctionCallError::RespondToModel(format!("collab tool failed: {err}")),

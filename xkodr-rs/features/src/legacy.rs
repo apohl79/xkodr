@@ -46,8 +46,8 @@ const ALIASES: &[Alias] = &[
         feature: Feature::Chronicle,
     },
     Alias {
-        legacy_key: "xedoc_hooks",
-        feature: Feature::XedocHooks,
+        legacy_key: "xkodr_hooks",
+        feature: Feature::XkodrHooks,
     },
 ];
 

@@ -218,7 +218,7 @@ pub struct WorldStateHash(String);
 impl WorldStateHash {
     pub fn from_fragment(fragment: &(impl ContextualUserFragment + ?Sized)) -> Self {
         let mut hasher = Sha1::new();
-        hasher.update(b"xedoc-world-state-fragment-v1\0");
+        hasher.update(b"xkodr-world-state-fragment-v1\0");
         hash_component(&mut hasher, fragment.role());
         hash_component(&mut hasher, &fragment.render());
         Self(format!("{:x}", hasher.finalize()))

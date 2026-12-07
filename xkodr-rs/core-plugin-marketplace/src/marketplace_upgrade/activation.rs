@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use tracing::warn;
 use xkodr_config::types::MarketplaceSourceType;
 
-const MARKETPLACE_INSTALL_METADATA_FILE: &str = ".xedoc-marketplace-install.json";
+const MARKETPLACE_INSTALL_METADATA_FILE: &str = ".xkodr-marketplace-install.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

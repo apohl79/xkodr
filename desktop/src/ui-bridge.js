@@ -7,7 +7,7 @@ const state = require("./state");
 
 const handlers = new Map();
 
-ipcMain.handle("xedoc:ui", async (event, name, ...args) => {
+ipcMain.handle("xkodr:ui", async (event, name, ...args) => {
   const handler = handlers.get(event.sender.id);
   if (!handler || typeof handler[name] !== "function" || event.senderFrame !== event.sender.mainFrame) {
     throw new Error(`Unknown action ${name}`);

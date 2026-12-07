@@ -1,6 +1,6 @@
 mod common;
 
-#[path = "../src/proto/xedoc.exec_server.relay.v1.rs"]
+#[path = "../src/proto/xkodr.exec_server.relay.v1.rs"]
 mod relay_proto;
 
 use std::collections::HashMap;
@@ -138,8 +138,8 @@ async fn deferred_noise_environment_connects_and_reconnects_with_fresh_bundle() 
         .mount(&registry)
         .await;
 
-    let (xedoc_exe, xedoc_linux_sandbox_exe) = common::current_test_binary_helper_paths()?;
-    let runtime_paths = ExecServerRuntimePaths::new(xedoc_exe, xedoc_linux_sandbox_exe)?;
+    let (xkodr_exe, xkodr_linux_sandbox_exe) = common::current_test_binary_helper_paths()?;
+    let runtime_paths = ExecServerRuntimePaths::new(xkodr_exe, xkodr_linux_sandbox_exe)?;
     let config = RemoteEnvironmentConfig::new(
         registry.uri(),
         ENVIRONMENT_ID.to_string(),
@@ -268,8 +268,8 @@ async fn remote_environment_routes_encrypted_exec_server_rpc() -> Result<()> {
         .mount(&registry)
         .await;
 
-    let (xedoc_exe, xedoc_linux_sandbox_exe) = common::current_test_binary_helper_paths()?;
-    let runtime_paths = ExecServerRuntimePaths::new(xedoc_exe, xedoc_linux_sandbox_exe)?;
+    let (xkodr_exe, xkodr_linux_sandbox_exe) = common::current_test_binary_helper_paths()?;
+    let runtime_paths = ExecServerRuntimePaths::new(xkodr_exe, xkodr_linux_sandbox_exe)?;
     let config = RemoteEnvironmentConfig::new(
         registry.uri(),
         ENVIRONMENT_ID.to_string(),

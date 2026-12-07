@@ -12,9 +12,9 @@ require_env() {
 require_env APP_SERVER_URL
 require_env APP_SERVER_TEST_CLIENT_BIN
 
-thread_id="${XEDOC_THREAD_ID:-${THREAD_ID-}}"
+thread_id="${XKODR_THREAD_ID:-${THREAD_ID-}}"
 if [ -z "$thread_id" ]; then
-  echo "missing required env var: XEDOC_THREAD_ID" >&2
+  echo "missing required env var: XKODR_THREAD_ID" >&2
   exit 1
 fi
 

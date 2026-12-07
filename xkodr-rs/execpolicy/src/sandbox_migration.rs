@@ -9,32 +9,32 @@ use tokio::io::AsyncWriteExt;
 
 const MIGRATION_MARKER_FILENAME: &str = ".sandbox_migration";
 
-/// removes legacy allow rules that newer xedoc versions no longer offer.
+/// removes legacy allow rules that newer xkodr versions no longer offer.
 ///
-/// this migration is intentionally one-shot. once complete, a marker in `xedoc_home` prevents
-/// policies saved by newer xedoc versions from being removed on later startups.
+/// this migration is intentionally one-shot. once complete, a marker in `xkodr_home` prevents
+/// policies saved by newer xkodr versions from being removed on later startups.
 pub async fn prefix_rule_migration(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     policy_path: &Path,
     banned_prefixes: &[&[&str]],
 ) -> io::Result<()> {
-    let marker_path = xedoc_home.join(MIGRATION_MARKER_FILENAME);
+    let marker_path = xkodr_home.join(MIGRATION_MARKER_FILENAME);
     if tokio::fs::try_exists(&marker_path).await? {
         return Ok(());
     }
     clean_rules_file(policy_path, banned_prefixes).await?;
 
-    write_migration_marker(xedoc_home, &marker_path).await?;
+    write_migration_marker(xkodr_home, &marker_path).await?;
     Ok(())
 }
 
-// atomically writes the marker after creating xedoc home when needed.
-async fn write_migration_marker(xedoc_home: &Path, marker_path: &Path) -> io::Result<()> {
-    tokio::fs::create_dir_all(xedoc_home).await?;
-    let xedoc_home = xedoc_home.to_owned();
+// atomically writes the marker after creating xkodr home when needed.
+async fn write_migration_marker(xkodr_home: &Path, marker_path: &Path) -> io::Result<()> {
+    tokio::fs::create_dir_all(xkodr_home).await?;
+    let xkodr_home = xkodr_home.to_owned();
     let marker_path = marker_path.to_owned();
     tokio::task::spawn_blocking(move || {
-        let mut marker = tempfile::NamedTempFile::new_in(xedoc_home)?;
+        let mut marker = tempfile::NamedTempFile::new_in(xkodr_home)?;
         marker.write_all(b"v1\n")?;
         match marker.persist_noclobber(marker_path) {
             Ok(_) => Ok(()),

@@ -9,7 +9,7 @@ use toml::toml;
 use xkodr_config::CONFIG_TOML_FILE;
 use xkodr_core::NewThread;
 use xkodr_features::Feature;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::InitialHistory;
 use xkodr_protocol::protocol::WarningEvent;
@@ -24,7 +24,7 @@ async fn emits_warning_when_unstable_features_enabled_via_config() {
         .enable(Feature::ApplyPatchStreamingEvents)
         .expect("test config should allow feature update");
     let user_config_path =
-        AbsolutePathBuf::from_absolute_path(config.xedoc_home.join(CONFIG_TOML_FILE))
+        AbsolutePathBuf::from_absolute_path(config.xkodr_home.join(CONFIG_TOML_FILE))
             .expect("absolute user config path");
     config.config_layer_stack = config.config_layer_stack.with_user_config(
         &user_config_path,
@@ -32,11 +32,11 @@ async fn emits_warning_when_unstable_features_enabled_via_config() {
     );
 
     let thread_manager = xkodr_core::test_support::thread_manager_with_models_provider(
-        XedocAuth::from_api_key("test"),
+        XkodrAuth::from_api_key("test"),
         config.model_provider.clone(),
     );
     let auth_manager =
-        xkodr_core::test_support::auth_manager_from_auth(XedocAuth::from_api_key("test"));
+        xkodr_core::test_support::auth_manager_from_auth(XkodrAuth::from_api_key("test"));
 
     let NewThread {
         thread: conversation,
@@ -71,7 +71,7 @@ async fn suppresses_warning_when_configured() {
         .expect("test config should allow feature update");
     config.suppress_unstable_features_warning = true;
     let user_config_path =
-        AbsolutePathBuf::from_absolute_path(config.xedoc_home.join(CONFIG_TOML_FILE))
+        AbsolutePathBuf::from_absolute_path(config.xkodr_home.join(CONFIG_TOML_FILE))
             .expect("absolute user config path");
     config.config_layer_stack = config.config_layer_stack.with_user_config(
         &user_config_path,
@@ -79,11 +79,11 @@ async fn suppresses_warning_when_configured() {
     );
 
     let thread_manager = xkodr_core::test_support::thread_manager_with_models_provider(
-        XedocAuth::from_api_key("test"),
+        XkodrAuth::from_api_key("test"),
         config.model_provider.clone(),
     );
     let auth_manager =
-        xkodr_core::test_support::auth_manager_from_auth(XedocAuth::from_api_key("test"));
+        xkodr_core::test_support::auth_manager_from_auth(XkodrAuth::from_api_key("test"));
 
     let NewThread {
         thread: conversation,

@@ -1,4 +1,4 @@
-//! MCP configuration projection and runtime snapshots for Xedoc threads.
+//! MCP configuration projection and runtime snapshots for Xkodr threads.
 
 mod mcp_manager;
 mod runtime_snapshot;

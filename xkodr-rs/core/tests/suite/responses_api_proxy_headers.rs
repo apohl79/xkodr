@@ -13,10 +13,10 @@ use core_test_support::responses::mount_sse_once_match;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use std::time::Duration;
@@ -85,7 +85,7 @@ async fn responses_api_parent_and_subagent_requests_include_identity_headers() -
     )
     .await;
 
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config
             .features
             .disable(Feature::EnableRequestCompression)
@@ -140,12 +140,12 @@ async fn responses_api_parent_and_subagent_requests_include_identity_headers() -
     Ok(())
 }
 
-async fn submit_turn_with_timeout(test: &TestXedoc, prompt: &str) -> Result<()> {
+async fn submit_turn_with_timeout(test: &TestXkodr, prompt: &str) -> Result<()> {
     let session_model = test.session_configured.model.clone();
     let cwd = test.config.cwd.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::workspace_write(), cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -213,7 +213,7 @@ where
 }
 
 async fn wait_for_event_result<F>(
-    test: &TestXedoc,
+    test: &TestXkodr,
     stage: &str,
     mut predicate: F,
 ) -> Result<EventMsg>
@@ -223,7 +223,7 @@ where
     let mut seen_events = Vec::new();
     tokio::time::timeout(TURN_TIMEOUT, async {
         loop {
-            let event = test.xedoc.next_event().await?;
+            let event = test.xkodr.next_event().await?;
             seen_events.push(event_summary(&event.msg));
             if predicate(&event.msg) {
                 return Ok::<EventMsg, anyhow::Error>(event.msg);

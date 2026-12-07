@@ -10,9 +10,9 @@ use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
 use core_test_support::skip_if_target_windows;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use std::sync::Arc;
 use xkodr_exec_server::CreateDirectoryOptions;
 use xkodr_exec_server::ExecutorFileSystem;
@@ -54,7 +54,7 @@ async fn user_turn_includes_skill_instructions() -> Result<()> {
 
     let server = start_mock_server().await;
     let skill_body = "skill body";
-    let mut builder = test_xedoc().with_workspace_setup(move |cwd, fs| async move {
+    let mut builder = test_xkodr().with_workspace_setup(move |cwd, fs| async move {
         write_repo_skill(cwd, fs, "demo", "demo skill", skill_body).await
     });
     let test = builder.build_with_auto_env(&server).await?;
@@ -80,7 +80,7 @@ async fn user_turn_includes_skill_instructions() -> Result<()> {
     let session_model = test.session_configured.model.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![
                 UserInput::Text {
@@ -113,7 +113,7 @@ async fn user_turn_includes_skill_instructions() -> Result<()> {
         })
         .await?;
 
-    core_test_support::wait_for_event(test.xedoc.as_ref(), |event| {
+    core_test_support::wait_for_event(test.xkodr.as_ref(), |event| {
         matches!(event, xkodr_protocol::protocol::EventMsg::TurnComplete(_))
     })
     .await;

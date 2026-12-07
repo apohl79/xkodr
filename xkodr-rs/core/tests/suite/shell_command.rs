@@ -10,9 +10,9 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::skip_if_host_windows;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::TestXedocBuilder;
-use core_test_support::test_xedoc::TestXedocHarness;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::TestXkodrBuilder;
+use core_test_support::test_xkodr::TestXkodrHarness;
+use core_test_support::test_xkodr::test_xkodr;
 use serde_json::json;
 use test_case::test_case;
 
@@ -58,14 +58,14 @@ fn shell_responses(call_id: &str, command: &str, login: Option<bool>) -> Vec<Str
 }
 
 async fn shell_command_harness_with(
-    configure: impl FnOnce(TestXedocBuilder) -> TestXedocBuilder,
-) -> Result<TestXedocHarness> {
-    let builder = configure(test_xedoc());
-    TestXedocHarness::with_builder(builder).await
+    configure: impl FnOnce(TestXkodrBuilder) -> TestXkodrBuilder,
+) -> Result<TestXkodrHarness> {
+    let builder = configure(test_xkodr());
+    TestXkodrHarness::with_builder(builder).await
 }
 
 async fn mount_shell_responses(
-    harness: &TestXedocHarness,
+    harness: &TestXkodrHarness,
     call_id: &str,
     command: &str,
     login: Option<bool>,
@@ -74,7 +74,7 @@ async fn mount_shell_responses(
 }
 
 async fn mount_shell_responses_with_timeout(
-    harness: &TestXedocHarness,
+    harness: &TestXkodrHarness,
     call_id: &str,
     command: &str,
     login: Option<bool>,

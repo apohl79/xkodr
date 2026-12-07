@@ -1,9 +1,9 @@
-load("//:defs.bzl", "xedoc_rust_crate")
+load("//:defs.bzl", "xkodr_rust_crate")
 
-xedoc_rust_crate(
+xkodr_rust_crate(
     name = "rmcp-client",
     crate_name = "xkodr_rmcp_client",
     extra_binaries = [
-        "//xkodr-rs/cli:xedoc",
+        "//xkodr-rs/cli:xkodr",
     ],
 )

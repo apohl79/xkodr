@@ -7,7 +7,7 @@ use xkodr_protocol::config_types::SandboxMode as CoreSandboxMode;
 use xkodr_protocol::protocol::AskForApproval as CoreAskForApproval;
 use xkodr_protocol::protocol::GranularApprovalConfig as CoreGranularApprovalConfig;
 use xkodr_protocol::protocol::NonSteerableTurnKind as CoreNonSteerableTurnKind;
-use xkodr_protocol::protocol::XedocErrorInfo as CoreXedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo as CoreXkodrErrorInfo;
 
 // Macro to declare a camelCased API v2 enum mirroring a core enum which
 // tends to use either snake_case or kebab-case.
@@ -54,7 +54,7 @@ pub enum NonSteerableTurnKind {
     Compact,
 }
 
-/// This translation layer make sure that we expose xedoc error code in camel case.
+/// This translation layer make sure that we expose xkodr error code in camel case.
 /// The wire name stays `CodexErrorInfo` / `codexErrorInfo` for client compatibility.
 ///
 /// When an upstream HTTP status is available (for example, from the Responses API or a provider),
@@ -63,7 +63,7 @@ pub enum NonSteerableTurnKind {
 #[serde(rename = "CodexErrorInfo", rename_all = "camelCase")]
 #[ts(rename = "CodexErrorInfo")]
 #[ts(export_to = "v2/")]
-pub enum XedocErrorInfo {
+pub enum XkodrErrorInfo {
     ContextWindowExceeded,
     SessionBudgetExceeded,
     UsageLimitExceeded,
@@ -107,37 +107,37 @@ pub enum XedocErrorInfo {
     Other,
 }
 
-impl From<CoreXedocErrorInfo> for XedocErrorInfo {
-    fn from(value: CoreXedocErrorInfo) -> Self {
+impl From<CoreXkodrErrorInfo> for XkodrErrorInfo {
+    fn from(value: CoreXkodrErrorInfo) -> Self {
         match value {
-            CoreXedocErrorInfo::ContextWindowExceeded => XedocErrorInfo::ContextWindowExceeded,
-            CoreXedocErrorInfo::SessionBudgetExceeded => XedocErrorInfo::SessionBudgetExceeded,
-            CoreXedocErrorInfo::UsageLimitExceeded => XedocErrorInfo::UsageLimitExceeded,
-            CoreXedocErrorInfo::ServerOverloaded => XedocErrorInfo::ServerOverloaded,
-            CoreXedocErrorInfo::CyberPolicy => XedocErrorInfo::CyberPolicy,
-            CoreXedocErrorInfo::HttpConnectionFailed { http_status_code } => {
-                XedocErrorInfo::HttpConnectionFailed { http_status_code }
+            CoreXkodrErrorInfo::ContextWindowExceeded => XkodrErrorInfo::ContextWindowExceeded,
+            CoreXkodrErrorInfo::SessionBudgetExceeded => XkodrErrorInfo::SessionBudgetExceeded,
+            CoreXkodrErrorInfo::UsageLimitExceeded => XkodrErrorInfo::UsageLimitExceeded,
+            CoreXkodrErrorInfo::ServerOverloaded => XkodrErrorInfo::ServerOverloaded,
+            CoreXkodrErrorInfo::CyberPolicy => XkodrErrorInfo::CyberPolicy,
+            CoreXkodrErrorInfo::HttpConnectionFailed { http_status_code } => {
+                XkodrErrorInfo::HttpConnectionFailed { http_status_code }
             }
-            CoreXedocErrorInfo::ResponseStreamConnectionFailed { http_status_code } => {
-                XedocErrorInfo::ResponseStreamConnectionFailed { http_status_code }
+            CoreXkodrErrorInfo::ResponseStreamConnectionFailed { http_status_code } => {
+                XkodrErrorInfo::ResponseStreamConnectionFailed { http_status_code }
             }
-            CoreXedocErrorInfo::InternalServerError => XedocErrorInfo::InternalServerError,
-            CoreXedocErrorInfo::Unauthorized => XedocErrorInfo::Unauthorized,
-            CoreXedocErrorInfo::BadRequest => XedocErrorInfo::BadRequest,
-            CoreXedocErrorInfo::ThreadRollbackFailed => XedocErrorInfo::ThreadRollbackFailed,
-            CoreXedocErrorInfo::SandboxError => XedocErrorInfo::SandboxError,
-            CoreXedocErrorInfo::ResponseStreamDisconnected { http_status_code } => {
-                XedocErrorInfo::ResponseStreamDisconnected { http_status_code }
+            CoreXkodrErrorInfo::InternalServerError => XkodrErrorInfo::InternalServerError,
+            CoreXkodrErrorInfo::Unauthorized => XkodrErrorInfo::Unauthorized,
+            CoreXkodrErrorInfo::BadRequest => XkodrErrorInfo::BadRequest,
+            CoreXkodrErrorInfo::ThreadRollbackFailed => XkodrErrorInfo::ThreadRollbackFailed,
+            CoreXkodrErrorInfo::SandboxError => XkodrErrorInfo::SandboxError,
+            CoreXkodrErrorInfo::ResponseStreamDisconnected { http_status_code } => {
+                XkodrErrorInfo::ResponseStreamDisconnected { http_status_code }
             }
-            CoreXedocErrorInfo::ResponseTooManyFailedAttempts { http_status_code } => {
-                XedocErrorInfo::ResponseTooManyFailedAttempts { http_status_code }
+            CoreXkodrErrorInfo::ResponseTooManyFailedAttempts { http_status_code } => {
+                XkodrErrorInfo::ResponseTooManyFailedAttempts { http_status_code }
             }
-            CoreXedocErrorInfo::ActiveTurnNotSteerable { turn_kind } => {
-                XedocErrorInfo::ActiveTurnNotSteerable {
+            CoreXkodrErrorInfo::ActiveTurnNotSteerable { turn_kind } => {
+                XkodrErrorInfo::ActiveTurnNotSteerable {
                     turn_kind: turn_kind.into(),
                 }
             }
-            CoreXedocErrorInfo::Other => XedocErrorInfo::Other,
+            CoreXkodrErrorInfo::Other => XkodrErrorInfo::Other,
         }
     }
 }

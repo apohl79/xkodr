@@ -1,7 +1,7 @@
 use serde_json::Value as JsonValue;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
-/// Provenance for one layer in the effective Xedoc configuration.
+/// Provenance for one layer in the effective Xkodr configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfigLayerSource {
     /// Managed preferences delivered by MDM.
@@ -16,7 +16,7 @@ pub enum ConfigLayerSource {
         profile: Option<String>,
     },
     /// Configuration loaded from a project's `.xedoc` directory.
-    Project { dot_xedoc_folder: AbsolutePathBuf },
+    Project { dot_xkodr_folder: AbsolutePathBuf },
     /// Overrides supplied for the current session.
     SessionFlags,
     /// Legacy managed configuration loaded from a file.
@@ -86,10 +86,10 @@ pub fn format_config_layer_source(source: &ConfigLayerSource, config_toml_file: 
         ConfigLayerSource::User { file, .. } => {
             format!("user ({})", file.as_path().display())
         }
-        ConfigLayerSource::Project { dot_xedoc_folder } => {
+        ConfigLayerSource::Project { dot_xkodr_folder } => {
             format!(
                 "project ({}/{config_toml_file})",
-                dot_xedoc_folder.as_path().display()
+                dot_xkodr_folder.as_path().display()
             )
         }
         ConfigLayerSource::SessionFlags => "session-flags".to_string(),

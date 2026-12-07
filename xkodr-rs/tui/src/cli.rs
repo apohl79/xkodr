@@ -20,8 +20,8 @@ pub struct Cli {
     #[arg(long, hide = true)]
     pub gui_hosted: bool,
 
-    // Internal controls set by the top-level `xedoc resume` subcommand.
-    // These are not exposed as user flags on the base `xedoc` command.
+    // Internal controls set by the top-level `xkodr resume` subcommand.
+    // These are not exposed as user flags on the base `xkodr` command.
     #[clap(skip)]
     pub resume_picker: bool,
 
@@ -29,7 +29,7 @@ pub struct Cli {
     pub resume_last: bool,
 
     /// Internal: resume a specific recorded session by id (UUID). Set by the
-    /// top-level `xedoc resume <SESSION_ID>` wrapper; not exposed as a public flag.
+    /// top-level `xkodr resume <SESSION_ID>` wrapper; not exposed as a public flag.
     #[clap(skip)]
     pub resume_session_id: Option<String>,
 
@@ -41,8 +41,8 @@ pub struct Cli {
     #[clap(skip)]
     pub resume_include_non_interactive: bool,
 
-    // Internal controls set by the top-level `xedoc fork` subcommand.
-    // These are not exposed as user flags on the base `xedoc` command.
+    // Internal controls set by the top-level `xkodr fork` subcommand.
+    // These are not exposed as user flags on the base `xkodr` command.
     #[clap(skip)]
     pub fork_picker: bool,
 
@@ -50,7 +50,7 @@ pub struct Cli {
     pub fork_last: bool,
 
     /// Internal: fork a specific recorded session by id (UUID). Set by the
-    /// top-level `xedoc fork <SESSION_ID>` wrapper; not exposed as a public flag.
+    /// top-level `xkodr fork <SESSION_ID>` wrapper; not exposed as a public flag.
     #[clap(skip)]
     pub fork_session_id: Option<String>,
 

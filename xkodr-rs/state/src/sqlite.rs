@@ -13,7 +13,7 @@ use std::path::Path;
 use std::time::Duration;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
-/// Resolved configuration shared by all Xedoc SQLite connections.
+/// Resolved configuration shared by all Xkodr SQLite connections.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SqliteConfig {
     sqlite_home: AbsolutePathBuf,
@@ -32,7 +32,7 @@ impl SqliteConfig {
         self.sqlite_home.as_path()
     }
 
-    /// Open a writable Xedoc SQLite database, creating it if necessary.
+    /// Open a writable Xkodr SQLite database, creating it if necessary.
     pub async fn open_read_write_pool(&self, path: &Path) -> Result<SqlitePool, Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
@@ -48,7 +48,7 @@ impl SqliteConfig {
             .await
     }
 
-    /// Open an existing Xedoc SQLite database without creating or modifying it.
+    /// Open an existing Xkodr SQLite database without creating or modifying it.
     pub async fn open_read_only_pool(&self, path: &Path) -> Result<SqlitePool, Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)

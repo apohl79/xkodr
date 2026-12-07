@@ -1,4 +1,4 @@
-# xedoc-execpolicy
+# xkodr-execpolicy
 
 ## Overview
 
@@ -45,16 +45,16 @@ host_executable(
 
 ## CLI
 
-- From the Xedoc CLI, run `xedoc execpolicy check` subcommand with one or more policy files (for example `src/default.rules`) to check a command:
+- From the Xkodr CLI, run `xkodr execpolicy check` subcommand with one or more policy files (for example `src/default.rules`) to check a command:
 
 ```bash
-xedoc execpolicy check --rules path/to/policy.rules git status
+xkodr execpolicy check --rules path/to/policy.rules git status
 ```
 
 - To opt into basename fallback for absolute program paths, pass `--resolve-host-executables`:
 
 ```bash
-xedoc execpolicy check \
+xkodr execpolicy check \
   --rules path/to/policy.rules \
   --resolve-host-executables \
   /usr/bin/git status

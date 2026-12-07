@@ -45,7 +45,7 @@ use xkodr_protocol::protocol::ThreadGoalStatus;
 use xkodr_protocol::protocol::TokenUsage;
 use xkodr_protocol::protocol::TokenUsageInfo;
 use xkodr_protocol::protocol::TruncationPolicy;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 
 #[tokio::test]
 async fn installed_goal_tools_create_goal_and_fill_empty_preview() -> anyhow::Result<()> {
@@ -523,7 +523,7 @@ async fn turn_error_usage_limit_accounts_progress_and_clears_accounting() -> any
         )
         .await;
     harness
-        .notify_turn_error("turn-1", XedocErrorInfo::UsageLimitExceeded)
+        .notify_turn_error("turn-1", XkodrErrorInfo::UsageLimitExceeded)
         .await;
 
     let goal = runtime
@@ -594,7 +594,7 @@ async fn turn_error_blocks_goal() -> anyhow::Result<()> {
         .await?;
 
     harness
-        .notify_turn_error("turn-1", XedocErrorInfo::Other)
+        .notify_turn_error("turn-1", XkodrErrorInfo::Other)
         .await;
 
     let goal = runtime
@@ -1308,7 +1308,7 @@ impl GoalExtensionHarness {
         }
     }
 
-    async fn notify_turn_error(&self, turn_id: &str, error: XedocErrorInfo) {
+    async fn notify_turn_error(&self, turn_id: &str, error: XkodrErrorInfo) {
         let turn_store = ExtensionData::new(turn_id);
         for contributor in self.registry.turn_lifecycle_contributors() {
             contributor
@@ -1346,7 +1346,7 @@ fn tool_call(tool_name: &str, call_id: &str, arguments: serde_json::Value) -> To
         call_id: call_id.to_string(),
         tool_name: xkodr_extension_api::ToolName::plain(tool_name),
         model: "gpt-test".to_string(),
-        xedoc_turn_metadata: None,
+        xkodr_turn_metadata: None,
         truncation_policy: TruncationPolicy::Bytes(1024),
         conversation_history: xkodr_extension_api::ConversationHistory::default(),
         turn_item_emitter: Arc::new(NoopTurnItemEmitter),
@@ -1373,7 +1373,7 @@ async fn seed_thread_metadata(
     let builder = xkodr_state::ThreadMetadataBuilder::new(
         thread_id,
         runtime
-            .xedoc_home()
+            .xkodr_home()
             .join(format!("rollout-{thread_id}.jsonl")),
         chrono::Utc::now(),
         SessionSource::Cli,

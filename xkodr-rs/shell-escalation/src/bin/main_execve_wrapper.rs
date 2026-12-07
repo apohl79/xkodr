@@ -1,6 +1,6 @@
 #[cfg(not(unix))]
 fn main() {
-    eprintln!("xedoc-execve-wrapper is only implemented for UNIX");
+    eprintln!("xkodr-execve-wrapper is only implemented for UNIX");
     std::process::exit(1);
 }
 

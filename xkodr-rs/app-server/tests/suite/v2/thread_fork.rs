@@ -85,12 +85,12 @@ async fn list_threads(mcp: &mut TestAppServer) -> Result<ThreadListResponse> {
 #[tokio::test]
 async fn thread_fork_creates_new_thread_and_emits_started() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let preview = "Saved user message";
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         preview,
@@ -98,7 +98,7 @@ async fn thread_fork_creates_new_thread_and_emits_started() -> Result<()> {
         /*git_info*/ None,
     )?;
 
-    let original_path = xedoc_home
+    let original_path = xkodr_home
         .path()
         .join("sessions")
         .join("2025")
@@ -118,7 +118,7 @@ async fn thread_fork_creates_new_thread_and_emits_started() -> Result<()> {
     let original_contents = std::fs::read_to_string(&original_path)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -256,11 +256,11 @@ async fn thread_fork_creates_new_thread_and_emits_started() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_at_last_turn_id_keeps_only_terminal_prefix() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -390,9 +390,9 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
         ]),
     ])
     .await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
-    let config_path = xedoc_home.path().join("config.toml");
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
+    let config_path = xkodr_home.path().join("config.toml");
     let config = std::fs::read_to_string(&config_path)?;
     std::fs::write(
         &config_path,
@@ -400,7 +400,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_managed_config()
         .build()
         .await?;
@@ -439,7 +439,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
     mcp.clear_message_buffer();
 
     let state_db =
-        StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into()).await?;
+        StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into()).await?;
     let source_goal = state_db
         .thread_goals()
         .replace_thread_goal(
@@ -561,7 +561,7 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
     let forked_thread_id = ThreadId::from_string(&forked_thread.id)?;
     drop(mcp);
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_managed_config()
         .build()
         .await?;
@@ -642,11 +642,11 @@ async fn thread_fork_defers_inherited_active_goal_until_next_turn() -> Result<()
 #[tokio::test]
 async fn thread_fork_inherits_explicit_source_name_from_session_index() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -655,10 +655,10 @@ async fn thread_fork_inherits_explicit_source_name_from_session_index() -> Resul
     )?;
     let source_thread_id = ThreadId::from_string(&conversation_id)?;
     let source_name = "Renamed parent thread";
-    append_thread_name(xedoc_home.path(), source_thread_id, source_name).await?;
+    append_thread_name(xkodr_home.path(), source_thread_id, source_name).await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -690,11 +690,11 @@ async fn thread_fork_inherits_explicit_source_name_from_session_index() -> Resul
 #[tokio::test]
 async fn thread_fork_preserves_generated_source_name_as_generated() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -704,10 +704,10 @@ async fn thread_fork_preserves_generated_source_name_as_generated() -> Result<()
     let source_thread_id = ThreadId::from_string(&conversation_id)?;
     let source_name = "Generated parent thread";
     let state_db =
-        xkodr_state::StateRuntime::init(xedoc_home.path().to_path_buf(), "mock_provider".into())
+        xkodr_state::StateRuntime::init(xkodr_home.path().to_path_buf(), "mock_provider".into())
             .await?;
     let created_at = DateTime::parse_from_rfc3339("2025-01-05T12:00:00Z")?.with_timezone(&Utc);
-    let rollout_path = xedoc_home
+    let rollout_path = xkodr_home
         .path()
         .join("sessions")
         .join("2025")
@@ -723,7 +723,7 @@ async fn thread_fork_preserves_generated_source_name_as_generated() -> Result<()
         CoreSessionSource::Cli,
     );
     builder.model_provider = Some("mock_provider".to_string());
-    builder.cwd = xedoc_home.path().to_path_buf();
+    builder.cwd = xkodr_home.path().to_path_buf();
     builder.cli_version = Some("0.0.0".to_string());
     let mut metadata = builder.build("mock_provider");
     metadata.preview = Some("Saved user message".to_string());
@@ -733,7 +733,7 @@ async fn thread_fork_preserves_generated_source_name_as_generated() -> Result<()
     state_db.upsert_thread(&metadata).await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -767,19 +767,19 @@ async fn thread_fork_preserves_generated_source_name_as_generated() -> Result<()
 #[tokio::test]
 async fn thread_fork_can_load_source_by_path() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let preview = "Saved user message";
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         preview,
         Some("mock_provider"),
         /*git_info*/ None,
     )?;
-    let original_path = xedoc_home
+    let original_path = xkodr_home
         .path()
         .join("sessions")
         .join("2025")
@@ -790,7 +790,7 @@ async fn thread_fork_can_load_source_by_path() -> Result<()> {
         ));
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -822,19 +822,19 @@ async fn thread_fork_can_load_source_by_path() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_can_cut_before_unfinished_stored_turn() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let filename_ts = "2025-01-05T12-00-00";
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         filename_ts,
         "2025-01-05T12:00:00Z",
         "Saved user message",
         Some("mock_provider"),
         /*git_info*/ None,
     )?;
-    let source_path = rollout_path(xedoc_home.path(), filename_ts, &conversation_id);
+    let source_path = rollout_path(xkodr_home.path(), filename_ts, &conversation_id);
     let unfinished_turn_id = "unfinished-turn";
     append_rollout_item_to_path(
         &source_path,
@@ -857,7 +857,7 @@ async fn thread_fork_can_cut_before_unfinished_stored_turn() -> Result<()> {
     .await?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -906,11 +906,11 @@ async fn thread_fork_can_cut_before_unfinished_stored_turn() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_emits_restored_token_usage_before_next_turn() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout_with_token_usage(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -918,7 +918,7 @@ async fn thread_fork_emits_restored_token_usage_before_next_turn() -> Result<()>
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -964,11 +964,11 @@ async fn thread_fork_emits_restored_token_usage_before_next_turn() -> Result<()>
 #[tokio::test]
 async fn thread_fork_can_exclude_turns_and_skip_restored_token_usage() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout_with_token_usage(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -976,7 +976,7 @@ async fn thread_fork_can_exclude_turns_and_skip_restored_token_usage() -> Result
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1016,11 +1016,11 @@ async fn thread_fork_can_exclude_turns_and_skip_restored_token_usage() -> Result
 #[tokio::test]
 async fn thread_fork_rejects_unmaterialized_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1064,18 +1064,18 @@ async fn thread_fork_rejects_unmaterialized_thread() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_rejects_paginated_thread() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
         Some("mock_provider"),
         /*git_info*/ None,
     )?;
-    let rollout_path = xedoc_home
+    let rollout_path = xkodr_home
         .path()
         .join("sessions")
         .join("2025")
@@ -1097,7 +1097,7 @@ async fn thread_fork_rejects_paginated_thread() -> Result<()> {
     std::fs::write(&rollout_path, format!("{contents}\n"))?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1126,11 +1126,11 @@ async fn thread_fork_rejects_paginated_thread() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_with_empty_path_uses_thread_id() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -1139,7 +1139,7 @@ async fn thread_fork_with_empty_path_uses_thread_id() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1170,12 +1170,12 @@ async fn thread_fork_with_empty_path_uses_thread_id() -> Result<()> {
 #[tokio::test]
 async fn thread_fork_ephemeral_remains_pathless_and_omits_listing() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let preview = "Saved user message";
     let conversation_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         preview,
@@ -1184,7 +1184,7 @@ async fn thread_fork_ephemeral_remains_pathless_and_omits_listing() -> Result<()
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1328,10 +1328,10 @@ async fn thread_fork_ephemeral_remains_pathless_and_omits_listing() -> Result<()
 #[tokio::test]
 async fn thread_fork_rejects_incompatible_boundaries_and_ephemeral_goal_deferral() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
     let thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Saved user message",
@@ -1339,7 +1339,7 @@ async fn thread_fork_rejects_incompatible_boundaries_and_ephemeral_goal_deferral
         /*git_info*/ None,
     )?;
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
@@ -1378,13 +1378,13 @@ async fn thread_fork_rejects_incompatible_boundaries_and_ephemeral_goal_deferral
 }
 
 #[tokio::test]
-async fn pathless_ephemeral_thread_rejects_xedoc_home_path_after_reload() -> Result<()> {
+async fn pathless_ephemeral_thread_rejects_xkodr_home_path_after_reload() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    let xkodr_home = TempDir::new()?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let parent_thread_id = create_fake_rollout(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "2025-01-05T12-00-00",
         "2025-01-05T12:00:00Z",
         "Parent message",
@@ -1394,7 +1394,7 @@ async fn pathless_ephemeral_thread_rejects_xedoc_home_path_after_reload() -> Res
 
     let side_thread_id = {
         let mut app_server = TestAppServer::builder()
-            .with_xedoc_home(xedoc_home.path())
+            .with_xkodr_home(xkodr_home.path())
             .without_auto_env()
             .build()
             .await?;
@@ -1443,17 +1443,17 @@ async fn pathless_ephemeral_thread_rejects_xedoc_home_path_after_reload() -> Res
     };
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .without_auto_env()
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;
-    let xedoc_home_path = xedoc_home.path().to_path_buf();
+    let xkodr_home_path = xkodr_home.path().to_path_buf();
 
     let resume_id = app_server
         .send_thread_resume_request(ThreadResumeParams {
             thread_id: side_thread_id.clone(),
-            path: Some(xedoc_home_path.clone()),
+            path: Some(xkodr_home_path.clone()),
             ..Default::default()
         })
         .await?;
@@ -1476,7 +1476,7 @@ async fn pathless_ephemeral_thread_rejects_xedoc_home_path_after_reload() -> Res
     let fork_id = app_server
         .send_thread_fork_request(ThreadForkParams {
             thread_id: side_thread_id,
-            path: Some(xedoc_home_path),
+            path: Some(xkodr_home_path),
             ..Default::default()
         })
         .await?;
@@ -1500,8 +1500,8 @@ async fn pathless_ephemeral_thread_rejects_xedoc_home_path_after_reload() -> Res
 }
 
 // Helper to create a config.toml pointing at the mock model server.
-fn create_config_toml(xedoc_home: &Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

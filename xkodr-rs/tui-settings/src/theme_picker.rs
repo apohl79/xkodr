@@ -1,7 +1,7 @@
 //! Builds the `/theme` picker dialog for the TUI.
 //!
 //! The picker lists all bundled themes plus any custom `.tmTheme` files found
-//! under `{XEDOC_HOME}/themes/`.  It provides:
+//! under `{XKODR_HOME}/themes/`.  It provides:
 //!
 //! - **Live preview:** the `on_selection_changed` callback swaps the runtime
 //!   syntax theme as the user navigates, giving instant visual feedback in both
@@ -280,8 +280,8 @@ fn subtitle_available_width(terminal_width: Option<u16>) -> usize {
     }
 }
 
-fn theme_picker_subtitle(xedoc_home: Option<&Path>, terminal_width: Option<u16>) -> String {
-    let themes_dir = xedoc_home.map(|home| home.join("themes"));
+fn theme_picker_subtitle(xkodr_home: Option<&Path>, terminal_width: Option<u16>) -> String {
+    let themes_dir = xkodr_home.map(|home| home.join("themes"));
     let themes_dir_display = themes_dir
         .as_deref()
         .map(|path| format_directory_display(path, /*max_width*/ None));
@@ -311,14 +311,14 @@ fn theme_picker_subtitle(xedoc_home: Option<&Path>, terminal_width: Option<u16>)
 /// highlights the most likely intended entry.
 pub fn build_theme_picker_params(
     current_name: Option<&str>,
-    xedoc_home: Option<&Path>,
+    xkodr_home: Option<&Path>,
     terminal_width: Option<u16>,
 ) -> SelectionViewParams {
     // Snapshot the current theme so we can restore on cancel.
     let original_theme = highlight::current_syntax_theme();
 
-    let entries = highlight::list_available_themes(xedoc_home);
-    let xedoc_home_owned = xedoc_home.map(Path::to_path_buf);
+    let entries = highlight::list_available_themes(xkodr_home);
+    let xkodr_home_owned = xkodr_home.map(Path::to_path_buf);
 
     // Resolve the effective theme name: honor explicit config only when it is
     // currently available; otherwise fall back to configured/default selection
@@ -367,7 +367,7 @@ pub fn build_theme_picker_params(
     // so preview ordering stays aligned if item construction/sorting changes.
     let preview_theme_names: Vec<Option<String>> =
         items.iter().map(|item| item.search_value.clone()).collect();
-    let preview_home = xedoc_home_owned.clone();
+    let preview_home = xkodr_home_owned.clone();
     let on_selection_changed = Some(Box::new(
         move |idx: usize, tx: &crate::app_event_sender::AppEventSender| {
             if let Some(Some(name)) = preview_theme_names.get(idx)
@@ -390,7 +390,7 @@ pub fn build_theme_picker_params(
     SelectionViewParams {
         title: Some("Select Syntax Theme".to_string()),
         subtitle: Some(theme_picker_subtitle(
-            xedoc_home_owned.as_deref(),
+            xkodr_home_owned.as_deref(),
             terminal_width,
         )),
         footer_hint: Some(standard_popup_hint_line()),

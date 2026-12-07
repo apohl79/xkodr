@@ -121,7 +121,7 @@ wheels = [
 ]
 
 [[package]]
-name = "xedoc-scripts"
+name = "xkodr-scripts"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [

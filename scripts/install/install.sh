@@ -2,24 +2,29 @@
 
 set -eu
 
-RELEASE_REPO="${XEDOC_RELEASE_REPO:-apohl79/xkodr}"
-RELEASE_TAG="${XEDOC_RELEASE_TAG:-}"
-RELEASE_TARGET="${XEDOC_RELEASE_TARGET:-}"
-LOCAL_ZIP="${XEDOC_LOCAL_ZIP:-}"
-BIN_DIR="${XEDOC_INSTALL_DIR:-$HOME/.local/bin}"
+RELEASE_REPO="${XKODR_RELEASE_REPO:-apohl79/xkodr}"
+RELEASE_TAG="${XKODR_RELEASE_TAG:-}"
+RELEASE_TARGET="${XKODR_RELEASE_TARGET:-}"
+LOCAL_ZIP="${XKODR_LOCAL_ZIP:-}"
+BIN_DIR="${XKODR_INSTALL_DIR:-$HOME/.local/bin}"
 BIN_PATH="$BIN_DIR/xedoc"
 XKODR_BIN_PATH="$BIN_DIR/xkodr"
 EXPERIMENTAL_BIN_PATH="$BIN_DIR/xedoc-experimental"
 EXPERIMENTAL_XKODR_BIN_PATH="$BIN_DIR/xkodr-experimental"
-SESSION_CONTROL_BIN_PATH="$BIN_DIR/xedoc-session"
-EXPERIMENTAL_SESSION_CONTROL_BIN_PATH="$BIN_DIR/xedoc-session-experimental"
-REMOTE_AGENT_BIN_PATH="$BIN_DIR/xedoc-remote-agentd"
+SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session"
+EXPERIMENTAL_SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session-experimental"
+REMOTE_AGENT_BIN_PATH="$BIN_DIR/xkodr-remote-agentd"
 if [ -n "${XKODR_HOME:-}" ]; then
-  XEDOC_HOME_DIR="$XKODR_HOME"
+  XKODR_HOME_DIR="$XKODR_HOME"
 elif [ -n "${XEDOC_HOME:-}" ]; then
-  XEDOC_HOME_DIR="$XEDOC_HOME"
+  XKODR_HOME_DIR="$XEDOC_HOME"
 else
-  XEDOC_HOME_DIR="$HOME/.xkodr"
+  XKODR_HOME_DIR="$HOME/.xkodr"
+fi
+
+migrate_legacy_home() {
+  [ -n "${XKODR_HOME:-}" ] && return 0
+  [ -n "${XEDOC_HOME:-}" ] && return 0
   if [ -d "$HOME/.xedoc" ]; then
     legacy_home="$HOME/.xedoc"
     marker="$legacy_home/.xkodr-home-migration-pending"
@@ -57,19 +62,19 @@ else
       }
     }
 
-    if [ -e "$XEDOC_HOME_DIR" ] || [ -L "$XEDOC_HOME_DIR" ]; then
-      [ -d "$XEDOC_HOME_DIR" ] || {
-        printf 'Error: %s exists and is not a directory\n' "$XEDOC_HOME_DIR" >&2
+    if [ -e "$XKODR_HOME_DIR" ] || [ -L "$XKODR_HOME_DIR" ]; then
+      [ -d "$XKODR_HOME_DIR" ] || {
+        printf 'Error: %s exists and is not a directory\n' "$XKODR_HOME_DIR" >&2
         exit 1
       }
-      merge_output="$(cp -Rn "$legacy_home/." "$XEDOC_HOME_DIR/" 2>&1)" || {
+      merge_output="$(cp -Rn "$legacy_home/." "$XKODR_HOME_DIR/" 2>&1)" || {
         if [ -n "$merge_output" ]; then
           printf 'Error: could not merge legacy home %s into %s: %s\n' \
-            "$legacy_home" "$XEDOC_HOME_DIR" "$merge_output" >&2
+            "$legacy_home" "$XKODR_HOME_DIR" "$merge_output" >&2
           exit 1
         fi
       }
-      rebase_legacy_home_symlinks "$XEDOC_HOME_DIR" "$legacy_home" "$XEDOC_HOME_DIR"
+      rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
       timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
       backup="$HOME/.xedoc.backup-$timestamp-$$"
       suffix=0
@@ -81,22 +86,22 @@ else
         printf 'Error: could not preserve the merged legacy home at %s\n' "$backup" >&2
         exit 1
       }
-      printf '==> Merged legacy Xedoc home; preserved it at %s\n' "$backup"
+      printf '==> Merged legacy Xkodr home; preserved it at %s\n' "$backup"
     else
-      mv "$legacy_home" "$XEDOC_HOME_DIR"
-      rebase_legacy_home_symlinks "$XEDOC_HOME_DIR" "$legacy_home" "$XEDOC_HOME_DIR"
+      mv "$legacy_home" "$XKODR_HOME_DIR"
+      rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
     fi
   fi
-fi
-NON_INTERACTIVE="${XEDOC_NON_INTERACTIVE:-false}"
+}
+NON_INTERACTIVE="${XKODR_NON_INTERACTIVE:-false}"
 ZSHRC_PATH="$HOME/.zshrc"
 LAUNCH_AGENT_LABEL="com.xedoc.app-server"
 LAUNCH_AGENT_PATH="$HOME/Library/LaunchAgents/$LAUNCH_AGENT_LABEL.plist"
-STANDALONE_ROOT="$XEDOC_HOME_DIR/packages/standalone"
+STANDALONE_ROOT="$XKODR_HOME_DIR/packages/standalone"
 RELEASES_DIR="$STANDALONE_ROOT/releases"
 CURRENT_LINK="$STANDALONE_ROOT/current"
 EXPERIMENTAL_LINK="$STANDALONE_ROOT/experimental"
-MODEL_ROUTER_RUNTIME_ROOT="$XEDOC_HOME_DIR/packages/model-router-runtime"
+MODEL_ROUTER_RUNTIME_ROOT="$XKODR_HOME_DIR/packages/model-router-runtime"
 CHECK_ONLY=false
 EXPERIMENTAL=false
 tmp_dir=""
@@ -114,7 +119,7 @@ step() {
 }
 
 gui_event() {
-  [ "${XEDOC_INSTALL_GUI:-}" = 1 ] || return 0
+  [ "${XKODR_INSTALL_GUI:-}" = 1 ] || return 0
   printf '%s\t%s\n' "$1" "$2" >&3
 }
 
@@ -141,21 +146,21 @@ Options:
   --repo OWNER/REPO
                    GitHub repository to read releases from. Defaults to apohl79/xkodr.
   --local-zip PATH  Install a local release ZIP instead of downloading one from GitHub.
-                   The ZIP must contain xedoc-package.json.
+                   The ZIP must contain xkodr-package.json.
   --experimental    Install a local ZIP as xkodr-experimental and xedoc-experimental.
                    This option requires --local-zip.
   --check          Verify that the release asset exists, then print the plan and exit.
   -h, --help       Show this help.
 
 Environment:
-  XEDOC_RELEASE_TAG     Same as --tag.
-  XEDOC_RELEASE_TARGET  Same as --target.
-  XEDOC_RELEASE_REPO    Same as --repo.
-  XEDOC_LOCAL_ZIP       Same as --local-zip.
-  XEDOC_INSTALL_DIR     Directory for the visible xkodr/xedoc symlinks. Defaults to ~/.local/bin.
+  XKODR_RELEASE_TAG     Same as --tag.
+  XKODR_RELEASE_TARGET  Same as --target.
+  XKODR_RELEASE_REPO    Same as --repo.
+  XKODR_LOCAL_ZIP       Same as --local-zip.
+  XKODR_INSTALL_DIR     Directory for the visible xkodr/xedoc symlinks. Defaults to ~/.local/bin.
   XKODR_HOME            Xkodr home directory; takes precedence over XEDOC_HOME.
   XEDOC_HOME            Legacy home override. Defaults to ~/.xkodr and migrates an existing ~/.xedoc.
-  XEDOC_NON_INTERACTIVE  Set to 1, true, or yes to skip prompts.
+  XKODR_NON_INTERACTIVE  Set to 1, true, or yes to skip prompts.
   GH_TOKEN/GITHUB_TOKEN Optional GitHub token for API requests.
 EOF
 }
@@ -200,6 +205,9 @@ parse_args() {
     shift
   done
 }
+
+parse_args "$@"
+migrate_legacy_home
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || die "$1 is required."
@@ -246,8 +254,8 @@ prompt_yes_no() {
 }
 
 app_server_is_running() {
-  [ -x "$BIN_PATH" ] &&
-    "$BIN_PATH" app-server daemon version >/dev/null 2>&1
+  [ -x "$XKODR_BIN_PATH" ] &&
+    "$XKODR_BIN_PATH" app-server daemon version >/dev/null 2>&1
 }
 
 restart_running_app_server() {
@@ -271,11 +279,11 @@ restart_running_app_server() {
   fi
 
   step "Restarting Xkodr app-server"
-  if "$BIN_PATH" app-server daemon restart >/dev/null 2>&1; then
+  if "$XKODR_BIN_PATH" app-server daemon restart >/dev/null 2>&1; then
     step "Xkodr app-server restarted"
   else
     printf 'WARNING: Could not restart the running Xkodr app-server. Run: "%s" app-server daemon restart\n' \
-      "$BIN_PATH" >&2
+      "$XKODR_BIN_PATH" >&2
   fi
 }
 
@@ -291,7 +299,7 @@ restart_app_server_through_launch_agent() {
 
   step "Restarting Xkodr app-server through its LaunchAgent"
   restarted=false
-  if "$BIN_PATH" app-server daemon stop >/dev/null 2>&1 &&
+  if "$XKODR_BIN_PATH" app-server daemon stop >/dev/null 2>&1 &&
     launchctl kickstart -k "gui/$(id -u)/$LAUNCH_AGENT_LABEL" >/dev/null 2>&1; then
     attempts=0
     until app_server_is_running || [ "$attempts" -ge 60 ]; do
@@ -308,7 +316,7 @@ restart_app_server_through_launch_agent() {
   fi
 
   if ! app_server_is_running; then
-    "$BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
+    "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
   fi
   printf 'WARNING: Could not restart the Xkodr app-server through its LaunchAgent; LAN host discovery may fail until you run: launchctl kickstart -k gui/%s/%s\n' \
     "$(id -u)" "$LAUNCH_AGENT_LABEL" >&2
@@ -324,7 +332,7 @@ embedder_daemon_is_running() {
 restart_model_router_daemon() {
   # POSIX sh has no locals; do not reuse the global release_dir here.
   daemon_release_dir="$1"
-  runtime_dir="$daemon_release_dir/xedoc-resources/model-router/runtime"
+  runtime_dir="$daemon_release_dir/xkodr-resources/model-router/runtime"
   runtime_real_dir="$(CDPATH='' cd "$runtime_dir" && pwd -P)"
   runtime_state_dir="$(dirname "$runtime_real_dir")"
   state_path="$runtime_state_dir/embedder-daemon.json"
@@ -332,7 +340,7 @@ restart_model_router_daemon() {
   if [ ! -f "$state_path" ] && [ -f "$legacy_state_path" ]; then
     state_path="$legacy_state_path"
   fi
-  embedder="$daemon_release_dir/xedoc-resources/model-router/reference-router-embedder.py"
+  embedder="$daemon_release_dir/xkodr-resources/model-router/reference-router-embedder.py"
   python="$(runtime_python "$daemon_release_dir" "$runtime_dir")"
 
   if ! embedder_daemon_is_running "$state_path"; then
@@ -368,15 +376,15 @@ restart_model_router_daemon() {
 }
 
 rewrite_zshrc_app_server_block() {
-  zshrc_begin_marker="# >>> Xedoc app-server installer >>>"
-  zshrc_end_marker="# <<< Xedoc app-server installer <<<"
-  zshrc_start_line="  \"$BIN_PATH\" app-server daemon start >/dev/null 2>&1 &!"
+  zshrc_begin_marker="# >>> Xkodr app-server installer >>>"
+  zshrc_end_marker="# <<< Xkodr app-server installer <<<"
+  zshrc_start_line="  \"$XKODR_BIN_PATH\" app-server daemon start >/dev/null 2>&1 &!"
   tmp_profile="$tmp_dir/zshrc.$$.tmp"
 
   awk \
     -v begin="$zshrc_begin_marker" \
     -v end="$zshrc_end_marker" \
-    -v bin="$BIN_PATH" \
+    -v bin="$XKODR_BIN_PATH" \
     -v start_line="$zshrc_start_line" '
       BEGIN {
         in_block = 0
@@ -413,13 +421,13 @@ rewrite_zshrc_app_server_block() {
 }
 
 append_zshrc_app_server_block() {
-  zshrc_begin_marker="# >>> Xedoc app-server installer >>>"
-  zshrc_end_marker="# <<< Xedoc app-server installer <<<"
+  zshrc_begin_marker="# >>> Xkodr app-server installer >>>"
+  zshrc_end_marker="# <<< Xkodr app-server installer <<<"
 
   {
     printf '\n%s\n' "$zshrc_begin_marker"
-    printf 'if [ -x "%s" ]; then\n' "$BIN_PATH"
-    printf '  "%s" app-server daemon start >/dev/null 2>&1 &!\n' "$BIN_PATH"
+    printf 'if [ -x "%s" ]; then\n' "$XKODR_BIN_PATH"
+    printf '  "%s" app-server daemon start >/dev/null 2>&1 &!\n' "$XKODR_BIN_PATH"
     printf 'fi\n%s\n' "$zshrc_end_marker"
   } >>"$ZSHRC_PATH"
 }
@@ -427,7 +435,7 @@ append_zshrc_app_server_block() {
 write_launch_agent() {
   mkdir -p "$(dirname "$LAUNCH_AGENT_PATH")"
   launch_agent_binary_path="$(
-    printf '%s\n' "$BIN_PATH" |
+    printf '%s\n' "$XKODR_BIN_PATH" |
       sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g"
   )"
   # macOS Local Network privacy judges the LaunchAgent program. Starting through
@@ -463,8 +471,8 @@ configure_app_server_startup() {
   zshrc_app_server_action="skipped"
   choice=""
 
-  zshrc_begin_marker="# >>> Xedoc app-server installer >>>"
-  zshrc_end_marker="# <<< Xedoc app-server installer <<<"
+  zshrc_begin_marker="# >>> Xkodr app-server installer >>>"
+  zshrc_end_marker="# <<< Xkodr app-server installer <<<"
   if [ -f "$LAUNCH_AGENT_PATH" ]; then
     choice="launchagent"
   elif [ -f "$ZSHRC_PATH" ] &&
@@ -477,7 +485,7 @@ configure_app_server_startup() {
     if ! prompt_user_available; then
       return
     fi
-    if [ "${XEDOC_INSTALL_GUI:-}" = 1 ]; then
+    if [ "${XKODR_INSTALL_GUI:-}" = 1 ]; then
       if [ "$(uname -s)" = Darwin ] &&
         prompt_yes_no "Start Xkodr app-server automatically with a LaunchAgent?"; then
         choice="launchagent"
@@ -518,7 +526,7 @@ configure_app_server_startup() {
     return
   fi
 
-  zshrc_start_line="  \"$BIN_PATH\" app-server daemon start >/dev/null 2>&1 &!"
+  zshrc_start_line="  \"$XKODR_BIN_PATH\" app-server daemon start >/dev/null 2>&1 &!"
   if [ -f "$ZSHRC_PATH" ] &&
     grep -F "$zshrc_begin_marker" "$ZSHRC_PATH" >/dev/null 2>&1 &&
     grep -F "$zshrc_end_marker" "$ZSHRC_PATH" >/dev/null 2>&1 &&
@@ -792,9 +800,9 @@ prepare_local_package() {
   esac
 
   LOCAL_ZIP="$(CDPATH='' cd "$(dirname "$LOCAL_ZIP")" && pwd)/$(basename "$LOCAL_ZIP")"
-  local_package_metadata="$(unzip -p "$LOCAL_ZIP" xedoc-package.json 2>/dev/null || true)"
+  local_package_metadata="$(unzip -p "$LOCAL_ZIP" xkodr-package.json 2>/dev/null || true)"
   [ -n "$local_package_metadata" ] ||
-    die "Local package ZIP is missing xedoc-package.json: $LOCAL_ZIP"
+    die "Local package ZIP is missing xkodr-package.json: $LOCAL_ZIP"
 
   local_version="$(local_package_metadata_field version)"
   local_target="$(local_package_metadata_field target)"
@@ -974,11 +982,11 @@ release_dir_is_complete() {
 
   [ -d "$release_dir" ] &&
     [ "$(basename "$release_dir")" = "$expected_name" ] &&
-    [ -f "$release_dir/xedoc-package.json" ] &&
+    [ -f "$release_dir/xkodr-package.json" ] &&
     [ -x "$release_dir/bin/xkodr" ] &&
     [ -L "$release_dir/bin/xedoc" ] &&
-    [ -x "$release_dir/bin/xedoc-session" ] &&
-    [ -x "$release_dir/xedoc-path/rg" ]
+    [ -x "$release_dir/bin/xkodr-session" ] &&
+    [ -x "$release_dir/xkodr-path/rg" ]
 }
 
 install_zip_release() {
@@ -990,8 +998,8 @@ install_zip_release() {
   rm -rf "$stage_release"
   mkdir -p "$stage_release"
   unzip -q "$archive_path" -d "$stage_release"
-  if [ -d "$stage_release/xedoc-resources/remote-agent/runtime" ]; then
-    chmod -R a-w "$stage_release/xedoc-resources/remote-agent/runtime"
+  if [ -d "$stage_release/xkodr-resources/remote-agent/runtime" ]; then
+    chmod -R a-w "$stage_release/xkodr-resources/remote-agent/runtime"
   fi
 
   if [ ! -f "$stage_release/bin/xkodr" ]; then
@@ -999,21 +1007,21 @@ install_zip_release() {
       die "Archive is missing both bin/xkodr and bin/xedoc."
     cp "$stage_release/bin/xedoc" "$stage_release/bin/xkodr"
   fi
-  [ -f "$stage_release/bin/xedoc-session" ] || die "Archive is missing bin/xedoc-session."
-  [ -f "$stage_release/xedoc-path/rg" ] || die "Archive is missing xedoc-path/rg."
+  [ -f "$stage_release/bin/xkodr-session" ] || die "Archive is missing bin/xkodr-session."
+  [ -f "$stage_release/xkodr-path/rg" ] || die "Archive is missing xkodr-path/rg."
   chmod 0755 \
     "$stage_release/bin/xkodr" \
-    "$stage_release/bin/xedoc-session" \
-    "$stage_release/xedoc-path/rg"
+    "$stage_release/bin/xkodr-session" \
+    "$stage_release/xkodr-path/rg"
   if [ -e "$stage_release/bin/xedoc" ] || [ -L "$stage_release/bin/xedoc" ]; then
     rm -f "$stage_release/bin/xedoc"
   fi
   ln -s "xkodr" "$stage_release/bin/xedoc"
-  if [ -f "$stage_release/bin/xedoc-remote-agentd" ]; then
-    chmod 0755 "$stage_release/bin/xedoc-remote-agentd"
+  if [ -f "$stage_release/bin/xkodr-remote-agentd" ]; then
+    chmod 0755 "$stage_release/bin/xkodr-remote-agentd"
   fi
-  if [ -f "$stage_release/xedoc-resources/zsh/bin/zsh" ]; then
-    chmod 0755 "$stage_release/xedoc-resources/zsh/bin/zsh"
+  if [ -f "$stage_release/xkodr-resources/zsh/bin/zsh" ]; then
+    chmod 0755 "$stage_release/xkodr-resources/zsh/bin/zsh"
   fi
   ln -sf "bin/xkodr" "$stage_release/xkodr"
   ln -sf "bin/xedoc" "$stage_release/xedoc"
@@ -1143,7 +1151,7 @@ runtime_python() {
   release_dir="$1"
   runtime_dir="$2"
 
-  bundled_python="$release_dir/xedoc-resources/remote-agent/runtime/python/bin/python3"
+  bundled_python="$release_dir/xkodr-resources/remote-agent/runtime/python/bin/python3"
   if [ -x "$bundled_python" ]; then
     printf '%s\n' "$bundled_python"
     return
@@ -1163,8 +1171,8 @@ install_router_runtime() {
   archive_path="$4"
   runtime_dir="$MODEL_ROUTER_RUNTIME_ROOT/$expected_target/$expected_runtime_id"
   stage_runtime="$MODEL_ROUTER_RUNTIME_ROOT/$expected_target/.${expected_runtime_id}.$$.staging"
-  release_runtime_link="$release_dir/xedoc-resources/model-router/runtime"
-  stage_link="$release_dir/xedoc-resources/model-router/.runtime.$$.staging"
+  release_runtime_link="$release_dir/xkodr-resources/model-router/runtime"
+  stage_link="$release_dir/xkodr-resources/model-router/.runtime.$$.staging"
 
   if runtime_is_complete "$runtime_dir" "$expected_target" "$expected_runtime_id"; then
     step "Reusing cached model-router runtime $expected_runtime_id"
@@ -1191,11 +1199,11 @@ install_router_runtime() {
 
 warm_router_runtime() {
   release_dir="$1"
-  runtime_dir="$release_dir/xedoc-resources/model-router/runtime"
+  runtime_dir="$release_dir/xkodr-resources/model-router/runtime"
   runtime_real_dir="$(CDPATH='' cd "$runtime_dir" && pwd -P)"
   runtime_state_dir="$(dirname "$runtime_real_dir")"
   state_path="$runtime_state_dir/embedder-daemon.json"
-  embedder="$release_dir/xedoc-resources/model-router/reference-router-embedder.py"
+  embedder="$release_dir/xkodr-resources/model-router/reference-router-embedder.py"
   python="$(runtime_python "$release_dir" "$runtime_dir")"
 
   [ -x "$python" ] && [ -f "$embedder" ] || return
@@ -1232,30 +1240,30 @@ update_visible_command() {
   mkdir -p "$BIN_DIR"
   tmp_xkodr_link="$BIN_DIR/.xkodr.$$"
   tmp_link="$BIN_DIR/.xedoc.$$"
-  tmp_session_link="$BIN_DIR/.xedoc-session.$$"
-  tmp_remote_agent_link="$BIN_DIR/.xedoc-remote-agentd.$$"
+  tmp_session_link="$BIN_DIR/.xkodr-session.$$"
+  tmp_remote_agent_link="$BIN_DIR/.xkodr-remote-agentd.$$"
 
   xkodr_entrypoint="$CURRENT_LINK/bin/xkodr"
-  xedoc_entrypoint="$CURRENT_LINK/bin/xedoc"
+  xkodr_entrypoint="$CURRENT_LINK/bin/xedoc"
   replace_path_with_symlink "$XKODR_BIN_PATH" "$xkodr_entrypoint" "$tmp_xkodr_link"
-  replace_path_with_symlink "$BIN_PATH" "$xedoc_entrypoint" "$tmp_link"
+  replace_path_with_symlink "$BIN_PATH" "$xkodr_entrypoint" "$tmp_link"
   replace_path_with_symlink \
     "$SESSION_CONTROL_BIN_PATH" \
-    "$CURRENT_LINK/bin/xedoc-session" \
+    "$CURRENT_LINK/bin/xkodr-session" \
     "$tmp_session_link"
-  if [ -x "$CURRENT_LINK/bin/xedoc-remote-agentd" ]; then
+  if [ -x "$CURRENT_LINK/bin/xkodr-remote-agentd" ]; then
     replace_path_with_symlink \
       "$REMOTE_AGENT_BIN_PATH" \
-      "$CURRENT_LINK/bin/xedoc-remote-agentd" \
+      "$CURRENT_LINK/bin/xkodr-remote-agentd" \
       "$tmp_remote_agent_link"
   elif [ "$(readlink "$REMOTE_AGENT_BIN_PATH" 2>/dev/null || true)" = \
-    "$CURRENT_LINK/bin/xedoc-remote-agentd" ]; then
+    "$CURRENT_LINK/bin/xkodr-remote-agentd" ]; then
     rm -f "$REMOTE_AGENT_BIN_PATH"
   fi
-  # Older releases shipped a xedoc-code-mode-host symlink; drop it if stale.
-  if [ "$(readlink "$BIN_DIR/xedoc-code-mode-host" 2>/dev/null || true)" = \
-    "$CURRENT_LINK/bin/xedoc-code-mode-host" ]; then
-    rm -f "$BIN_DIR/xedoc-code-mode-host"
+  # Older releases shipped a xkodr-code-mode-host symlink; drop it if stale.
+  if [ "$(readlink "$BIN_DIR/xkodr-code-mode-host" 2>/dev/null || true)" = \
+    "$CURRENT_LINK/bin/xkodr-code-mode-host" ]; then
+    rm -f "$BIN_DIR/xkodr-code-mode-host"
   fi
 }
 
@@ -1263,21 +1271,20 @@ update_experimental_visible_command() {
   mkdir -p "$BIN_DIR"
   tmp_xkodr_link="$BIN_DIR/.xkodr-experimental.$$"
   tmp_link="$BIN_DIR/.xedoc-experimental.$$"
-  tmp_session_link="$BIN_DIR/.xedoc-session-experimental.$$"
+  tmp_session_link="$BIN_DIR/.xkodr-session-experimental.$$"
 
   xkodr_entrypoint="$EXPERIMENTAL_LINK/bin/xkodr"
-  xedoc_entrypoint="$EXPERIMENTAL_LINK/bin/xedoc"
   replace_path_with_symlink \
     "$EXPERIMENTAL_XKODR_BIN_PATH" \
     "$xkodr_entrypoint" \
     "$tmp_xkodr_link"
   replace_path_with_symlink \
     "$EXPERIMENTAL_BIN_PATH" \
-    "$xedoc_entrypoint" \
+    "$xkodr_entrypoint" \
     "$tmp_link"
   replace_path_with_symlink \
     "$EXPERIMENTAL_SESSION_CONTROL_BIN_PATH" \
-    "$EXPERIMENTAL_LINK/bin/xedoc-session" \
+    "$EXPERIMENTAL_LINK/bin/xkodr-session" \
     "$tmp_session_link"
 }
 
@@ -1288,7 +1295,7 @@ configure_remote_agent() {
     remote_agent_command="$EXPERIMENTAL_SESSION_CONTROL_BIN_PATH"
     remote_agent_release="$EXPERIMENTAL_LINK"
   fi
-  [ -x "$remote_agent_release/bin/xedoc-remote-agentd" ] || return 0
+  [ -x "$remote_agent_release/bin/xkodr-remote-agentd" ] || return 0
 
   if ! prompt_user_available; then
     step "Remote-agent onboarding requires an interactive terminal"
@@ -1310,17 +1317,17 @@ configure_remote_agent() {
 configure_host_bridge() (
   bridge_release="$CURRENT_LINK"
   [ "$EXPERIMENTAL" = false ] || bridge_release="$EXPERIMENTAL_LINK"
-  bridge_command="$bridge_release/bin/xedoc-remote-agentd"
+  bridge_command="$bridge_release/bin/xkodr-remote-agentd"
   [ -x "$bridge_command" ] || return 0
   "$bridge_command" device-pairing --help 2>/dev/null | grep -q 'setup' || return 0
-  if [ ! -f "$XEDOC_HOME_DIR/bridge/host-gui/server.json" ]; then
+  if [ ! -f "$XKODR_HOME_DIR/bridge/host-gui/server.json" ]; then
     prompt_user_available || return 0
     if ! prompt_yes_no "Configure a sendnix bridge for this host behind NAT (requires its transport certificate and key)?"; then
       return 0
     fi
   fi
   step "Setting up the host bridge connector and verifying its public route"
-  if bridge_result="$("$bridge_command" device-pairing setup --xedoc-home "$XEDOC_HOME_DIR")"; then
+  if bridge_result="$("$bridge_command" device-pairing setup --xkodr-home "$XKODR_HOME_DIR")"; then
     printf '%s\n' "$bridge_result"
     if printf '%s\n' "$bridge_result" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"disabled"'; then
       step "Bridge access remains disabled by this computer's saved setting"
@@ -1328,8 +1335,8 @@ configure_host_bridge() (
       step "Host bridge connector is ready"
     fi
   else
-    printf 'WARNING: Bridge setup is incomplete. Direct host pairing is unchanged. Provision this host'\''s transport credentials, then run:\n  "%s" device-pairing setup --xedoc-home "%s"\n' \
-      "$bridge_command" "$XEDOC_HOME_DIR" >&2
+    printf 'WARNING: Bridge setup is incomplete. Direct host pairing is unchanged. Provision this host'\''s transport credentials, then run:\n  "%s" device-pairing setup --xkodr-home "%s"\n' \
+      "$bridge_command" "$XKODR_HOME_DIR" >&2
   fi
 )
 
@@ -1337,11 +1344,11 @@ configure_host_push() (
   set +x
   push_release="$CURRENT_LINK"
   [ "$EXPERIMENTAL" = false ] || push_release="$EXPERIMENTAL_LINK"
-  push_command="$push_release/bin/xedoc-remote-agentd"
+  push_command="$push_release/bin/xkodr-remote-agentd"
   [ -x "$push_command" ] || return 0
   # Older/local packages may predate automatic APNs setup.
   "$push_command" apns --help >/dev/null 2>&1 || return 0
-  if "$push_command" apns check --xedoc-home "$XEDOC_HOME_DIR" >/dev/null 2>&1; then
+  if "$push_command" apns check --xkodr-home "$XKODR_HOME_DIR" >/dev/null 2>&1; then
     step "Host push credentials are ready"
     return 0
   else
@@ -1370,7 +1377,7 @@ configure_host_push() (
     printf 'WARNING: Host push is unavailable: 1Password sign-in approval requires an interactive terminal.\n' >&2
     return 0
   fi
-  if ! "$push_command" apns setup --xedoc-home "$XEDOC_HOME_DIR" </dev/tty; then
+  if ! "$push_command" apns setup --xkodr-home "$XKODR_HOME_DIR" </dev/tty; then
     printf 'WARNING: Host push credential provisioning failed; no manual APNs configuration is needed, but signing-key access is required.\n' >&2
   fi
 )
@@ -1387,7 +1394,7 @@ print_path_note() {
       step "$BIN_DIR is already on PATH"
       ;;
     *)
-      step "Add $BIN_DIR to PATH, or run: $BIN_PATH"
+      step "Add $BIN_DIR to PATH, or run: $XKODR_BIN_PATH"
       ;;
   esac
 }
@@ -1512,18 +1519,18 @@ install_linux_app() {
       printf 'WARNING: Could not install the Xkodr desktop app; the Xkodr CLI remains installed.\n' >&2
       return 0
     fi
-    step "Xkodr desktop app installed; start it from your app launcher or with xedoc-desktop"
+    step "Xkodr desktop app installed; start it from your app launcher or with xkodr-desktop"
     return 0
   fi
 
-  app_path="$BIN_DIR/xedoc-desktop"
+  app_path="$BIN_DIR/xkodr-desktop"
   step "Installing $app_asset to $app_path"
   mkdir -p "$BIN_DIR"
   chmod 755 "$app_file"
   mv -f "$app_file" "$app_path"
   app_entries="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   mkdir -p "$app_entries"
-  cat >"$app_entries/xedoc-desktop.desktop" <<EOF
+  cat >"$app_entries/xkodr-desktop.desktop" <<EOF
 [Desktop Entry]
 Name=Xkodr
 Comment=Xkodr host GUI app
@@ -1535,7 +1542,6 @@ EOF
   step "Xkodr desktop app installed; the AppImage needs FUSE (fusermount) to start"
 }
 
-parse_args "$@"
 validate_repo "$RELEASE_REPO"
 gui_progress 5
 
@@ -1607,10 +1613,10 @@ if [ -n "$LOCAL_ZIP" ] || ! release_dir_is_complete "$release_dir" "$release_nam
 fi
 
 gui_progress 40
-router_runtime_id="$(package_runtime_field "$release_dir/xedoc-package.json" runtimeId)"
-router_runtime_asset="$(package_runtime_field "$release_dir/xedoc-package.json" assetName)"
-router_runtime_digest="$(package_runtime_field "$release_dir/xedoc-package.json" sha256)"
-router_runtime_tag="$(package_runtime_field "$release_dir/xedoc-package.json" sourceReleaseTag)"
+router_runtime_id="$(package_runtime_field "$release_dir/xkodr-package.json" runtimeId)"
+router_runtime_asset="$(package_runtime_field "$release_dir/xkodr-package.json" assetName)"
+router_runtime_digest="$(package_runtime_field "$release_dir/xkodr-package.json" sha256)"
+router_runtime_tag="$(package_runtime_field "$release_dir/xkodr-package.json" sourceReleaseTag)"
 
 if [ -n "$router_runtime_id" ] || [ -n "$router_runtime_asset" ] || \
   [ -n "$router_runtime_digest" ] || [ -n "$router_runtime_tag" ]; then
@@ -1625,7 +1631,7 @@ if [ -n "$router_runtime_id" ] || [ -n "$router_runtime_asset" ] || \
     "$target"
 
   if [ "$EXPERIMENTAL" = false ]; then
-    current_runtime_dir="$CURRENT_LINK/xedoc-resources/model-router/runtime"
+    current_runtime_dir="$CURRENT_LINK/xkodr-resources/model-router/runtime"
     current_runtime_id=""
     if [ -f "$current_runtime_dir/model-router-runtime.json" ]; then
       current_runtime_id="$(runtime_manifest_field \
@@ -1682,10 +1688,12 @@ gui_progress 60
 if [ "$EXPERIMENTAL" = true ]; then
   update_experimental_link "$release_dir"
   update_experimental_visible_command
+  "$EXPERIMENTAL_XKODR_BIN_PATH" --version >/dev/null
   "$EXPERIMENTAL_BIN_PATH" --version >/dev/null
 else
   update_current_link "$release_dir"
   update_visible_command
+  "$XKODR_BIN_PATH" --version >/dev/null
   "$BIN_PATH" --version >/dev/null
   configure_app_server_startup
   restart_running_app_server
@@ -1699,7 +1707,7 @@ configure_host_bridge
 
 gui_progress 85
 # Deploy statusline script
-STATUSLINE_DST="$XEDOC_HOME_DIR/statusline.sh"
+STATUSLINE_DST="$XKODR_HOME_DIR/statusline.sh"
 STATUSLINE_SRC="$repo_root/scripts/statusline.sh"
 if [ ! -f "$STATUSLINE_SRC" ] && [ -z "$LOCAL_ZIP" ]; then
   STATUSLINE_SRC="$tmp_dir/statusline.sh"
@@ -1726,7 +1734,7 @@ if [ -f "$STATUSLINE_SRC" ]; then
   fi
   if [ "$deploy_statusline" = true ]; then
     step "Deploying statusline script to $STATUSLINE_DST"
-    mkdir -p "$XEDOC_HOME_DIR"
+    mkdir -p "$XKODR_HOME_DIR"
     cp "$STATUSLINE_SRC" "$STATUSLINE_DST"
     chmod +x "$STATUSLINE_DST"
   fi

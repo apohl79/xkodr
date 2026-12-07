@@ -6,8 +6,8 @@ Requires macOS 14 or newer. The Swift sources here are legacy, not the shipped a
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter xedoc-desktop start
-pnpm --filter xedoc-desktop run dist:mac
+pnpm --filter xkodr-desktop start
+pnpm --filter xkodr-desktop run dist:mac
 ```
 
 Choose a host or enter its HTTPS origin. Hosts… (`⌘N`) opens discovery without
@@ -37,8 +37,8 @@ The sidebar’s lightning button starts an instant chat (administrators only).
 Set `"instant_chat_directory": "/absolute/project/path"` in the host’s
 `$XKODR_HOME/host-gui/server.json` (`~/.xkodr/host-gui/server.json` by default;
 `$XEDOC_HOME` remains an environment-variable alias).
-An omitted setting uses `/tmp/xedoc-instant` (the system temporary directory’s
-`xedoc-instant` folder on Windows). The host creates the directory if needed
+An omitted setting uses `/tmp/xkodr-instant` (the system temporary directory’s
+`xkodr-instant` folder on Windows). The host creates the directory if needed
 and reads this setting on each click, without a restart.
 
 Assistant Markdown images support absolute host paths, `file:` URLs, and embedded
@@ -57,7 +57,7 @@ packaging, verifies Gatekeeper, and updates `apohl79/homebrew-xkodr` with the
 uploaded stable archive’s SHA-256. `--skip-macos-app` omits it.
 
 ```sh
-scripts/build_xedoc_release.sh --macos-app-only
+scripts/build_xkodr_release.sh --macos-app-only
 brew install --cask apohl79/xkodr/xkodr
 ```
 
@@ -65,7 +65,7 @@ The Homebrew install requires a published release containing
 `xkodr-macos-VERSION.zip`. For a local, signed build without publishing:
 
 ```sh
-python3 scripts/build_xedoc_release.py --ref HEAD --macos-app-only \
+python3 scripts/build_xkodr_release.py --ref HEAD --macos-app-only \
   --skip-github-release --allow-dirty
 ```
 

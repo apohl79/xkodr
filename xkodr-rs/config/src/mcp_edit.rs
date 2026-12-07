@@ -19,9 +19,9 @@ use crate::McpServerEnvVar;
 use crate::McpServerTransportConfig;
 
 pub async fn load_global_mcp_servers(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
 ) -> std::io::Result<BTreeMap<String, McpServerConfig>> {
-    let config_path = xedoc_home.join(CONFIG_TOML_FILE);
+    let config_path = xkodr_home.join(CONFIG_TOML_FILE);
     let raw = match tokio::fs::read_to_string(&config_path).await {
         Ok(raw) => raw,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(BTreeMap::new()),
@@ -61,14 +61,14 @@ fn ensure_no_inline_bearer_tokens(value: &TomlValue) -> std::io::Result<()> {
 }
 
 pub struct ConfigEditsBuilder {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     mcp_servers: Option<BTreeMap<String, McpServerConfig>>,
 }
 
 impl ConfigEditsBuilder {
-    pub fn new(xedoc_home: &Path) -> Self {
+    pub fn new(xkodr_home: &Path) -> Self {
         Self {
-            xedoc_home: xedoc_home.to_path_buf(),
+            xkodr_home: xkodr_home.to_path_buf(),
             mcp_servers: None,
         }
     }
@@ -87,12 +87,12 @@ impl ConfigEditsBuilder {
     }
 
     fn apply_blocking(self) -> std::io::Result<()> {
-        let config_path = self.xedoc_home.join(CONFIG_TOML_FILE);
+        let config_path = self.xkodr_home.join(CONFIG_TOML_FILE);
         let mut doc = read_or_create_document(&config_path)?;
         if let Some(servers) = self.mcp_servers.as_ref() {
             replace_mcp_servers(&mut doc, servers);
         }
-        fs::create_dir_all(&self.xedoc_home)?;
+        fs::create_dir_all(&self.xkodr_home)?;
         fs::write(config_path, doc.to_string())
     }
 }

@@ -5,14 +5,14 @@
       "description": "Authentication mode for OpenAI-backed providers.",
       "oneOf": [
         {
-          "description": "OpenAI API key provided by the caller and stored by Xedoc.",
+          "description": "OpenAI API key provided by the caller and stored by Xkodr.",
           "enum": [
             "apikey"
           ],
           "type": "string"
         },
         {
-          "description": "ChatGPT OAuth managed by Xedoc (tokens persisted and refreshed by Xedoc).",
+          "description": "ChatGPT OAuth managed by Xkodr (tokens persisted and refreshed by Xkodr).",
           "enum": [
             "chatgpt"
           ],
@@ -33,21 +33,21 @@
           "type": "string"
         },
         {
-          "description": "Programmatic Xedoc auth backed by a registered Agent Identity.",
+          "description": "Programmatic Xkodr auth backed by a registered Agent Identity.",
           "enum": [
             "agentIdentity"
           ],
           "type": "string"
         },
         {
-          "description": "Programmatic Xedoc auth backed by a personal access token.",
+          "description": "Programmatic Xkodr auth backed by a personal access token.",
           "enum": [
             "personalAccessToken"
           ],
           "type": "string"
         },
         {
-          "description": "Amazon Bedrock bearer token managed by Xedoc.",
+          "description": "Amazon Bedrock bearer token managed by Xkodr.",
           "enum": [
             "bedrockApiKey"
           ],

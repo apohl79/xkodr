@@ -11,8 +11,8 @@ use crate::hook_runtime::PreCompactHookOutcome;
 use crate::hook_runtime::run_post_compact_hooks;
 use crate::hook_runtime::run_pre_compact_hooks;
 use crate::responses_metadata::CompactionTurnMetadata;
-use crate::responses_metadata::XedocResponsesMetadata;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::session::session::Session;
 use crate::session::turn::get_last_assistant_message_from_turn;
 use crate::session::turn_context::TurnContext;
@@ -23,8 +23,8 @@ use xkodr_core_client::responses_metadata::CompactionImplementation;
 use xkodr_core_client::responses_metadata::CompactionPhase;
 use xkodr_core_client::responses_metadata::CompactionReason;
 use xkodr_core_client::responses_metadata::CompactionTrigger;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::items::ContextCompactionItem;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::models::ContentItem;
@@ -49,7 +49,7 @@ const COMPACT_USER_MESSAGE_MAX_TOKENS: usize = 20_000;
 pub(crate) fn ensure_fixed_instructions_fit(
     turn_context: &TurnContext,
     base_instructions: &xkodr_protocol::models::BaseInstructions,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let Some(context_window) = turn_context.model_context_window() else {
         return Ok(());
     };
@@ -71,7 +71,7 @@ pub(crate) fn ensure_fixed_instructions_fit(
             context_window,
             "combined fixed base and developer instructions leave no usable model context; refusing compaction"
         );
-        return Err(XedocErr::Fatal(format!(
+        return Err(XkodrErr::Fatal(format!(
             "Combined fixed base and developer instructions leave no usable model context ({fixed_instruction_tokens} tokens >= {context_window} token window); shorten them or start a new thread."
         )));
     }
@@ -127,7 +127,7 @@ pub(crate) async fn run_inline_auto_compact_task(
     initial_context_injection: InitialContextInjection,
     reason: CompactionReason,
     phase: CompactionPhase,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let prompt = turn_context
         .config
         .compact_prompt
@@ -157,7 +157,7 @@ pub(crate) async fn run_compact_task(
     sess: Arc<Session>,
     turn_context: Arc<TurnContext>,
     input: Vec<UserInput>,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let start_event = EventMsg::TurnStarted(TurnStartedEvent {
         turn_id: turn_context.sub_id.clone(),
         trace_id: turn_context.trace_id.clone(),
@@ -187,7 +187,7 @@ async fn run_compact_task_inner(
     trigger: CompactionTrigger,
     reason: CompactionReason,
     phase: CompactionPhase,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     send_progress(&sess, &turn_context, CompactionStage::Preparing).await;
     let compaction_metadata =
         CompactionTurnMetadata::new(trigger, reason, CompactionImplementation::Responses, phase);
@@ -195,7 +195,7 @@ async fn run_compact_task_inner(
     match pre_compact_outcome {
         PreCompactHookOutcome::Continue => {}
         PreCompactHookOutcome::Stopped => {
-            let error = XedocErr::TurnAborted;
+            let error = XkodrErr::TurnAborted;
             send_progress(&sess, &turn_context, CompactionStage::Failed).await;
             return Err(error);
         }
@@ -211,7 +211,7 @@ async fn run_compact_task_inner(
     if result.is_ok() {
         let post_compact_outcome = run_post_compact_hooks(&sess, &turn_context, trigger).await;
         if let PostCompactHookOutcome::Stopped = post_compact_outcome {
-            return Err(XedocErr::TurnAborted);
+            return Err(XkodrErr::TurnAborted);
         }
     }
     result.map(|_| ())
@@ -223,7 +223,7 @@ async fn run_compact_task_inner_impl(
     input: Vec<UserInput>,
     initial_context_injection: InitialContextInjection,
     compaction_metadata: CompactionTurnMetadata,
-) -> XedocResult<String> {
+) -> XkodrResult<String> {
     let compaction_item = TurnItem::ContextCompaction(ContextCompactionItem::new());
     sess.emit_turn_item_started(&turn_context, &compaction_item)
         .await;
@@ -247,7 +247,7 @@ async fn run_compact_task_inner_impl(
     let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
         sess.installation_id.clone(),
         window_id,
-        XedocResponsesRequestKind::Compaction(compaction_metadata),
+        XkodrResponsesRequestKind::Compaction(compaction_metadata),
     );
 
     let base_instructions = Session::base_instructions_for_turn(turn_context.as_ref());
@@ -329,15 +329,15 @@ async fn run_compact_task_inner_impl(
                 Ok(()) => {
                     break;
                 }
-                Err(err @ (XedocErr::Interrupted | XedocErr::TurnAborted)) => {
+                Err(err @ (XkodrErr::Interrupted | XkodrErr::TurnAborted)) => {
                     return Err(err);
                 }
-                Err(e @ XedocErr::SessionBudgetExceeded) => {
+                Err(e @ XkodrErr::SessionBudgetExceeded) => {
                     let event = EventMsg::Error(e.to_error_event(/*message_prefix*/ None));
                     sess.send_event(&turn_context, event).await;
                     return Err(e);
                 }
-                Err(e @ XedocErr::ContextWindowExceeded) => {
+                Err(e @ XkodrErr::ContextWindowExceeded) => {
                     if turn_input_len > 1 {
                         // Trim a fifth of the oldest items per retry: every attempt resends the whole
                         // request, so one-item steps take minutes on a history far over the limit.
@@ -627,9 +627,9 @@ async fn drain_to_completed(
     sess: &Session,
     turn_context: &TurnContext,
     client_session: &mut ModelClientSession,
-    responses_metadata: &XedocResponsesMetadata,
+    responses_metadata: &XkodrResponsesMetadata,
     prompt: &Prompt,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let mut stream = client_session
         .stream(
             prompt,
@@ -645,7 +645,7 @@ async fn drain_to_completed(
     loop {
         let maybe_event = stream.next().await;
         let Some(event) = maybe_event else {
-            return Err(XedocErr::Stream(
+            return Err(XkodrErr::Stream(
                 "stream closed before response.completed".into(),
                 None,
             ));

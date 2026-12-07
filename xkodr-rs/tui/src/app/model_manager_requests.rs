@@ -287,7 +287,7 @@ async fn start_provider_oauth(
                 params: LoginAccountParams::Chatgpt {
                     codex_streamlined_login: false,
                     use_hosted_login_success_page: false,
-                    app_brand: Some(LoginAppBrand::Xedoc),
+                    app_brand: Some(LoginAppBrand::Xkodr),
                 },
             })
             .await

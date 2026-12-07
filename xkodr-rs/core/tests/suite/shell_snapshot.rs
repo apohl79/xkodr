@@ -5,10 +5,10 @@ use core_test_support::responses::ev_function_call;
 use core_test_support::responses::ev_response_created;
 use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
-use core_test_support::test_xedoc::TestXedocHarness;
-use core_test_support::test_xedoc::local_selections;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodrHarness;
+use core_test_support::test_xkodr::local_selections;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use pretty_assertions::assert_eq;
@@ -39,12 +39,12 @@ struct SnapshotRun {
     end: ExecCommandEndEvent,
     snapshot_path: PathBuf,
     snapshot_content: String,
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
 }
 
-const POLICY_PATH_FOR_TEST: &str = "/xedoc/policy/path";
-const SNAPSHOT_PATH_FOR_TEST: &str = "/xedoc/snapshot/path";
-const SNAPSHOT_MARKER_VAR: &str = "XEDOC_SNAPSHOT_POLICY_MARKER";
+const POLICY_PATH_FOR_TEST: &str = "/xkodr/policy/path";
+const SNAPSHOT_PATH_FOR_TEST: &str = "/xkodr/snapshot/path";
+const SNAPSHOT_MARKER_VAR: &str = "XKODR_SNAPSHOT_POLICY_MARKER";
 const SNAPSHOT_MARKER_VALUE: &str = "from_snapshot";
 const POLICY_SUCCESS_OUTPUT: &str = "policy-after-snapshot";
 
@@ -53,8 +53,8 @@ struct SnapshotRunOptions {
     shell_environment_set: HashMap<String, String>,
 }
 
-async fn wait_for_snapshot(xedoc_home: &Path) -> Result<PathBuf> {
-    let snapshot_dir = xedoc_home.join("shell_snapshots");
+async fn wait_for_snapshot(xkodr_home: &Path) -> Result<PathBuf> {
+    let snapshot_dir = xkodr_home.join("shell_snapshots");
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         if let Ok(mut entries) = fs::read_dir(&snapshot_dir).await {
@@ -121,7 +121,7 @@ async fn run_snapshot_command_with_options(
     let SnapshotRunOptions {
         shell_environment_set,
     } = options;
-    let builder = test_xedoc().with_config(move |config| {
+    let builder = test_xkodr().with_config(move |config| {
         config.use_experimental_unified_exec_tool = true;
         config
             .features
@@ -133,7 +133,7 @@ async fn run_snapshot_command_with_options(
             .expect("test config should allow feature update");
         config.permissions.shell_environment_policy.r#set = shell_environment_set;
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
+    let harness = TestXkodrHarness::with_builder(builder).await?;
     let args = json!({
         "cmd": command,
         "yield_time_ms": 1000,
@@ -154,14 +154,14 @@ async fn run_snapshot_command_with_options(
     mount_sse_sequence(harness.server(), responses).await;
 
     let test = harness.test();
-    let xedoc = test.xedoc.clone();
-    let xedoc_home = test.home.path().to_path_buf();
+    let xkodr = test.xkodr.clone();
+    let xkodr_home = test.home.path().to_path_buf();
     let session_model = test.session_configured.model.clone();
     let cwd = test.config.cwd.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run unified exec with shell snapshot".into(),
@@ -188,28 +188,28 @@ async fn run_snapshot_command_with_options(
         })
         .await?;
 
-    let begin = wait_for_event_match(&xedoc, |ev| match ev {
+    let begin = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     let snapshot_content = fs::read_to_string(&snapshot_path).await?;
 
-    let end = wait_for_event_match(&xedoc, |ev| match ev {
+    let end = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     Ok(SnapshotRun {
         begin,
         end,
         snapshot_path,
         snapshot_content,
-        xedoc_home,
+        xkodr_home,
     })
 }
 
@@ -224,14 +224,14 @@ async fn run_shell_command_snapshot_with_options(
     let SnapshotRunOptions {
         shell_environment_set,
     } = options;
-    let builder = test_xedoc().with_config(move |config| {
+    let builder = test_xkodr().with_config(move |config| {
         config
             .features
             .enable(Feature::ShellSnapshot)
             .expect("test config should allow feature update");
         config.permissions.shell_environment_policy.r#set = shell_environment_set;
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
+    let harness = TestXkodrHarness::with_builder(builder).await?;
     let args = json!({
         "command": command,
         "timeout_ms": 1000,
@@ -252,14 +252,14 @@ async fn run_shell_command_snapshot_with_options(
     mount_sse_sequence(harness.server(), responses).await;
 
     let test = harness.test();
-    let xedoc = test.xedoc.clone();
-    let xedoc_home = test.home.path().to_path_buf();
+    let xkodr = test.xkodr.clone();
+    let xkodr_home = test.home.path().to_path_buf();
     let session_model = test.session_configured.model.clone();
     let cwd = test.config.cwd.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
 
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "run shell_command with shell snapshot".into(),
@@ -286,33 +286,33 @@ async fn run_shell_command_snapshot_with_options(
         })
         .await?;
 
-    let begin = wait_for_event_match(&xedoc, |ev| match ev {
+    let begin = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     let snapshot_content = fs::read_to_string(&snapshot_path).await?;
 
-    let end = wait_for_event_match(&xedoc, |ev| match ev {
+    let end = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
 
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
 
     Ok(SnapshotRun {
         begin,
         end,
         snapshot_path,
         snapshot_content,
-        xedoc_home,
+        xkodr_home,
     })
 }
 
 async fn run_tool_turn_on_harness(
-    harness: &TestXedocHarness,
+    harness: &TestXkodrHarness,
     prompt: &str,
     call_id: &str,
     tool_name: &str,
@@ -333,12 +333,12 @@ async fn run_tool_turn_on_harness(
     mount_sse_sequence(harness.server(), responses).await;
 
     let test = harness.test();
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
     let session_model = test.session_configured.model.clone();
     let cwd = test.config.cwd.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -365,17 +365,17 @@ async fn run_tool_turn_on_harness(
         })
         .await?;
 
-    wait_for_event_match(&xedoc, |ev| match ev {
+    wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandBegin(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
-    let end = wait_for_event_match(&xedoc, |ev| match ev {
+    let end = wait_for_event_match(&xkodr, |ev| match ev {
         EventMsg::ExecCommandEnd(ev) if ev.call_id == call_id => Some(ev.clone()),
         _ => None,
     })
     .await;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::TurnComplete(_))).await;
     Ok(end)
 }
 
@@ -404,7 +404,7 @@ async fn linux_unified_exec_uses_shell_snapshot() -> Result<()> {
     assert_eq!(run.begin.command.get(1).map(String::as_str), Some("-lc"));
     assert_eq!(run.begin.command.get(2).map(String::as_str), Some(command));
     assert_eq!(run.begin.command.len(), 3);
-    assert!(run.snapshot_path.starts_with(&run.xedoc_home));
+    assert!(run.snapshot_path.starts_with(&run.xkodr_home));
     assert_posix_snapshot_sections(&run.snapshot_content);
     assert_eq!(run.end.exit_code, 0);
     assert!(
@@ -424,7 +424,7 @@ async fn linux_shell_command_uses_shell_snapshot() -> Result<()> {
     assert_eq!(run.begin.command.get(1).map(String::as_str), Some("-lc"));
     assert_eq!(run.begin.command.get(2).map(String::as_str), Some(command));
     assert_eq!(run.begin.command.len(), 3);
-    assert!(run.snapshot_path.starts_with(&run.xedoc_home));
+    assert!(run.snapshot_path.starts_with(&run.xkodr_home));
     assert_posix_snapshot_sections(&run.snapshot_content);
     assert_eq!(
         normalize_newlines(&run.end.stdout).trim(),
@@ -438,15 +438,15 @@ async fn linux_shell_command_uses_shell_snapshot() -> Result<()> {
 #[cfg_attr(target_os = "windows", ignore)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shell_command_snapshot_preserves_shell_environment_policy_set() -> Result<()> {
-    let builder = test_xedoc().with_config(|config| {
+    let builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::ShellSnapshot)
             .expect("test config should allow feature update");
         config.permissions.shell_environment_policy.r#set = policy_set_path_for_test();
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
-    let xedoc_home = harness.test().home.path().to_path_buf();
+    let harness = TestXkodrHarness::with_builder(builder).await?;
+    let xkodr_home = harness.test().home.path().to_path_buf();
     run_tool_turn_on_harness(
         &harness,
         "warm up shell snapshot",
@@ -458,7 +458,7 @@ async fn shell_command_snapshot_preserves_shell_environment_policy_set() -> Resu
         }),
     )
     .await?;
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     fs::write(&snapshot_path, snapshot_override_content_for_policy_test()).await?;
 
     let command = command_asserting_policy_after_snapshot();
@@ -479,7 +479,7 @@ async fn shell_command_snapshot_preserves_shell_environment_policy_set() -> Resu
         POLICY_SUCCESS_OUTPUT
     );
     assert_eq!(end.exit_code, 0);
-    assert!(snapshot_path.starts_with(xedoc_home));
+    assert!(snapshot_path.starts_with(xkodr_home));
 
     Ok(())
 }
@@ -487,7 +487,7 @@ async fn shell_command_snapshot_preserves_shell_environment_policy_set() -> Resu
 #[cfg_attr(not(target_os = "linux"), ignore)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn linux_unified_exec_snapshot_preserves_shell_environment_policy_set() -> Result<()> {
-    let builder = test_xedoc().with_config(|config| {
+    let builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         config
             .features
@@ -499,8 +499,8 @@ async fn linux_unified_exec_snapshot_preserves_shell_environment_policy_set() ->
             .expect("test config should allow feature update");
         config.permissions.shell_environment_policy.r#set = policy_set_path_for_test();
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
-    let xedoc_home = harness.test().home.path().to_path_buf();
+    let harness = TestXkodrHarness::with_builder(builder).await?;
+    let xkodr_home = harness.test().home.path().to_path_buf();
     run_tool_turn_on_harness(
         &harness,
         "warm up unified exec shell snapshot",
@@ -512,7 +512,7 @@ async fn linux_unified_exec_snapshot_preserves_shell_environment_policy_set() ->
         }),
     )
     .await?;
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     fs::write(&snapshot_path, snapshot_override_content_for_policy_test()).await?;
 
     let command = command_asserting_policy_after_snapshot();
@@ -533,7 +533,7 @@ async fn linux_unified_exec_snapshot_preserves_shell_environment_policy_set() ->
         POLICY_SUCCESS_OUTPUT
     );
     assert_eq!(end.exit_code, 0);
-    assert!(snapshot_path.starts_with(xedoc_home));
+    assert!(snapshot_path.starts_with(xkodr_home));
 
     Ok(())
 }
@@ -541,18 +541,18 @@ async fn linux_unified_exec_snapshot_preserves_shell_environment_policy_set() ->
 #[cfg_attr(target_os = "windows", ignore)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shell_command_snapshot_still_intercepts_apply_patch() -> Result<()> {
-    let builder = test_xedoc().with_config(|config| {
+    let builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::ShellSnapshot)
             .expect("test config should allow feature update");
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
+    let harness = TestXkodrHarness::with_builder(builder).await?;
 
     let test = harness.test();
-    let xedoc = test.xedoc.clone();
+    let xkodr = test.xkodr.clone();
     let cwd = test.config.cwd.clone();
-    let xedoc_home = test.home.path().to_path_buf();
+    let xkodr_home = test.home.path().to_path_buf();
     let target = cwd.join("snapshot-apply.txt");
 
     let script = "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: snapshot-apply.txt\n+hello from snapshot\n*** End Patch\nEOF\n";
@@ -581,7 +581,7 @@ async fn shell_command_snapshot_still_intercepts_apply_patch() -> Result<()> {
     let model = test.session_configured.model.clone();
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(PermissionProfile::Disabled, cwd.as_path());
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "apply patch via shell_command with snapshot".into(),
@@ -608,13 +608,13 @@ async fn shell_command_snapshot_still_intercepts_apply_patch() -> Result<()> {
         })
         .await?;
 
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     let snapshot_content = fs::read_to_string(&snapshot_path).await?;
     assert_posix_snapshot_sections(&snapshot_content);
 
     let mut saw_patch_begin = false;
     let mut patch_end = None;
-    wait_for_event(&xedoc, |ev| match ev {
+    wait_for_event(&xkodr, |ev| match ev {
         EventMsg::PatchApplyBegin(begin) if begin.call_id == call_id => {
             saw_patch_begin = true;
             false
@@ -650,24 +650,24 @@ async fn shell_command_snapshot_still_intercepts_apply_patch() -> Result<()> {
 #[cfg_attr(target_os = "windows", ignore)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shell_snapshot_deleted_after_shutdown_with_skills() -> Result<()> {
-    let builder = test_xedoc().with_config(|config| {
+    let builder = test_xkodr().with_config(|config| {
         config
             .features
             .enable(Feature::ShellSnapshot)
             .expect("test config should allow feature update");
     });
-    let harness = TestXedocHarness::with_builder(builder).await?;
+    let harness = TestXkodrHarness::with_builder(builder).await?;
     let home = harness.test().home.clone();
-    let xedoc_home = home.path().to_path_buf();
-    let xedoc = harness.test().xedoc.clone();
+    let xkodr_home = home.path().to_path_buf();
+    let xkodr = harness.test().xkodr.clone();
 
-    let snapshot_path = wait_for_snapshot(&xedoc_home).await?;
+    let snapshot_path = wait_for_snapshot(&xkodr_home).await?;
     assert!(snapshot_path.exists());
 
-    xedoc.submit(Op::Shutdown {}).await?;
-    wait_for_event(&xedoc, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
+    xkodr.submit(Op::Shutdown {}).await?;
+    wait_for_event(&xkodr, |ev| matches!(ev, EventMsg::ShutdownComplete)).await;
 
-    drop(xedoc);
+    drop(xkodr);
     drop(harness);
     sleep(Duration::from_millis(150)).await;
 
@@ -683,7 +683,7 @@ async fn shell_snapshot_deleted_after_shutdown_with_skills() -> Result<()> {
 #[cfg(target_os = "macos")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn macos_shell_command_resolves_command_from_tied_path_snapshot() -> Result<()> {
-    let builder = test_xedoc()
+    let builder = test_xkodr()
         .with_user_shell(get_shell_by_model_provided_path(&PathBuf::from("/bin/zsh")))
         .with_config(|config| {
             config
@@ -691,7 +691,7 @@ async fn macos_shell_command_resolves_command_from_tied_path_snapshot() -> Resul
                 .enable(Feature::ShellSnapshot)
                 .expect("test config should allow feature update");
         });
-    let harness = TestXedocHarness::with_builder(builder).await?;
+    let harness = TestXkodrHarness::with_builder(builder).await?;
     let command_dir = harness
         .test()
         .config
@@ -773,7 +773,7 @@ async fn macos_unified_exec_uses_shell_snapshot() -> Result<()> {
     assert_eq!(run.begin.command.get(5).map(String::as_str), Some("-c"));
     assert_eq!(run.begin.command.last(), Some(&command.to_string()));
 
-    assert!(run.snapshot_path.starts_with(&run.xedoc_home));
+    assert!(run.snapshot_path.starts_with(&run.xkodr_home));
     assert_posix_snapshot_sections(&run.snapshot_content);
     assert_eq!(normalize_newlines(&run.end.stdout).trim(), "snapshot-macos");
     assert_eq!(run.end.exit_code, 0);
@@ -804,7 +804,7 @@ async fn windows_unified_exec_uses_shell_snapshot() -> Result<()> {
     assert!(snapshot_index > 0);
     assert_eq!(run.begin.command.last(), Some(&command.to_string()));
 
-    assert!(run.snapshot_path.starts_with(&run.xedoc_home));
+    assert!(run.snapshot_path.starts_with(&run.xkodr_home));
     assert!(run.snapshot_content.contains("# Snapshot file"));
     assert!(run.snapshot_content.contains("# aliases "));
     assert!(run.snapshot_content.contains("# exports "));

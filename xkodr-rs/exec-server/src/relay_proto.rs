@@ -1,4 +1,4 @@
-#[path = "proto/xedoc.exec_server.relay.v1.rs"]
+#[path = "proto/xkodr.exec_server.relay.v1.rs"]
 mod generated;
 
 pub(crate) use generated::RelayData;

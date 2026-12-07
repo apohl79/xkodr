@@ -17,7 +17,7 @@ use xkodr_protocol::protocol::SessionSource;
 fn runtime_metrics_summary_collects_tool_api_and_streaming_metrics() -> Result<()> {
     let exporter = InMemoryMetricExporter::default();
     let metrics = MetricsClient::new(
-        MetricsConfig::in_memory("test", "xedoc-cli", env!("CARGO_PKG_VERSION"), exporter)
+        MetricsConfig::in_memory("test", "xkodr-cli", env!("CARGO_PKG_VERSION"), exporter)
             .with_runtime_reader(),
     )?;
     let manager = SessionTelemetry::new(
@@ -95,12 +95,12 @@ fn runtime_metrics_summary_collects_tool_api_and_streaming_metrics() -> Result<(
     ))));
     manager.record_websocket_event(&ws_timing_response, Duration::from_millis(20));
     manager.record_duration(
-        "xedoc.turn.ttft.duration_ms",
+        "xkodr.turn.ttft.duration_ms",
         Duration::from_millis(95),
         &[],
     );
     manager.record_duration(
-        "xedoc.turn.ttfm.duration_ms",
+        "xkodr.turn.ttfm.duration_ms",
         Duration::from_millis(180),
         &[],
     );

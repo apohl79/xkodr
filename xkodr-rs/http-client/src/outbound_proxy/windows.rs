@@ -272,7 +272,7 @@ struct WinHttpSession(*mut c_void);
 
 impl WinHttpSession {
     fn open() -> Option<Self> {
-        let agent = wide_null("Xedoc");
+        let agent = wide_null("Xkodr");
         let handle = unsafe {
             WinHttpOpen(
                 agent.as_ptr(),

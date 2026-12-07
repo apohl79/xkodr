@@ -3,7 +3,7 @@
   "version": "0.0.0-dev",
   "license": "Apache-2.0",
   "bin": {
-    "xedoc-responses-api-proxy": "bin/xedoc-responses-api-proxy.js"
+    "xkodr-responses-api-proxy": "bin/xkodr-responses-api-proxy.js"
   },
   "type": "module",
   "engines": {

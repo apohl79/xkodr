@@ -14,13 +14,13 @@ def _workspace_package_version(manifest):
             return value.strip().strip('"')
     fail("No [workspace.package] version found in the Cargo workspace manifest.")
 
-def _xedoc_workspace_version_impl(rctx):
+def _xkodr_workspace_version_impl(rctx):
     version = _workspace_package_version(rctx.read(rctx.attr.cargo_toml))
-    rctx.file("BUILD.bazel", 'exports_files(["xedoc_release.env"])\n')
-    rctx.file("xedoc_release.env", "XEDOC_RELEASE_VERSION={}\n".format(version))
+    rctx.file("BUILD.bazel", 'exports_files(["xkodr_release.env"])\n')
+    rctx.file("xkodr_release.env", "XKODR_RELEASE_VERSION={}\n".format(version))
 
-xedoc_workspace_version = repository_rule(
-    implementation = _xedoc_workspace_version_impl,
+xkodr_workspace_version = repository_rule(
+    implementation = _xkodr_workspace_version_impl,
     attrs = {
         "cargo_toml": attr.label(
             allow_single_file = True,

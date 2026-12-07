@@ -12,14 +12,14 @@ use xkodr_state::LogRow;
 use xkodr_state::StateRuntime;
 
 #[derive(Debug, Parser)]
-#[command(name = "xedoc-state-logs")]
-#[command(about = "Tail Xedoc logs from the dedicated logs SQLite DB with simple filters")]
+#[command(name = "xkodr-state-logs")]
+#[command(about = "Tail Xkodr logs from the dedicated logs SQLite DB with simple filters")]
 struct Args {
     /// Path to the Xkodr home. Defaults to $XKODR_HOME, $XEDOC_HOME, or the user home.
     #[arg(long)]
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
 
-    /// Direct path to the logs SQLite database. Overrides --xedoc-home.
+    /// Direct path to the logs SQLite database. Overrides --xkodr-home.
     #[arg(long)]
     db: Option<PathBuf>,
 
@@ -107,11 +107,11 @@ async fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let db_path = resolve_db_path(&args)?;
     let filter = build_filter(&args)?;
-    let xedoc_home = db_path
+    let xkodr_home = db_path
         .parent()
         .map(ToOwned::to_owned)
         .unwrap_or_else(|| PathBuf::from("."));
-    let runtime = StateRuntime::init(xedoc_home, "logs-client".to_string()).await?;
+    let runtime = StateRuntime::init(xkodr_home, "logs-client".to_string()).await?;
 
     let mut last_id =
         print_backfill(runtime.as_ref(), &filter, args.backfill, args.compact).await?;
@@ -135,11 +135,11 @@ fn resolve_db_path(args: &Args) -> anyhow::Result<PathBuf> {
         return Ok(db.clone());
     }
 
-    let xedoc_home = args.xedoc_home.clone().unwrap_or_else(default_xedoc_home);
-    Ok(xkodr_state::logs_db_path(xedoc_home.as_path()))
+    let xkodr_home = args.xkodr_home.clone().unwrap_or_else(default_xkodr_home);
+    Ok(xkodr_state::logs_db_path(xkodr_home.as_path()))
 }
 
-fn default_xedoc_home() -> PathBuf {
+fn default_xkodr_home() -> PathBuf {
     if let Some(home) = std::env::var_os("XKODR_HOME").filter(|value| !value.is_empty()) {
         return PathBuf::from(home);
     }

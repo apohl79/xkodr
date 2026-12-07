@@ -18,9 +18,9 @@ filegroup(
 )
 
 filegroup(
-    name = "xedoc-release-binaries",
+    name = "xkodr-release-binaries",
     srcs = [
-        "//xkodr-rs/cli:xedoc",
+        "//xkodr-rs/cli:xkodr",
     ],
     tags = ["manual"],
     visibility = ["//visibility:public"],
@@ -30,7 +30,7 @@ test_suite(
     name = "e2e-benchmarks",
     tags = ["manual"],
     tests = [
-        "//xkodr-rs/cli:xedoc-help-bench",
+        "//xkodr-rs/cli:xkodr-help-bench",
     ],
     visibility = ["//visibility:public"],
 )

@@ -3,12 +3,12 @@
 (() => {
   // The host GUI's settings dialog (terminals.js) writes this same-origin key.
   const applyMonoFont = () => {
-    const font = localStorage.getItem("xedoc-mono-font")?.trim() === "" ? "" : "IosevkaTerm NFM Medium";
+    const font = localStorage.getItem("xkodr-mono-font")?.trim() === "" ? "" : "IosevkaTerm NFM Medium";
     const root = document.documentElement.style;
     root.setProperty("--mono", font ? `${JSON.stringify(font)}, var(--system-mono)` : "var(--system-mono)");
   };
   const applySansFont = () => {
-    const saved = localStorage.getItem("xedoc-sans-font")?.trim();
+    const saved = localStorage.getItem("xkodr-sans-font")?.trim();
     const font = saved === "" ? "" : "Iosevka Aile";
     document.documentElement.style.setProperty("--sans",
       font ? `${JSON.stringify(font)}, var(--system-sans)` : "var(--system-sans)");
@@ -16,8 +16,8 @@
   applyMonoFont();
   applySansFont();
   window.addEventListener("storage", (event) => {
-    if (event.key === "xedoc-mono-font" || event.key === null) applyMonoFont();
-    if (event.key === "xedoc-sans-font" || event.key === null) applySansFont();
+    if (event.key === "xkodr-mono-font" || event.key === null) applyMonoFont();
+    if (event.key === "xkodr-sans-font" || event.key === null) applySansFont();
   });
   const history = document.getElementById("history");
   const active = document.getElementById("active");
@@ -114,7 +114,7 @@
   const menu = document.getElementById("menu");
   const quoteSelection = document.getElementById("quote-selection");
   const editorHistories = new WeakMap();
-  const question = new window.XedocQuestion(document.getElementById("question"), send, {
+  const question = new window.XkodrQuestion(document.getElementById("question"), send, {
     text: editorText,
     selection: editorSelection,
     render: renderEditor,
@@ -135,7 +135,7 @@
   const pendingPdfPreviews = [];
   let uploadQueue = Promise.resolve();
   const capability = new URLSearchParams(location.hash.slice(1)).get("capability")
-    || sessionStorage.getItem("xedoc-webui-capability");
+    || sessionStorage.getItem("xkodr-webui-capability");
   let socket;
   let ready = false;
   let composing = false;
@@ -418,11 +418,11 @@
 
   function renderEditor(text, selection = null, root = input) {
     editorHistories.get(root)?.record(text, selection);
-    const content = window.XedocPromptMarkdown.render(text, selection);
+    const content = window.XkodrPromptMarkdown.render(text, selection);
     if (root.innerHTML !== content.innerHTML) root.replaceChildren(...content.childNodes);
     restoreSelection(selection, root);
     if (!editorHistories.has(root)) {
-      editorHistories.set(root, new window.XedocPromptUndo(root, {
+      editorHistories.set(root, new window.XkodrPromptUndo(root, {
         text: editorText, selection: editorSelection, render: renderEditor,
       }));
     }
@@ -449,7 +449,7 @@
     const lineEnd = source.indexOf("\n", start);
     const line = source.slice(lineStart, lineEnd < 0 ? source.length : lineEnd);
     const lineIndex = source.slice(0, start).split("\n").length - 1;
-    const item = window.XedocPromptMarkdown.lines(source)[lineIndex]?.item;
+    const item = window.XkodrPromptMarkdown.lines(source)[lineIndex]?.item;
     if (!item) return false;
     if (key === "Enter") {
       if (!line.slice(item.prefix.length).trim()) {
@@ -465,7 +465,7 @@
       insertText(`\n${item.indent}${marker} ${item.task ? "[ ] " : ""}`);
       return true;
     }
-    const result = window.XedocPromptMarkdown.indent(source, selection, unindent);
+    const result = window.XkodrPromptMarkdown.indent(source, selection, unindent);
     renderEditor(result.text, result.selection);
     dirty = true;
     flushDraft();
@@ -496,7 +496,7 @@
     if (menuKind) document.getElementById(menuKind).setAttribute("aria-expanded", "false");
     menuKind = null;
   }
-  document.addEventListener("xedoc-plugin-menu", closeMenu);
+  document.addEventListener("xkodr-plugin-menu", closeMenu);
 
   function positionMenu() {
     if (menu.hidden || !menuKind) return;
@@ -512,13 +512,13 @@
   }
 
   function submit() {
-    window.dispatchEvent(new Event("xedoc-composer-submit"));
+    window.dispatchEvent(new Event("xkodr-composer-submit"));
     submitPending = true;
     dirty = editorText() !== composerState?.text;
     flushDraft();
   }
 
-  window.XedocVoiceComposer = {
+  window.XkodrVoiceComposer = {
     read() {
       return ready && composerState && !composerState.dialog && !submitPending
         ? { text: editorText(), threadId: activeThread } : null;
@@ -640,7 +640,7 @@
     }
     revision = Math.max(revision, state.ackRevision || 0);
     if (threadChanged) {
-      window.dispatchEvent(new Event("xedoc-composer-submit"));
+      window.dispatchEvent(new Event("xkodr-composer-submit"));
       promptNavigation = null;
       document.querySelector(".prompt-history-search")?.close();
       inFlight = null;
@@ -825,13 +825,13 @@
     }
     setFaviconTurnActive(!!frame.turnActive);
     const hostActivity = {
-      type: "xedoc-session-activity",
+      type: "xkodr-session-activity",
       turnActive: !!frame.turnActive,
       needsInput: !!frame.question,
       title: frame.title || "",
       primaryThreadId: frame.primaryThreadId || null,
     };
-    window.dispatchEvent(new CustomEvent("xedoc-session-activity", { detail: hostActivity }));
+    window.dispatchEvent(new CustomEvent("xkodr-session-activity", { detail: hostActivity }));
     const activityKey = JSON.stringify(hostActivity);
     if (window.parent !== window && activityKey !== hostActivityKey) {
       hostActivityKey = activityKey;
@@ -878,7 +878,7 @@
         const fragment = document.createElement("div");
         fragment.innerHTML = cell.html;
         for (const prompt of fragment.querySelectorAll(".prompt-markdown")) {
-          const content = window.XedocPromptMarkdown.render(prompt.textContent);
+          const content = window.XkodrPromptMarkdown.render(prompt.textContent);
           prompt.replaceChildren(...content.childNodes);
         }
         decorateFileReferences(fragment);
@@ -920,7 +920,7 @@
                 }
               }
               const destination = match[0].slice(0, linkEnd);
-              const parsed = window.XedocPromptMarkdown.protocolUrl(destination);
+              const parsed = window.XkodrPromptMarkdown.protocolUrl(destination);
               if (parsed) {
                 const link = document.createElement("a");
                 link.href = parsed.href;
@@ -939,7 +939,7 @@
           node.replaceWith(replacement);
         }
         decorateProseArrows(fragment);
-        window.XedocMath.render(fragment);
+        window.XkodrMath.render(fragment);
         stored.chunks.set(cell.rowStart, {
           html: cell.html, end: cell.rowEnd, element: fragment,
         });
@@ -1197,7 +1197,7 @@
     if (frame.composer) renderComposer(frame.composer);
     if (wasLiveOverlay !== liveOverlay) fitLiveFrame();
     syncBrowserTerminalWidth();
-    if (frame.title) document.title = `${frame.title} · XEDOC`;
+    if (frame.title) document.title = `${frame.title} · XKODR`;
     if (frame.stream) {
       const update = frame.stream;
       if (update.reset) {
@@ -1231,10 +1231,10 @@
     const toolSummaryHtml = frame.toolSummary || "";
     if (toolSummary.innerHTML !== toolSummaryHtml) toolSummary.innerHTML = toolSummaryHtml;
     decorateProseArrows(active);
-    window.XedocMath.render(active);
+    window.XkodrMath.render(active);
     history.append(active, toolSummary);
-    for (const anchor of history.querySelectorAll("a[data-xedoc-target]")) {
-      const parsed = window.XedocPromptMarkdown.protocolUrl(anchor.dataset.xedocTarget);
+    for (const anchor of history.querySelectorAll("a[data-xkodr-target]")) {
+      const parsed = window.XkodrPromptMarkdown.protocolUrl(anchor.dataset.xkodrTarget);
       if (parsed) anchor.href = parsed.href;
     }
     setConnection("Live", "live");
@@ -1323,7 +1323,7 @@
     });
   }
   renderEditor(editorText());
-  window.XedocPromptMarkdown.bindSelectionWrapping(input, {
+  window.XkodrPromptMarkdown.bindSelectionWrapping(input, {
     text: editorText, selection: editorSelection, render: renderEditor,
   }, () => {
     dirty = true;
@@ -1387,7 +1387,7 @@
         const cursor = selection[0];
         const lineStart = text.lastIndexOf("\n", cursor - 1) + 1;
         const lineIndex = text.slice(0, lineStart).split("\n").length - 1;
-        const item = window.XedocPromptMarkdown.lines(text)[lineIndex]?.item;
+        const item = window.XkodrPromptMarkdown.lines(text)[lineIndex]?.item;
         const supportedMarker = item
           && (item.marker === "-" || item.ordered && item.marker.endsWith("."));
         if (supportedMarker && !(item.marker === "-" && event.data === "-")
@@ -1420,7 +1420,7 @@
       const lineEnd = text.indexOf("\n", cursor);
       const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
       const lineIndex = text.slice(0, lineStart).split("\n").length - 1;
-      const rendered = window.XedocPromptMarkdown.render(text).querySelectorAll(".editor-line")[lineIndex];
+      const rendered = window.XkodrPromptMarkdown.render(text).querySelectorAll(".editor-line")[lineIndex];
       if (/^ {0,3}---$/.test(line) && cursor === lineStart + line.length
           && rendered?.classList.contains("editor-rule")) {
         if (text[cursor] !== "\n") text = `${text.slice(0, cursor)}\n${text.slice(cursor)}`;
@@ -1487,7 +1487,7 @@
     linkPreviewElement = null;
   }
   function actionsForLink(anchor) {
-    const target = anchor.dataset.xedocTarget ?? anchor.getAttribute("href") ?? "";
+    const target = anchor.dataset.xkodrTarget ?? anchor.getAttribute("href") ?? "";
     const destination = target.trim();
     const sourcePath = destination.split(/[?#]/, 1)[0];
     const withoutRange = sourcePath.replace(/:\d+(?::\d+)?(?:-\d+(?::\d+)?)?$/, "");
@@ -1525,7 +1525,7 @@
         },
       };
       pluginChecks.set(target, check);
-      window.parent.postMessage({ type: "xedoc-plugin-check", requestId, target }, location.origin);
+      window.parent.postMessage({ type: "xkodr-plugin-check", requestId, target }, location.origin);
     }
     return check.promise.then((accepted) => actions.filter((action) => accepted.some((item) =>
       item.pluginId === action.pluginId && item.panelId === action.panelId
@@ -1542,7 +1542,7 @@
       const target = code.textContent.trim();
       if (!target || target.includes("\n") || target.length > 4096) continue;
       const anchor = document.createElement("a");
-      anchor.dataset.xedocTarget = target;
+      anchor.dataset.xkodrTarget = target;
       if (!actionsForLink(anchor).actions.length) continue;
       anchor.href = "";
       anchor.className = "plugin-file-reference";
@@ -1584,7 +1584,7 @@
     preview.setAttribute("aria-label", "Link actions");
     for (const action of actions) {
       const key = JSON.stringify([action.pluginId, action.panelId, action.handlerId, target]);
-      for (const [destination, title] of [["xedoc", "Open in xedoc"], ["browser", "Open in browser"]]) {
+      for (const [destination, title] of [["xkodr", "Open in xkodr"], ["browser", "Open in browser"]]) {
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = title;
@@ -1608,7 +1608,7 @@
           pluginPending.set(requestId, { key, browser, timer });
           refreshLinkActionButtons();
           window.parent.postMessage({
-            type: "xedoc-plugin-open", requestId, pluginId: action.pluginId,
+            type: "xkodr-plugin-open", requestId, pluginId: action.pluginId,
             panelId: action.panelId, handlerId: action.handlerId, target, destination,
           }, location.origin);
         });
@@ -1632,11 +1632,11 @@
   }
   window.addEventListener("message", (event) => {
     if (window.parent === window || event.origin !== location.origin || event.source !== window.parent) return;
-    if (event.data?.type === "xedoc-focus-prompt") {
+    if (event.data?.type === "xkodr-focus-prompt") {
       if (question.state) question.focus();
       else (composerState?.dialog ? live : input).focus({ preventScroll: true });
     }
-    if (event.data?.type === "xedoc-plugin-actions") {
+    if (event.data?.type === "xkodr-plugin-actions") {
       const actions = Array.isArray(event.data.actions) ? event.data.actions : [];
       if (JSON.stringify(actions) !== JSON.stringify(pluginActions)) {
         clearLinkTargetPreview();
@@ -1645,12 +1645,12 @@
         decorateFileReferences(history);
       }
     }
-    if (event.data?.type === "xedoc-plugin-checked") {
+    if (event.data?.type === "xkodr-plugin-checked") {
       const check = [...pluginChecks.values()].find((item) => item.requestId === event.data.requestId);
       if (check) check.finish(Array.isArray(event.data.actions) ? event.data.actions : []);
       if (event.data.error) console.warn("Plugin link validation failed:", event.data.error);
     }
-    if (event.data?.type === "xedoc-plugin-result") {
+    if (event.data?.type === "xkodr-plugin-result") {
       const pending = pluginPending.get(event.data.requestId);
       if (!pending) return;
       clearTimeout(pending.timer);
@@ -1672,7 +1672,7 @@
     }
   });
   if (window.parent !== window) {
-    window.parent.postMessage({ type: "xedoc-plugin-ready" }, location.origin);
+    window.parent.postMessage({ type: "xkodr-plugin-ready" }, location.origin);
   }
   history.addEventListener("mouseover", (event) => {
     const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -1687,7 +1687,7 @@
       const preview = document.createElement("div");
       preview.id = "link-target-preview";
       preview.setAttribute("role", "tooltip");
-      preview.textContent = anchor.dataset.xedocTarget ?? anchor.href;
+      preview.textContent = anchor.dataset.xkodrTarget ?? anchor.href;
       document.body.append(preview);
       const { width, height } = preview.getBoundingClientRect();
       const left = Math.max(8, Math.min(clientX + 12, innerWidth - width - 8));
@@ -1876,7 +1876,7 @@
     setConnection("No session link", "offline");
     return;
   }
-  sessionStorage.setItem("xedoc-webui-capability", capability);
+  sessionStorage.setItem("xkodr-webui-capability", capability);
   window.history.replaceState(null, "", location.pathname + location.search);
   connect();
 })();

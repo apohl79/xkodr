@@ -6,7 +6,7 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
@@ -68,11 +68,11 @@ fn count_containing(texts: &[&str], target: &str) -> usize {
 }
 
 async fn submit_turn(
-    xedoc: &xkodr_core::XedocThread,
+    xkodr: &xkodr_core::XkodrThread,
     prompt: &str,
     effort: Option<ReasoningEffort>,
 ) -> Result<()> {
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.to_string(),
@@ -87,7 +87,7 @@ async fn submit_turn(
             },
         })
         .await?;
-    wait_for_event(xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     Ok(())
 }
 
@@ -101,13 +101,13 @@ async fn ultra_reasoning_uses_max_and_proactive_mode() -> Result<()> {
         sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model_info_override("gpt-5.4", add_ultra_reasoning)
         .with_config(configure_ultra)
         .build(&server)
         .await?;
 
-    submit_turn(&test.xedoc, "hello", /*effort*/ None).await?;
+    submit_turn(&test.xkodr, "hello", /*effort*/ None).await?;
 
     let request = response.single_request();
     assert_eq!(
@@ -144,7 +144,7 @@ async fn configured_mode_hint_uses_custom_mode_across_reasoning_efforts() -> Res
             .collect(),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model_info_override("gpt-5.4", add_ultra_reasoning)
         .with_config(configure_custom_mode_hint)
         .build(&server)
@@ -155,8 +155,8 @@ async fn configured_mode_hint_uses_custom_mode_across_reasoning_efforts() -> Res
         .clone()
         .expect("rollout path");
 
-    submit_turn(&test.xedoc, "explicit", Some(ReasoningEffort::High)).await?;
-    submit_turn(&test.xedoc, "proactive", Some(ReasoningEffort::Ultra)).await?;
+    submit_turn(&test.xkodr, "explicit", Some(ReasoningEffort::High)).await?;
+    submit_turn(&test.xkodr, "proactive", Some(ReasoningEffort::Ultra)).await?;
 
     let requests = responses.requests();
     let first_input = requests[0].input();
@@ -202,7 +202,7 @@ async fn empty_configured_mode_hint_emits_no_mode_message() -> Result<()> {
         sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_config(|config| {
             configure_multi_agent_v2(config);
             config.multi_agent_v2.multi_agent_mode_hint_text = Some(String::new());
@@ -210,7 +210,7 @@ async fn empty_configured_mode_hint_emits_no_mode_message() -> Result<()> {
         .build(&server)
         .await?;
 
-    submit_turn(&test.xedoc, "hello", Some(ReasoningEffort::High)).await?;
+    submit_turn(&test.xkodr, "hello", Some(ReasoningEffort::High)).await?;
 
     let input = response.single_request().input();
     let texts = developer_texts(&input);
@@ -243,7 +243,7 @@ async fn changing_configured_mode_hint_to_empty_emits_no_update() -> Result<()> 
             .collect(),
     )
     .await;
-    let initial = test_xedoc()
+    let initial = test_xkodr()
         .with_config(configure_custom_mode_hint)
         .build(&server)
         .await?;
@@ -254,15 +254,15 @@ async fn changing_configured_mode_hint_to_empty_emits_no_update() -> Result<()> 
         .clone()
         .expect("rollout path");
 
-    submit_turn(&initial.xedoc, "before resume", /*effort*/ None).await?;
+    submit_turn(&initial.xkodr, "before resume", /*effort*/ None).await?;
     drop(initial);
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         configure_multi_agent_v2(config);
         config.multi_agent_v2.multi_agent_mode_hint_text = Some(String::new());
     });
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
-    submit_turn(&resumed.xedoc, "after resume", /*effort*/ None).await?;
+    submit_turn(&resumed.xkodr, "after resume", /*effort*/ None).await?;
 
     let requests = responses.requests();
     let first_input = requests[0].input();
@@ -298,7 +298,7 @@ async fn leaving_ultra_after_cold_resume_emits_explicit_mode() -> Result<()> {
             .collect(),
     )
     .await;
-    let initial = test_xedoc()
+    let initial = test_xkodr()
         .with_model_info_override("gpt-5.4", add_ultra_reasoning)
         .with_config(configure_ultra)
         .build(&server)
@@ -310,14 +310,14 @@ async fn leaving_ultra_after_cold_resume_emits_explicit_mode() -> Result<()> {
         .clone()
         .expect("rollout path");
 
-    submit_turn(&initial.xedoc, "before resume", /*effort*/ None).await?;
+    submit_turn(&initial.xkodr, "before resume", /*effort*/ None).await?;
     drop(initial);
 
-    let mut resume_builder = test_xedoc()
+    let mut resume_builder = test_xkodr()
         .with_model_info_override("gpt-5.4", add_ultra_reasoning)
         .with_config(configure_ultra);
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
-    submit_turn(&resumed.xedoc, "after resume", Some(ReasoningEffort::High)).await?;
+    submit_turn(&resumed.xkodr, "after resume", Some(ReasoningEffort::High)).await?;
 
     let requests = responses.requests();
     assert_eq!(
@@ -355,7 +355,7 @@ async fn ultra_on_multi_agent_v1_uses_max_without_mode_instructions() -> Result<
         sse(vec![ev_response_created("resp-1"), ev_completed("resp-1")]),
     )
     .await;
-    let test = test_xedoc()
+    let test = test_xkodr()
         .with_model_info_override("gpt-5.4", add_ultra_reasoning)
         .with_config(|config| {
             config.model_reasoning_effort = Some(ReasoningEffort::Ultra);
@@ -363,7 +363,7 @@ async fn ultra_on_multi_agent_v1_uses_max_without_mode_instructions() -> Result<
         .build(&server)
         .await?;
 
-    submit_turn(&test.xedoc, "hello", /*effort*/ None).await?;
+    submit_turn(&test.xkodr, "hello", /*effort*/ None).await?;
 
     let request = response.single_request();
     assert_eq!(

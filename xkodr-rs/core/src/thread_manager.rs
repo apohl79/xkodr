@@ -15,7 +15,7 @@ use crate::session::resolve_multi_agent_version;
 use crate::session::session::Session;
 use crate::tasks::InterruptedTurnHistoryMarker;
 use crate::tasks::interrupted_turn_history_marker;
-use crate::xedoc_thread::XedocThread;
+use crate::xkodr_thread::XkodrThread;
 use futures::StreamExt;
 use futures::stream::FuturesUnordered;
 use std::collections::HashMap;
@@ -45,8 +45,8 @@ use xkodr_extension_api::UserInstructionsProvider;
 use xkodr_extension_api::empty_extension_registry;
 use xkodr_features::Feature;
 use xkodr_login::AuthManager;
-use xkodr_login::XedocAuth;
-use xkodr_login::default_client::XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
+use xkodr_login::XkodrAuth;
+use xkodr_login::default_client::XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR;
 use xkodr_login::default_client::originator;
 use xkodr_model_provider::configured_provider_has_credentials;
 use xkodr_model_provider::create_model_provider;
@@ -60,8 +60,8 @@ use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_models_manager::registry_manager::RegistryModelsManager;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::CollaborationModeMask;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::openai_models::ModelPreset;
 use xkodr_protocol::protocol::Event;
 use xkodr_protocol::protocol::EventMsg;
@@ -114,21 +114,21 @@ fn should_use_test_thread_manager_behavior() -> bool {
     FORCE_TEST_THREAD_MANAGER_BEHAVIOR.load(Ordering::Relaxed)
 }
 
-struct TempXedocHomeGuard {
+struct TempXkodrHomeGuard {
     path: PathBuf,
 }
 
-impl Drop for TempXedocHomeGuard {
+impl Drop for TempXkodrHomeGuard {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
-/// Represents a newly created Xedoc thread (formerly called a conversation), including the first event
+/// Represents a newly created Xkodr thread (formerly called a conversation), including the first event
 /// (which is [`EventMsg::SessionConfigured`]).
 pub struct NewThread {
     pub thread_id: ThreadId,
-    pub thread: Arc<XedocThread>,
+    pub thread: Arc<XkodrThread>,
     pub session_configured: SessionConfiguredEvent,
 }
 
@@ -188,7 +188,7 @@ enum ShutdownOutcome {
 /// them in memory.
 pub struct ThreadManager {
     state: Arc<ThreadManagerState>,
-    _test_xedoc_home_guard: Option<TempXedocHomeGuard>,
+    _test_xkodr_home_guard: Option<TempXkodrHomeGuard>,
 }
 
 /// Host-reserved identity for durable, idempotent creation of a fresh thread.
@@ -233,10 +233,10 @@ fn merge_dynamic_tools(
 fn originator_from_service_name(service_name: Option<&str>) -> Option<String> {
     let service_name = service_name?.trim();
     for originator in [
-        "xedoc_work_desktop",
-        "xedoc_work_web",
-        "xedoc_work_mobile",
-        "xedoc_work_cca",
+        "xkodr_work_desktop",
+        "xkodr_work_web",
+        "xkodr_work_mobile",
+        "xkodr_work_cca",
         "chatgpt_cca",
     ] {
         if service_name.eq_ignore_ascii_case(originator) {
@@ -274,7 +274,7 @@ pub(crate) struct ResumeThreadWithHistoryOptions {
 /// `Arc` reference that can be downgraded to by `AgentControl` while preventing every single
 /// function to require an `Arc<&Self>`.
 pub(crate) struct ThreadManagerState {
-    threads: Arc<RwLock<HashMap<ThreadId, Arc<XedocThread>>>>,
+    threads: Arc<RwLock<HashMap<ThreadId, Arc<XkodrThread>>>>,
     thread_created_tx: broadcast::Sender<ThreadId>,
     auth_manager: Arc<AuthManager>,
     models_manager: SharedModelsManager,
@@ -328,8 +328,8 @@ pub fn build_models_manager(
         "model provider catalog configuration"
     );
     for (provider_id, provider_info) in provider_infos {
-        let xedoc_home = config
-            .xedoc_home
+        let xkodr_home = config
+            .xkodr_home
             .join("models_cache")
             .join(provider_id)
             .to_path_buf();
@@ -343,7 +343,7 @@ pub fn build_models_manager(
                 .then(|| config.model_catalog.clone())
                 .flatten()
         });
-        let manager = provider.models_manager(xedoc_home, model_catalog);
+        let manager = provider.models_manager(xkodr_home, model_catalog);
         let manager: SharedModelsManager = Arc::new(RegistryModelsManager::new(
             provider_id.clone(),
             config.model_registry.clone(),
@@ -395,7 +395,7 @@ pub fn build_models_manager(
             .or(config.model_catalog.clone());
         let manager = provider.models_manager(
             config
-                .xedoc_home
+                .xkodr_home
                 .join("models_cache")
                 .join(&config.model_provider_id)
                 .to_path_buf(),
@@ -430,7 +430,7 @@ pub fn thread_store_from_config(
                 .features
                 .enabled(Feature::LocalThreadStoreCompression)
             {
-                xkodr_rollout::spawn_rollout_compression_worker(config.xedoc_home.to_path_buf());
+                xkodr_rollout::spawn_rollout_compression_worker(config.xkodr_home.to_path_buf());
             }
             Arc::new(LocalThreadStore::new(
                 LocalThreadStoreConfig::from_config(config),
@@ -465,11 +465,11 @@ impl ThreadManager {
         installation_id: String,
         external_time_provider: Option<Arc<dyn TimeProvider>>,
     ) -> Self {
-        let xedoc_home = config.xedoc_home.clone();
+        let xkodr_home = config.xkodr_home.clone();
         let restriction_product = session_source.restriction_product();
         let (thread_created_tx, _) = broadcast::channel(THREAD_CREATED_CHANNEL_CAPACITY);
         let plugins_manager = Arc::new(PluginsManager::new_with_options(
-            xedoc_home.to_path_buf(),
+            xkodr_home.to_path_buf(),
             restriction_product,
             auth_manager.get_api_auth_mode(),
         ));
@@ -478,7 +478,7 @@ impl ThreadManager {
             Arc::clone(&extensions),
         ));
         let skills_service = Arc::new(SkillsService::new_with_restriction_product(
-            xedoc_home,
+            xkodr_home,
             config.bundled_skills_enabled(),
             restriction_product,
         ));
@@ -502,74 +502,74 @@ impl ThreadManager {
                 ops_log: should_use_test_thread_manager_behavior()
                     .then(|| Arc::new(std::sync::Mutex::new(Vec::new()))),
             }),
-            _test_xedoc_home_guard: None,
+            _test_xkodr_home_guard: None,
         }
     }
 
-    /// Construct with a dummy AuthManager containing the provided XedocAuth.
+    /// Construct with a dummy AuthManager containing the provided XkodrAuth.
     /// Used for integration tests: should not be used by ordinary business logic.
     pub(crate) fn with_models_provider_for_tests(
-        auth: XedocAuth,
+        auth: XkodrAuth,
         provider: ModelProviderInfo,
     ) -> Self {
         set_thread_manager_test_mode_for_tests(/*enabled*/ true);
-        let xedoc_home = std::env::temp_dir().join(format!(
-            "xedoc-thread-manager-test-{}",
+        let xkodr_home = std::env::temp_dir().join(format!(
+            "xkodr-thread-manager-test-{}",
             uuid::Uuid::new_v4()
         ));
-        std::fs::create_dir_all(&xedoc_home)
-            .unwrap_or_else(|err| panic!("temp xedoc home dir create failed: {err}"));
+        std::fs::create_dir_all(&xkodr_home)
+            .unwrap_or_else(|err| panic!("temp xkodr home dir create failed: {err}"));
         let mut manager = Self::with_models_provider_and_home_for_tests(
             auth,
             provider,
-            xedoc_home.clone(),
+            xkodr_home.clone(),
             Arc::new(EnvironmentManager::default_for_tests()),
         );
-        manager._test_xedoc_home_guard = Some(TempXedocHomeGuard { path: xedoc_home });
+        manager._test_xkodr_home_guard = Some(TempXkodrHomeGuard { path: xkodr_home });
         manager
     }
 
-    /// Construct with a dummy AuthManager containing the provided XedocAuth and xedoc home.
+    /// Construct with a dummy AuthManager containing the provided XkodrAuth and xkodr home.
     /// Used for integration tests: should not be used by ordinary business logic.
     pub(crate) fn with_models_provider_and_home_for_tests(
-        auth: XedocAuth,
+        auth: XkodrAuth,
         provider: ModelProviderInfo,
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         environment_manager: Arc<EnvironmentManager>,
     ) -> Self {
         Self::with_models_provider_home_and_state_for_tests(
             auth,
             provider,
-            xedoc_home,
+            xkodr_home,
             environment_manager,
             /*state_db*/ None,
         )
     }
 
     pub(crate) fn with_models_provider_home_and_state_for_tests(
-        auth: XedocAuth,
+        auth: XkodrAuth,
         provider: ModelProviderInfo,
-        xedoc_home: PathBuf,
+        xkodr_home: PathBuf,
         environment_manager: Arc<EnvironmentManager>,
         state_db: Option<StateDbHandle>,
     ) -> Self {
         set_thread_manager_test_mode_for_tests(/*enabled*/ true);
         let auth_manager = AuthManager::from_auth_for_testing(auth);
         let installation_id = uuid::Uuid::new_v4().to_string();
-        let skills_xedoc_home = match AbsolutePathBuf::from_absolute_path_checked(&xedoc_home) {
-            Ok(xedoc_home) => xedoc_home,
-            Err(err) => panic!("test xedoc_home should be absolute: {err}"),
+        let skills_xkodr_home = match AbsolutePathBuf::from_absolute_path_checked(&xkodr_home) {
+            Ok(xkodr_home) => xkodr_home,
+            Err(err) => panic!("test xkodr_home should be absolute: {err}"),
         };
         let (thread_created_tx, _) = broadcast::channel(THREAD_CREATED_CHANNEL_CAPACITY);
         let restriction_product = SessionSource::Exec.restriction_product();
         let plugins_manager = Arc::new(PluginsManager::new_with_options(
-            xedoc_home.clone(),
+            xkodr_home.clone(),
             restriction_product,
             auth_manager.get_api_auth_mode(),
         ));
         let mcp_manager = Arc::new(McpManager::new(Arc::clone(&plugins_manager)));
         let skills_service = Arc::new(SkillsService::new_with_restriction_product(
-            skills_xedoc_home,
+            skills_xkodr_home,
             /*bundled_skills_enabled*/ true,
             restriction_product,
         ));
@@ -577,8 +577,8 @@ impl ThreadManager {
         // process store should construct ThreadManager::new with an explicit store.
         let thread_store: Arc<dyn ThreadStore> = Arc::new(LocalThreadStore::new(
             LocalThreadStoreConfig {
-                xedoc_home: xedoc_home.clone(),
-                sqlite_home: xedoc_home.clone(),
+                xkodr_home: xkodr_home.clone(),
+                sqlite_home: xkodr_home.clone(),
                 default_model_provider_id: OPENAI_PROVIDER_ID.to_string(),
             },
             state_db.clone(),
@@ -589,7 +589,7 @@ impl ThreadManager {
                 threads: Arc::new(RwLock::new(HashMap::new())),
                 thread_created_tx,
                 models_manager: create_model_provider(provider, Some(auth_manager.clone()))
-                    .models_manager(xedoc_home, /*config_model_catalog*/ None),
+                    .models_manager(xkodr_home, /*config_model_catalog*/ None),
                 environment_manager,
                 skills_service,
                 plugins_manager,
@@ -607,7 +607,7 @@ impl ThreadManager {
                 ops_log: should_use_test_thread_manager_behavior()
                     .then(|| Arc::new(std::sync::Mutex::new(Vec::new()))),
             }),
-            _test_xedoc_home_guard: None,
+            _test_xkodr_home_guard: None,
         }
     }
 
@@ -650,11 +650,11 @@ impl ThreadManager {
     pub fn validate_environment_selections(
         &self,
         environments: &[TurnEnvironmentSelection],
-    ) -> XedocResult<()> {
+    ) -> XkodrResult<()> {
         let mut environment_ids = HashSet::with_capacity(environments.len());
         for environment in environments {
             if !environment_ids.insert(environment.environment_id.as_str()) {
-                return Err(XedocErr::InvalidRequest(format!(
+                return Err(XkodrErr::InvalidRequest(format!(
                     "duplicate turn environment id `{}`",
                     environment.environment_id
                 )));
@@ -663,7 +663,7 @@ impl ThreadManager {
                 .environment_manager
                 .get_environment(&environment.environment_id)
                 .ok_or_else(|| {
-                    XedocErr::InvalidRequest(format!(
+                    XkodrErr::InvalidRequest(format!(
                         "unknown turn environment id `{}`",
                         environment.environment_id
                     ))
@@ -699,13 +699,13 @@ impl ThreadManager {
         self.state.thread_created_tx.subscribe()
     }
 
-    pub async fn get_thread(&self, thread_id: ThreadId) -> XedocResult<Arc<XedocThread>> {
+    pub async fn get_thread(&self, thread_id: ThreadId) -> XkodrResult<Arc<XkodrThread>> {
         self.state.get_thread(thread_id).await
     }
 
     /// Updates metadata for loaded and cold threads through one entrypoint.
     ///
-    /// Loaded threads route through `XedocThread`/`LiveThread`, so metadata changes stay ordered
+    /// Loaded threads route through `XkodrThread`/`LiveThread`, so metadata changes stay ordered
     /// with live rollout writes. Cold threads go directly to the store, which owns unloaded JSONL
     /// compatibility and SQLite metadata updates.
     pub async fn update_thread_metadata(
@@ -713,10 +713,10 @@ impl ThreadManager {
         thread_id: ThreadId,
         patch: ThreadMetadataPatch,
         include_archived: bool,
-    ) -> XedocResult<StoredThread> {
+    ) -> XkodrResult<StoredThread> {
         if let Ok(thread) = self.get_thread(thread_id).await {
             if thread.config_snapshot().await.ephemeral {
-                return Err(XedocErr::InvalidRequest(format!(
+                return Err(XkodrErr::InvalidRequest(format!(
                     "ephemeral thread does not support metadata updates: {thread_id}"
                 )));
             }
@@ -735,7 +735,7 @@ impl ThreadManager {
             .await
             .map_err(|err| match err {
                 ThreadStoreError::ThreadNotFound { thread_id } => {
-                    XedocErr::ThreadNotFound(thread_id)
+                    XkodrErr::ThreadNotFound(thread_id)
                 }
                 err => thread_store_metadata_update_error(thread_id, err),
             })
@@ -745,7 +745,7 @@ impl ThreadManager {
     pub async fn list_agent_subtree_thread_ids(
         &self,
         thread_id: ThreadId,
-    ) -> XedocResult<Vec<ThreadId>> {
+    ) -> XkodrResult<Vec<ThreadId>> {
         let mut subtree_thread_ids = Vec::new();
         let mut seen_thread_ids = HashSet::new();
         subtree_thread_ids.push(thread_id);
@@ -756,7 +756,7 @@ impl ThreadManager {
                 .list_thread_spawn_descendants(thread_id, /*status_filter*/ None)
                 .await
                 .map_err(|err| {
-                    XedocErr::Fatal(format!("failed to load thread-spawn descendants: {err}"))
+                    XkodrErr::Fatal(format!("failed to load thread-spawn descendants: {err}"))
                 })?
             {
                 if seen_thread_ids.insert(descendant_id) {
@@ -778,7 +778,7 @@ impl ThreadManager {
         Ok(subtree_thread_ids)
     }
 
-    pub async fn start_thread(&self, config: Config) -> XedocResult<NewThread> {
+    pub async fn start_thread(&self, config: Config) -> XkodrResult<NewThread> {
         // Box delegated thread-spawn futures so these convenience wrappers do
         // not inline the full spawn path into every caller's async state.
         Box::pin(self.start_thread_with_tools(config, Vec::new())).await
@@ -788,7 +788,7 @@ impl ThreadManager {
         &self,
         config: Config,
         dynamic_tools: Vec<xkodr_protocol::dynamic_tools::DynamicToolSpec>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let environments = default_thread_environment_selections(
             self.state.environment_manager.as_ref(),
             &config.cwd,
@@ -814,7 +814,7 @@ impl ThreadManager {
     pub async fn start_thread_with_options(
         &self,
         options: StartThreadOptions,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         self.start_thread_with_options_and_fork_source(options, /*forked_from_thread_id*/ None)
             .await
     }
@@ -823,7 +823,7 @@ impl ThreadManager {
         &self,
         options: StartThreadOptions,
         forked_from_thread_id: Option<ThreadId>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let agent_control = self.agent_control_for_config(&options.config);
         let (resumed_session_source, resumed_thread_source) = options
             .initial_history
@@ -861,7 +861,7 @@ impl ThreadManager {
         &self,
         forked_from_thread_id: ThreadId,
         mut options: StartThreadOptions,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let fork_source = self.get_thread(forked_from_thread_id).await?;
         // Persist queued rollout updates before reading the fork snapshot.
         fork_source.ensure_rollout_materialized().await;
@@ -872,7 +872,7 @@ impl ThreadManager {
             )
             .await
             .map_err(|err| {
-                XedocErr::Fatal(format!(
+                XkodrErr::Fatal(format!(
                     "failed to read subagent fork source {forked_from_thread_id}: {err}"
                 ))
             })?;
@@ -899,7 +899,7 @@ impl ThreadManager {
         auth_manager: Arc<AuthManager>,
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let initial_history = self.initial_history_from_rollout_path(rollout_path).await?;
         Box::pin(self.resume_thread_with_history(
             config,
@@ -919,7 +919,7 @@ impl ThreadManager {
         auth_manager: Arc<AuthManager>,
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         self.resume_thread_with_history_and_dynamic_tools(
             config,
             initial_history,
@@ -939,7 +939,7 @@ impl ThreadManager {
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
         dynamic_tools: Vec<xkodr_protocol::dynamic_tools::DynamicToolSpec>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let agent_control = self.agent_control_for_config(&config);
         let environments = default_thread_environment_selections(
             self.state.environment_manager.as_ref(),
@@ -987,7 +987,7 @@ impl ThreadManager {
         config: Config,
         user_shell_override: crate::shell::Shell,
         supports_openai_form_elicitation: bool,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let agent_control = self.agent_control_for_config(&config);
         let environments = default_thread_environment_selections(
             self.state.environment_manager.as_ref(),
@@ -1020,7 +1020,7 @@ impl ThreadManager {
         auth_manager: Arc<AuthManager>,
         user_shell_override: crate::shell::Shell,
         supports_openai_form_elicitation: bool,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let agent_control = self.agent_control_for_config(&config);
         let initial_history = self.initial_history_from_rollout_path(rollout_path).await?;
         let environments = default_thread_environment_selections(
@@ -1056,9 +1056,9 @@ impl ThreadManager {
     }
 
     /// Removes the thread from the manager's internal map, though the thread is stored
-    /// as `Arc<XedocThread>`, it is possible that other references to it exist elsewhere.
+    /// as `Arc<XkodrThread>`, it is possible that other references to it exist elsewhere.
     /// Returns the thread if the thread was found and removed.
-    pub async fn remove_thread(&self, thread_id: &ThreadId) -> Option<Arc<XedocThread>> {
+    pub async fn remove_thread(&self, thread_id: &ThreadId) -> Option<Arc<XkodrThread>> {
         self.state.threads.write().await.remove(thread_id)
     }
 
@@ -1124,7 +1124,7 @@ impl ThreadManager {
         path: PathBuf,
         thread_source: Option<ThreadSource>,
         parent_trace: Option<W3cTraceContext>,
-    ) -> XedocResult<NewThread>
+    ) -> XkodrResult<NewThread>
     where
         S: Into<ForkSnapshot>,
     {
@@ -1144,7 +1144,7 @@ impl ThreadManager {
     async fn initial_history_from_rollout_path(
         &self,
         rollout_path: PathBuf,
-    ) -> XedocResult<InitialHistory> {
+    ) -> XkodrResult<InitialHistory> {
         let requested_rollout_path = rollout_path.clone();
         let stored_thread = self
             .state
@@ -1168,7 +1168,7 @@ impl ThreadManager {
         thread_source: Option<ThreadSource>,
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
-    ) -> XedocResult<NewThread>
+    ) -> XkodrResult<NewThread>
     where
         S: Into<ForkSnapshot>,
     {
@@ -1193,7 +1193,7 @@ impl ThreadManager {
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
         dynamic_tools: Vec<xkodr_protocol::dynamic_tools::DynamicToolSpec>,
-    ) -> XedocResult<NewThread>
+    ) -> XkodrResult<NewThread>
     where
         S: Into<ForkSnapshot>,
     {
@@ -1218,7 +1218,7 @@ impl ThreadManager {
         parent_trace: Option<W3cTraceContext>,
         supports_openai_form_elicitation: bool,
         dynamic_tools: Vec<xkodr_protocol::dynamic_tools::DynamicToolSpec>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         // `forked_from_id()` describes this history's existing lineage. When
         // forking a resumed thread, the child copies the resumed thread itself.
         let source_thread_id = match &history {
@@ -1312,59 +1312,59 @@ impl ThreadManagerState {
     }
 
     /// Fetch a thread by ID or return ThreadNotFound.
-    pub(crate) async fn get_thread(&self, thread_id: ThreadId) -> XedocResult<Arc<XedocThread>> {
+    pub(crate) async fn get_thread(&self, thread_id: ThreadId) -> XkodrResult<Arc<XkodrThread>> {
         let threads = self.threads.read().await;
         match threads.get(&thread_id) {
             Some(thread) if !thread.session_source.is_internal() => Ok(thread.clone()),
-            Some(_) | None => Err(XedocErr::ThreadNotFound(thread_id)),
+            Some(_) | None => Err(XkodrErr::ThreadNotFound(thread_id)),
         }
     }
 
     pub(crate) async fn read_stored_thread(
         &self,
         params: ReadThreadParams,
-    ) -> XedocResult<StoredThread> {
+    ) -> XkodrResult<StoredThread> {
         let thread_id = params.thread_id;
         self.thread_store
             .read_thread(params)
             .await
             .map_err(|err| match err {
                 ThreadStoreError::ThreadNotFound { thread_id } => {
-                    XedocErr::ThreadNotFound(thread_id)
+                    XkodrErr::ThreadNotFound(thread_id)
                 }
                 ThreadStoreError::InvalidRequest { message } => {
                     if message.starts_with("no rollout found for thread id ") {
-                        XedocErr::ThreadNotFound(thread_id)
+                        XkodrErr::ThreadNotFound(thread_id)
                     } else {
-                        XedocErr::Fatal(format!(
+                        XkodrErr::Fatal(format!(
                             "failed to read stored thread {thread_id}: invalid thread-store request: {message}"
                         ))
                     }
                 }
-                err => XedocErr::Fatal(format!("failed to read stored thread {thread_id}: {err}")),
+                err => XkodrErr::Fatal(format!("failed to read stored thread {thread_id}: {err}")),
             })
     }
 
     pub(crate) async fn load_latest_model_context(
         &self,
         params: LoadThreadHistoryParams,
-    ) -> XedocResult<StoredModelContext> {
+    ) -> XkodrResult<StoredModelContext> {
         let thread_id = params.thread_id;
         self.thread_store
             .load_latest_model_context(params)
             .await
             .map_err(|err| match err {
                 ThreadStoreError::ThreadNotFound { thread_id } => {
-                    XedocErr::ThreadNotFound(thread_id)
+                    XkodrErr::ThreadNotFound(thread_id)
                 }
-                err => XedocErr::Fatal(format!(
+                err => XkodrErr::Fatal(format!(
                     "failed to load model context for thread {thread_id}: {err}"
                 )),
             })
     }
 
     /// Send an operation to a thread by ID.
-    pub(crate) async fn send_op(&self, thread_id: ThreadId, op: Op) -> XedocResult<String> {
+    pub(crate) async fn send_op(&self, thread_id: ThreadId, op: Op) -> XkodrResult<String> {
         let thread = self.get_thread(thread_id).await?;
         if let Some(ops_log) = &self.ops_log
             && let Ok(mut log) = ops_log.lock()
@@ -1375,7 +1375,7 @@ impl ThreadManagerState {
     }
 
     /// Remove a thread from the manager by ID, returning it when present.
-    pub(crate) async fn remove_thread(&self, thread_id: &ThreadId) -> Option<Arc<XedocThread>> {
+    pub(crate) async fn remove_thread(&self, thread_id: &ThreadId) -> Option<Arc<XkodrThread>> {
         self.threads.write().await.remove(thread_id)
     }
 
@@ -1524,7 +1524,7 @@ impl ThreadManagerState {
             InitialHistory::Resumed(_) | InitialHistory::Forked(_) => None,
         };
 
-        let env_originator = std::env::var(XEDOC_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR)
+        let env_originator = std::env::var(XKODR_INTERNAL_ORIGINATOR_OVERRIDE_ENV_VAR)
             .is_ok()
             .then(|| originator().value);
         effective_originator_value(
@@ -1541,7 +1541,7 @@ impl ThreadManagerState {
         &self,
         config: Config,
         agent_control: AgentControl,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         Box::pin(self.spawn_new_thread_with_source(
             config,
             agent_control,
@@ -1572,7 +1572,7 @@ impl ThreadManagerState {
         inherited_environments: Option<TurnEnvironmentSnapshot>,
         inherited_exec_policy: Option<Arc<crate::exec_policy::ExecPolicyManager>>,
         environments: Option<Vec<TurnEnvironmentSelection>>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let environments = environments.unwrap_or_else(|| {
             default_thread_environment_selections(
                 self.environment_manager.as_ref(),
@@ -1607,7 +1607,7 @@ impl ThreadManagerState {
     pub(crate) async fn resume_thread_with_history_with_source(
         &self,
         options: ResumeThreadWithHistoryOptions,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let ResumeThreadWithHistoryOptions {
             config,
             initial_history,
@@ -1662,7 +1662,7 @@ impl ThreadManagerState {
         inherited_exec_policy: Option<Arc<crate::exec_policy::ExecPolicyManager>>,
         environments: Option<Vec<TurnEnvironmentSelection>>,
         thread_extension_init: ExtensionDataInit,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let environments = environments.unwrap_or_else(|| {
             default_thread_environment_selections(
                 self.environment_manager.as_ref(),
@@ -1712,7 +1712,7 @@ impl ThreadManagerState {
         thread_extension_init: ExtensionDataInit,
         supports_openai_form_elicitation: bool,
         user_shell_override: Option<crate::shell::Shell>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         Box::pin(self.spawn_thread_with_source(
             config,
             initial_history,
@@ -1759,7 +1759,7 @@ impl ThreadManagerState {
         thread_extension_init: ExtensionDataInit,
         supports_openai_form_elicitation: bool,
         user_shell_override: Option<crate::shell::Shell>,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let is_resumed_thread = matches!(&initial_history, InitialHistory::Resumed(_));
         if let InitialHistory::Resumed(resumed) = &initial_history {
             let mut threads = self.threads.write().await;
@@ -1768,7 +1768,7 @@ impl ThreadManagerState {
                     if let Some(requested_rollout_path) = resumed.rollout_path.as_deref()
                         && thread.rollout_path().as_deref() != Some(requested_rollout_path)
                     {
-                        return Err(XedocErr::InvalidRequest(format!(
+                        return Err(XkodrErr::InvalidRequest(format!(
                             "thread {} is already running with a different rollout path",
                             resumed.conversation_id
                         )));
@@ -1854,7 +1854,7 @@ impl ThreadManagerState {
         session: Arc<Session>,
         io: SessionIo,
         session_source: SessionSource,
-    ) -> XedocResult<NewThread> {
+    ) -> XkodrResult<NewThread> {
         let thread_id = session.thread_id();
         let event = io.next_event().await?;
         let session_configured = match event {
@@ -1863,14 +1863,14 @@ impl ThreadManagerState {
                 msg: EventMsg::SessionConfigured(session_configured),
             } if id == INITIAL_SUBMIT_ID => session_configured,
             _ => {
-                return Err(XedocErr::SessionConfiguredNotFirstEvent);
+                return Err(XkodrErr::SessionConfiguredNotFirstEvent);
             }
         };
 
         {
             let mut threads = self.threads.write().await;
             if let std::collections::hash_map::Entry::Vacant(e) = threads.entry(thread_id) {
-                let thread = Arc::new(XedocThread::new(
+                let thread = Arc::new(XkodrThread::new(
                     session,
                     io,
                     session_configured.clone(),
@@ -1889,7 +1889,7 @@ impl ThreadManagerState {
         if let Err(err) = io.shutdown_and_wait().await {
             warn!("failed to shut down duplicate thread {thread_id}: {err}");
         }
-        Err(XedocErr::InvalidRequest(format!(
+        Err(XkodrErr::InvalidRequest(format!(
             "thread {thread_id} is already running"
         )))
     }
@@ -1902,10 +1902,10 @@ impl ThreadManagerState {
 fn stored_thread_to_initial_history(
     stored_thread: StoredThread,
     rollout_path: Option<PathBuf>,
-) -> XedocResult<InitialHistory> {
+) -> XkodrResult<InitialHistory> {
     let thread_id = stored_thread.thread_id;
     let history = stored_thread.history.ok_or_else(|| {
-        XedocErr::Fatal(format!(
+        XkodrErr::Fatal(format!(
             "thread {thread_id} did not include persisted history"
         ))
     })?;
@@ -1916,22 +1916,22 @@ fn stored_thread_to_initial_history(
     }))
 }
 
-fn thread_store_rollout_read_error(err: ThreadStoreError) -> XedocErr {
+fn thread_store_rollout_read_error(err: ThreadStoreError) -> XkodrErr {
     match err {
-        ThreadStoreError::ThreadNotFound { thread_id } => XedocErr::ThreadNotFound(thread_id),
-        ThreadStoreError::InvalidRequest { message } => XedocErr::InvalidRequest(message),
-        err => XedocErr::Fatal(format!("failed to read thread by rollout path: {err}")),
+        ThreadStoreError::ThreadNotFound { thread_id } => XkodrErr::ThreadNotFound(thread_id),
+        ThreadStoreError::InvalidRequest { message } => XkodrErr::InvalidRequest(message),
+        err => XkodrErr::Fatal(format!("failed to read thread by rollout path: {err}")),
     }
 }
 
-fn thread_store_metadata_update_error(thread_id: ThreadId, err: ThreadStoreError) -> XedocErr {
+fn thread_store_metadata_update_error(thread_id: ThreadId, err: ThreadStoreError) -> XkodrErr {
     match err {
-        ThreadStoreError::ThreadNotFound { thread_id } => XedocErr::ThreadNotFound(thread_id),
-        ThreadStoreError::InvalidRequest { message } => XedocErr::InvalidRequest(message),
-        ThreadStoreError::Unsupported { operation } => XedocErr::UnsupportedOperation(format!(
+        ThreadStoreError::ThreadNotFound { thread_id } => XkodrErr::ThreadNotFound(thread_id),
+        ThreadStoreError::InvalidRequest { message } => XkodrErr::InvalidRequest(message),
+        ThreadStoreError::Unsupported { operation } => XkodrErr::UnsupportedOperation(format!(
             "thread metadata update is not supported by this store: {operation}"
         )),
-        err => XedocErr::Fatal(format!(
+        err => XkodrErr::Fatal(format!(
             "failed to update thread metadata {thread_id}: {err}"
         )),
     }

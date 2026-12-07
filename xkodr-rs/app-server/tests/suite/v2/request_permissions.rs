@@ -29,16 +29,16 @@ async fn request_permissions_round_trip() -> Result<()> {
         "request_permissions currently rejects the target-native Windows cwd on the Linux host"
     );
 
-    let xedoc_home = tempfile::TempDir::new()?;
+    let xkodr_home = tempfile::TempDir::new()?;
     let responses = vec![
         create_request_permissions_sse_response("call1")?,
         create_final_assistant_message_sse_response("done")?,
     ];
     let server = create_mock_responses_server_sequence(responses).await;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -163,8 +163,8 @@ async fn request_permissions_round_trip() -> Result<()> {
     Ok(())
 }
 
-fn create_config_toml(xedoc_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

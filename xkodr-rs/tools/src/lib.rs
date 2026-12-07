@@ -1,5 +1,5 @@
 //! Shared tool definitions and Responses API tool primitives that can live
-//! outside `xedoc-core`.
+//! outside `xkodr-core`.
 
 mod dynamic_tool;
 mod function_call_error;

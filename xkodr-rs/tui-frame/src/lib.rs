@@ -1,4 +1,4 @@
-//! Frame scheduling primitives shared by Xedoc TUI crates.
+//! Frame scheduling primitives shared by Xkodr TUI crates.
 
 mod frame_rate_limiter;
 mod frame_requester;

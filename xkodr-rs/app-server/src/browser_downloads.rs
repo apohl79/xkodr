@@ -152,7 +152,7 @@ pub(crate) async fn save(
     let filename = format!("download-{basename}");
     let directory = selection
         .cwd
-        .join(&format!(".xedoc-downloads/{}", Uuid::now_v7()))
+        .join(&format!(".xkodr-downloads/{}", Uuid::now_v7()))
         .map_err(|error| format!("Cannot resolve browser download directory: {error}"))?;
     let path = directory
         .join(&filename)

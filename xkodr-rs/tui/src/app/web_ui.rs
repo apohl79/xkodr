@@ -824,7 +824,7 @@ fn upload_image(data_url: String) -> std::io::Result<tempfile::NamedTempFile> {
     reader.limits(limits);
     reader.decode().map_err(std::io::Error::other)?;
     let mut file = tempfile::Builder::new()
-        .prefix("xedoc-webui-")
+        .prefix("xkodr-webui-")
         .suffix(suffix)
         .tempfile()?;
     file.write_all(&bytes)?;

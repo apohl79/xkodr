@@ -27,10 +27,10 @@ pub enum MarketplaceRemoveError {
 }
 
 pub async fn remove_marketplace(
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     request: MarketplaceRemoveRequest,
 ) -> Result<MarketplaceRemoveOutcome, MarketplaceRemoveError> {
-    tokio::task::spawn_blocking(move || remove_marketplace_sync(xedoc_home.as_path(), request))
+    tokio::task::spawn_blocking(move || remove_marketplace_sync(xkodr_home.as_path(), request))
         .await
         .map_err(|err| {
             MarketplaceRemoveError::Internal(format!("failed to remove marketplace: {err}"))
@@ -38,16 +38,16 @@ pub async fn remove_marketplace(
 }
 
 fn remove_marketplace_sync(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     request: MarketplaceRemoveRequest,
 ) -> Result<MarketplaceRemoveOutcome, MarketplaceRemoveError> {
     let marketplace_name = request.marketplace_name;
     validate_plugin_segment(&marketplace_name, "marketplace name")
         .map_err(MarketplaceRemoveError::InvalidRequest)?;
 
-    let destination = marketplace_install_root(xedoc_home).join(&marketplace_name);
+    let destination = marketplace_install_root(xkodr_home).join(&marketplace_name);
     let config_outcome =
-        remove_user_marketplace_config(xedoc_home, &marketplace_name).map_err(|err| {
+        remove_user_marketplace_config(xkodr_home, &marketplace_name).map_err(|err| {
             MarketplaceRemoveError::Internal(format!(
                 "failed to remove marketplace '{marketplace_name}' from user config.toml: {err}"
             ))

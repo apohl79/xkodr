@@ -23,7 +23,7 @@ use xkodr_apply_patch::AppliedPatchDelta;
 use xkodr_apply_patch::ApplyPatchAction;
 use xkodr_exec_server::FileSystemSandboxContext;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::exec_output::StreamOutput;
 use xkodr_protocol::models::AdditionalPermissionProfile;
@@ -235,7 +235,7 @@ impl ToolRuntime<ApplyPatchRequest, ApplyPatchRuntimeOutput> for ApplyPatchRunti
             timed_out: false,
         };
         if failed && is_likely_sandbox_denied(attempt.sandbox, &output) {
-            return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+            return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                 output: Box::new(output),
                 network_policy_decision: None,
             })));

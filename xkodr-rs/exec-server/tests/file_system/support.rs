@@ -16,13 +16,13 @@ use xkodr_protocol::permissions::NetworkSandboxPolicy;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 use crate::common::exec_server::ExecServerHarness;
-use crate::common::exec_server::TestXedocHelperPaths;
+use crate::common::exec_server::TestXkodrHelperPaths;
 use crate::common::exec_server::exec_server;
-use crate::common::exec_server::test_xedoc_helper_paths;
+use crate::common::exec_server::test_xkodr_helper_paths;
 
 pub(crate) struct FileSystemContext {
     pub(crate) file_system: Arc<dyn ExecutorFileSystem>,
-    _helper_paths: Option<TestXedocHelperPaths>,
+    _helper_paths: Option<TestXkodrHelperPaths>,
     _server: Option<ExecServerHarness>,
 }
 
@@ -46,10 +46,10 @@ pub(crate) async fn create_file_system_context(
 ) -> Result<FileSystemContext> {
     match implementation {
         FileSystemImplementation::Local => {
-            let helper_paths = test_xedoc_helper_paths()?;
+            let helper_paths = test_xkodr_helper_paths()?;
             let runtime_paths = ExecServerRuntimePaths::new(
-                helper_paths.xedoc_exe.clone(),
-                helper_paths.xedoc_linux_sandbox_exe.clone(),
+                helper_paths.xkodr_exe.clone(),
+                helper_paths.xkodr_linux_sandbox_exe.clone(),
             )?;
             Ok(FileSystemContext {
                 file_system: Arc::new(LocalFileSystem::with_runtime_paths(runtime_paths)),

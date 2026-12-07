@@ -73,7 +73,7 @@ use crate::transcript_reflow::TranscriptReflowState;
 use crate::tui;
 use crate::tui::TuiEvent;
 use crate::update_action::UpdateAction;
-use crate::version::xedoc_cli_version;
+use crate::version::xkodr_cli_version;
 use crate::workspace_command::AppServerWorkspaceCommandRunner;
 use crate::workspace_command::WorkspaceCommandRunner;
 use color_eyre::eyre::Result;
@@ -146,7 +146,7 @@ use xkodr_app_server_protocol::Turn;
 use xkodr_app_server_protocol::TurnError as AppServerTurnError;
 use xkodr_app_server_protocol::TurnStatus;
 use xkodr_app_server_protocol::WriteStatus;
-use xkodr_app_server_protocol::XedocErrorInfo as AppServerXedocErrorInfo;
+use xkodr_app_server_protocol::XkodrErrorInfo as AppServerXkodrErrorInfo;
 use xkodr_config::CloudConfigBundleLoader;
 use xkodr_config::ConfigLayerStackOrdering;
 use xkodr_config::LoaderOverrides;
@@ -157,7 +157,7 @@ use xkodr_features::Feature;
 use xkodr_features::FeaturesToml;
 use xkodr_model_provider::create_model_provider;
 use xkodr_model_provider_info::ModelProviderInfo;
-use xkodr_models_manager::model_presets::HIDE_GPT_5_1_XEDOC_MAX_MIGRATION_PROMPT_CONFIG;
+use xkodr_models_manager::model_presets::HIDE_GPT_5_1_XKODR_MAX_MIGRATION_PROMPT_CONFIG;
 use xkodr_models_manager::model_presets::HIDE_GPT5_1_MIGRATION_PROMPT_CONFIG;
 use xkodr_otel::SessionTelemetry;
 use xkodr_otel::TelemetryAuthMode;
@@ -626,8 +626,8 @@ fn active_turn_not_steerable_turn_error(error: &TypedRequestError) -> Option<App
     };
     let turn_error: AppServerTurnError = serde_json::from_value(source.data.clone()?).ok()?;
     matches!(
-        turn_error.xedoc_error_info,
-        Some(AppServerXedocErrorInfo::ActiveTurnNotSteerable { .. })
+        turn_error.xkodr_error_info,
+        Some(AppServerXkodrErrorInfo::ActiveTurnNotSteerable { .. })
     )
     .then_some(turn_error)
 }
@@ -721,7 +721,7 @@ fn resumed_session_label(session: &ThreadSessionState) -> String {
 fn archived_session_guidance(err: &color_eyre::eyre::Report) -> Option<String> {
     let err = err.to_string();
     let message = &err[err.find("session ")?..];
-    if !message.contains(" is archived. Run `xedoc unarchive ") {
+    if !message.contains(" is archived. Run `xkodr unarchive ") {
         return None;
     }
     let message = message
@@ -764,7 +764,7 @@ impl App {
             initial_user_message,
             enhanced_keys_supported: self.enhanced_keys_supported,
             has_chatgpt_account: self.chat_widget.has_chatgpt_account(),
-            has_xedoc_backend_auth: self.chat_widget.has_xedoc_backend_auth(),
+            has_xkodr_backend_auth: self.chat_widget.has_xkodr_backend_auth(),
             model_catalog: self.model_catalog.clone(),
             is_first_run: false,
             status_account_display: self.chat_widget.status_account_display().cloned(),
@@ -887,7 +887,7 @@ impl App {
         ));
         let auth_mode = bootstrap.auth_mode;
         let has_chatgpt_account = bootstrap.has_chatgpt_account;
-        let has_xedoc_backend_auth = matches!(auth_mode, Some(TelemetryAuthMode::Chatgpt));
+        let has_xkodr_backend_auth = matches!(auth_mode, Some(TelemetryAuthMode::Chatgpt));
         let status_account_display = bootstrap.status_account_display.clone();
         let initial_plan_type = bootstrap.plan_type;
         let session_telemetry = SessionTelemetry::new(
@@ -908,7 +908,7 @@ impl App {
             .as_ref()
             .is_some_and(|cmd| !cmd.is_empty())
         {
-            session_telemetry.counter("xedoc.status_line", /*inc*/ 1, &[]);
+            session_telemetry.counter("xkodr.status_line", /*inc*/ 1, &[]);
         }
 
         let status_line_invalid_items_warned = Arc::new(AtomicBool::new(false));
@@ -956,7 +956,7 @@ impl App {
                     ),
                     enhanced_keys_supported,
                     has_chatgpt_account,
-                    has_xedoc_backend_auth,
+                    has_xkodr_backend_auth,
                     model_catalog: model_catalog.clone(),
                     is_first_run,
                     status_account_display: status_account_display.clone(),
@@ -995,7 +995,7 @@ impl App {
                     ),
                     enhanced_keys_supported,
                     has_chatgpt_account,
-                    has_xedoc_backend_auth,
+                    has_xkodr_backend_auth,
                     model_catalog: model_catalog.clone(),
                     is_first_run,
                     status_account_display: status_account_display.clone(),
@@ -1012,7 +1012,7 @@ impl App {
             }
             SessionSelection::Fork(target_session) => {
                 session_telemetry.counter(
-                    "xedoc.thread.fork",
+                    "xkodr.thread.fork",
                     /*inc*/ 1,
                     &[("source", "cli_subcommand")],
                 );
@@ -1033,7 +1033,7 @@ impl App {
                     ),
                     enhanced_keys_supported,
                     has_chatgpt_account,
-                    has_xedoc_backend_auth,
+                    has_xkodr_backend_auth,
                     model_catalog: model_catalog.clone(),
                     is_first_run,
                     status_account_display: status_account_display.clone(),

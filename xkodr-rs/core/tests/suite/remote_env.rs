@@ -23,11 +23,11 @@ use core_test_support::skip_if_target_windows;
 use core_test_support::submit_thread_settings;
 use core_test_support::test_docker_container_name;
 use core_test_support::test_target_os;
-use core_test_support::test_xedoc::TestXedoc;
-use core_test_support::test_xedoc::local;
-use core_test_support::test_xedoc::test_env;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::TestXkodr;
+use core_test_support::test_xkodr::local;
+use core_test_support::test_xkodr::test_env;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use core_test_support::wait_for_event_match;
 use futures::SinkExt;
@@ -96,8 +96,8 @@ use xkodr_protocol::request_user_input::RequestUserInputResponse;
 use xkodr_protocol::user_input::UserInput;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_path_uri::PathUri;
-async fn unified_exec_test(server: &wiremock::MockServer) -> Result<TestXedoc> {
-    let mut builder = test_xedoc().with_config(|config| {
+async fn unified_exec_test(server: &wiremock::MockServer) -> Result<TestXkodr> {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         let result = config.features.enable(Feature::UnifiedExec);
         assert!(
@@ -109,7 +109,7 @@ async fn unified_exec_test(server: &wiremock::MockServer) -> Result<TestXedoc> {
 }
 
 async fn submit_turn_with_approval_and_environments(
-    test: &TestXedoc,
+    test: &TestXkodr,
     prompt: &str,
     environments: Vec<TurnEnvironmentSelection>,
     approval_policy: AskForApproval,
@@ -118,7 +118,7 @@ async fn submit_turn_with_approval_and_environments(
         test.config.cwd.clone(),
         environments,
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: prompt.into(),
@@ -148,10 +148,10 @@ async fn submit_turn_with_approval_and_environments(
 }
 
 async fn expect_patch_approval(
-    test: &TestXedoc,
+    test: &TestXkodr,
     expected_call_id: &str,
 ) -> ApplyPatchApprovalRequestEvent {
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ApplyPatchApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -169,8 +169,8 @@ async fn expect_patch_approval(
     }
 }
 
-async fn wait_for_completion_without_patch_approval(test: &TestXedoc) {
-    let event = wait_for_event(&test.xedoc, |event| {
+async fn wait_for_completion_without_patch_approval(test: &TestXkodr) {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ApplyPatchApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -233,7 +233,7 @@ async fn remote_test_env_exposes_target_shell_to_model() -> Result<()> {
         ]),
     )
     .await;
-    let test = test_xedoc().build_with_auto_env(&server).await?;
+    let test = test_xkodr().build_with_auto_env(&server).await?;
 
     test.submit_turn("report remote environment").await?;
 
@@ -270,11 +270,11 @@ async fn explicit_remote_shell_runs_in_remote_cwd() -> Result<()> {
     let (shell, command) = match test_target_os() {
         TestTargetOs::Linux => (
             "bash",
-            r#"case "$PWD" in /tmp/xedoc-core-test-cwd-*) ;; *) echo "unexpected cwd: $PWD" >&2; exit 1 ;; esac"#,
+            r#"case "$PWD" in /tmp/xkodr-core-test-cwd-*) ;; *) echo "unexpected cwd: $PWD" >&2; exit 1 ;; esac"#,
         ),
         TestTargetOs::Windows => (
             "powershell",
-            r#"$cwd = (Get-Location).Path; if ($cwd -notlike 'C:\xedoc-core-test-cwd-*') { Write-Error "unexpected cwd: $cwd"; exit 1 }"#,
+            r#"$cwd = (Get-Location).Path; if ($cwd -notlike 'C:\xkodr-core-test-cwd-*') { Write-Error "unexpected cwd: $cwd"; exit 1 }"#,
         ),
         TestTargetOs::MacOs => unreachable!("remote test targets do not run macOS"),
     };
@@ -286,7 +286,7 @@ async fn explicit_remote_shell_runs_in_remote_cwd() -> Result<()> {
         "login": false,
         "yield_time_ms": 10_000,
     }))?;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         config
             .features
@@ -348,7 +348,7 @@ async fn step_world_state_does_not_duplicate_initial_environment_context() -> Re
             ]),
         )
         .await;
-        let mut builder = test_xedoc().with_config(move |config| {
+        let mut builder = test_xkodr().with_config(move |config| {
             if deferred_executor_enabled {
                 assert!(config.features.enable(Feature::DeferredExecutor).is_ok());
             }
@@ -413,7 +413,7 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
         ],
     )
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         assert!(config.features.enable(Feature::DeferredExecutor).is_ok());
         assert!(
             config
@@ -427,7 +427,7 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
     let next_workspace = TempDir::new()?;
     let next_cwd = next_workspace.path().abs();
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "pause before continuing".into(),
@@ -439,14 +439,14 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
             thread_settings: Default::default(),
         })
         .await?;
-    let request = wait_for_event_match(&test.xedoc, |event| match event {
+    let request = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::RequestUserInput(request) => Some(request.clone()),
         _ => None,
     })
     .await;
 
     submit_thread_settings(
-        &test.xedoc,
+        &test.xkodr,
         ThreadSettingsOverrides {
             environments: Some(TurnEnvironmentSelections::new(
                 next_cwd.clone(),
@@ -456,7 +456,7 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
         },
     )
     .await?;
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInputAnswer {
             id: request.turn_id,
             response: RequestUserInputResponse {
@@ -469,7 +469,7 @@ async fn settings_update_does_not_retarget_active_turn_environment() -> Result<(
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -677,7 +677,7 @@ async fn deferred_executor_starts_noise_connection_after_registration() -> Resul
         ],
     )
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         assert!(config.features.enable(Feature::DeferredExecutor).is_ok());
         assert!(config.features.enable(Feature::UnifiedExec).is_ok());
@@ -690,7 +690,7 @@ async fn deferred_executor_starts_noise_connection_after_registration() -> Resul
     let registration = environment_manager
         .register_deferred_noise_environment(REMOTE_ENVIRONMENT_ID.to_string(), provider.clone())?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "wait for the environment".into(),
@@ -716,7 +716,7 @@ async fn deferred_executor_starts_noise_connection_after_registration() -> Resul
     assert_eq!(response_mock.requests().len(), 1);
     assert_eq!(provider.calls.load(Ordering::Relaxed), 0);
     registration.complete(Ok(EnvironmentReadyInfo::default()))?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -774,7 +774,7 @@ async fn deferred_executor_loads_agents_md_when_environment_becomes_ready() -> R
         ],
     )
     .await;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_exec_server_url(format!("ws://{}", listener.local_addr()?))
         .with_config(|config| {
             assert!(config.features.enable(Feature::DeferredExecutor).is_ok());
@@ -791,7 +791,7 @@ async fn deferred_executor_loads_agents_md_when_environment_becomes_ready() -> R
         .await
         .context("thread startup should not wait for the remote environment")??;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "load the environment instructions".into(),
@@ -806,7 +806,7 @@ async fn deferred_executor_loads_agents_md_when_environment_becomes_ready() -> R
     wait_for_response_request_count(&response_mock, /*expected_count*/ 1).await;
     let agents_path = PathUri::from_abs_path(&test.config.cwd).join("AGENTS.md")?;
     attach_tx.send(()).expect("attach environment");
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -822,7 +822,7 @@ async fn deferred_executor_loads_agents_md_when_environment_becomes_ready() -> R
     assert_eq!(environment_instructions_occurrences(&requests[0]), 1);
     assert_eq!(environment_instructions_occurrences(&requests[1]), 1);
     assert_eq!(environment_instructions_occurrences(&requests[2]), 1);
-    assert_eq!(test.xedoc.instruction_sources().await, vec![agents_path]);
+    assert_eq!(test.xkodr.instruction_sources().await, vec![agents_path]);
 
     Ok(())
 }
@@ -870,7 +870,7 @@ async fn deferred_executor_wait_reports_startup_failure() -> Result<()> {
         ],
     )
     .await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         assert!(config.features.enable(Feature::DeferredExecutor).is_ok());
         assert!(config.features.enable(Feature::UnifiedExec).is_ok());
@@ -884,7 +884,7 @@ async fn deferred_executor_wait_reports_startup_failure() -> Result<()> {
         Arc::new(FailingNoiseConnectProvider::default()),
     )?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "wait for the environment".into(),
@@ -909,7 +909,7 @@ async fn deferred_executor_wait_reports_startup_failure() -> Result<()> {
     wait_for_response_request_count(&response_mock, /*expected_count*/ 1).await;
     assert_eq!(response_mock.requests().len(), 1);
     registration.complete(Err("CCA provisioning failed".to_string()))?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -981,7 +981,7 @@ async fn deferred_executor_compaction_preserves_then_updates_environment_once() 
         ],
     )
     .await;
-    let mut builder = test_xedoc()
+    let mut builder = test_xkodr()
         .with_exec_server_url(format!("ws://{}", listener.local_addr()?))
         .with_config(|config| {
             config.project_doc_max_bytes = 0;
@@ -1001,7 +1001,7 @@ async fn deferred_executor_compaction_preserves_then_updates_environment_once() 
         .await
         .context("thread startup should not wait for the remote environment")??;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "wait for the environment".into(),
@@ -1013,14 +1013,14 @@ async fn deferred_executor_compaction_preserves_then_updates_environment_once() 
             thread_settings: Default::default(),
         })
         .await?;
-    let request = wait_for_event_match(&test.xedoc, |event| match event {
+    let request = wait_for_event_match(&test.xkodr, |event| match event {
         EventMsg::RequestUserInput(request) => Some(request.clone()),
         _ => None,
     })
     .await;
 
     serve_environment_info(listener).await;
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInputAnswer {
             id: request.turn_id,
             response: RequestUserInputResponse {
@@ -1033,7 +1033,7 @@ async fn deferred_executor_compaction_preserves_then_updates_environment_once() 
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -1072,9 +1072,9 @@ async fn deferred_executor_compaction_preserves_then_updates_environment_once() 
         .expect("the next sampling step should report that the environment is ready");
     assert!(starting_index < ready_index);
 
-    test.xedoc.ensure_rollout_materialized().await;
-    test.xedoc.flush_rollout().await?;
-    let rollout_path = test.xedoc.rollout_path().context("rollout path")?;
+    test.xkodr.ensure_rollout_materialized().await;
+    test.xkodr.flush_rollout().await?;
+    let rollout_path = test.xkodr.rollout_path().context("rollout path")?;
     let rollout = fs::read_to_string(rollout_path)?;
     let world_state_items = rollout
         .lines()
@@ -1180,7 +1180,7 @@ fn remote_exec(script: &str) -> Result<()> {
 }
 
 async fn exec_command_routing_output(
-    test: &TestXedoc,
+    test: &TestXkodr,
     server: &wiremock::MockServer,
     call_id: &str,
     arguments: Value,
@@ -1224,7 +1224,7 @@ async fn exec_command_routes_to_selected_remote_environment() -> Result<()> {
     fs::write(local_cwd.path().join("marker.txt"), "local-routing")?;
     let local_selection = local(local_cwd.path().abs());
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-routing-{}",
+        "/tmp/xkodr-remote-routing-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1303,7 +1303,7 @@ async fn remote_exec_materializes_target_roots_before_sandbox_selection() -> Res
     let test = unified_exec_test(&server).await?;
     let local_cwd = TempDir::new()?;
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-target-roots-{}",
+        "/tmp/xkodr-remote-target-roots-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1371,7 +1371,7 @@ async fn remote_exec_materializes_target_roots_before_sandbox_selection() -> Res
     );
     let (sandbox_policy, permission_profile) =
         turn_permission_fields(permission_profile, test.config.cwd.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "try to read the denied remote workspace root".into(),
@@ -1411,7 +1411,7 @@ async fn remote_exec_materializes_target_roots_before_sandbox_selection() -> Res
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -1450,7 +1450,7 @@ async fn remote_request_permissions_grant_unblocks_later_remote_exec() -> Result
     skip_if_no_remote_env!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.use_experimental_unified_exec_tool = true;
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
         config
@@ -1470,7 +1470,7 @@ async fn remote_request_permissions_grant_unblocks_later_remote_exec() -> Result
 
     let local_cwd = TempDir::new()?;
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-request-permissions-{}",
+        "/tmp/xkodr-remote-request-permissions-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1565,7 +1565,7 @@ async fn remote_request_permissions_grant_unblocks_later_remote_exec() -> Result
     )
     .await?;
 
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::RequestPermissions(_) | EventMsg::TurnComplete(_)
@@ -1583,14 +1583,14 @@ async fn remote_request_permissions_grant_unblocks_later_remote_exec() -> Result
     assert_eq!(request.cwd.as_ref(), Some(&remote_cwd));
     assert_eq!(request.permissions, expected_permissions);
 
-    test.xedoc
+    test.xkodr
         .submit(Op::RequestPermissionsResponse {
             id: "permissions-call".to_string(),
             response: approved_response.clone(),
         })
         .await?;
 
-    let event = wait_for_event(&test.xedoc, |event| {
+    let event = wait_for_event(&test.xkodr, |event| {
         matches!(
             event,
             EventMsg::ExecApprovalRequest(_) | EventMsg::TurnComplete(_)
@@ -1654,12 +1654,12 @@ async fn apply_patch_freeform_routes_to_selected_remote_environment() -> Result<
     skip_if_no_remote_env!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc();
+    let mut builder = test_xkodr();
     let test = builder.build_with_remote_and_local_env(&server).await?;
     let local_cwd = TempDir::new()?;
     let file_name = "apply_patch_remote_freeform.txt";
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-apply-patch-freeform-{}",
+        "/tmp/xkodr-remote-apply-patch-freeform-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1741,13 +1741,13 @@ async fn apply_patch_approvals_are_remembered_per_environment() -> Result<()> {
     skip_if_no_remote_env!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut builder = test_xedoc().with_config(|config| {
+    let mut builder = test_xkodr().with_config(|config| {
         config.permissions.approval_policy = Constrained::allow_any(AskForApproval::OnRequest);
     });
     let test = builder.build_with_remote_and_local_env(&server).await?;
     let local_cwd = TempDir::new()?;
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-apply-patch-approval-cwd-{}",
+        "/tmp/xkodr-remote-apply-patch-approval-cwd-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1761,7 +1761,7 @@ async fn apply_patch_approvals_are_remembered_per_environment() -> Result<()> {
         .await?;
 
     let target_path = PathBuf::from(format!(
-        "/tmp/xedoc-apply-patch-approval-scope-{}.txt",
+        "/tmp/xkodr-apply-patch-approval-scope-{}.txt",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -1844,13 +1844,13 @@ async fn apply_patch_approvals_are_remembered_per_environment() -> Result<()> {
     )
     .await?;
     let approval = expect_patch_approval(&test, "call-local").await;
-    test.xedoc
+    test.xkodr
         .submit(Op::PatchApproval {
             id: approval.call_id,
             decision: ReviewDecision::ApprovedForSession,
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -1864,13 +1864,13 @@ async fn apply_patch_approvals_are_remembered_per_environment() -> Result<()> {
     )
     .await?;
     let approval = expect_patch_approval(&test, "call-remote").await;
-    test.xedoc
+    test.xkodr
         .submit(Op::PatchApproval {
             id: approval.call_id,
             decision: ReviewDecision::ApprovedForSession,
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -1934,7 +1934,7 @@ async fn apply_patch_intercepted_exec_command_routes_to_selected_remote_environm
     let local_cwd = TempDir::new()?;
     let file_name = "apply_patch_remote_exec.txt";
     let remote_cwd = PathBuf::from(format!(
-        "/tmp/xedoc-remote-apply-patch-exec-{}",
+        "/tmp/xkodr-remote-apply-patch-exec-{}",
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis()
     ))
     .abs();
@@ -2028,7 +2028,7 @@ async fn remote_test_env_sandboxed_read_allows_readable_root() -> Result<()> {
     let test_env = test_env().await?;
     let file_system = test_env.environment().get_filesystem();
 
-    let allowed_dir = PathBuf::from(format!("/tmp/xedoc-remote-readable-{}", std::process::id()));
+    let allowed_dir = PathBuf::from(format!("/tmp/xkodr-remote-readable-{}", std::process::id()));
     let file_path = allowed_dir.join("note.txt");
     let allowed_dir_uri = PathUri::from_host_native_path(&allowed_dir)?;
     let file_path_uri = PathUri::from_host_native_path(&file_path)?;
@@ -2076,7 +2076,7 @@ async fn remote_test_env_sandboxed_read_rejects_symlink_parent_dotdot_escape() -
     let test_env = test_env().await?;
     let file_system = test_env.environment().get_filesystem();
 
-    let root = PathBuf::from(format!("/tmp/xedoc-remote-dotdot-{}", std::process::id()));
+    let root = PathBuf::from(format!("/tmp/xkodr-remote-dotdot-{}", std::process::id()));
     let allowed_dir = root.join("allowed");
     let outside_dir = root.join("outside");
     let secret_path = root.join("secret.txt");
@@ -2111,7 +2111,7 @@ async fn remote_test_env_remove_removes_symlink_not_target() -> Result<()> {
     let file_system = test_env.environment().get_filesystem();
 
     let root = PathBuf::from(format!(
-        "/tmp/xedoc-remote-remove-link-{}",
+        "/tmp/xkodr-remote-remove-link-{}",
         std::process::id()
     ));
     let allowed_dir = root.join("allowed");
@@ -2183,7 +2183,7 @@ async fn remote_test_env_copy_preserves_symlink_source() -> Result<()> {
     let file_system = test_env.environment().get_filesystem();
 
     let root = PathBuf::from(format!(
-        "/tmp/xedoc-remote-copy-link-{}",
+        "/tmp/xkodr-remote-copy-link-{}",
         std::process::id()
     ));
     let allowed_dir = root.join("allowed");

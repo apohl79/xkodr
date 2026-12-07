@@ -24,10 +24,10 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Starts a best-effort background job that compresses cold local rollout files.
 ///
 /// The worker is fire-and-forget: failures are logged, startup is not blocked,
-/// and a run marker under `xedoc_home` prevents overlapping or too-frequent
+/// and a run marker under `xkodr_home` prevents overlapping or too-frequent
 /// compression runs from the same local store.
-pub fn spawn_rollout_compression_worker(xedoc_home: PathBuf) {
-    worker::spawn(xedoc_home)
+pub fn spawn_rollout_compression_worker(xkodr_home: PathBuf) {
+    worker::spawn(xkodr_home)
 }
 
 /// Returns the modified time for the existing plain or compressed rollout file.
@@ -265,8 +265,8 @@ mod worker {
     }
 
     impl CompressionRunMarker {
-        pub(super) fn try_claim(xedoc_home: &Path) -> io::Result<Option<Self>> {
-            let marker_dir = xedoc_home.join(".tmp");
+        pub(super) fn try_claim(xkodr_home: &Path) -> io::Result<Option<Self>> {
+            let marker_dir = xkodr_home.join(".tmp");
             std::fs::create_dir_all(marker_dir.as_path())?;
             let path = marker_dir.join(RUN_MARKER_FILE_NAME);
             match create_run_marker_file(path.as_path()) {
@@ -315,33 +315,33 @@ mod worker {
         }
     }
 
-    pub(super) fn spawn(xedoc_home: PathBuf) {
+    pub(super) fn spawn(xkodr_home: PathBuf) {
         let Ok(handle) = tokio::runtime::Handle::try_current() else {
             metrics::run("skipped_no_runtime");
             warn!(
                 "failed to start rollout compression worker for {}: no Tokio runtime",
-                xedoc_home.display()
+                xkodr_home.display()
             );
             return;
         };
         handle.spawn(async move {
-            if let Err(err) = run(xedoc_home.clone()).await {
+            if let Err(err) = run(xkodr_home.clone()).await {
                 warn!(
                     "rollout compression worker failed for {}: {err}",
-                    xedoc_home.display()
+                    xkodr_home.display()
                 );
             }
         });
     }
 
-    pub(super) async fn run(xedoc_home: PathBuf) -> io::Result<()> {
-        let marker = match CompressionRunMarker::try_claim(xedoc_home.as_path()) {
+    pub(super) async fn run(xkodr_home: PathBuf) -> io::Result<()> {
+        let marker = match CompressionRunMarker::try_claim(xkodr_home.as_path()) {
             Ok(Some(marker)) => marker,
             Ok(None) => {
                 metrics::run("skipped_already_running");
                 debug!(
                     "rollout compression worker recently ran or is already running for {}",
-                    xedoc_home.display()
+                    xkodr_home.display()
                 );
                 return Ok(());
             }
@@ -354,11 +354,11 @@ mod worker {
         metrics::run("started");
         let started_at = Instant::now();
         let result = async {
-            cleanup_stale_temps(xedoc_home.as_path()).await?;
+            cleanup_stale_temps(xkodr_home.as_path()).await?;
             let mut stats = CompressionStats::default();
             for root in [
-                xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR),
-                xedoc_home.join(SESSIONS_SUBDIR),
+                xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR),
+                xkodr_home.join(SESSIONS_SUBDIR),
             ] {
                 if started_at.elapsed() >= WORKER_MAX_RUNTIME {
                     break;
@@ -717,10 +717,10 @@ mod worker {
         file.set_permissions(permissions.clone())
     }
 
-    async fn cleanup_stale_temps(xedoc_home: &Path) -> io::Result<()> {
+    async fn cleanup_stale_temps(xkodr_home: &Path) -> io::Result<()> {
         for root in [
-            xedoc_home.join(SESSIONS_SUBDIR),
-            xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR),
+            xkodr_home.join(SESSIONS_SUBDIR),
+            xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR),
         ] {
             cleanup_stale_temps_in_root(root.as_path()).await?;
         }
@@ -796,17 +796,17 @@ mod worker {
 mod metrics {
     use std::time::Duration;
 
-    const FILE_COMPRESSED_BYTES_HISTOGRAM: &str = "xedoc.rollout_compression.file.compressed_bytes";
-    const FILE_COUNTER: &str = "xedoc.rollout_compression.file";
-    const FILE_DURATION_HISTOGRAM: &str = "xedoc.rollout_compression.file.duration_ms";
-    const FILE_SOURCE_BYTES_HISTOGRAM: &str = "xedoc.rollout_compression.file.source_bytes";
+    const FILE_COMPRESSED_BYTES_HISTOGRAM: &str = "xkodr.rollout_compression.file.compressed_bytes";
+    const FILE_COUNTER: &str = "xkodr.rollout_compression.file";
+    const FILE_DURATION_HISTOGRAM: &str = "xkodr.rollout_compression.file.duration_ms";
+    const FILE_SOURCE_BYTES_HISTOGRAM: &str = "xkodr.rollout_compression.file.source_bytes";
     const FILE_COMPRESSION_RATIO_HISTOGRAM: &str =
-        "xedoc.rollout_compression.file.compression_ratio";
-    const MATERIALIZE_COUNTER: &str = "xedoc.rollout_compression.materialize";
-    const RUN_COUNTER: &str = "xedoc.rollout_compression.run";
-    const RUN_DURATION_HISTOGRAM: &str = "xedoc.rollout_compression.run.duration_ms";
+        "xkodr.rollout_compression.file.compression_ratio";
+    const MATERIALIZE_COUNTER: &str = "xkodr.rollout_compression.materialize";
+    const RUN_COUNTER: &str = "xkodr.rollout_compression.run";
+    const RUN_DURATION_HISTOGRAM: &str = "xkodr.rollout_compression.run.duration_ms";
     const RATIO_BASIS_POINTS: u128 = 10_000;
-    const TEMP_CLEANUP_COUNTER: &str = "xedoc.rollout_compression.temp_cleanup";
+    const TEMP_CLEANUP_COUNTER: &str = "xkodr.rollout_compression.temp_cleanup";
 
     pub(super) fn file(outcome: &'static str) {
         counter(FILE_COUNTER, &[("outcome", outcome)]);

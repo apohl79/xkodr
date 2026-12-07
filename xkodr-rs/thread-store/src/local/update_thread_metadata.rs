@@ -116,7 +116,7 @@ pub(super) async fn update_thread_metadata(
         // legacy SessionMeta compatibility path below.
         if let Some(name) = patch.name.as_ref()
             && let Err(err) = append_thread_name(
-                store.config.xedoc_home.as_path(),
+                store.config.xkodr_home.as_path(),
                 thread_id,
                 name.as_deref().unwrap_or_default(),
             )
@@ -746,7 +746,7 @@ async fn apply_thread_name(
     }
 
     append_thread_name_with_source(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         thread_id,
         &name,
         Some(title_source),
@@ -769,7 +769,7 @@ async fn resolve_rollout_path(
 
     let state_db_ctx = store.state_db().await;
     let active_path = find_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         &thread_id.to_string(),
         state_db_ctx.as_deref(),
     )
@@ -789,7 +789,7 @@ async fn resolve_rollout_path(
         });
     }
     find_archived_thread_path_by_id_str(
-        store.config.xedoc_home.as_path(),
+        store.config.xkodr_home.as_path(),
         &thread_id.to_string(),
         state_db_ctx.as_deref(),
     )
@@ -807,5 +807,5 @@ async fn resolve_rollout_path(
 }
 
 fn rollout_path_is_archived(store: &LocalThreadStore, path: &Path) -> bool {
-    path.starts_with(store.config.xedoc_home.join(ARCHIVED_SESSIONS_SUBDIR))
+    path.starts_with(store.config.xkodr_home.join(ARCHIVED_SESSIONS_SUBDIR))
 }

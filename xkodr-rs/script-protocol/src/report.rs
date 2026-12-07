@@ -1,4 +1,4 @@
-//! Bounded declarative documents rendered by Xedoc report surfaces.
+//! Bounded declarative documents rendered by Xkodr report surfaces.
 
 use serde::Deserialize;
 use serde::Deserializer;

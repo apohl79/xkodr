@@ -9,7 +9,7 @@ use core_test_support::process::wait_for_process_exit;
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::stdio_server_bin;
-use core_test_support::test_xedoc::test_xedoc;
+use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_mcp_server;
 use xkodr_config::DEFAULT_MCP_SERVER_ENVIRONMENT_ID;
 use xkodr_config::types::McpServerConfig;
@@ -24,7 +24,7 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
     let pid_file = temp_dir.path().join("mcp.pid");
     let pid_file_for_config = pid_file.clone();
     let command = stdio_server_bin()?;
-    let fixture = test_xedoc()
+    let fixture = test_xkodr()
         .with_config(move |config| {
             let mut servers = config.mcp_servers.get().clone();
             servers.insert(
@@ -64,7 +64,7 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
         })
         .build(&server)
         .await?;
-    wait_for_mcp_server(&fixture.xedoc, "refresh_cleanup").await?;
+    wait_for_mcp_server(&fixture.xkodr, "refresh_cleanup").await?;
 
     let superseded_pid = wait_for_pid_file(&pid_file).await?;
     assert!(process_is_alive(&superseded_pid)?);
@@ -75,10 +75,10 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
         "timeout_ms": 1_000
     });
     let long_call = tokio::spawn({
-        let xedoc = Arc::clone(&fixture.xedoc);
+        let xkodr = Arc::clone(&fixture.xkodr);
         let barrier = barrier.clone();
         async move {
-            xedoc
+            xkodr
                 .call_mcp_tool(
                     "refresh_cleanup",
                     "sync",
@@ -92,7 +92,7 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
         }
     });
     fixture
-        .xedoc
+        .xkodr
         .call_mcp_tool(
             "refresh_cleanup",
             "sync",
@@ -112,7 +112,7 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
     )
     .await;
     fixture
-        .xedoc
+        .xkodr
         .set_openai_form_elicitation_support(/*supported*/ true)
         .await?;
     fixture.submit_turn("refresh MCP servers").await?;
@@ -130,6 +130,6 @@ async fn refresh_keeps_superseded_mcp_server_alive_for_in_flight_calls() -> anyh
     wait_for_process_exit(&superseded_pid).await?;
     assert!(process_is_alive(&replacement_pid)?);
 
-    fixture.xedoc.shutdown_and_wait().await?;
+    fixture.xkodr.shutdown_and_wait().await?;
     wait_for_process_exit(&replacement_pid).await
 }

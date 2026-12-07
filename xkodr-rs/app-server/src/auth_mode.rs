@@ -1,8 +1,8 @@
 use xkodr_app_server_protocol::AuthMode as ApiAuthMode;
 use xkodr_protocol::auth::AuthMode;
 
-/// Converts the domain auth mode owned by `xedoc-protocol` into the app-server wire type owned by
-/// `xedoc-app-server-protocol`.
+/// Converts the domain auth mode owned by `xkodr-protocol` into the app-server wire type owned by
+/// `xkodr-app-server-protocol`.
 ///
 /// The types stay separate so app-server protocol ownership does not leak into domain crates.
 /// Because this crate owns neither type, Rust's orphan rules require an explicit conversion

@@ -1,6 +1,6 @@
 //! Session- and turn-scoped helpers for talking to model provider APIs.
 //!
-//! `ModelClient` is intended to live for the lifetime of a Xedoc session and holds the stable
+//! `ModelClient` is intended to live for the lifetime of a Xkodr session and holds the stable
 //! configuration and state needed to talk to a provider (auth, provider selection, conversation id,
 //! and transport fallback state).
 //!
@@ -62,7 +62,7 @@ use xkodr_http_client::HttpClientFactory;
 use xkodr_login::AuthManager;
 use xkodr_login::RefreshTokenError;
 use xkodr_login::UnauthorizedRecovery;
-use xkodr_login::XedocAuth;
+use xkodr_login::XkodrAuth;
 use xkodr_login::default_client::add_originator_header;
 use xkodr_login::default_client::build_default_reqwest_client_for_route;
 use xkodr_otel::SessionTelemetry;
@@ -103,7 +103,7 @@ use crate::client_common::Prompt;
 use crate::client_common::ResponseEvent;
 use crate::client_common::ResponseStream;
 use crate::history_projection::ProviderProvenance;
-use crate::responses_metadata::XedocResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesMetadata;
 use crate::util::now_unix_timestamp_ms;
 use xkodr_login::auth::AgentIdentityAuthPolicy;
 use xkodr_model_provider::AgentIdentitySessionFallback;
@@ -115,7 +115,7 @@ use xkodr_model_provider_info::DEFAULT_WEBSOCKET_CONNECT_TIMEOUT_MS;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_model_provider_info::WireApi;
 use xkodr_protocol::error::Result;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_provider_gemini::GeminiThoughtSignatureStore;
 use xkodr_response_debug_context::extract_response_debug_context;
 use xkodr_response_debug_context::extract_response_debug_context_from_api_error;
@@ -123,21 +123,21 @@ use xkodr_response_debug_context::telemetry_api_error_message;
 use xkodr_response_debug_context::telemetry_transport_error_message;
 
 pub const OPENAI_BETA_HEADER: &str = "OpenAI-Beta";
-pub const X_XEDOC_INSTALLATION_ID_HEADER: &str = "x-codex-installation-id";
-pub const X_XEDOC_TURN_STATE_HEADER: &str = "x-codex-turn-state";
-pub const X_XEDOC_TURN_METADATA_HEADER: &str = "x-codex-turn-metadata";
-pub const X_XEDOC_PARENT_THREAD_ID_HEADER: &str = "x-codex-parent-thread-id";
-pub const X_XEDOC_WINDOW_ID_HEADER: &str = "x-codex-window-id";
+pub const X_XKODR_INSTALLATION_ID_HEADER: &str = "x-codex-installation-id";
+pub const X_XKODR_TURN_STATE_HEADER: &str = "x-codex-turn-state";
+pub const X_XKODR_TURN_METADATA_HEADER: &str = "x-codex-turn-metadata";
+pub const X_XKODR_PARENT_THREAD_ID_HEADER: &str = "x-codex-parent-thread-id";
+pub const X_XKODR_WINDOW_ID_HEADER: &str = "x-codex-window-id";
 pub const X_OPENAI_MEMGEN_REQUEST_HEADER: &str = "x-openai-memgen-request";
 pub const X_OPENAI_SUBAGENT_HEADER: &str = "x-openai-subagent";
 pub const X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER: &str =
     "x-responsesapi-include-timing-metrics";
-const X_XEDOC_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY: &str =
+const X_XKODR_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY: &str =
     "x-codex-ws-stream-request-start-ms";
 const WS_REQUEST_HEADER_RESPONSES_LITE_CLIENT_METADATA_KEY: &str =
     "ws_request_header_x_openai_internal_codex_responses_lite";
 const RESPONSES_WEBSOCKETS_V2_BETA_HEADER_VALUE: &str = "responses_websockets=2026-02-06";
-const X_OPENAI_INTERNAL_XEDOC_RESPONSES_LITE_HEADER: &str =
+const X_OPENAI_INTERNAL_XKODR_RESPONSES_LITE_HEADER: &str =
     "x-openai-internal-codex-responses-lite";
 const RESPONSES_ENDPOINT: &str = "/responses";
 const RESPONSES_COMPACT_ENDPOINT: &str = "/responses/compact";
@@ -201,7 +201,7 @@ struct ModelClientState {
 /// Keeping this as a single bundle ensures prewarm and normal request paths
 /// share the same auth/provider setup flow.
 struct CurrentClientSetup {
-    auth: Option<XedocAuth>,
+    auth: Option<XkodrAuth>,
     api_provider: ApiProvider,
     api_auth: SharedAuthProvider,
     agent_identity_telemetry: Option<AgentIdentityTelemetry>,
@@ -220,7 +220,7 @@ impl RequestRouteTelemetry {
 
 /// A session-scoped client for model-provider API calls.
 ///
-/// This holds configuration and state that should be shared across turns within a Xedoc session
+/// This holds configuration and state that should be shared across turns within a Xkodr session
 /// (auth, provider selection, thread id, and transport fallback state).
 ///
 /// WebSocket fallback is session-scoped: once a turn activates the HTTP fallback, subsequent turns
@@ -246,7 +246,7 @@ pub struct ModelClient {
 /// - The `x-codex-turn-state` sticky-routing token, which must be replayed for all requests within
 ///   the same turn.
 ///
-/// Create a fresh `ModelClientSession` for each Xedoc turn. Reusing it across turns would replay
+/// Create a fresh `ModelClientSession` for each Xkodr turn. Reusing it across turns would replay
 /// the previous turn's sticky-routing token into the next turn, which violates the client/server
 /// contract and can cause routing bugs.
 pub struct ModelClientSession {
@@ -362,7 +362,7 @@ impl ModelClient {
     #[allow(clippy::too_many_arguments)]
     /// Creates a new session-scoped `ModelClient`.
     ///
-    /// All arguments are expected to be stable for the lifetime of a Xedoc session. Per-turn values
+    /// All arguments are expected to be stable for the lifetime of a Xkodr session. Per-turn values
     /// are passed to [`ModelClientSession::stream`] (and other turn-scoped methods) explicitly. The
     /// HTTP client factory must come from the effective session configuration so every transport
     /// observes the resolved outbound proxy policy.
@@ -533,7 +533,7 @@ impl ModelClient {
         if activated {
             warn!("falling back to HTTP");
             session_telemetry.counter(
-                "xedoc.transport.fallback_to_http",
+                "xkodr.transport.fallback_to_http",
                 /*inc*/ 1,
                 &[("from_wire_api", "responses_websocket")],
             );
@@ -558,7 +558,7 @@ impl ModelClient {
         turn_state: Option<Arc<OnceLock<String>>>,
         settings: CompactConversationRequestSettings,
         session_telemetry: &SessionTelemetry,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<Vec<ResponseItem>> {
         if prompt.input.is_empty() {
             return Ok(Vec::new());
@@ -611,7 +611,7 @@ impl ModelClient {
 
         let mut extra_headers = ApiHeaderMap::new();
         if let Ok(header_value) = HeaderValue::from_str(&responses_metadata.installation_id) {
-            extra_headers.insert(X_XEDOC_INSTALLATION_ID_HEADER, header_value);
+            extra_headers.insert(X_XKODR_INSTALLATION_ID_HEADER, header_value);
         }
         extra_headers.extend(build_responses_headers(
             self.state.beta_features_header.as_deref(),
@@ -649,7 +649,7 @@ impl ModelClient {
 
     fn build_responses_compatibility_headers(
         &self,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> ApiHeaderMap {
         let mut extra_headers = responses_metadata.compatibility_headers();
         if matches!(
@@ -666,7 +666,7 @@ impl ModelClient {
 
     fn build_ws_client_metadata(
         &self,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
         use_responses_lite: bool,
     ) -> HashMap<String, String> {
         let mut client_metadata = responses_metadata.client_metadata();
@@ -723,7 +723,7 @@ impl ModelClient {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<ResponsesApiRequest> {
         let mut input = prompt.get_formatted_input_for_request(model_info.use_responses_lite);
         self.provider_provenance(model_info).project(&mut input);
@@ -902,7 +902,7 @@ impl ModelClient {
         session_telemetry: &SessionTelemetry,
         api_provider: xkodr_api::Provider,
         api_auth: SharedAuthProvider,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
         auth_context: AuthRequestTelemetryContext,
         request_route_telemetry: RequestRouteTelemetry,
     ) -> std::result::Result<ApiWebSocketConnection, ApiError> {
@@ -959,7 +959,7 @@ impl ModelClient {
     /// Builds websocket handshake headers for both prewarm and turn-time reconnect.
     async fn build_websocket_headers(
         &self,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> ApiHeaderMap {
         let mut headers = build_responses_headers(
             self.state.beta_features_header.as_deref(),
@@ -1042,7 +1042,7 @@ impl ModelClientSession {
     /// regardless of transport choice.
     async fn build_responses_options(
         &self,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
         compression: Compression,
         use_responses_lite: bool,
     ) -> ApiResponsesOptions {
@@ -1151,7 +1151,7 @@ impl ModelClientSession {
     pub async fn preconnect_websocket(
         &mut self,
         session_telemetry: &SessionTelemetry,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> std::result::Result<(), ApiError> {
         if !self.client.responses_websocket_enabled() {
             return Ok(());
@@ -1255,9 +1255,9 @@ impl ModelClientSession {
             ))
     }
 
-    fn responses_request_compression(&self, auth: Option<&XedocAuth>) -> Compression {
+    fn responses_request_compression(&self, auth: Option<&XkodrAuth>) -> Compression {
         if self.client.state.enable_request_compression
-            && auth.is_some_and(XedocAuth::uses_xedoc_backend)
+            && auth.is_some_and(XkodrAuth::uses_xkodr_backend)
             && self.client.state.provider.info().is_openai()
         {
             Compression::Zstd
@@ -1291,7 +1291,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<ResponseStream> {
         let auth_manager = self.client.state.provider.auth_manager();
         let mut auth_recovery = auth_manager
@@ -1396,7 +1396,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
         warmup: bool,
         request_trace: Option<W3cTraceContext>,
     ) -> Result<WebsocketStreamOutcome> {
@@ -1432,7 +1432,7 @@ impl ModelClientSession {
                 .client
                 .build_ws_client_metadata(responses_metadata, model_info.use_responses_lite);
             if let Some(turn_state) = self.turn_state.get() {
-                client_metadata.insert(X_XEDOC_TURN_STATE_HEADER.to_string(), turn_state.clone());
+                client_metadata.insert(X_XKODR_TURN_STATE_HEADER.to_string(), turn_state.clone());
             }
             match self
                 .websocket_connection(WebsocketConnectParams {
@@ -1576,7 +1576,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<()> {
         if !self.client.responses_websocket_enabled() {
             return Ok(());
@@ -1633,7 +1633,7 @@ impl ModelClientSession {
         effort: Option<ReasoningEffortConfig>,
         summary: ReasoningSummaryConfig,
         service_tier: Option<String>,
-        responses_metadata: &XedocResponsesMetadata,
+        responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<ResponseStream> {
         let wire_api = self.client.state.provider.info().wire_api;
         match wire_api {
@@ -1699,7 +1699,7 @@ impl ModelClientSession {
         }
     }
 
-    /// Permanently disables WebSockets for this Xedoc session and resets WebSocket state.
+    /// Permanently disables WebSockets for this Xkodr session and resets WebSocket state.
     ///
     /// This is used after exhausting the provider retry budget, to force subsequent requests onto
     /// the HTTP transport.
@@ -1728,14 +1728,14 @@ fn stamp_ws_stream_request_start_ms(request: &mut ResponsesWsRequest<'_>) {
         .client_metadata
         .get_or_insert_with(HashMap::new)
         .insert(
-            X_XEDOC_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY.to_string(),
+            X_XKODR_WS_STREAM_REQUEST_START_MS_CLIENT_METADATA_KEY.to_string(),
             now_unix_timestamp_ms().to_string(),
         );
 }
 
 /// Builds the extra headers attached to Responses API requests.
 ///
-/// These headers implement Xedoc-specific conventions:
+/// These headers implement Xkodr-specific conventions:
 ///
 /// - `x-codex-beta-features`: comma-separated beta feature keys enabled for the session.
 /// - `x-codex-turn-state`: sticky routing token captured earlier in the turn.
@@ -1754,7 +1754,7 @@ fn build_responses_headers(
         && let Some(state) = turn_state.get()
         && let Ok(header_value) = HeaderValue::from_str(state)
     {
-        headers.insert(X_XEDOC_TURN_STATE_HEADER, header_value);
+        headers.insert(X_XKODR_TURN_STATE_HEADER, header_value);
     }
     headers
 }
@@ -1762,7 +1762,7 @@ fn build_responses_headers(
 fn add_responses_lite_header(headers: &mut ApiHeaderMap, use_responses_lite: bool) {
     if use_responses_lite {
         headers.insert(
-            X_OPENAI_INTERNAL_XEDOC_RESPONSES_LITE_HEADER,
+            X_OPENAI_INTERNAL_XKODR_RESPONSES_LITE_HEADER,
             HeaderValue::from_static("true"),
         );
     }
@@ -1885,7 +1885,7 @@ where
 /// Handles a 401 response by optionally refreshing ChatGPT tokens once.
 ///
 /// When refresh succeeds, the caller should retry the API call; otherwise
-/// the mapped `XedocErr` is returned to the caller.
+/// the mapped `XkodrErr` is returned to the caller.
 #[derive(Clone, Copy, Debug)]
 struct UnauthorizedRecoveryExecution {
     mode: &'static str,
@@ -1945,7 +1945,7 @@ struct WebsocketConnectParams<'a> {
     session_telemetry: &'a SessionTelemetry,
     api_provider: xkodr_api::Provider,
     api_auth: SharedAuthProvider,
-    responses_metadata: &'a XedocResponsesMetadata,
+    responses_metadata: &'a XkodrResponsesMetadata,
     auth_context: AuthRequestTelemetryContext,
     request_route_telemetry: RequestRouteTelemetry,
 }
@@ -1989,7 +1989,7 @@ async fn handle_unauthorized(
                     /*recovery_reason*/ None,
                     /*auth_state_changed*/ None,
                 );
-                Err(XedocErr::RefreshTokenFailed(failed))
+                Err(XkodrErr::RefreshTokenFailed(failed))
             }
             Err(RefreshTokenError::Transient(other)) => {
                 session_telemetry.record_auth_recovery(
@@ -2003,7 +2003,7 @@ async fn handle_unauthorized(
                     /*recovery_reason*/ None,
                     /*auth_state_changed*/ None,
                 );
-                Err(XedocErr::Io(other))
+                Err(XkodrErr::Io(other))
             }
         };
     }

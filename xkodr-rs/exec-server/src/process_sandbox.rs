@@ -90,8 +90,8 @@ pub(crate) async fn prepare_exec_request(
     // Bubblewrap launches the configured helper, which may re-enter this executable to apply
     // seccomp, so the outer filesystem sandbox must expose both paths.
     #[cfg(target_os = "linux")]
-    let sandbox_helper_paths = std::iter::once(&runtime_paths.xedoc_self_exe)
-        .chain(runtime_paths.xedoc_linux_sandbox_exe.as_ref())
+    let sandbox_helper_paths = std::iter::once(&runtime_paths.xkodr_self_exe)
+        .chain(runtime_paths.xkodr_linux_sandbox_exe.as_ref())
         .cloned()
         .collect::<Vec<_>>();
     #[cfg(target_os = "linux")]
@@ -137,7 +137,7 @@ pub(crate) async fn prepare_exec_request(
             environment_id: None,
             network: None,
             sandbox_policy_cwd,
-            xedoc_linux_sandbox_exe: runtime_paths.xedoc_linux_sandbox_exe.as_deref(),
+            xkodr_linux_sandbox_exe: runtime_paths.xkodr_linux_sandbox_exe.as_deref(),
             use_legacy_landlock: sandbox_context.use_legacy_landlock,
         })
         .map_err(|err| invalid_params(format!("failed to prepare process sandbox: {err}")))?;

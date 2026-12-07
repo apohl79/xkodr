@@ -1,5 +1,5 @@
 #!/bin/bash
-# Xedoc status line script
+# Xkodr status line script
 # Reads JSON payload from stdin, outputs ANSI-styled status line
 #
 # Feature flags — set via environment to override defaults (1=on, 0=off)
@@ -26,13 +26,13 @@ ENABLE_DURATION=${ENABLE_DURATION:-0}
 ENABLE_LINES=${ENABLE_LINES:-0}
 # Cumulative input/output token counts (dim)
 ENABLE_TOKENS=${ENABLE_TOKENS:-0}
-# Xedoc version (dim gray)
+# Xkodr version (dim gray)
 ENABLE_VERSION=${ENABLE_VERSION:-0}
 # Vim mode indicator — NORMAL/INSERT (bold yellow)
 ENABLE_VIM_MODE=${ENABLE_VIM_MODE:-0}
-# Xedoc session name (lavender)
+# Xkodr session name (lavender)
 ENABLE_SESSION_NAME=${ENABLE_SESSION_NAME:-0}
-# Xedoc task progress indicator (orange)
+# Xkodr task progress indicator (orange)
 ENABLE_TASK_INDICATOR=${ENABLE_TASK_INDICATOR:-0}
 # Session token savings (green)
 ENABLE_TOKEN_SAVINGS=${ENABLE_TOKEN_SAVINGS:-0}
@@ -232,8 +232,8 @@ if [ "$ENABLE_GIT" = "1" ] && [ "$is_git_repo" = "1" ]; then
     [ -n "$git_info" ] && parts+=("\033[32m${git_info}\033[0m")
 fi
 
-# --- Xedoc session name (lavender) ---
-if [ "$ENABLE_SESSION_NAME" = "1" ] && [ "$harness" = "xedoc" ]; then
+# --- Xkodr session name (lavender) ---
+if [ "$ENABLE_SESSION_NAME" = "1" ] && [ "$harness" = "xkodr" ]; then
     [ -n "$session_name" ] && parts+=("\033[38;5;141m${session_name}\033[0m")
 fi
 
@@ -270,8 +270,8 @@ if [ "$ENABLE_CONTEXT" = "1" ] && [ -n "$ctx_pct" ]; then
     parts+=("\033[36m${context_info}\033[0m")
 fi
 
-# --- Xedoc task indicator (orange) ---
-if [ "$ENABLE_TASK_INDICATOR" = "1" ] && [ "$harness" = "xedoc" ]; then
+# --- Xkodr task indicator (orange) ---
+if [ "$ENABLE_TASK_INDICATOR" = "1" ] && [ "$harness" = "xkodr" ]; then
     [ -n "$task_text" ] && parts+=("\033[38;5;208m${task_text}\033[0m")
 fi
 

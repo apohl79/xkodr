@@ -4,7 +4,7 @@ load("//:defs.bzl", "workspace_root_test")
 
 _WORKSPACE_ROOT_MARKER = "//xkodr-rs/utils/cargo-bin:repo_root.marker"
 
-def xedoc_e2e_benchmark(name, binaries = [], data = [], deps = []):
+def xkodr_e2e_benchmark(name, binaries = [], data = [], deps = []):
     """Defines a Bazel-only Divan end-to-end benchmark.
 
     The benchmark source lives at `e2e_benches/<name>.rs`, with hyphens in

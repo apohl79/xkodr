@@ -28,7 +28,7 @@ use crate::tools::sandboxing::unsandboxed_execution_allowed;
 use std::time::Instant;
 use xkodr_otel::ToolDecisionSource;
 use xkodr_protocol::error::SandboxErr;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::protocol::AskForApproval;
 use xkodr_protocol::protocol::ReviewDecision;
@@ -88,7 +88,7 @@ impl ToolOrchestrator {
             manager: attempt.manager,
             sandbox_cwd: attempt.sandbox_cwd,
             workspace_roots: attempt.workspace_roots,
-            xedoc_linux_sandbox_exe: attempt.xedoc_linux_sandbox_exe,
+            xkodr_linux_sandbox_exe: attempt.xkodr_linux_sandbox_exe,
             use_legacy_landlock: attempt.use_legacy_landlock,
             network_denial_cancellation_token: network_approval
                 .as_ref()
@@ -237,7 +237,7 @@ impl ToolOrchestrator {
             manager: &self.sandbox,
             sandbox_cwd: &sandbox_policy_cwd,
             workspace_roots,
-            xedoc_linux_sandbox_exe: turn_ctx.config.xedoc_linux_sandbox_exe.as_ref(),
+            xkodr_linux_sandbox_exe: turn_ctx.config.xkodr_linux_sandbox_exe.as_ref(),
             use_legacy_landlock,
             network_denial_cancellation_token: None,
             network_proxy: None,
@@ -261,7 +261,7 @@ impl ToolOrchestrator {
                     deferred_network_approval: first_deferred_network_approval,
                 })
             }
-            Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+            Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                 output,
                 network_policy_decision,
             }))) => {
@@ -280,7 +280,7 @@ impl ToolOrchestrator {
                         initial_duration,
                         /*escalated_duration*/ None,
                     );
-                    return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+                    return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                         output,
                         network_policy_decision,
                     })));
@@ -293,7 +293,7 @@ impl ToolOrchestrator {
                         initial_duration,
                         /*escalated_duration*/ None,
                     );
-                    return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+                    return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                         output,
                         network_policy_decision,
                     })));
@@ -322,7 +322,7 @@ impl ToolOrchestrator {
                             initial_duration,
                             /*escalated_duration*/ None,
                         );
-                        return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+                        return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                             output,
                             network_policy_decision,
                         })));
@@ -336,7 +336,7 @@ impl ToolOrchestrator {
                         initial_duration,
                         /*escalated_duration*/ None,
                     );
-                    return Err(ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied {
+                    return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                         output,
                         network_policy_decision,
                     })));
@@ -392,10 +392,10 @@ impl ToolOrchestrator {
                 } else {
                     SandboxType::None
                 };
-                let retry_xedoc_linux_sandbox_exe = if unsandboxed_allowed {
+                let retry_xkodr_linux_sandbox_exe = if unsandboxed_allowed {
                     None
                 } else {
-                    turn_ctx.config.xedoc_linux_sandbox_exe.as_ref()
+                    turn_ctx.config.xkodr_linux_sandbox_exe.as_ref()
                 };
                 let retry_attempt = SandboxAttempt {
                     sandbox: retry_sandbox,
@@ -406,7 +406,7 @@ impl ToolOrchestrator {
                     manager: &self.sandbox,
                     sandbox_cwd: &sandbox_policy_cwd,
                     workspace_roots,
-                    xedoc_linux_sandbox_exe: retry_xedoc_linux_sandbox_exe,
+                    xkodr_linux_sandbox_exe: retry_xkodr_linux_sandbox_exe,
                     use_legacy_landlock,
                     network_denial_cancellation_token: None,
                     network_proxy: None,
@@ -464,10 +464,10 @@ impl ToolOrchestrator {
 
 fn sandbox_outcome_from_tool_error(err: &ToolError) -> Option<&'static str> {
     match err {
-        ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Denied { .. })) => Some("denied"),
-        ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Timeout { .. })) => Some("timed_out"),
-        ToolError::Xedoc(XedocErr::Sandbox(SandboxErr::Signal(_))) => Some("signal"),
-        ToolError::Rejected(_) | ToolError::Xedoc(_) => None,
+        ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied { .. })) => Some("denied"),
+        ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Timeout { .. })) => Some("timed_out"),
+        ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Signal(_))) => Some("signal"),
+        ToolError::Rejected(_) | ToolError::Xkodr(_) => None,
     }
 }
 

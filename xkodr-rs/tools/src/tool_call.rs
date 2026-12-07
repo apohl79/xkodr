@@ -92,7 +92,7 @@ pub struct ToolCall {
     pub call_id: String,
     pub tool_name: ToolName,
     pub model: String,
-    pub xedoc_turn_metadata: Option<String>,
+    pub xkodr_turn_metadata: Option<String>,
     pub truncation_policy: TruncationPolicy,
     pub conversation_history: ConversationHistory,
     pub turn_item_emitter: Arc<dyn TurnItemEmitter>,
@@ -108,8 +108,8 @@ impl std::fmt::Debug for ToolCall {
             .field("tool_name", &self.tool_name)
             .field("model", &self.model)
             .field(
-                "has_xedoc_turn_metadata",
-                &self.xedoc_turn_metadata.is_some(),
+                "has_xkodr_turn_metadata",
+                &self.xkodr_turn_metadata.is_some(),
             )
             .field("truncation_policy", &self.truncation_policy)
             .field("conversation_history", &self.conversation_history)

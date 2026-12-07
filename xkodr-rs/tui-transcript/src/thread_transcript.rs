@@ -31,13 +31,13 @@ pub enum RawReasoningVisibility {
 pub fn thread_to_transcript_cells(
     thread: Thread,
     raw_reasoning_visibility: RawReasoningVisibility,
-    xedoc_home: Option<&std::path::Path>,
+    xkodr_home: Option<&std::path::Path>,
 ) -> TranscriptCells {
     let cwd = thread.cwd;
-    let inline_visualization_context = xedoc_home.and_then(|xedoc_home| {
+    let inline_visualization_context = xkodr_home.and_then(|xkodr_home| {
         ThreadId::from_string(&thread.id)
             .ok()
-            .and_then(|thread_id| InlineVisualizationContext::new(xedoc_home, thread_id))
+            .and_then(|thread_id| InlineVisualizationContext::new(xkodr_home, thread_id))
     });
     let mut cells: TranscriptCells = Vec::new();
     for item in thread.turns.into_iter().flat_map(|turn| turn.items) {

@@ -1,5 +1,5 @@
 {
-  "name": "xedoc-desktop",
+  "name": "xkodr-desktop",
   "productName": "Xkodr",
   "version": "1.77.0",
   "private": true,
@@ -8,7 +8,7 @@
   "homepage": "https://github.com/apohl79/xkodr",
   "license": "Apache-2.0",
   "main": "src/main.js",
-  "desktopName": "xedoc-desktop.desktop",
+  "desktopName": "xkodr-desktop.desktop",
   "scripts": {
     "start": "node scripts/prepare-onepassword.cjs && node scripts/build-macos-helper.cjs && electron .",
     "dist:mac": "electron-builder --mac --universal",
@@ -35,7 +35,7 @@
       "src/**/*",
       "package.json"
     ],
-    "icon": "../ios/Xedoc/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "icon": "../ios/Xkodr/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
     "beforePack": "./scripts/before-pack.cjs",
     "extraResources": [{
       "from": "build/onepassword",
@@ -53,8 +53,8 @@
       "entitlementsInherit": "entitlements.mac.plist",
       "notarize": false,
       "extraResources": [{
-        "from": "build/macos/${arch}/xedoc-macos-discovery",
-        "to": "bin/xedoc-macos-discovery"
+        "from": "build/macos/${arch}/xkodr-macos-discovery",
+        "to": "bin/xkodr-macos-discovery"
       }],
       "extendInfo": {
         "NSBonjourServices": ["_xedoc-gui._tcp"],
@@ -68,12 +68,12 @@
         "deb"
       ],
       "category": "Development",
-      "executableName": "xedoc-desktop",
+      "executableName": "xkodr-desktop",
       "maintainer": "apohl79 <1129160+apohl79@users.noreply.github.com>",
       "syncDesktopName": true
     },
     "deb": {
-      "packageName": "xedoc-desktop",
+      "packageName": "xkodr-desktop",
       "depends": [
         "libgtk-3-0",
         "libnotify4",

@@ -5,9 +5,9 @@ use crate::Environment;
 use crate::ExecServerError;
 use crate::environment::LOCAL_ENVIRONMENT_ID;
 use crate::environment::REMOTE_ENVIRONMENT_ID;
-use crate::environment::XEDOC_EXEC_SERVER_URL_ENV_VAR;
+use crate::environment::XKODR_EXEC_SERVER_URL_ENV_VAR;
 
-/// Lists the concrete environments available to Xedoc.
+/// Lists the concrete environments available to Xkodr.
 ///
 /// Implementations own a startup snapshot containing both the available
 /// environment list in configured order and the default environment
@@ -35,21 +35,21 @@ pub enum EnvironmentDefault {
     EnvironmentId(String),
 }
 
-/// Default provider backed by `XEDOC_EXEC_SERVER_URL`.
+/// Default provider backed by `XKODR_EXEC_SERVER_URL`.
 #[derive(Clone, Debug)]
 pub struct DefaultEnvironmentProvider {
     exec_server_url: Option<String>,
 }
 
 impl DefaultEnvironmentProvider {
-    /// Builds a provider from an already-read raw `XEDOC_EXEC_SERVER_URL` value.
+    /// Builds a provider from an already-read raw `XKODR_EXEC_SERVER_URL` value.
     pub fn new(exec_server_url: Option<String>) -> Self {
         Self { exec_server_url }
     }
 
-    /// Builds a provider by reading `XEDOC_EXEC_SERVER_URL`.
+    /// Builds a provider by reading `XKODR_EXEC_SERVER_URL`.
     pub fn from_env() -> Self {
-        Self::new(std::env::var(XEDOC_EXEC_SERVER_URL_ENV_VAR).ok())
+        Self::new(std::env::var(XKODR_EXEC_SERVER_URL_ENV_VAR).ok())
     }
 
     pub(crate) fn snapshot_inner(&self) -> EnvironmentProviderSnapshot {

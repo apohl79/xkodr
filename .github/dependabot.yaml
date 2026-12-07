@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: bun
-    directory: .github/actions/xedoc
+    directory: .github/actions/xkodr
     schedule:
       interval: weekly
     cooldown:

@@ -19,7 +19,7 @@ use xkodr_protocol::models::WebSearchAction;
 use xkodr_protocol::protocol::SessionConfiguredEvent;
 
 use crate::event_processor::EventProcessor;
-pub use crate::event_processor::XedocStatus;
+pub use crate::event_processor::XkodrStatus;
 use crate::event_processor::handle_last_message;
 use crate::exec_events::AgentMessageItem;
 use crate::exec_events::CollabAgentState;
@@ -75,7 +75,7 @@ struct RunningTodoList {
 #[derive(Debug, PartialEq)]
 pub struct CollectedThreadEvents {
     pub events: Vec<ThreadEvent>,
-    pub status: XedocStatus,
+    pub status: XkodrStatus,
 }
 
 impl EventProcessorWithJsonOutput {
@@ -402,7 +402,7 @@ impl EventProcessorWithJsonOutput {
                     details: ThreadItemDetails::Error(ErrorItem { message }),
                 },
             })],
-            status: XedocStatus::Running,
+            status: XkodrStatus::Running,
         }
     }
 
@@ -425,7 +425,7 @@ impl EventProcessorWithJsonOutput {
                         details: ThreadItemDetails::Error(ErrorItem { message }),
                     },
                 }));
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::Warning(notification) => {
                 let warning = self.collect_warning(notification.message);
@@ -442,7 +442,7 @@ impl EventProcessorWithJsonOutput {
                 let error = ThreadErrorEvent { message };
                 self.last_critical_error = Some(error.clone());
                 events.push(ThreadEvent::Error(error));
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::DeprecationNotice(notification) => {
                 let message = match notification.details {
@@ -457,16 +457,16 @@ impl EventProcessorWithJsonOutput {
                         details: ThreadItemDetails::Error(ErrorItem { message }),
                     },
                 }));
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::HookStarted(_) | ServerNotification::HookCompleted(_) => {
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ItemStarted(notification) => {
                 if let Some(item) = self.map_started_item(notification.item) {
                     events.push(ThreadEvent::ItemStarted(ItemStartedEvent { item }));
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ItemCompleted(notification) => {
                 if let Some(item) = self.map_completed_item_mut(notification.item) {
@@ -477,7 +477,7 @@ impl EventProcessorWithJsonOutput {
                     }
                     events.push(ThreadEvent::ItemCompleted(ItemCompletedEvent { item }));
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::ModelRerouted(notification) => {
                 events.push(ThreadEvent::ItemCompleted(ItemCompletedEvent {
@@ -491,12 +491,12 @@ impl EventProcessorWithJsonOutput {
                         }),
                     },
                 }));
-                XedocStatus::Running
+                XkodrStatus::Running
             }
-            ServerNotification::ModelVerification(_) => XedocStatus::Running,
+            ServerNotification::ModelVerification(_) => XkodrStatus::Running,
             ServerNotification::ThreadTokenUsageUpdated(notification) => {
                 self.last_total_token_usage = Some(notification.token_usage);
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::TurnCompleted(notification) => {
                 if let Some(running) = self.running_todo_list.take() {
@@ -521,7 +521,7 @@ impl EventProcessorWithJsonOutput {
                         events.push(ThreadEvent::TurnCompleted(TurnCompletedEvent {
                             usage: self.usage_from_last_total(),
                         }));
-                        XedocStatus::InitiateShutdown
+                        XkodrStatus::InitiateShutdown
                     }
                     TurnStatus::Failed => {
                         self.final_message = None;
@@ -542,17 +542,17 @@ impl EventProcessorWithJsonOutput {
                                 message: "turn failed".to_string(),
                             });
                         events.push(ThreadEvent::TurnFailed(TurnFailedEvent { error }));
-                        XedocStatus::InitiateShutdown
+                        XkodrStatus::InitiateShutdown
                     }
                     TurnStatus::Interrupted => {
                         self.final_message = None;
                         self.emit_final_message_on_shutdown = false;
-                        XedocStatus::InitiateShutdown
+                        XkodrStatus::InitiateShutdown
                     }
-                    TurnStatus::InProgress => XedocStatus::Running,
+                    TurnStatus::InProgress => XkodrStatus::Running,
                 }
             }
-            ServerNotification::TurnDiffUpdated(_) => XedocStatus::Running,
+            ServerNotification::TurnDiffUpdated(_) => XkodrStatus::Running,
             ServerNotification::TurnPlanUpdated(notification) => {
                 let items = Self::map_todo_items(&notification.plan);
                 if let Some(running) = self.running_todo_list.as_mut() {
@@ -577,13 +577,13 @@ impl EventProcessorWithJsonOutput {
                         },
                     }));
                 }
-                XedocStatus::Running
+                XkodrStatus::Running
             }
             ServerNotification::TurnStarted(_) => {
                 events.push(ThreadEvent::TurnStarted(TurnStartedEvent {}));
-                XedocStatus::Running
+                XkodrStatus::Running
             }
-            _ => XedocStatus::Running,
+            _ => XkodrStatus::Running,
         };
 
         CollectedThreadEvents { events, status }
@@ -600,7 +600,7 @@ impl EventProcessor for EventProcessorWithJsonOutput {
         self.emit(Self::thread_started_event(session_configured));
     }
 
-    fn process_server_notification(&mut self, notification: ServerNotification) -> XedocStatus {
+    fn process_server_notification(&mut self, notification: ServerNotification) -> XkodrStatus {
         let collected = self.collect_thread_events(notification);
         for event in collected.events {
             self.emit(event);
@@ -608,7 +608,7 @@ impl EventProcessor for EventProcessorWithJsonOutput {
         collected.status
     }
 
-    fn process_warning(&mut self, message: String) -> XedocStatus {
+    fn process_warning(&mut self, message: String) -> XkodrStatus {
         let collected = self.collect_warning(message);
         for event in collected.events {
             self.emit(event);

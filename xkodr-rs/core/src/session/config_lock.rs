@@ -37,7 +37,7 @@ pub(crate) async fn validate_config_lock_if_configured(
     let actual = session_configuration.to_config_lockfile_toml()?;
     let config = session_configuration.original_config_do_not_use.as_ref();
     let options = ConfigLockReplayOptions {
-        allow_xedoc_version_mismatch: config.config_lock_allow_xedoc_version_mismatch,
+        allow_xkodr_version_mismatch: config.config_lock_allow_xkodr_version_mismatch,
     };
     validate_config_lock_replay(expected, &actual, options)
         .context("config lock replay validation failed")?;
@@ -124,7 +124,7 @@ fn save_session_resolved_fields(sc: &SessionConfiguration, lock_config: &mut Con
 /// normalization, defaulting, or feature materialization.
 ///
 /// Persist the resolved representation so replay compares against the behavior
-/// Xedoc actually ran with, not only the user-authored TOML inputs.
+/// Xkodr actually ran with, not only the user-authored TOML inputs.
 fn save_config_resolved_fields(
     config: &Config,
     lock_config: &mut ConfigToml,

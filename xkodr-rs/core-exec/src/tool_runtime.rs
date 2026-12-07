@@ -4,8 +4,8 @@ Module: runtimes
 Concrete ToolRuntime implementations for specific tools. Each runtime stays
 small and focused and reuses the orchestrator for approvals + sandbox + retry.
 */
-use crate::exec_env::XEDOC_PERMISSION_PROFILE_ENV_VAR;
-use crate::exec_env::XEDOC_THREAD_ID_ENV_VAR;
+use crate::exec_env::XKODR_PERMISSION_PROFILE_ENV_VAR;
+use crate::exec_env::XKODR_THREAD_ID_ENV_VAR;
 use crate::sandboxing::SandboxPermissions;
 use crate::tool_sandboxing::ToolError;
 use std::collections::HashMap;
@@ -20,7 +20,7 @@ use xkodr_network_proxy::PROXY_ENV_KEYS;
 #[cfg(target_os = "macos")]
 use xkodr_network_proxy::PROXY_GIT_SSH_COMMAND_ENV_KEY;
 #[cfg(target_os = "macos")]
-use xkodr_network_proxy::XEDOC_PROXY_GIT_SSH_COMMAND_MARKER;
+use xkodr_network_proxy::XKODR_PROXY_GIT_SSH_COMMAND_MARKER;
 use xkodr_network_proxy::is_managed_mitm_ca_trust_bundle_path;
 use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_sandboxing::SandboxCommand;
@@ -75,7 +75,7 @@ pub fn is_managed_proxy_env_var(key: &str, value: &str) -> bool {
     #[cfg(target_os = "macos")]
     {
         key == PROXY_GIT_SSH_COMMAND_ENV_KEY
-            && value.starts_with(XEDOC_PROXY_GIT_SSH_COMMAND_MARKER)
+            && value.starts_with(XKODR_PROXY_GIT_SSH_COMMAND_MARKER)
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -114,7 +114,7 @@ fn prepend_path_entry(env: &mut HashMap<String, String>, path_entry: &str) -> Op
     }
 }
 
-/// PATH entries owned by Xedoc runtime setup.
+/// PATH entries owned by Xkodr runtime setup.
 ///
 /// These are applied to the live exec environment immediately and replayed after
 /// restoring a shell snapshot, unless the user explicitly overrides `PATH`.
@@ -215,10 +215,10 @@ pub fn apply_zsh_fork_path_prepend(
 /// `explicit_env_overrides` contains policy-driven shell env overrides that
 /// should win after the snapshot is sourced, while `env` is the full live exec
 /// environment. We need access to both so snapshot restore logic can preserve
-/// runtime-only vars like `XEDOC_THREAD_ID` without pretending they came from
+/// runtime-only vars like `XKODR_THREAD_ID` without pretending they came from
 /// the explicit override policy.
 ///
-/// `runtime_path_prepends` contains Xedoc-owned PATH entries already applied to
+/// `runtime_path_prepends` contains Xkodr-owned PATH entries already applied to
 /// the live `env`; snapshot wrapping replays them after restoring the snapshot
 /// PATH unless the user explicitly overrides `PATH`.
 #[doc(hidden)]
@@ -261,14 +261,14 @@ pub fn maybe_wrap_shell_lc_with_snapshot(
         .map(|arg| format!(" '{}'", shell_single_quote(arg)))
         .collect::<String>();
     let mut override_env = explicit_env_overrides.clone();
-    for key in [XEDOC_THREAD_ID_ENV_VAR, XEDOC_PERMISSION_PROFILE_ENV_VAR] {
+    for key in [XKODR_THREAD_ID_ENV_VAR, XKODR_PERMISSION_PROFILE_ENV_VAR] {
         if let Some(value) = env.get(key) {
             override_env.insert(key.to_string(), value.clone());
         }
     }
     // Do not let a snapshot resurrect a stale profile when no named profile is active.
     let (override_captures, override_exports) =
-        build_override_exports(&override_env, &[XEDOC_PERMISSION_PROFILE_ENV_VAR]);
+        build_override_exports(&override_env, &[XKODR_PERMISSION_PROFILE_ENV_VAR]);
     let (proxy_captures, proxy_exports) = build_proxy_env_exports();
     let runtime_path_prepend_exports =
         runtime_path_prepends.shell_exports_after_snapshot(explicit_env_overrides);
@@ -304,7 +304,7 @@ fn build_override_exports(
     keys.sort_unstable();
     keys.dedup();
 
-    build_override_exports_for_keys("__XEDOC_SNAPSHOT_OVERRIDE", &keys)
+    build_override_exports_for_keys("__XKODR_SNAPSHOT_OVERRIDE", &keys)
 }
 
 fn build_proxy_env_exports() -> (String, String) {
@@ -318,15 +318,15 @@ fn build_proxy_env_exports() -> (String, String) {
     keys.dedup();
 
     let (captures, restores) =
-        build_override_exports_for_keys("__XEDOC_SNAPSHOT_PROXY_OVERRIDE", &keys);
+        build_override_exports_for_keys("__XKODR_SNAPSHOT_PROXY_OVERRIDE", &keys);
     let key = PROXY_ACTIVE_ENV_KEY;
     let proxy_blocks = (
-        format!("{captures}\n__XEDOC_SNAPSHOT_PROXY_ENV_SET=\"${{{key}+x}}\""),
+        format!("{captures}\n__XKODR_SNAPSHOT_PROXY_ENV_SET=\"${{{key}+x}}\""),
         format!(
-            "if [ -n \"$__XEDOC_SNAPSHOT_PROXY_ENV_SET\" ] || [ -n \"${{{key}+x}}\" ]; then\n{restores}\nfi"
+            "if [ -n \"$__XKODR_SNAPSHOT_PROXY_ENV_SET\" ] || [ -n \"${{{key}+x}}\" ]; then\n{restores}\nfi"
         ),
     );
-    let git_blocks = build_xedoc_proxy_git_ssh_command_exports();
+    let git_blocks = build_xkodr_proxy_git_ssh_command_exports();
     (
         join_shell_blocks([proxy_blocks.0, git_blocks.0]),
         join_shell_blocks([proxy_blocks.1, git_blocks.1]),
@@ -334,21 +334,21 @@ fn build_proxy_env_exports() -> (String, String) {
 }
 
 #[cfg(target_os = "macos")]
-fn build_xedoc_proxy_git_ssh_command_exports() -> (String, String) {
+fn build_xkodr_proxy_git_ssh_command_exports() -> (String, String) {
     let key = PROXY_GIT_SSH_COMMAND_ENV_KEY;
-    let marker_pattern = format!("{}\\ *", XEDOC_PROXY_GIT_SSH_COMMAND_MARKER.trim_end());
+    let marker_pattern = format!("{}\\ *", XKODR_PROXY_GIT_SSH_COMMAND_MARKER.trim_end());
     (
         format!(
-            "__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_SET=\"${{{key}+x}}\"\n__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND=\"${{{key}-}}\"\ncase \"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND\" in\n  {marker_pattern}) __XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED=1 ;;\n  *) __XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED= ;;\nesac"
+            "__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_SET=\"${{{key}+x}}\"\n__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND=\"${{{key}-}}\"\ncase \"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND\" in\n  {marker_pattern}) __XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED=1 ;;\n  *) __XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED= ;;\nesac"
         ),
         format!(
-            "case \"${{{key}-}}\" in\n  {marker_pattern}) __XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED=1 ;;\n  *) __XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED= ;;\nesac\nif [ -n \"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED\" ]; then\n  if [ -z \"${{{key}+x}}\" ] || [ -n \"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED\" ]; then\n    export {key}=\"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND\"\n  fi\nelif [ -n \"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED\" ]; then\n  if [ -n \"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND_SET\" ]; then\n    export {key}=\"$__XEDOC_SNAPSHOT_PROXY_GIT_SSH_COMMAND\"\n  else\n    unset {key}\n  fi\nfi"
+            "case \"${{{key}-}}\" in\n  {marker_pattern}) __XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED=1 ;;\n  *) __XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED= ;;\nesac\nif [ -n \"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_LIVE_MARKED\" ]; then\n  if [ -z \"${{{key}+x}}\" ] || [ -n \"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED\" ]; then\n    export {key}=\"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND\"\n  fi\nelif [ -n \"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_AFTER_MARKED\" ]; then\n  if [ -n \"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND_SET\" ]; then\n    export {key}=\"$__XKODR_SNAPSHOT_PROXY_GIT_SSH_COMMAND\"\n  else\n    unset {key}\n  fi\nfi"
         ),
     )
 }
 
 #[cfg(not(target_os = "macos"))]
-fn build_xedoc_proxy_git_ssh_command_exports() -> (String, String) {
+fn build_xkodr_proxy_git_ssh_command_exports() -> (String, String) {
     (String::new(), String::new())
 }
 

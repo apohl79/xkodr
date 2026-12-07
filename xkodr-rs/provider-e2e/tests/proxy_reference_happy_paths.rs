@@ -27,12 +27,12 @@ use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_protocol::config_types::ModelProviderAuthInfo;
 use xkodr_utils_absolute_path::AbsolutePathBufGuard;
 
-const REFERENCE_HOME_ENV: &str = "XEDOC_PROVIDER_REFERENCE_HOME";
-const REFERENCE_AUTH_DIR_ENV: &str = "XEDOC_PROVIDER_REFERENCE_AUTH_DIR";
+const REFERENCE_HOME_ENV: &str = "XKODR_PROVIDER_REFERENCE_HOME";
+const REFERENCE_AUTH_DIR_ENV: &str = "XKODR_PROVIDER_REFERENCE_AUTH_DIR";
 const PROVIDERS: [&str; 3] = ["anthropic", "google", "deepseek"];
 const RETIRED_REFERENCE_MODELS: [(&str, &str); 1] = [("google", "gemini-3-pro-preview")];
-const TEXT_MARKER: &str = "XEDOC_PROVIDER_E2E_OK";
-const TOOL_MARKER: &str = "XEDOC_PROVIDER_TOOL_OK";
+const TEXT_MARKER: &str = "XKODR_PROVIDER_E2E_OK";
+const TOOL_MARKER: &str = "XKODR_PROVIDER_TOOL_OK";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flow {
@@ -269,7 +269,7 @@ fn reference_home() -> Result<PathBuf> {
     let path = std::env::var_os(REFERENCE_HOME_ENV)
         .map(PathBuf::from)
         .context(format!(
-            "set {REFERENCE_HOME_ENV} to the working proxy-backed XEDOC_HOME"
+            "set {REFERENCE_HOME_ENV} to the working proxy-backed XKODR_HOME"
         ))?;
     if !path.join("config.toml").is_file() {
         bail!("{REFERENCE_HOME_ENV} must contain config.toml");
@@ -307,7 +307,7 @@ impl ProviderFixture {
         provider: &str,
         wire_contract: WireContract,
     ) -> Result<Self> {
-        let home = tempfile::tempdir().context("create isolated XEDOC_HOME")?;
+        let home = tempfile::tempdir().context("create isolated XKODR_HOME")?;
         let cwd = tempfile::tempdir().context("create isolated provider workspace")?;
         let reference = reference_provider_config(source_config, source_home, provider)?;
         let config = isolated_provider_config(source_config, provider, wire_contract)?;
@@ -392,7 +392,7 @@ impl ProviderFixture {
     }
 
     fn run_exec(&self, model: &str, prompt: String) -> Result<Output> {
-        self.base_command("xedoc-exec")?
+        self.base_command("xkodr-exec")?
             .args(exec_args(model))
             .arg(prompt)
             .stdin(Stdio::null())
@@ -404,8 +404,8 @@ impl ProviderFixture {
         let mut command = Command::new(xkodr_utils_cargo_bin::cargo_bin(binary)?);
         command
             .current_dir(self.cwd.path())
-            .env("XEDOC_HOME", self.home.path())
-            .env("XEDOC_SQLITE_HOME", self.home.path());
+            .env("XKODR_HOME", self.home.path())
+            .env("XKODR_SQLITE_HOME", self.home.path());
         if let Some(api_key) = self.native_api_key.as_ref() {
             command.env(api_key.env_key, &api_key.value);
         }
@@ -761,10 +761,10 @@ fn has_completed_command(events: &[ThreadEvent], marker: &str) -> bool {
 }
 
 fn parse_events(stdout: &[u8]) -> Result<Vec<ThreadEvent>> {
-    let text = std::str::from_utf8(stdout).context("xedoc exec stdout was not UTF-8")?;
+    let text = std::str::from_utf8(stdout).context("xkodr exec stdout was not UTF-8")?;
     text.lines()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| serde_json::from_str(line).context("parse xedoc exec JSONL event"))
+        .map(|line| serde_json::from_str(line).context("parse xkodr exec JSONL event"))
         .collect()
 }
 

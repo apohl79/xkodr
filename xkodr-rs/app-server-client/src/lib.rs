@@ -71,7 +71,7 @@ pub use crate::remote::RemoteAppServerEndpoint;
 /// Transitional access to core-only embedded app-server types.
 ///
 /// New TUI behavior should prefer the app-server protocol methods. This
-/// module exists so clients can remove a direct `xedoc-core` dependency
+/// module exists so clients can remove a direct `xkodr-core` dependency
 /// while legacy startup/config paths are migrated to RPCs.
 pub mod legacy_core {
     pub mod config {
@@ -315,8 +315,8 @@ pub struct InProcessClientStartArgs {
     pub config_warnings: Vec<ConfigWarningNotification>,
     /// Session source recorded in app-server thread metadata.
     pub session_source: SessionSource,
-    /// Whether auth loading should honor the `XEDOC_API_KEY` environment variable.
-    pub enable_xedoc_api_key_env: bool,
+    /// Whether auth loading should honor the `XKODR_API_KEY` environment variable.
+    pub enable_xkodr_api_key_env: bool,
     /// Client name reported during initialize.
     pub client_name: String,
     /// Client version reported during initialize.
@@ -377,7 +377,7 @@ impl InProcessClientStartArgs {
             environment_manager: self.environment_manager,
             config_warnings: self.config_warnings,
             session_source: self.session_source,
-            enable_xedoc_api_key_env: self.enable_xedoc_api_key_env,
+            enable_xkodr_api_key_env: self.enable_xkodr_api_key_env,
             initialize,
             channel_capacity: self.channel_capacity,
         }
@@ -822,12 +822,12 @@ impl AppServerRequestHandle {
 }
 
 impl AppServerClient {
-    pub fn xedoc_home(&self, local_xedoc_home: &AbsolutePathBuf) -> Option<AppServerPath> {
+    pub fn xkodr_home(&self, local_xkodr_home: &AbsolutePathBuf) -> Option<AppServerPath> {
         match self {
             Self::InProcess(_) => Some(AppServerPath::from_app_server(
-                local_xedoc_home.display().to_string(),
+                local_xkodr_home.display().to_string(),
             )),
-            Self::Remote(client) => client.xedoc_home().map(AppServerPath::from_app_server),
+            Self::Remote(client) => client.xkodr_home().map(AppServerPath::from_app_server),
         }
     }
 

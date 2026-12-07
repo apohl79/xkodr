@@ -1,4 +1,4 @@
-name: Xedoc
+name: Xkodr
 options:
   bundleIdPrefix: org.e47.xedoc
   deploymentTarget:
@@ -10,22 +10,22 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: 62QZB3NCZR
 targets:
-  Xedoc:
+  Xkodr:
     type: application
     platform: macOS
     sources:
-      - Xedoc
-      - path: ../ios/Xedoc/HostDiscovery.swift
-      - path: ../ios/Xedoc/HostDevicePairing.swift
-      - path: ../ios/Xedoc/HostPairingView.swift
-      - path: ../ios/Xedoc/PushSubscription.swift
+      - Xkodr
+      - path: ../ios/Xkodr/HostDiscovery.swift
+      - path: ../ios/Xkodr/HostDevicePairing.swift
+      - path: ../ios/Xkodr/HostPairingView.swift
+      - path: ../ios/Xkodr/PushSubscription.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.e47.xedoc.desktop
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
     info:
-      path: Xedoc/Info.plist
+      path: Xkodr/Info.plist
       properties:
         CFBundleDisplayName: Xkodr
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -49,16 +49,16 @@ targets:
               suffix=""
               if [ "$scale" = 2 ]; then suffix="@2x"; fi
               pixels=$((size * scale))
-              sips -z "$pixels" "$pixels" "$SRCROOT/../ios/Xedoc/Assets.xcassets/AppIcon.appiconset/AppIcon.png" --out "$iconset/icon_${size}x${size}${suffix}.png" >/dev/null
+          sips -z "$pixels" "$pixels" "$SRCROOT/../ios/Xkodr/Assets.xcassets/AppIcon.appiconset/AppIcon.png" --out "$iconset/icon_${size}x${size}${suffix}.png" >/dev/null
             done
           done
           iconutil -c icns "$iconset" -o "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AppIcon.icns"
         inputFiles:
-          - $(SRCROOT)/../ios/Xedoc/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          - $(SRCROOT)/../ios/Xkodr/Assets.xcassets/AppIcon.appiconset/AppIcon.png
         outputFiles:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AppIcon.icns
 schemes:
-  Xedoc:
+  Xkodr:
     build:
       targets:
-        Xedoc: all
+        Xkodr: all

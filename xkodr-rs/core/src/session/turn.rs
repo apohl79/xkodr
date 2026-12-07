@@ -29,8 +29,8 @@ use crate::mcp_skill_dependencies::maybe_prompt_and_install_mcp_dependencies;
 use crate::mcp_tool_exposure::build_mcp_tool_runtimes;
 use crate::mentions::collect_explicit_plugin_mentions;
 use crate::plugins::build_plugin_injections;
-use crate::responses_metadata::XedocResponsesMetadata;
-use crate::responses_metadata::XedocResponsesRequestKind;
+use crate::responses_metadata::XkodrResponsesMetadata;
+use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::handle_retryable_response_stream_error;
 use crate::session::PreviousTurnSettings;
@@ -80,8 +80,8 @@ use xkodr_git_utils::get_git_repo_root_with_fs;
 use xkodr_protocol::ResponseItemId;
 use xkodr_protocol::config_types::AutoCompactTokenLimitScope;
 use xkodr_protocol::config_types::ModeKind;
-use xkodr_protocol::error::Result as XedocResult;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::Result as XkodrResult;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::items::PlanItem;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::items::build_hook_prompt_message;
@@ -102,7 +102,7 @@ use xkodr_protocol::protocol::ReasoningRawContentDeltaEvent;
 use xkodr_protocol::protocol::SafetyBufferingEvent;
 use xkodr_protocol::protocol::TurnDiffEvent;
 use xkodr_protocol::protocol::WarningEvent;
-use xkodr_protocol::protocol::XedocErrorInfo;
+use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
 use xkodr_tools::ToolName;
 use xkodr_utils_stream_parser::AssistantTextChunk;
@@ -134,7 +134,7 @@ pub(crate) async fn run_turn(
     input: Vec<TurnInput>,
     prewarmed_client_session: Option<ModelClientSession>,
     cancellation_token: CancellationToken,
-) -> XedocResult<Option<String>> {
+) -> XkodrResult<Option<String>> {
     let mut client_session = match prewarmed_client_session {
         Some(client_session)
             if client_session.is_configured_for(
@@ -153,10 +153,10 @@ pub(crate) async fn run_turn(
         .or_cancel(&cancellation_token)
         .await?
     {
-        if matches!(err, XedocErr::TurnAborted) {
+        if matches!(err, XkodrErr::TurnAborted) {
             return Err(err);
         }
-        let error = err.to_xedoc_protocol_error();
+        let error = err.to_xkodr_protocol_error();
         sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone())
             .await;
         error!("Failed to run pre-sampling compact");
@@ -220,7 +220,7 @@ pub(crate) async fn run_turn(
 
     let mut last_agent_message: Option<String> = None;
     let mut stop_hook_active = false;
-    // Although from the perspective of xedoc.rs, TurnDiffTracker has the lifecycle of a Task which contains
+    // Although from the perspective of xkodr.rs, TurnDiffTracker has the lifecycle of a Task which contains
     // many turns, from the perspective of the user, it is a single turn.
     let turn_diff_tracker = Arc::new(tokio::sync::Mutex::new(
         TurnDiffTracker::with_environment_display_roots(display_roots),
@@ -263,7 +263,7 @@ pub(crate) async fn run_turn(
             Some(step_context) => step_context,
             None => sess.capture_step_context(Arc::clone(&turn_context)).await,
         };
-        let sampling_request_result: XedocResult<_> = async {
+        let sampling_request_result: XkodrResult<_> = async {
             super::time_reminder::maybe_record_current_time_reminder(
                 sess.as_ref(),
                 turn_context.as_ref(),
@@ -287,7 +287,7 @@ pub(crate) async fn run_turn(
             let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
                 sess.installation_id.clone(),
                 window_id,
-                XedocResponsesRequestKind::Turn,
+                XkodrResponsesRequestKind::Turn,
             );
             run_sampling_request(
                 Arc::clone(&sess),
@@ -316,10 +316,10 @@ pub(crate) async fn run_turn(
                     if consecutive_empty_output_limited_responses
                         >= MAX_CONSECUTIVE_EMPTY_OUTPUT_LIMITED_RESPONSES
                     {
-                        let error = XedocErr::RepeatedOutputLimit;
+                        let error = XkodrErr::RepeatedOutputLimit;
                         sess.emit_turn_error_lifecycle(
                             turn_context.as_ref(),
-                            error.to_xedoc_protocol_error(),
+                            error.to_xkodr_protocol_error(),
                         )
                         .await;
                         sess.send_event(
@@ -400,10 +400,10 @@ pub(crate) async fn run_turn(
                     .or_cancel(&cancellation_token)
                     .await?
                     {
-                        if matches!(err, XedocErr::TurnAborted) {
+                        if matches!(err, XkodrErr::TurnAborted) {
                             return Err(err);
                         }
-                        let error = err.to_xedoc_protocol_error();
+                        let error = err.to_xkodr_protocol_error();
                         sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone())
                             .await;
                         return Ok(None);
@@ -468,22 +468,22 @@ pub(crate) async fn run_turn(
                 }
                 continue;
             }
-            Err(err @ XedocErr::TurnAborted) => {
+            Err(err @ XkodrErr::TurnAborted) => {
                 return Err(err);
             }
-            Err(XedocErr::InvalidImageRequest()) => {
-                let error = XedocErrorInfo::BadRequest;
+            Err(XkodrErr::InvalidImageRequest()) => {
+                let error = XkodrErrorInfo::BadRequest;
                 sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone())
                     .await;
                 let event = EventMsg::Error(ErrorEvent {
                     message: "Invalid image in your last message. Please remove it and try again."
                         .to_string(),
-                    xedoc_error_info: Some(error),
+                    xkodr_error_info: Some(error),
                 });
                 sess.send_event(&turn_context, event).await;
                 break;
             }
-            Err(XedocErr::ContextWindowExceeded) if !retried_after_context_window_error => {
+            Err(XkodrErr::ContextWindowExceeded) if !retried_after_context_window_error => {
                 retried_after_context_window_error = true;
                 if let Err(err) = run_auto_compact(
                     &sess,
@@ -497,10 +497,10 @@ pub(crate) async fn run_turn(
                 .or_cancel(&cancellation_token)
                 .await?
                 {
-                    if matches!(err, XedocErr::TurnAborted) {
+                    if matches!(err, XkodrErr::TurnAborted) {
                         return Err(err);
                     }
-                    let error = err.to_xedoc_protocol_error();
+                    let error = err.to_xkodr_protocol_error();
                     sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone())
                         .await;
                     return Ok(None);
@@ -511,7 +511,7 @@ pub(crate) async fn run_turn(
                 continue;
             }
             Err(e) => {
-                if let XedocErr::UsageLimitReached(limit) = &e
+                if let XkodrErr::UsageLimitReached(limit) = &e
                     && let Some(reset) = limit.resets_at
                     && let Ok(delay) = (reset - chrono::Utc::now()).to_std()
                 {
@@ -555,7 +555,7 @@ pub(crate) async fn run_turn(
                     });
                 }
                 info!("Turn error: {e:#}");
-                let error = e.to_xedoc_protocol_error();
+                let error = e.to_xkodr_protocol_error();
                 sess.emit_turn_error_lifecycle(turn_context.as_ref(), error.clone())
                     .await;
                 let event = EventMsg::Error(e.to_error_event(/*message_prefix*/ None));
@@ -777,7 +777,7 @@ async fn run_pre_sampling_compact(
     sess: &Arc<Session>,
     turn_context: &Arc<TurnContext>,
     client_session: &mut ModelClientSession,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     maybe_run_model_switch_inline_compact(sess, turn_context, client_session).await?;
     let token_status =
         super::context_window::context_window_token_status(sess.as_ref(), turn_context.as_ref())
@@ -811,7 +811,7 @@ async fn maybe_run_model_switch_request_baseline_compact(
     previous_turn_settings: Option<PreviousTurnSettings>,
     client_session: &mut ModelClientSession,
     cancellation_token: &CancellationToken,
-) -> XedocResult<(Option<Arc<ToolRouter>>, bool)> {
+) -> XkodrResult<(Option<Arc<ToolRouter>>, bool)> {
     let Some(previous_turn_settings) = previous_turn_settings else {
         return Ok((None, false));
     };
@@ -903,7 +903,7 @@ async fn maybe_run_model_switch_inline_compact(
     sess: &Arc<Session>,
     turn_context: &Arc<TurnContext>,
     client_session: &mut ModelClientSession,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let Some(previous_turn_settings) = sess.previous_turn_settings().await else {
         return Ok(());
     };
@@ -986,7 +986,7 @@ async fn run_auto_compact(
     initial_context_injection: InitialContextInjection,
     reason: CompactionReason,
     phase: CompactionPhase,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     let turn_context = &step_context.turn;
     if turn_context.config.features.enabled(Feature::TokenBudget) {
         // Compaction is the reset request, so force a new context window
@@ -1100,11 +1100,11 @@ async fn run_sampling_request(
     turn_store: Arc<xkodr_extension_api::ExtensionData>,
     turn_diff_tracker: SharedTurnDiffTracker,
     client_session: &mut ModelClientSession,
-    responses_metadata: &XedocResponsesMetadata,
+    responses_metadata: &XkodrResponsesMetadata,
     input: Vec<ResponseItem>,
     prebuilt_router: Option<Arc<ToolRouter>>,
     cancellation_token: CancellationToken,
-) -> XedocResult<(SamplingRequestResult, Vec<ResponseItem>)> {
+) -> XkodrResult<(SamplingRequestResult, Vec<ResponseItem>)> {
     let turn_context = Arc::clone(&step_context.turn);
     let router = match prebuilt_router {
         Some(router) => router,
@@ -1153,16 +1153,16 @@ async fn run_sampling_request(
             Ok(output) => {
                 return Ok((output, original_input.unwrap_or(prompt.input)));
             }
-            Err(XedocErr::ContextWindowExceeded) => {
+            Err(XkodrErr::ContextWindowExceeded) => {
                 sess.set_total_tokens_full(&turn_context).await;
-                return Err(XedocErr::ContextWindowExceeded);
+                return Err(XkodrErr::ContextWindowExceeded);
             }
-            Err(XedocErr::UsageLimitReached(e)) => {
+            Err(XkodrErr::UsageLimitReached(e)) => {
                 let rate_limits = e.rate_limits.clone();
                 if let Some(rate_limits) = rate_limits {
                     sess.update_rate_limits(&turn_context, *rate_limits).await;
                 }
-                return Err(XedocErr::UsageLimitReached(e));
+                return Err(XkodrErr::UsageLimitReached(e));
             }
             Err(err) => err,
         };
@@ -1200,7 +1200,7 @@ pub(crate) async fn built_tools(
     sess: &Session,
     step_context: &StepContext,
     cancellation_token: &CancellationToken,
-) -> XedocResult<Arc<ToolRouter>> {
+) -> XkodrResult<Arc<ToolRouter>> {
     let turn_context = step_context.turn.as_ref();
     let all_mcp_tools = step_context
         .mcp_tools()
@@ -1704,10 +1704,10 @@ async fn handle_assistant_item_done_in_plan_mode(
 
 #[instrument(level = "trace", skip_all)]
 async fn drain_in_flight(
-    in_flight: &mut FuturesOrdered<BoxFuture<'static, XedocResult<ResponseInputItem>>>,
+    in_flight: &mut FuturesOrdered<BoxFuture<'static, XkodrResult<ResponseInputItem>>>,
     sess: Arc<Session>,
     turn_context: Arc<TurnContext>,
-) -> XedocResult<()> {
+) -> XkodrResult<()> {
     while let Some(res) = in_flight.next().await {
         match res {
             Ok(response_input) => {
@@ -1750,11 +1750,11 @@ async fn try_run_sampling_request(
     turn_context: Arc<TurnContext>,
     turn_store: Arc<xkodr_extension_api::ExtensionData>,
     client_session: &mut ModelClientSession,
-    responses_metadata: &XedocResponsesMetadata,
+    responses_metadata: &XkodrResponsesMetadata,
     turn_diff_tracker: SharedTurnDiffTracker,
     prompt: &Prompt,
     cancellation_token: CancellationToken,
-) -> XedocResult<SamplingRequestResult> {
+) -> XkodrResult<SamplingRequestResult> {
     let uses_sequential_cutoff_reasoning_summaries = turn_context
         .config
         .features
@@ -1780,7 +1780,7 @@ async fn try_run_sampling_request(
         .instrument(trace_span!("stream_request"))
         .or_cancel(&cancellation_token)
         .await??;
-    let mut in_flight: FuturesOrdered<BoxFuture<'static, XedocResult<ResponseInputItem>>> =
+    let mut in_flight: FuturesOrdered<BoxFuture<'static, XkodrResult<ResponseInputItem>>> =
         FuturesOrdered::new();
     let mut needs_follow_up = false;
     let mut last_agent_message: Option<String> = None;
@@ -1802,20 +1802,20 @@ async fn try_run_sampling_request(
     let mut active_item_is_streaming_to_client = false;
     let receiving_span = trace_span!("receiving_stream");
 
-    let outcome: XedocResult<SamplingRequestResult> = loop {
+    let outcome: XkodrResult<SamplingRequestResult> = loop {
         let handle_responses = trace_span!(
             parent: &receiving_span,
             "handle_responses",
             otel.name = field::Empty,
             tool_name = field::Empty,
             from = field::Empty,
-            xedoc.request.reasoning_effort = %reasoning_effort,
+            xkodr.request.reasoning_effort = %reasoning_effort,
             gen_ai.usage.input_tokens = field::Empty,
             gen_ai.usage.cache_read.input_tokens = field::Empty,
             gen_ai.usage.cache_write.input_tokens = field::Empty,
             gen_ai.usage.output_tokens = field::Empty,
-            xedoc.usage.reasoning_output_tokens = field::Empty,
-            xedoc.usage.total_tokens = field::Empty,
+            xkodr.usage.reasoning_output_tokens = field::Empty,
+            xkodr.usage.total_tokens = field::Empty,
         );
 
         let event = match stream
@@ -1825,14 +1825,14 @@ async fn try_run_sampling_request(
             .await
         {
             Ok(event) => event,
-            Err(xkodr_async_utils::CancelErr::Cancelled) => break Err(XedocErr::TurnAborted),
+            Err(xkodr_async_utils::CancelErr::Cancelled) => break Err(XkodrErr::TurnAborted),
         };
 
         let event = match event {
             Some(Ok(event)) => event,
             Some(Err(err)) => break Err(err),
             None => {
-                break Err(XedocErr::Stream(
+                break Err(XkodrErr::Stream(
                     "stream closed before response.completed".into(),
                     None,
                 ));
@@ -2342,7 +2342,7 @@ async fn try_run_sampling_request(
     }
 
     if cancellation_token.is_cancelled() {
-        return Err(XedocErr::TurnAborted);
+        return Err(XkodrErr::TurnAborted);
     }
 
     if should_emit_turn_diff {
@@ -2380,7 +2380,7 @@ pub(crate) async fn generate_sub_agent_activity_summary(
     sess: &Session,
     turn_context: &TurnContext,
     last_agent_message: Option<&str>,
-) -> XedocResult<Option<String>> {
+) -> XkodrResult<Option<String>> {
     let summary_started_at = Instant::now();
     let result = tokio::time::timeout(
         ACTIVITY_SUMMARY_TIMEOUT,
@@ -2397,7 +2397,7 @@ pub(crate) async fn generate_sub_agent_activity_summary(
                 request_kind = "subagent_activity_summary",
                 "Sub-agent activity summary request timed out"
             );
-            Err(XedocErr::RequestTimeout)
+            Err(XkodrErr::RequestTimeout)
         }
     }
 }
@@ -2406,7 +2406,7 @@ async fn generate_sub_agent_activity_summary_inner(
     sess: &Session,
     turn_context: &TurnContext,
     last_agent_message: Option<&str>,
-) -> XedocResult<Option<String>> {
+) -> XkodrResult<Option<String>> {
     let prompt_text = activity_summary_prompt(last_agent_message);
     tracing::info!(
         prompt_chars = prompt_text.chars().count(),
@@ -2451,7 +2451,7 @@ async fn generate_sub_agent_activity_summary_inner(
     let responses_metadata = turn_context.turn_metadata_state.to_responses_metadata(
         sess.installation_id.clone(),
         sess.current_window_id().await,
-        XedocResponsesRequestKind::SessionName,
+        XkodrResponsesRequestKind::SessionName,
     );
     let mut client_session = sess
         .model_client_session_for_turn(turn_context.as_ref())

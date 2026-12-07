@@ -43,7 +43,7 @@ use seatbelt::DenialLogger;
 #[cfg(target_os = "macos")]
 pub async fn run_command_under_seatbelt(
     command: SeatbeltCommand,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     loader_overrides: LoaderOverrides,
 ) -> anyhow::Result<()> {
     let SeatbeltCommand {
@@ -71,7 +71,7 @@ pub async fn run_command_under_seatbelt(
         },
         command,
         config_overrides,
-        xedoc_linux_sandbox_exe,
+        xkodr_linux_sandbox_exe,
         SandboxType::Seatbelt,
         log_denials,
         &allow_unix_sockets,
@@ -82,7 +82,7 @@ pub async fn run_command_under_seatbelt(
 #[cfg(not(target_os = "macos"))]
 pub async fn run_command_under_seatbelt(
     _command: SeatbeltCommand,
-    _xedoc_linux_sandbox_exe: Option<PathBuf>,
+    _xkodr_linux_sandbox_exe: Option<PathBuf>,
     _loader_overrides: LoaderOverrides,
 ) -> anyhow::Result<()> {
     anyhow::bail!("Seatbelt sandbox is only available on macOS");
@@ -90,7 +90,7 @@ pub async fn run_command_under_seatbelt(
 
 pub async fn run_command_under_landlock(
     command: LandlockCommand,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     loader_overrides: LoaderOverrides,
 ) -> anyhow::Result<()> {
     let LandlockCommand {
@@ -116,7 +116,7 @@ pub async fn run_command_under_landlock(
         },
         command,
         config_overrides,
-        xedoc_linux_sandbox_exe,
+        xkodr_linux_sandbox_exe,
         SandboxType::Landlock,
         /*log_denials*/ false,
         &[],
@@ -162,7 +162,7 @@ async fn run_command_under_sandbox(
     mut config_options: DebugSandboxConfigOptions,
     command: Vec<String>,
     config_overrides: CliConfigOverrides,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     sandbox_type: SandboxType,
     log_denials: bool,
     #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
@@ -180,7 +180,7 @@ async fn run_command_under_sandbox(
         .sandbox_state_readable_root
         .clone();
     let sandbox_state_disable_network = config_options.sandbox_state.sandbox_state_disable_network;
-    let xedoc_linux_sandbox_exe = match sandbox_state.as_ref() {
+    let xkodr_linux_sandbox_exe = match sandbox_state.as_ref() {
         Some(state) => {
             config_options.cwd = Some(
                 state
@@ -190,17 +190,17 @@ async fn run_command_under_sandbox(
                     .to_path_buf(),
             );
             state
-                .xedoc_linux_sandbox_exe
+                .xkodr_linux_sandbox_exe
                 .clone()
-                .or(xedoc_linux_sandbox_exe)
+                .or(xkodr_linux_sandbox_exe)
         }
-        None => xedoc_linux_sandbox_exe,
+        None => xkodr_linux_sandbox_exe,
     };
     let config = load_debug_sandbox_config(
         config_overrides
             .parse_overrides()
             .map_err(anyhow::Error::msg)?,
-        xedoc_linux_sandbox_exe,
+        xkodr_linux_sandbox_exe,
         config_options,
         /*strict_config*/ false,
     )
@@ -347,9 +347,9 @@ async fn run_command_under_sandbox(
         }
         SandboxType::Landlock => {
             #[expect(clippy::expect_used)]
-            let xedoc_linux_sandbox_exe = config
-                .xedoc_linux_sandbox_exe
-                .expect("xedoc-linux-sandbox executable not found");
+            let xkodr_linux_sandbox_exe = config
+                .xkodr_linux_sandbox_exe
+                .expect("xkodr-linux-sandbox executable not found");
             let network_sandbox_policy = runtime_permission_profile.network_sandbox_policy();
             let args = create_linux_sandbox_command_args_for_permission_profile(
                 command,
@@ -360,9 +360,9 @@ async fn run_command_under_sandbox(
                 allow_network_for_proxy(enforce_managed_network),
             );
             spawn_debug_sandbox_child(
-                xedoc_linux_sandbox_exe,
+                xkodr_linux_sandbox_exe,
                 args,
-                Some("xedoc-linux-sandbox"),
+                Some("xkodr-linux-sandbox"),
                 cwd.to_path_buf(),
                 network_sandbox_policy,
                 env,
@@ -432,25 +432,25 @@ async fn spawn_debug_sandbox_child(
 
 async fn load_debug_sandbox_config(
     cli_overrides: Vec<(String, TomlValue)>,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     options: DebugSandboxConfigOptions,
     strict_config: bool,
 ) -> anyhow::Result<Config> {
-    load_debug_sandbox_config_with_xedoc_home(
+    load_debug_sandbox_config_with_xkodr_home(
         cli_overrides,
-        xedoc_linux_sandbox_exe,
+        xkodr_linux_sandbox_exe,
         options,
-        /*xedoc_home*/ None,
+        /*xkodr_home*/ None,
         strict_config,
     )
     .await
 }
 
-async fn load_debug_sandbox_config_with_xedoc_home(
+async fn load_debug_sandbox_config_with_xkodr_home(
     cli_overrides: Vec<(String, TomlValue)>,
-    xedoc_linux_sandbox_exe: Option<PathBuf>,
+    xkodr_linux_sandbox_exe: Option<PathBuf>,
     options: DebugSandboxConfigOptions,
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
     strict_config: bool,
 ) -> anyhow::Result<Config> {
     let DebugSandboxConfigOptions {
@@ -469,7 +469,7 @@ async fn load_debug_sandbox_config_with_xedoc_home(
         ));
     }
 
-    // For legacy configs, `xedoc sandbox` historically defaulted to read-only
+    // For legacy configs, `xkodr sandbox` historically defaulted to read-only
     // instead of inheriting ambient `sandbox_mode` settings from user/system
     // config. Keep that behavior unless this invocation explicitly passes a
     // legacy `sandbox_mode` CLI override for compatibility with older callers.
@@ -478,10 +478,10 @@ async fn load_debug_sandbox_config_with_xedoc_home(
         cli_overrides.clone(),
         ConfigOverrides {
             cwd: cwd.clone(),
-            xedoc_linux_sandbox_exe: xedoc_linux_sandbox_exe.clone(),
+            xkodr_linux_sandbox_exe: xkodr_linux_sandbox_exe.clone(),
             ..Default::default()
         },
-        xedoc_home.clone(),
+        xkodr_home.clone(),
         managed_requirements_mode,
         loader_overrides.clone(),
         strict_config,
@@ -497,10 +497,10 @@ async fn load_debug_sandbox_config_with_xedoc_home(
         ConfigOverrides {
             sandbox_mode: Some(SandboxMode::ReadOnly),
             cwd,
-            xedoc_linux_sandbox_exe,
+            xkodr_linux_sandbox_exe,
             ..Default::default()
         },
-        xedoc_home,
+        xkodr_home,
         managed_requirements_mode,
         loader_overrides,
         strict_config,
@@ -512,7 +512,7 @@ async fn load_debug_sandbox_config_with_xedoc_home(
 async fn build_debug_sandbox_config_with_loader_overrides(
     cli_overrides: Vec<(String, TomlValue)>,
     harness_overrides: ConfigOverrides,
-    xedoc_home: Option<PathBuf>,
+    xkodr_home: Option<PathBuf>,
     managed_requirements_mode: ManagedRequirementsMode,
     mut loader_overrides: LoaderOverrides,
     strict_config: bool,
@@ -525,10 +525,10 @@ async fn build_debug_sandbox_config_with_loader_overrides(
         loader_overrides.ignore_managed_requirements = true;
     }
     builder = builder.loader_overrides(loader_overrides);
-    if let Some(xedoc_home) = xedoc_home {
+    if let Some(xkodr_home) = xkodr_home {
         builder = builder
-            .xedoc_home(xedoc_home.clone())
-            .fallback_cwd(Some(xedoc_home));
+            .xkodr_home(xkodr_home.clone())
+            .fallback_cwd(Some(xkodr_home));
     }
     builder.build().await
 }

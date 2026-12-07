@@ -87,18 +87,18 @@ common:remote --jobs=800
 # Enable pipelined compilation since we are not bound by local CPU count.
 #common:remote --@rules_rust//rust/settings:pipelined_compilation
 
-# Signed Xedoc release builds strip symbols at link time so remote Rust
+# Signed Xkodr release builds strip symbols at link time so remote Rust
 # actions do not require a separate rust-objcopy executable.
-common:xedoc-release --compilation_mode=opt
-common:xedoc-release --strip=never
-common:xedoc-release --linkopt=-s
-common:xedoc-release --remote_download_toplevel
-common:xedoc-release --@rules_rust//rust/settings:lto=thin
-common:xedoc-release --@rules_rust//rust/settings:codegen_units=4
-common:xedoc-release --@rules_rust//rust/settings:extra_rustc_flag=-Cdebuginfo=line-tables-only
-common:xedoc-release --@rules_rust//rust/settings:extra_rustc_flag=-Csplit-debuginfo=off
-common:xedoc-release --@rules_rust//rust/settings:extra_rustc_flag=-Cstrip=none
-common:xedoc-release --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-s
+common:xkodr-release --compilation_mode=opt
+common:xkodr-release --strip=never
+common:xkodr-release --linkopt=-s
+common:xkodr-release --remote_download_toplevel
+common:xkodr-release --@rules_rust//rust/settings:lto=thin
+common:xkodr-release --@rules_rust//rust/settings:codegen_units=4
+common:xkodr-release --@rules_rust//rust/settings:extra_rustc_flag=-Cdebuginfo=line-tables-only
+common:xkodr-release --@rules_rust//rust/settings:extra_rustc_flag=-Csplit-debuginfo=off
+common:xkodr-release --@rules_rust//rust/settings:extra_rustc_flag=-Cstrip=none
+common:xkodr-release --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-s
 
 # GitHub Actions CI configs.
 common:ci --remote_download_minimal
@@ -120,7 +120,7 @@ common:ci-bazel --config=ci
 common:ci-bazel --build_metadata=TAG_workflow=bazel
 # Skip the ConPTY Ctrl-C integration test until Windows Bazel CI can reliably
 # interrupt foreground processes.
-common:ci-bazel --test_env=XEDOC_BAZEL_TEST_SKIP_FILTERS=tests::windows_tests::conpty_ctrl_c_interrupts_powershell_foreground_child
+common:ci-bazel --test_env=XKODR_BAZEL_TEST_SKIP_FILTERS=tests::windows_tests::conpty_ctrl_c_interrupts_powershell_foreground_child
 
 # Shared config for Bazel-backed Rust linting.
 build:clippy --aspects=@rules_rust//rust:defs.bzl%rust_clippy_aspect
@@ -207,7 +207,7 @@ common:ci-windows-cross --test_env=RUST_TEST_THREADS=1
 # cross-built gnullvm binaries currently hang in those tests when run on the
 # Windows runner. This config replaces the base skip list, so repeat the exact
 # ConPTY Ctrl-C test exclusion.
-common:ci-windows-cross --test_env=XEDOC_BAZEL_TEST_SKIP_FILTERS=command_safety::powershell_parser::tests::,tests::windows_tests::conpty_ctrl_c_interrupts_powershell_foreground_child
+common:ci-windows-cross --test_env=XKODR_BAZEL_TEST_SKIP_FILTERS=command_safety::powershell_parser::tests::,tests::windows_tests::conpty_ctrl_c_interrupts_powershell_foreground_child
 common:ci-windows-cross --platforms=//:windows_x86_64_gnullvm
 common:ci-windows-cross --extra_execution_platforms=//:rbe,//:windows_x86_64_msvc
 common:ci-windows-cross --extra_toolchains=//:windows_gnullvm_tests_on_msvc_host_toolchain

@@ -52,7 +52,7 @@ fn create_request_user_input_sse_response_with_auto_resolution(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn request_user_input_round_trip() -> Result<()> {
-    let xedoc_home = tempfile::TempDir::new()?;
+    let xkodr_home = tempfile::TempDir::new()?;
     let responses = vec![
         create_request_user_input_sse_response_with_auto_resolution(
             "call1", /*auto_resolution_ms*/ 60_000,
@@ -60,10 +60,10 @@ async fn request_user_input_round_trip() -> Result<()> {
         create_final_assistant_message_sse_response("done")?,
     ];
     let server = create_mock_responses_server_sequence(responses).await;
-    create_config_toml(xedoc_home.path(), &server.uri())?;
+    create_config_toml(xkodr_home.path(), &server.uri())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -162,8 +162,8 @@ async fn request_user_input_round_trip() -> Result<()> {
 
     Ok(())
 }
-fn create_config_toml(xedoc_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
-    let config_toml = xedoc_home.join("config.toml");
+fn create_config_toml(xkodr_home: &std::path::Path, server_uri: &str) -> std::io::Result<()> {
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(

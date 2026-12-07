@@ -1,7 +1,7 @@
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::InterAgentCommunication;
 
-const AGENT_COMMUNICATION_TARGET: &str = "xedoc_otel.agent_communication";
+const AGENT_COMMUNICATION_TARGET: &str = "xkodr_otel.agent_communication";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AgentCommunicationKind {
@@ -95,7 +95,7 @@ pub(crate) fn emit_agent_communication_send(
     tracing::info!(
         target: AGENT_COMMUNICATION_TARGET,
         {
-            event.name = "xedoc.agent_communication",
+            event.name = "xkodr.agent_communication",
             communication_id,
             kind = context.kind.as_str(),
             state = "send",
@@ -115,7 +115,7 @@ pub(crate) fn emit_agent_communication_receive(communication_id: &str) {
     tracing::info!(
         target: AGENT_COMMUNICATION_TARGET,
         {
-            event.name = "xedoc.agent_communication",
+            event.name = "xkodr.agent_communication",
             communication_id,
             state = "receive",
         },

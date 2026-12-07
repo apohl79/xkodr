@@ -37,7 +37,7 @@ const MAX_QUERY_CHARS: usize = 4_096;
 const MAX_URL_CHARS: usize = 8_192;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const SEARCH_TOOL_NAME: &str = "web_search";
-const USER_AGENT: &str = concat!("Xedoc ", env!("CARGO_PKG_VERSION"), " web tool");
+const USER_AGENT: &str = concat!("Xkodr ", env!("CARGO_PKG_VERSION"), " web tool");
 
 pub(crate) struct DirectWebFetchTool {
     http_client_factory: HttpClientFactory,

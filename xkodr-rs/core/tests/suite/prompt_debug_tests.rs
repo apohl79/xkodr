@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use xkodr_core::build_prompt_input;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::ConfigOverrides;
-use xkodr_home::XedocHomeUserInstructionsProvider;
+use xkodr_home::XkodrHomeUserInstructionsProvider;
 use xkodr_protocol::models::ContentItem;
 use xkodr_protocol::models::ResponseItem;
 use xkodr_protocol::user_input::UserInput;
@@ -16,20 +16,20 @@ const TEST_INSTRUCTIONS: &str = "Global test instructions";
 
 #[tokio::test]
 async fn build_prompt_input_includes_context_and_user_message() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     let cwd = TempDir::new()?;
-    std::fs::write(xedoc_home.path().join("AGENTS.md"), TEST_INSTRUCTIONS)?;
+    std::fs::write(xkodr_home.path().join("AGENTS.md"), TEST_INSTRUCTIONS)?;
     let config = ConfigBuilder::default()
-        .xedoc_home(xedoc_home.path().to_path_buf())
+        .xkodr_home(xkodr_home.path().to_path_buf())
         .harness_overrides(ConfigOverrides {
             cwd: Some(cwd.path().to_path_buf()),
-            xedoc_self_exe: Some(std::env::current_exe()?),
+            xkodr_self_exe: Some(std::env::current_exe()?),
             ..ConfigOverrides::default()
         })
         .build()
         .await?;
-    let user_instructions_provider = Arc::new(XedocHomeUserInstructionsProvider::new(
-        config.xedoc_home.clone(),
+    let user_instructions_provider = Arc::new(XkodrHomeUserInstructionsProvider::new(
+        config.xkodr_home.clone(),
     ));
 
     let input = build_prompt_input(

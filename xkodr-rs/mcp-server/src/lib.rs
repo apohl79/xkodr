@@ -32,8 +32,8 @@ mod exec_approval;
 pub(crate) mod message_processor;
 mod outgoing_message;
 mod patch_approval;
-mod xedoc_tool_config;
-mod xedoc_tool_runner;
+mod xkodr_tool_config;
+mod xkodr_tool_runner;
 
 use crate::message_processor::MessageProcessor;
 use crate::outgoing_message::OutgoingJsonRpcMessage;
@@ -44,14 +44,14 @@ pub use crate::exec_approval::ExecApprovalElicitRequestParams;
 pub use crate::exec_approval::ExecApprovalResponse;
 pub use crate::patch_approval::PatchApprovalElicitRequestParams;
 pub use crate::patch_approval::PatchApprovalResponse;
-pub use crate::xedoc_tool_config::XedocToolCallParam;
-pub use crate::xedoc_tool_config::XedocToolCallReplyParam;
+pub use crate::xkodr_tool_config::XkodrToolCallParam;
+pub use crate::xkodr_tool_config::XkodrToolCallReplyParam;
 
 /// Size of the bounded channels used to communicate between tasks. The value
 /// is a balance between throughput and memory usage – 128 messages should be
 /// plenty for an interactive CLI.
 const CHANNEL_CAPACITY: usize = 128;
-const OTEL_SERVICE_NAME: &str = "xedoc_mcp_server";
+const OTEL_SERVICE_NAME: &str = "xkodr_mcp_server";
 
 type IncomingMessage = JsonRpcMessage<ClientRequest, Value, ClientNotification>;
 
@@ -92,11 +92,11 @@ pub async fn run_main(
     xkodr_core::otel_init::install_sqlite_telemetry(otel.as_ref(), OTEL_SERVICE_NAME);
     let state_db = xkodr_core::init_state_db(&config).await;
     let environment_manager = Arc::new(
-        EnvironmentManager::from_xedoc_home(
-            config.xedoc_home.clone(),
+        EnvironmentManager::from_xkodr_home(
+            config.xkodr_home.clone(),
             Some(ExecServerRuntimePaths::from_optional_paths(
-                arg0_paths.xedoc_self_exe.clone(),
-                arg0_paths.xedoc_linux_sandbox_exe.clone(),
+                arg0_paths.xkodr_self_exe.clone(),
+                arg0_paths.xkodr_linux_sandbox_exe.clone(),
             )?),
         )
         .await
@@ -118,7 +118,7 @@ pub async fn run_main(
     // Set up channels.
     let (incoming_tx, mut incoming_rx) = mpsc::channel::<IncomingMessage>(CHANNEL_CAPACITY);
     let (outgoing_tx, mut outgoing_rx) = mpsc::unbounded_channel::<OutgoingMessage>();
-    let installation_id = resolve_installation_id(&config.xedoc_home).await?;
+    let installation_id = resolve_installation_id(&config.xkodr_home).await?;
 
     // Task: read from stdin, push to `incoming_tx`.
     let stdin_reader_handle = tokio::spawn({

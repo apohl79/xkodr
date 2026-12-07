@@ -28,7 +28,7 @@
       "type": "object"
     },
     "CodexErrorInfo": {
-      "description": "This translation layer make sure that we expose xedoc error code in camel case. The wire name stays `CodexErrorInfo` / `codexErrorInfo` for client compatibility.\n\nWhen an upstream HTTP status is available (for example, from the Responses API or a provider), it is forwarded in `httpStatusCode` on the relevant `codexErrorInfo` variant.",
+      "description": "This translation layer make sure that we expose xkodr error code in camel case. The wire name stays `CodexErrorInfo` / `codexErrorInfo` for client compatibility.\n\nWhen an upstream HTTP status is available (for example, from the Responses API or a provider), it is forwarded in `httpStatusCode` on the relevant `codexErrorInfo` variant.",
       "oneOf": [
         {
           "enum": [
@@ -978,7 +978,7 @@
           "description": "Persisted thread history contract selected when this thread was created."
         },
         "id": {
-          "description": "Identifier for this thread. Xedoc-generated thread IDs are UUIDv7.",
+          "description": "Identifier for this thread. Xkodr-generated thread IDs are UUIDv7.",
           "type": "string"
         },
         "modelProvider": {
@@ -1028,7 +1028,7 @@
               "$ref": "#/definitions/SessionSource"
             }
           ],
-          "description": "Origin of the thread (CLI, VSCode, xedoc exec, xedoc app-server, etc.)."
+          "description": "Origin of the thread (CLI, VSCode, xkodr exec, xkodr app-server, etc.)."
         },
         "status": {
           "allOf": [
@@ -1698,7 +1698,7 @@
             },
             "results": {
               "default": null,
-              "description": "Structured search results returned out-of-band by standalone web search.\n\nThese stay as opaque JSON at the extension/app-server boundary so new result fields and result types can pass through without a Xedoc release.",
+              "description": "Structured search results returned out-of-band by standalone web search.\n\nThese stay as opaque JSON at the extension/app-server boundary so new result fields and result types can pass through without a Xkodr release.",
               "items": true,
               "type": [
                 "array",
@@ -2143,7 +2143,7 @@
           "description": "Only populated when the Turn's status is failed."
         },
         "id": {
-          "description": "Identifier for this turn. Xedoc-generated turn IDs are UUIDv7.",
+          "description": "Identifier for this turn. Xkodr-generated turn IDs are UUIDv7.",
           "type": "string"
         },
         "items": {

@@ -11,8 +11,8 @@ use tokio::task::JoinHandle;
 
 use crate::permission_profile_sandbox_tag;
 use xkodr_core_client::responses_metadata::TurnMetadataWorkspace;
-use xkodr_core_client::responses_metadata::XedocResponsesMetadata;
-use xkodr_core_client::responses_metadata::XedocResponsesRequestKind;
+use xkodr_core_client::responses_metadata::XkodrResponsesMetadata;
+use xkodr_core_client::responses_metadata::XkodrResponsesRequestKind;
 use xkodr_core_client::responses_metadata::filter_extra_metadata;
 use xkodr_core_client::responses_metadata::subagent_header_value;
 use xkodr_core_client::responses_metadata::subagent_metadata_kind;
@@ -162,9 +162,9 @@ impl TurnMetadataState {
         &self,
         installation_id: String,
         window_id: String,
-        request_kind: XedocResponsesRequestKind,
-    ) -> XedocResponsesMetadata {
-        XedocResponsesMetadata {
+        request_kind: XkodrResponsesRequestKind,
+    ) -> XkodrResponsesMetadata {
+        XkodrResponsesMetadata {
             installation_id,
             window_id,
             request_kind: Some(request_kind),
@@ -196,8 +196,8 @@ impl TurnMetadataState {
             .cloned()
     }
 
-    fn responses_metadata_template(&self) -> XedocResponsesMetadata {
-        XedocResponsesMetadata {
+    fn responses_metadata_template(&self) -> XkodrResponsesMetadata {
+        XkodrResponsesMetadata {
             turn_id: Some(self.turn_id.clone()),
             forked_from_thread_id: self.forked_from_thread_id,
             parent_thread_id: self.parent_thread_id,
@@ -212,7 +212,7 @@ impl TurnMetadataState {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone(),
-            ..XedocResponsesMetadata::new(
+            ..XkodrResponsesMetadata::new(
                 String::new(),
                 self.session_id.clone(),
                 self.thread_id.clone(),

@@ -1,4 +1,4 @@
-use core_test_support::test_xedoc::local_selections;
+use core_test_support::test_xkodr::local_selections;
 use std::fs;
 use std::sync::Arc;
 
@@ -16,8 +16,8 @@ use core_test_support::responses::mount_sse_sequence;
 use core_test_support::responses::sse;
 use core_test_support::responses::start_mock_server;
 use core_test_support::skip_if_no_network;
-use core_test_support::test_xedoc::test_xedoc;
-use core_test_support::test_xedoc::turn_permission_fields;
+use core_test_support::test_xkodr::test_xkodr;
+use core_test_support::test_xkodr::turn_permission_fields;
 use core_test_support::wait_for_event;
 use serde_json::json;
 use xkodr_config::types::Personality;
@@ -96,10 +96,10 @@ async fn model_visible_environment_context_preserves_foreign_workspace_roots() -
         ]),
     )
     .await;
-    let test = test_xedoc().build(&server).await?;
+    let test = test_xkodr().build(&server).await?;
     let foreign_root = PathUri::parse("file:///C:/workspace")?;
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "inspect the workspace".into(),
@@ -121,7 +121,7 @@ async fn model_visible_environment_context_preserves_foreign_workspace_roots() -
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -162,7 +162,7 @@ async fn snapshot_model_visible_layout_turn_overrides() -> Result<()> {
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("gpt-5.4").with_config(|config| {
+    let mut builder = test_xkodr().with_model("gpt-5.4").with_config(|config| {
         config
             .features
             .enable(Feature::Personality)
@@ -177,7 +177,7 @@ async fn snapshot_model_visible_layout_turn_overrides() -> Result<()> {
     let (first_sandbox_policy, first_permission_profile) =
         turn_permission_fields(PermissionProfile::read_only(), first_turn_cwd.as_path());
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first turn".into(),
@@ -203,7 +203,7 @@ async fn snapshot_model_visible_layout_turn_overrides() -> Result<()> {
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -212,7 +212,7 @@ async fn snapshot_model_visible_layout_turn_overrides() -> Result<()> {
         PermissionProfile::read_only(),
         preturn_context_diff_cwd.as_path(),
     );
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "second turn with context updates".into(),
@@ -239,7 +239,7 @@ async fn snapshot_model_visible_layout_turn_overrides() -> Result<()> {
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -282,7 +282,7 @@ async fn snapshot_model_visible_layout_cwd_change_refreshes_agents() -> Result<(
     )
     .await;
 
-    let mut builder = test_xedoc().with_model("gpt-5.4");
+    let mut builder = test_xkodr().with_model("gpt-5.4");
     let test = builder.build(&server).await?;
     let cwd_one = test.cwd_path().join("agents_one");
     let cwd_two = test.cwd_path().join("agents_two");
@@ -301,7 +301,7 @@ async fn snapshot_model_visible_layout_cwd_change_refreshes_agents() -> Result<(
     let (first_sandbox_policy, first_permission_profile) =
         turn_permission_fields(PermissionProfile::read_only(), cwd_one.as_path());
 
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first turn in agents_one".into(),
@@ -327,14 +327,14 @@ async fn snapshot_model_visible_layout_cwd_change_refreshes_agents() -> Result<(
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
 
     let (second_sandbox_policy, second_permission_profile) =
         turn_permission_fields(PermissionProfile::read_only(), cwd_two.as_path());
-    test.xedoc
+    test.xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "second turn in agents_two".into(),
@@ -360,7 +360,7 @@ async fn snapshot_model_visible_layout_cwd_change_refreshes_agents() -> Result<(
             },
         })
         .await?;
-    wait_for_event(&test.xedoc, |event| {
+    wait_for_event(&test.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -396,11 +396,11 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut initial_builder = test_xedoc().with_config(|config| {
+    let mut initial_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.2".to_string());
     });
     let initial = initial_builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -417,7 +417,7 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
         ]),
     )
     .await;
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "seed resume history".into(),
@@ -429,7 +429,7 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     let initial_request = initial_mock.single_request();
 
     let resumed_mock = mount_sse_once(
@@ -442,7 +442,7 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
     )
     .await;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.4".to_string());
         config
             .features
@@ -459,7 +459,7 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
         resume_override_cwd.as_path(),
     );
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "resume and change personality".into(),
@@ -486,7 +486,7 @@ async fn snapshot_model_visible_layout_resume_with_personality_change() -> Resul
             },
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;
@@ -511,11 +511,11 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
     skip_if_no_network!(Ok(()));
 
     let server = start_mock_server().await;
-    let mut initial_builder = test_xedoc().with_config(|config| {
+    let mut initial_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.2".to_string());
     });
     let initial = initial_builder.build(&server).await?;
-    let xedoc = Arc::clone(&initial.xedoc);
+    let xkodr = Arc::clone(&initial.xkodr);
     let home = initial.home.clone();
     let rollout_path = initial
         .session_configured
@@ -532,7 +532,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
         ]),
     )
     .await;
-    xedoc
+    xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "seed resume history".into(),
@@ -544,7 +544,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&xedoc, |event| matches!(event, EventMsg::TurnComplete(_))).await;
+    wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
     let initial_request = initial_mock.single_request();
 
     let resumed_mock = mount_sse_once(
@@ -557,7 +557,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
     )
     .await;
 
-    let mut resume_builder = test_xedoc().with_config(|config| {
+    let mut resume_builder = test_xkodr().with_config(|config| {
         config.model = Some("gpt-5.4".to_string());
     });
     let resumed = resume_builder.resume(&server, home, rollout_path).await?;
@@ -565,7 +565,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
     fs::create_dir_all(&resume_override_cwd)?;
     let resume_override_cwd = resume_override_cwd.abs();
     core_test_support::submit_thread_settings(
-        &resumed.xedoc,
+        &resumed.xkodr,
         xkodr_protocol::protocol::ThreadSettingsOverrides {
             environments: Some(local_selections(resume_override_cwd)),
             model: Some("gpt-5.2".to_string()),
@@ -574,7 +574,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
     )
     .await?;
     resumed
-        .xedoc
+        .xkodr
         .submit(Op::UserInput {
             items: vec![UserInput::Text {
                 text: "first resumed turn after model override".into(),
@@ -586,7 +586,7 @@ async fn snapshot_model_visible_layout_resume_override_matches_rollout_model() -
             thread_settings: Default::default(),
         })
         .await?;
-    wait_for_event(&resumed.xedoc, |event| {
+    wait_for_event(&resumed.xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_))
     })
     .await;

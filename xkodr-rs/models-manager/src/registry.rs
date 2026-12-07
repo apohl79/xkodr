@@ -23,7 +23,7 @@ pub(crate) enum DefaultModelSelection {
     Preferred(Vec<String>),
 }
 
-/// User-managed model settings stored under `$XEDOC_HOME`.
+/// User-managed model settings stored under `$XKODR_HOME`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ModelRegistry {
     pub schema_version: u32,
@@ -71,13 +71,13 @@ pub struct ModelTokenPrices {
 /// Shared mutable registry used by configuration, model discovery, and the TUI.
 #[derive(Clone, Debug)]
 pub struct SharedModelRegistry {
-    xedoc_home: PathBuf,
+    xkodr_home: PathBuf,
     registry: Arc<RwLock<storage::RegistryState>>,
 }
 
 impl PartialEq for SharedModelRegistry {
     fn eq(&self, other: &Self) -> bool {
-        self.xedoc_home == other.xedoc_home && self.snapshot() == other.snapshot()
+        self.xkodr_home == other.xkodr_home && self.snapshot() == other.snapshot()
     }
 }
 
@@ -105,10 +105,10 @@ impl SharedModelRegistry {
             .default_model_selection(provider_id)
     }
 
-    pub fn load_or_create(xedoc_home: &Path) -> io::Result<Self> {
-        let registry = storage::RegistryState::load_or_create(xedoc_home)?;
+    pub fn load_or_create(xkodr_home: &Path) -> io::Result<Self> {
+        let registry = storage::RegistryState::load_or_create(xkodr_home)?;
         Ok(Self {
-            xedoc_home: xedoc_home.to_path_buf(),
+            xkodr_home: xkodr_home.to_path_buf(),
             registry: Arc::new(RwLock::new(registry)),
         })
     }
@@ -143,7 +143,7 @@ impl SharedModelRegistry {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut edited = registry.resolved.clone();
         let result = edit(&mut edited)?;
-        registry.save_edit(&self.xedoc_home, edited)?;
+        registry.save_edit(&self.xkodr_home, edited)?;
         Ok(result)
     }
 
@@ -156,7 +156,7 @@ impl SharedModelRegistry {
         self.registry
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .pin_provider_defaults(&self.xedoc_home, provider_id, provider)
+            .pin_provider_defaults(&self.xkodr_home, provider_id, provider)
     }
 
     /// Pins explicitly saved context limits, including unchanged managed defaults.
@@ -169,7 +169,7 @@ impl SharedModelRegistry {
         self.registry
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .pin_model_context(&self.xedoc_home, provider_id, model_id, provider)
+            .pin_model_context(&self.xkodr_home, provider_id, model_id, provider)
     }
 
     /// Resolves the current managed catalog while retaining persisted user overrides.
@@ -178,7 +178,7 @@ impl SharedModelRegistry {
             .registry
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *registry = storage::RegistryState::load_or_create(&self.xedoc_home)?;
+        *registry = storage::RegistryState::load_or_create(&self.xkodr_home)?;
         Ok(())
     }
 
@@ -188,14 +188,14 @@ impl SharedModelRegistry {
             .registry
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let path = self.xedoc_home.join("model-catalog.json");
+        let path = self.xkodr_home.join("model-catalog.json");
         let previous = match std::fs::read(&path) {
             Ok(bytes) => Some(bytes),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        crate::registry_defaults::install_catalog(&self.xedoc_home, contents)?;
-        match storage::RegistryState::load(&self.xedoc_home) {
+        crate::registry_defaults::install_catalog(&self.xkodr_home, contents)?;
+        match storage::RegistryState::load(&self.xkodr_home) {
             Ok(next) => {
                 *registry = next;
                 Ok(())
@@ -217,27 +217,27 @@ impl SharedModelRegistry {
         }
     }
 
-    pub fn xedoc_home(&self) -> &Path {
-        &self.xedoc_home
+    pub fn xkodr_home(&self) -> &Path {
+        &self.xkodr_home
     }
 }
 
 impl ModelRegistry {
-    pub fn path(xedoc_home: &Path) -> PathBuf {
-        xedoc_home.join(MODEL_REGISTRY_FILE)
+    pub fn path(xkodr_home: &Path) -> PathBuf {
+        xkodr_home.join(MODEL_REGISTRY_FILE)
     }
 
     /// Resolves the managed catalog, creating an empty user override file if absent.
-    pub fn load_or_create(xedoc_home: &Path) -> io::Result<Self> {
-        Ok(storage::RegistryState::load_or_create(xedoc_home)?.resolved)
+    pub fn load_or_create(xkodr_home: &Path) -> io::Result<Self> {
+        Ok(storage::RegistryState::load_or_create(xkodr_home)?.resolved)
     }
 
-    pub fn load(xedoc_home: &Path) -> io::Result<Self> {
-        Ok(storage::RegistryState::load(xedoc_home)?.resolved)
+    pub fn load(xkodr_home: &Path) -> io::Result<Self> {
+        Ok(storage::RegistryState::load(xkodr_home)?.resolved)
     }
 
-    pub fn save(&self, xedoc_home: &Path) -> io::Result<()> {
-        storage::RegistryState::load_or_create(xedoc_home)?.save_edit(xedoc_home, self.clone())
+    pub fn save(&self, xkodr_home: &Path) -> io::Result<()> {
+        storage::RegistryState::load_or_create(xkodr_home)?.save_edit(xkodr_home, self.clone())
     }
 
     pub fn provider(&self, provider_id: &str) -> Option<&ProviderModelConfig> {

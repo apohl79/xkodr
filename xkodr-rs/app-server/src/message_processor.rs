@@ -72,7 +72,7 @@ use xkodr_core::ThreadManager;
 use xkodr_core::config::Config;
 use xkodr_exec_server::EnvironmentManager;
 use xkodr_goal_extension::GoalService;
-use xkodr_home::XedocHomeUserInstructionsProvider;
+use xkodr_home::XkodrHomeUserInstructionsProvider;
 use xkodr_login::AuthManager;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::SessionSource;
@@ -354,8 +354,8 @@ impl MessageProcessor {
                     executor_skill_provider: Arc::clone(&executor_skill_provider),
                     thread_store: Arc::clone(&thread_store),
                 }),
-                Arc::new(XedocHomeUserInstructionsProvider::new(
-                    config.xedoc_home.clone(),
+                Arc::new(XkodrHomeUserInstructionsProvider::new(
+                    config.xkodr_home.clone(),
                 )),
                 Arc::clone(&thread_store),
                 xkodr_core::local_agent_graph_store_from_state_db(state_db.as_ref()),
@@ -400,7 +400,7 @@ impl MessageProcessor {
                 session_extension_manager.clone(),
             );
         let plugin_watcher = PluginWatcher::new(
-            config.xedoc_home.as_path(),
+            config.xkodr_home.as_path(),
             Arc::clone(&on_effective_plugins_changed),
         );
         let account_processor = AccountRequestProcessor::new(
@@ -595,16 +595,16 @@ impl MessageProcessor {
             Arc::clone(&self.outgoing),
             request_context.clone(),
             async {
-                let xedoc_request = deserialize_client_request(&request);
-                let result = match xedoc_request {
-                    Ok(xedoc_request) => {
+                let xkodr_request = deserialize_client_request(&request);
+                let result = match xkodr_request {
+                    Ok(xkodr_request) => {
                         // Websocket callers finalize outbound readiness in lib.rs after mirroring
                         // session state into outbound state and sending initialize notifications to
                         // this specific connection. Passing `None` avoids marking the connection
                         // ready too early from inside the shared request handler.
                         self.handle_client_request(
                             request_id.clone(),
-                            xedoc_request,
+                            xkodr_request,
                             Arc::clone(&session),
                             /*outbound_initialized*/ None,
                             request_context.clone(),
@@ -815,7 +815,7 @@ impl MessageProcessor {
     async fn handle_client_request(
         self: &Arc<Self>,
         connection_request_id: ConnectionRequestId,
-        xedoc_request: ClientRequest,
+        xkodr_request: ClientRequest,
         session: Arc<ConnectionSessionState>,
         // `Some(...)` means the caller wants initialize to immediately mark the
         // connection outbound-ready. Websocket JSON-RPC calls pass `None` so
@@ -824,7 +824,7 @@ impl MessageProcessor {
         request_context: RequestContext,
     ) -> Result<(), JSONRPCErrorError> {
         let connection_id = connection_request_id.connection_id;
-        if let ClientRequest::Initialize { request_id, params } = xedoc_request {
+        if let ClientRequest::Initialize { request_id, params } = xkodr_request {
             let connection_initialized = self
                 .initialize_processor
                 .initialize(
@@ -845,7 +845,7 @@ impl MessageProcessor {
 
         self.dispatch_initialized_client_request(
             connection_request_id,
-            xedoc_request,
+            xkodr_request,
             session,
             request_context,
         )
@@ -855,7 +855,7 @@ impl MessageProcessor {
     async fn dispatch_initialized_client_request(
         self: &Arc<Self>,
         connection_request_id: ConnectionRequestId,
-        xedoc_request: ClientRequest,
+        xkodr_request: ClientRequest,
         session: Arc<ConnectionSessionState>,
         request_context: RequestContext,
     ) -> Result<(), JSONRPCErrorError> {
@@ -863,14 +863,14 @@ impl MessageProcessor {
             return Err(invalid_request("Not initialized"));
         }
 
-        if let Some(reason) = xedoc_request.experimental_reason()
+        if let Some(reason) = xkodr_request.experimental_reason()
             && !session.experimental_api_enabled()
         {
             return Err(invalid_request(experimental_required_message(reason)));
         }
         let connection_id = connection_request_id.connection_id;
 
-        let serialization_scope = xedoc_request.serialization_scope();
+        let serialization_scope = xkodr_request.serialization_scope();
         let app_server_client_name = session.app_server_client_name().map(str::to_string);
         let client_version = session.client_version().map(str::to_string);
         let supports_openai_form_elicitation = session.supports_openai_form_elicitation();
@@ -886,7 +886,7 @@ impl MessageProcessor {
                 let result = processor_for_request
                     .handle_initialized_client_request(
                         connection_request_id,
-                        xedoc_request,
+                        xkodr_request,
                         request_context,
                         app_server_client_name,
                         client_version,
@@ -917,7 +917,7 @@ impl MessageProcessor {
     async fn handle_initialized_client_request(
         self: Arc<Self>,
         connection_request_id: ConnectionRequestId,
-        xedoc_request: ClientRequest,
+        xkodr_request: ClientRequest,
         request_context: RequestContext,
         app_server_client_name: Option<String>,
         client_version: Option<String>,
@@ -927,7 +927,7 @@ impl MessageProcessor {
         let connection_id = connection_request_id.connection_id;
         let request_id = ConnectionRequestId {
             connection_id,
-            request_id: xedoc_request.id().clone(),
+            request_id: xkodr_request.id().clone(),
         };
 
         let registration = self
@@ -936,9 +936,9 @@ impl MessageProcessor {
             .await;
         if session.session_script_scope().is_some() || session.is_session_script() {
             if let Some(registration) = registration.as_ref() {
-                authorize_session_script_request(&xedoc_request, registration)?;
+                authorize_session_script_request(&xkodr_request, registration)?;
             } else if !matches!(
-                xedoc_request,
+                xkodr_request,
                 ClientRequest::ScriptRegister { .. } | ClientRequest::ScriptUnregister { .. }
             ) {
                 return Err(invalid_request(
@@ -947,7 +947,7 @@ impl MessageProcessor {
             }
         }
 
-        let result: Result<Option<ClientResponsePayload>, JSONRPCErrorError> = match xedoc_request {
+        let result: Result<Option<ClientResponsePayload>, JSONRPCErrorError> = match xkodr_request {
             ClientRequest::Initialize { .. } => {
                 panic!("Initialize should be handled before initialized request dispatch");
             }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post-install configuration for the Xedoc devcontainer."""
+"""Post-install configuration for the Xkodr devcontainer."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ def fix_directory_ownership() -> None:
     gid = os.getgid()
 
     paths = [
+        Path.home() / ".xkodr",
         Path.home() / ".xedoc",
         Path.home() / ".config" / "gh",
         Path.home() / ".cargo",
@@ -59,7 +60,8 @@ def setup_git_config() -> None:
     gitignore_global = home / ".gitignore_global"
 
     gitignore_global.write_text(
-        """# Xedoc
+        """# Xkodr
+.xkodr/
 .xedoc/
 
 # Rust

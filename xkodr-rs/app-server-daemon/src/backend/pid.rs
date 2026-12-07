@@ -24,7 +24,7 @@ const STDERR_LOG_TAIL_BYTES: u64 = 4096;
 
 #[derive(Debug)]
 pub(crate) struct PidBackend {
-    xedoc_bin: PathBuf,
+    xkodr_bin: PathBuf,
     pid_file: PathBuf,
     lock_file: PathBuf,
     command_kind: PidCommandKind,
@@ -72,26 +72,26 @@ enum PidCommandKind {
 
 impl PidBackend {
     #[cfg(test)]
-    pub(crate) fn new(xedoc_bin: PathBuf, pid_file: PathBuf) -> Self {
-        Self::new_with_environment(xedoc_bin, pid_file, Vec::new())
+    pub(crate) fn new(xkodr_bin: PathBuf, pid_file: PathBuf) -> Self {
+        Self::new_with_environment(xkodr_bin, pid_file, Vec::new())
     }
 
     pub(crate) fn new_with_environment(
-        xedoc_bin: PathBuf,
+        xkodr_bin: PathBuf,
         pid_file: PathBuf,
         environment: Vec<(OsString, OsString)>,
     ) -> Self {
-        Self::new_with_listen_url(xedoc_bin, pid_file, "unix://".to_string(), environment)
+        Self::new_with_listen_url(xkodr_bin, pid_file, "unix://".to_string(), environment)
     }
 
     pub(crate) fn new_with_socket_and_environment(
-        xedoc_bin: PathBuf,
+        xkodr_bin: PathBuf,
         pid_file: PathBuf,
         socket_path: PathBuf,
         environment: Vec<(OsString, OsString)>,
     ) -> Self {
         Self::new_with_listen_url(
-            xedoc_bin,
+            xkodr_bin,
             pid_file,
             format!("unix://{}", socket_path.display()),
             environment,
@@ -99,14 +99,14 @@ impl PidBackend {
     }
 
     fn new_with_listen_url(
-        xedoc_bin: PathBuf,
+        xkodr_bin: PathBuf,
         pid_file: PathBuf,
         listen_url: String,
         environment: Vec<(OsString, OsString)>,
     ) -> Self {
         let lock_file = pid_file.with_extension("pid.lock");
         Self {
-            xedoc_bin,
+            xkodr_bin,
             pid_file,
             lock_file,
             command_kind: PidCommandKind::AppServer { listen_url },
@@ -114,10 +114,10 @@ impl PidBackend {
         }
     }
 
-    pub(crate) fn new_update_loop(xedoc_bin: PathBuf, pid_file: PathBuf) -> Self {
+    pub(crate) fn new_update_loop(xkodr_bin: PathBuf, pid_file: PathBuf) -> Self {
         let lock_file = pid_file.with_extension("pid.lock");
         Self {
-            xedoc_bin,
+            xkodr_bin,
             pid_file,
             lock_file,
             command_kind: PidCommandKind::UpdateLoop,
@@ -183,7 +183,7 @@ impl PidBackend {
         // Windows cannot replace a file that still has an open handle; the reservation lock
         // keeps the empty pid file protected until the rename publishes the record.
         drop(pid_file);
-        let mut command = Command::new(&self.xedoc_bin);
+        let mut command = Command::new(&self.xkodr_bin);
         let stderr_log = match self.open_stderr_log().await {
             Ok(stderr_log) => stderr_log,
             Err(err) => {
@@ -224,7 +224,7 @@ impl PidBackend {
                 return Err(err).with_context(|| {
                     format!(
                         "failed to spawn detached app-server process using {}",
-                        self.xedoc_bin.display()
+                        self.xkodr_bin.display()
                     )
                 });
             }

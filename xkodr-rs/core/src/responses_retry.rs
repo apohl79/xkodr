@@ -7,7 +7,7 @@ use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::util::backoff;
 use tracing::warn;
-use xkodr_protocol::error::XedocErr;
+use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::WarningEvent;
 
@@ -22,13 +22,13 @@ pub(crate) enum ResponsesStreamRequest {
 pub(crate) async fn handle_retryable_response_stream_error(
     retries: &mut u64,
     max_retries: u64,
-    err: XedocErr,
+    err: XkodrErr,
     client_session: &mut ModelClientSession,
     sess: &Session,
     turn_context: &TurnContext,
     request: ResponsesStreamRequest,
-) -> Result<(), XedocErr> {
-    if matches!(err, XedocErr::NetworkDisconnected(_)) {
+) -> Result<(), XkodrErr> {
+    if matches!(err, XkodrErr::NetworkDisconnected(_)) {
         wait_for_network_retry(sess, turn_context, err).await;
         return Ok(());
     }
@@ -54,7 +54,7 @@ pub(crate) async fn handle_retryable_response_stream_error(
         *retries += 1;
         let retry_count = *retries;
         let delay = match &err {
-            XedocErr::Stream(_, requested_delay) => {
+            XkodrErr::Stream(_, requested_delay) => {
                 requested_delay.unwrap_or_else(|| backoff(retry_count))
             }
             _ => backoff(retry_count),
@@ -73,7 +73,7 @@ pub(crate) async fn handle_retryable_response_stream_error(
         if report_error {
             // Surface retry information to any UI/front-end so the user understands what is
             // happening instead of staring at a seemingly frozen screen.
-            let message = if matches!(err, XedocErr::ServerOverloaded) {
+            let message = if matches!(err, XkodrErr::ServerOverloaded) {
                 format!("Model capacity error. Retrying... {retry_count}/{max_retries}")
             } else {
                 format!("Reconnecting... {retry_count}/{max_retries}")
@@ -90,7 +90,7 @@ pub(crate) async fn handle_retryable_response_stream_error(
 pub(crate) async fn wait_for_network_retry(
     sess: &Session,
     turn_context: &TurnContext,
-    err: XedocErr,
+    err: XkodrErr,
 ) {
     sess.notify_stream_error(
         turn_context,
@@ -104,7 +104,7 @@ pub(crate) async fn wait_for_network_retry(
 fn log_retry(
     request: ResponsesStreamRequest,
     turn_context: &TurnContext,
-    err: &XedocErr,
+    err: &XkodrErr,
     retries: u64,
     max_retries: u64,
     delay: Duration,

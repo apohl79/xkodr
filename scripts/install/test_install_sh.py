@@ -34,10 +34,10 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-                    "XEDOC_TEST_REQUEST_LOG": str(request_log),
-                    "XEDOC_NON_INTERACTIVE": "1",
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(root / "install-bin"),
+                    "XKODR_TEST_REQUEST_LOG": str(request_log),
+                    "XKODR_NON_INTERACTIVE": "1",
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -57,8 +57,8 @@ class InstallShTest(unittest.TestCase):
             install_bin = root / "install-bin"
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
-                os.readlink(install_bin / "xedoc"),
-                str(root / "xedoc-home/packages/standalone/current/bin/xedoc"),
+                os.readlink(install_bin / "xkodr"),
+                str(root / "xkodr-home/packages/standalone/current/bin/xkodr"),
             )
             self.assertIn("Installing local package ZIP", result.stdout)
             self.assertIn("Skipping statusline script for local package", result.stdout)
@@ -72,25 +72,25 @@ class InstallShTest(unittest.TestCase):
             env = local_package_install_env(root)
 
             initial_install = run_local_package_installer(env, archive_path)
-            installed_xedoc = (
+            installed_xkodr = (
                 root
-                / "xedoc-home/packages/standalone/releases"
-                / f"{VERSION}-{TARGET}/bin/xedoc"
+                / "xkodr-home/packages/standalone/releases"
+                / f"{VERSION}-{TARGET}/bin/xkodr"
             )
-            installed_xedoc.write_text("#!/bin/sh\nprintf 'stale'\n", encoding="utf-8")
-            installed_xedoc.chmod(0o755)
+            installed_xkodr.write_text("#!/bin/sh\nprintf 'stale'\n", encoding="utf-8")
+            installed_xkodr.chmod(0o755)
 
             reinstall = run_local_package_installer(env, archive_path)
 
             self.assertEqual(
                 {
                     "returncodes": [initial_install.returncode, reinstall.returncode],
-                    "installed_xedoc": installed_xedoc.read_text(encoding="utf-8"),
+                    "installed_xkodr": installed_xkodr.read_text(encoding="utf-8"),
                     "reinstalled": "Installing local package ZIP" in reinstall.stdout,
                 },
                 {
                     "returncodes": [0, 0],
-                    "installed_xedoc": fake_xedoc_content(),
+                    "installed_xkodr": fake_xkodr_content(),
                     "reinstalled": True,
                 },
             )
@@ -105,7 +105,7 @@ class InstallShTest(unittest.TestCase):
             stable_result = run_local_package_installer(env, archive_path)
             result = run_local_package_installer(env, archive_path, experimental=True)
 
-            standalone = root / "xedoc-home/packages/standalone"
+            standalone = root / "xkodr-home/packages/standalone"
             stable_release_dir = standalone / "releases" / f"{VERSION}-{TARGET}"
             experimental_release_dir = (
                 standalone / "releases" / f"{VERSION}-{TARGET}-experimental"
@@ -115,17 +115,17 @@ class InstallShTest(unittest.TestCase):
                     "returncodes": [stable_result.returncode, result.returncode],
                     "current": os.readlink(standalone / "current"),
                     "experimental": os.readlink(standalone / "experimental"),
-                    "xedoc": os.readlink(root / "install-bin/xedoc"),
-                    "xedoc_experimental": os.readlink(
-                        root / "install-bin/xedoc-experimental"
+                    "xkodr": os.readlink(root / "install-bin/xkodr"),
+                    "xkodr_experimental": os.readlink(
+                        root / "install-bin/xkodr-experimental"
                     ),
                 },
                 {
                     "returncodes": [0, 0],
                     "current": str(stable_release_dir),
                     "experimental": str(experimental_release_dir),
-                    "xedoc": str(standalone / "current/bin/xedoc"),
-                    "xedoc_experimental": str(standalone / "experimental/bin/xedoc"),
+                    "xkodr": str(standalone / "current/bin/xkodr"),
+                    "xkodr_experimental": str(standalone / "experimental/bin/xkodr"),
                 },
             )
 
@@ -145,7 +145,7 @@ class InstallShTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("--experimental requires --local-zip", result.stderr)
 
-    def test_package_install_creates_visible_xedoc_and_host_symlinks(self) -> None:
+    def test_package_install_creates_visible_xkodr_and_host_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             archive_path = root / ASSET
@@ -158,13 +158,13 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(root / "install-bin"),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -182,7 +182,7 @@ class InstallShTest(unittest.TestCase):
             install_bin = root / "install-bin"
             release_dir = (
                 root
-                / "xedoc-home"
+                / "xkodr-home"
                 / "packages"
                 / "standalone"
                 / "releases"
@@ -191,20 +191,20 @@ class InstallShTest(unittest.TestCase):
             self.assertEqual(
                 {
                     "returncode": result.returncode,
-                    "xedoc_link": os.readlink(install_bin / "xedoc"),
-                    "session_link": os.readlink(install_bin / "xedoc-session"),
-                    "xedoc_installed": (release_dir / "bin/xedoc").is_file(),
+                    "xkodr_link": os.readlink(install_bin / "xkodr"),
+                    "session_link": os.readlink(install_bin / "xkodr-session"),
+                    "xkodr_installed": (release_dir / "bin/xkodr").is_file(),
                 },
                 {
                     "returncode": 0,
-                    "xedoc_link": str(
-                        root / "xedoc-home/packages/standalone/current/bin/xedoc"
+                    "xkodr_link": str(
+                        root / "xkodr-home/packages/standalone/current/bin/xkodr"
                     ),
                     "session_link": str(
                         root
-                        / "xedoc-home/packages/standalone/current/bin/xedoc-session"
+                        / "xkodr-home/packages/standalone/current/bin/xkodr-session"
                     ),
-                    "xedoc_installed": True,
+                    "xkodr_installed": True,
                 },
             )
 
@@ -217,20 +217,20 @@ class InstallShTest(unittest.TestCase):
             bin_dir = root / "fake-bin"
             bin_dir.mkdir()
             write_fake_curl(bin_dir / "curl")
-            choice_path = root / "xedoc-home/app-server-daemon/zshrc-start"
+            choice_path = root / "xkodr-home/app-server-daemon/zshrc-start"
             choice_path.parent.mkdir(parents=True)
             choice_path.write_text("enabled\n", encoding="utf-8")
 
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(root / "install-bin"),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -248,7 +248,7 @@ class InstallShTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             zshrc = (root / "home/.zshrc").read_text(encoding="utf-8")
-            expected_binary = root / "install-bin/xedoc"
+            expected_binary = root / "install-bin/xkodr"
             self.assertIn(
                 f'"{expected_binary}" app-server daemon start',
                 zshrc,
@@ -268,13 +268,13 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
-                    "XEDOC_TEST_REQUEST_LOG": str(request_log),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(root / "install-bin"),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_TEST_REQUEST_LOG": str(request_log),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -295,8 +295,8 @@ class InstallShTest(unittest.TestCase):
                 {
                     "returncode": result.returncode,
                     "requests": request_log.read_text(encoding="utf-8").splitlines(),
-                    "xedoc_link": os.readlink(root / "install-bin/xedoc"),
-                    "statusline": (root / "xedoc-home/statusline.sh").read_text(
+                    "xkodr_link": os.readlink(root / "install-bin/xkodr"),
+                    "statusline": (root / "xkodr-home/statusline.sh").read_text(
                         encoding="utf-8"
                     ),
                 },
@@ -308,8 +308,8 @@ class InstallShTest(unittest.TestCase):
                         f"https://github.com/apohl79/codex/releases/download/{TAG}/{ASSET}",
                         f"https://raw.githubusercontent.com/apohl79/codex/{TAG}/scripts/statusline.sh",
                     ],
-                    "xedoc_link": str(
-                        root / "xedoc-home/packages/standalone/current/bin/xedoc"
+                    "xkodr_link": str(
+                        root / "xkodr-home/packages/standalone/current/bin/xkodr"
                     ),
                     "statusline": "#!/bin/sh\n",
                 },
@@ -324,7 +324,7 @@ class InstallShTest(unittest.TestCase):
             bin_dir = root / "fake-bin"
             bin_dir.mkdir()
             write_fake_curl(bin_dir / "curl")
-            existing_statusline = root / "xedoc-home/statusline.sh"
+            existing_statusline = root / "xkodr-home/statusline.sh"
             existing_statusline.parent.mkdir(parents=True)
             existing_statusline.write_text(
                 "#!/bin/sh\n# user customization\n",
@@ -334,13 +334,13 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(root / "install-bin"),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -380,11 +380,11 @@ class InstallShTest(unittest.TestCase):
             write_fake_curl(bin_dir / "curl")
             install_bin = root / "install-bin"
             install_bin.mkdir()
-            old_xedoc = root / "old-xedoc"
-            write_fake_xedoc(old_xedoc)
-            old_xedoc.chmod(0o755)
-            os.symlink(old_xedoc, install_bin / "xedoc")
-            app_server_choice_path = root / "xedoc-home/app-server-daemon/zshrc-start"
+            old_xkodr = root / "old-xkodr"
+            write_fake_xkodr(old_xkodr)
+            old_xkodr.chmod(0o755)
+            os.symlink(old_xkodr, install_bin / "xkodr")
+            app_server_choice_path = root / "xkodr-home/app-server-daemon/zshrc-start"
             app_server_choice_path.parent.mkdir(parents=True)
             app_server_choice_path.write_text("disabled\n", encoding="utf-8")
             restart_log = root / "app-server-restart.log"
@@ -392,15 +392,15 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(install_bin),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
-                    "XEDOC_TEST_APP_SERVER_RUNNING": "1",
-                    "XEDOC_TEST_RESTART_LOG": str(restart_log),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(install_bin),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_TEST_APP_SERVER_RUNNING": "1",
+                    "XKODR_TEST_RESTART_LOG": str(restart_log),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -436,11 +436,11 @@ class InstallShTest(unittest.TestCase):
             write_fake_curl(bin_dir / "curl")
             install_bin = root / "install-bin"
             install_bin.mkdir()
-            old_xedoc = root / "old-xedoc"
-            write_fake_xedoc(old_xedoc)
-            old_xedoc.chmod(0o755)
-            os.symlink(old_xedoc, install_bin / "xedoc")
-            app_server_choice_path = root / "xedoc-home/app-server-daemon/zshrc-start"
+            old_xkodr = root / "old-xkodr"
+            write_fake_xkodr(old_xkodr)
+            old_xkodr.chmod(0o755)
+            os.symlink(old_xkodr, install_bin / "xkodr")
+            app_server_choice_path = root / "xkodr-home/app-server-daemon/zshrc-start"
             app_server_choice_path.parent.mkdir(parents=True)
             app_server_choice_path.write_text("disabled\n", encoding="utf-8")
             restart_log = root / "app-server-restart.log"
@@ -448,15 +448,15 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(install_bin),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
-                    "XEDOC_TEST_APP_SERVER_RUNNING": "1",
-                    "XEDOC_TEST_RESTART_LOG": str(restart_log),
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(install_bin),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_TEST_APP_SERVER_RUNNING": "1",
+                    "XKODR_TEST_RESTART_LOG": str(restart_log),
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -480,11 +480,11 @@ class InstallShTest(unittest.TestCase):
             write_fake_curl(bin_dir / "curl")
             install_bin = root / "install-bin"
             install_bin.mkdir()
-            old_xedoc = root / "old-xedoc"
-            write_fake_xedoc(old_xedoc)
-            old_xedoc.chmod(0o755)
-            os.symlink(old_xedoc, install_bin / "xedoc")
-            app_server_choice_path = root / "xedoc-home/app-server-daemon/zshrc-start"
+            old_xkodr = root / "old-xkodr"
+            write_fake_xkodr(old_xkodr)
+            old_xkodr.chmod(0o755)
+            os.symlink(old_xkodr, install_bin / "xkodr")
+            app_server_choice_path = root / "xkodr-home/app-server-daemon/zshrc-start"
             app_server_choice_path.parent.mkdir(parents=True)
             app_server_choice_path.write_text("disabled\n", encoding="utf-8")
             restart_log = root / "app-server-restart.log"
@@ -492,16 +492,16 @@ class InstallShTest(unittest.TestCase):
             env = os.environ.copy()
             env.update(
                 {
-                    "XEDOC_RELEASE_REPO": "apohl79/codex",
-                    "XEDOC_RELEASE_TAG": TAG,
-                    "XEDOC_RELEASE_TARGET": TARGET,
-                    "XEDOC_HOME": str(root / "xedoc-home"),
-                    "XEDOC_INSTALL_DIR": str(install_bin),
-                    "XEDOC_TEST_ARCHIVE": str(archive_path),
-                    "XEDOC_TEST_METADATA_JSON": release_metadata(archive_digest),
-                    "XEDOC_TEST_APP_SERVER_RUNNING": "1",
-                    "XEDOC_TEST_RESTART_LOG": str(restart_log),
-                    "XEDOC_NON_INTERACTIVE": "1",
+                    "XKODR_RELEASE_REPO": "apohl79/codex",
+                    "XKODR_RELEASE_TAG": TAG,
+                    "XKODR_RELEASE_TARGET": TARGET,
+                    "XKODR_HOME": str(root / "xkodr-home"),
+                    "XKODR_INSTALL_DIR": str(install_bin),
+                    "XKODR_TEST_ARCHIVE": str(archive_path),
+                    "XKODR_TEST_METADATA_JSON": release_metadata(archive_digest),
+                    "XKODR_TEST_APP_SERVER_RUNNING": "1",
+                    "XKODR_TEST_RESTART_LOG": str(restart_log),
+                    "XKODR_NON_INTERACTIVE": "1",
                     "HOME": str(root / "home"),
                     "PATH": f"{bin_dir}:/usr/bin:/bin",
                     "SHELL": "/bin/sh",
@@ -528,9 +528,9 @@ def local_package_install_env(root: Path) -> dict[str, str]:
     write_fake_curl(bin_dir / "curl")
     return {
         **os.environ,
-        "XEDOC_HOME": str(root / "xedoc-home"),
-        "XEDOC_INSTALL_DIR": str(root / "install-bin"),
-        "XEDOC_NON_INTERACTIVE": "1",
+        "XKODR_HOME": str(root / "xkodr-home"),
+        "XKODR_INSTALL_DIR": str(root / "install-bin"),
+        "XKODR_NON_INTERACTIVE": "1",
         "HOME": str(root / "home"),
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "SHELL": "/bin/sh",
@@ -590,54 +590,54 @@ def write_package_archive(archive_path: Path) -> None:
     with zipfile.ZipFile(archive_path, "w") as archive:
         write_zip_text(
             archive,
-            "xedoc-package.json",
+            "xkodr-package.json",
             json.dumps(
                 {
                     "layoutVersion": 2,
                     "version": VERSION,
                     "target": TARGET,
-                    "variant": "xedoc",
-                    "entrypoint": "bin/xedoc",
-                    "resourcesDir": "xedoc-resources",
-                    "pathDir": "xedoc-path",
+                    "variant": "xkodr",
+                    "entrypoint": "bin/xkodr",
+                    "resourcesDir": "xkodr-resources",
+                    "pathDir": "xkodr-path",
                 }
             )
             + "\n",
         )
         write_zip_text(
             archive,
-            "bin/xedoc",
-            fake_xedoc_content(),
+            "bin/xkodr",
+            fake_xkodr_content(),
             mode=0o755,
         )
         write_zip_text(
             archive,
-            "bin/xedoc-session",
+            "bin/xkodr-session",
             "#!/bin/sh\nexit 0\n",
             mode=0o755,
         )
-        write_zip_text(archive, "xedoc-path/rg", "#!/bin/sh\nexit 0\n", mode=0o755)
+        write_zip_text(archive, "xkodr-path/rg", "#!/bin/sh\nexit 0\n", mode=0o755)
 
 
-def write_fake_xedoc(path: Path) -> None:
-    path.write_text(fake_xedoc_content(), encoding="utf-8")
+def write_fake_xkodr(path: Path) -> None:
+    path.write_text(fake_xkodr_content(), encoding="utf-8")
 
 
-def fake_xedoc_content() -> str:
+def fake_xkodr_content() -> str:
     return textwrap.dedent(
         """\
         #!/bin/sh
         case "$*" in
           "app-server daemon version")
-            [ "${XEDOC_TEST_APP_SERVER_RUNNING:-}" = "1" ]
+            [ "${XKODR_TEST_APP_SERVER_RUNNING:-}" = "1" ]
             ;;
           "app-server daemon restart")
-            if [ -n "${XEDOC_TEST_RESTART_LOG:-}" ]; then
-              printf 'restarted\\n' > "$XEDOC_TEST_RESTART_LOG"
+            if [ -n "${XKODR_TEST_RESTART_LOG:-}" ]; then
+              printf 'restarted\\n' > "$XKODR_TEST_RESTART_LOG"
             fi
             ;;
           *)
-            printf 'xedoc-cli 1.0.0\\n'
+            printf 'xkodr-cli 1.0.0\\n'
             ;;
         esac
         """
@@ -676,16 +676,16 @@ def write_fake_curl(path: Path) -> None:
               shift
             done
 
-            if [ -n "${XEDOC_TEST_REQUEST_LOG:-}" ]; then
-              printf '%s\\n' "$url" >> "$XEDOC_TEST_REQUEST_LOG"
+            if [ -n "${XKODR_TEST_REQUEST_LOG:-}" ]; then
+              printf '%s\\n' "$url" >> "$XKODR_TEST_REQUEST_LOG"
             fi
 
             case "$url" in
               https://api.github.com/*)
-                printf '%s\\n' "$XEDOC_TEST_METADATA_JSON"
+                printf '%s\\n' "$XKODR_TEST_METADATA_JSON"
                 ;;
               https://github.com/*)
-                cp "$XEDOC_TEST_ARCHIVE" "$output"
+                cp "$XKODR_TEST_ARCHIVE" "$output"
                 ;;
               https://raw.githubusercontent.com/*)
                 printf '#!/bin/sh\\n' > "$output"

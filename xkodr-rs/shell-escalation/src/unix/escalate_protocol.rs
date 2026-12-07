@@ -8,7 +8,7 @@ use xkodr_protocol::approvals::EscalationPermissions;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 /// Exec wrappers read this to find the inherited FD for the escalation socket.
-pub const ESCALATE_SOCKET_ENV_VAR: &str = "XEDOC_ESCALATE_SOCKET";
+pub const ESCALATE_SOCKET_ENV_VAR: &str = "XKODR_ESCALATE_SOCKET";
 
 /// Patched shells use this to wrap exec() calls.
 pub const EXEC_WRAPPER_ENV_VAR: &str = "EXEC_WRAPPER";

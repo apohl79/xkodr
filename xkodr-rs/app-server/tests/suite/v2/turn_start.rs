@@ -110,7 +110,7 @@ fn body_contains(req: &wiremock::Request, text: &str) -> bool {
 }
 
 async fn run_local_image_turn(detail: Option<ImageDetail>) -> Result<Vec<Value>> {
-    // Two Xedoc turns hit the mock model (session start + turn/start).
+    // Two Xkodr turns hit the mock model (session start + turn/start).
     let responses = vec![
         create_final_assistant_message_sse_response("Done")?,
         create_final_assistant_message_sse_response("Done")?,
@@ -119,16 +119,16 @@ async fn run_local_image_turn(detail: Option<ImageDetail>) -> Result<Vec<Value>>
     // cover image-bearing request payloads.
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -146,7 +146,7 @@ async fn run_local_image_turn(detail: Option<ImageDetail>) -> Result<Vec<Value>>
     .await??;
     let ThreadStartResponse { thread, .. } = to_response::<ThreadStartResponse>(thread_resp)?;
 
-    let image_path = xedoc_home.path().join("image.png");
+    let image_path = xkodr_home.path().join("image.png");
     std::fs::write(&image_path, TINY_PNG_BYTES)?;
 
     let turn_req = mcp
@@ -219,16 +219,16 @@ async fn turn_start_with_empty_input_runs_model_request() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -324,16 +324,16 @@ async fn turn_start_additional_context_flows_to_model_input() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -404,23 +404,23 @@ async fn turn_start_sends_originator_header() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(
         DEFAULT_READ_TIMEOUT,
         mcp.initialize_with_client_info(ClientInfo {
             name: TEST_ORIGINATOR.to_string(),
-            title: Some("Xedoc VS Code Extension".to_string()),
+            title: Some("Xkodr VS Code Extension".to_string()),
             version: "0.1.0".to_string(),
         }),
     )
@@ -484,16 +484,16 @@ async fn turn_start_emits_user_message_item_with_text_elements() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -578,15 +578,15 @@ async fn turn_start_emits_thread_scoped_warning_notification_for_trimmed_skills(
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
-    write_models_cache(xedoc_home.path())?;
-    let cache_path = xedoc_home.path().join("models_cache.json");
+    write_models_cache(xkodr_home.path())?;
+    let cache_path = xkodr_home.path().join("models_cache.json");
     let mut cache: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&cache_path)?)?;
     let models = cache["models"]
@@ -601,18 +601,18 @@ async fn turn_start_emits_thread_scoped_warning_notification_for_trimmed_skills(
         .to_string();
     entry["context_window"] = serde_json::Value::from(100);
     std::fs::write(&cache_path, serde_json::to_string_pretty(&cache)?)?;
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let config = std::fs::read_to_string(&config_path)?;
     std::fs::write(
         &config_path,
         config.replace("model = \"mock-model\"", &format!("model = \"{model}\"")),
     )?;
-    write_test_skill(xedoc_home.path(), "alpha-skill")?;
-    write_test_skill(xedoc_home.path(), "beta-skill")?;
+    write_test_skill(xkodr_home.path(), "alpha-skill")?;
+    write_test_skill(xkodr_home.path(), "beta-skill")?;
 
-    let isolated_home = xedoc_home.path().to_string_lossy();
+    let isolated_home = xkodr_home.path().to_string_lossy();
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .with_env_overrides(&[
             ("HOME", Some(isolated_home.as_ref())),
             ("USERPROFILE", Some(isolated_home.as_ref())),
@@ -697,14 +697,14 @@ async fn turn_start_sends_service_tier_id_to_model_request() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
     let service_tier_model = all_model_presets()
         .iter()
         .find(|preset| preset.show_in_picker && !preset.service_tiers.is_empty())
@@ -712,7 +712,7 @@ async fn turn_start_sends_service_tier_id_to_model_request() -> Result<()> {
     let service_tier_id = service_tier_model.service_tiers[0].id.clone();
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -782,17 +782,17 @@ async fn turn_start_emits_raw_response_completed_with_upstream_usage() -> Result
     ]);
     responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -869,16 +869,16 @@ async fn thread_start_omits_empty_instruction_overrides_from_model_request() -> 
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -958,16 +958,16 @@ async fn turn_start_accepts_text_at_limit_with_mention_item() -> Result<()> {
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1021,16 +1021,16 @@ async fn turn_start_accepts_text_at_limit_with_mention_item() -> Result<()> {
 
 #[tokio::test]
 async fn turn_start_rejects_combined_oversized_text_input() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "http://localhost/unused",
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1100,20 +1100,20 @@ async fn turn_start_rejects_combined_oversized_text_input() -> Result<()> {
 
 #[tokio::test]
 async fn turn_start_rejects_invalid_permission_selection_before_starting_turn() -> Result<()> {
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         "http://localhost/unused",
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
     std::fs::write(
-        xedoc_home.path().join("managed_config.toml"),
+        xkodr_home.path().join("managed_config.toml"),
         "sandbox_mode = \"read-only\"\n",
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1181,15 +1181,15 @@ async fn turn_start_accepts_managed_network_profile_from_requirements() -> Resul
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::NetworkProxy, true)]),
     )?;
     std::fs::write(
-        xedoc_home.path().join("requirements.toml"),
+        xkodr_home.path().join("requirements.toml"),
         r#"
 default_permissions = "managed-network"
 
@@ -1210,7 +1210,7 @@ allow_local_binding = false
     )?;
 
     let mut app_server = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, app_server.initialize()).await??;
@@ -1269,16 +1269,16 @@ allow_local_binding = false
 #[tokio::test]
 async fn turn_start_rejects_unknown_environment_before_starting_turn() -> Result<()> {
     let server = create_mock_responses_server_repeating_assistant("Done").await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1307,7 +1307,7 @@ async fn turn_start_rejects_unknown_environment_before_starting_turn() -> Result
             environments: Some(vec![TurnEnvironmentParams {
                 environment_id: "missing".to_string(),
                 cwd: xkodr_utils_absolute_path::AbsolutePathBuf::try_from(
-                    xedoc_home.path().to_path_buf(),
+                    xkodr_home.path().to_path_buf(),
                 )?
                 .into(),
                 runtime_workspace_roots: None,
@@ -1340,7 +1340,7 @@ async fn turn_start_rejects_unknown_environment_before_starting_turn() -> Result
 #[tokio::test]
 async fn turn_start_emits_notifications_and_accepts_model_override() -> Result<()> {
     // Provide a mock server and config so model wiring is valid.
-    // Three Xedoc turns hit the mock model (session start + two turn/start calls).
+    // Three Xkodr turns hit the mock model (session start + two turn/start calls).
     let responses = vec![
         create_final_assistant_message_sse_response("Done")?,
         create_final_assistant_message_sse_response("Done")?,
@@ -1348,16 +1348,16 @@ async fn turn_start_emits_notifications_and_accepts_model_override() -> Result<(
     ];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1496,16 +1496,16 @@ async fn turn_start_accepts_collaboration_mode_override_v2() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1585,16 +1585,16 @@ async fn turn_start_uses_thread_feature_overrides_for_request_user_input_tool_de
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1673,23 +1673,23 @@ async fn turn_start_accepts_personality_override_v2() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let thread_req = mcp
         .send_thread_start_request_with_auto_env(ThreadStartParams {
-            model: Some("exp-xedoc-personality".to_string()),
+            model: Some("exp-xkodr-personality".to_string()),
             ..Default::default()
         })
         .await?;
@@ -1753,16 +1753,16 @@ async fn turn_start_ignores_deprecated_multi_agent_mode() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::MultiAgentV2, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1833,16 +1833,16 @@ async fn thread_start_ignores_deprecated_multi_agent_mode() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_once(&server, body).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::MultiAgentV2, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -1924,23 +1924,23 @@ async fn turn_start_change_personality_mid_thread_v2() -> Result<()> {
     ]);
     let response_mock = responses::mount_sse_sequence(&server, vec![sse1, sse2]).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
 
     let thread_req = mcp
         .send_thread_start_request_with_auto_env(ThreadStartParams {
-            model: Some("exp-xedoc-personality".to_string()),
+            model: Some("exp-xkodr-personality".to_string()),
             ..Default::default()
         })
         .await?;
@@ -2059,7 +2059,7 @@ async fn turn_start_exec_approval_toggle_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
 
     // Mock server: first turn requests a shell call (elicitation), then completes.
     // Second turn same, but we'll set approval_policy=never to avoid elicitation.
@@ -2090,14 +2090,14 @@ async fn turn_start_exec_approval_toggle_v2() -> Result<()> {
     let server = create_mock_responses_server_sequence(responses).await;
     // Default approval is untrusted to force elicitation on first turn.
     create_config_toml(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.as_path())
+        .with_xkodr_home(xkodr_home.as_path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -2254,7 +2254,7 @@ async fn run_turn_start_exec_approval_rejection_v2(
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().to_path_buf();
+    let xkodr_home = tmp.path().to_path_buf();
 
     let responses = vec![
         create_shell_command_sse_response(
@@ -2271,14 +2271,14 @@ async fn run_turn_start_exec_approval_rejection_v2(
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        xedoc_home.as_path(),
+        xkodr_home.as_path(),
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.as_path())
+        .with_xkodr_home(xkodr_home.as_path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -2406,8 +2406,8 @@ async fn turn_start_explicit_local_environment_updates_legacy_cwd_between_turns(
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace_root = tmp.path().join("workspace");
     std::fs::create_dir(&workspace_root)?;
     let first_cwd = workspace_root.join("turn1");
@@ -2433,14 +2433,14 @@ async fn turn_start_explicit_local_environment_updates_legacy_cwd_between_turns(
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -2603,8 +2603,8 @@ async fn turn_start_permission_profile_rebinds_runtime_workspace_roots_between_t
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let old_root = tmp.path().join("old-root");
     let new_root = tmp.path().join("new-root");
     std::fs::create_dir(&old_root)?;
@@ -2633,7 +2633,7 @@ async fn turn_start_permission_profile_rebinds_runtime_workspace_roots_between_t
     .await;
     let server_uri = server.uri();
     std::fs::write(
-        xedoc_home.join("config.toml"),
+        xkodr_home.join("config.toml"),
         format!(
             r#"
 model = "mock-model"
@@ -2655,7 +2655,7 @@ stream_max_retries = 0
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -2752,15 +2752,15 @@ stream_max_retries = 0
 #[tokio::test]
 async fn turn_start_resolves_sticky_thread_local_environment_and_turn_overrides() -> Result<()> {
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
     let server = create_mock_responses_server_repeating_assistant("done").await;
-    create_config_toml(&xedoc_home, &server.uri(), "never", &BTreeMap::default())?;
+    create_config_toml(&xkodr_home, &server.uri(), "never", &BTreeMap::default())?;
     std::fs::write(
-        xedoc_home.join("environments.toml"),
+        xkodr_home.join("environments.toml"),
         r#"
 [[environments]]
 id = "remote"
@@ -2769,7 +2769,7 @@ url = "ws://127.0.0.1:1"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         // This test owns environments.toml and explicitly compares local selections
         // with a configured remote environment, so auto env would change its subject.
         .without_auto_env()
@@ -2913,8 +2913,8 @@ async fn turn_start_file_change_approval_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -2929,14 +2929,14 @@ async fn turn_start_file_change_approval_v2() -> Result<()> {
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3090,8 +3090,8 @@ async fn turn_start_does_not_stream_apply_patch_change_updates_without_feature_v
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -3132,10 +3132,10 @@ async fn turn_start_does_not_stream_apply_patch_change_updates_without_feature_v
         create_final_assistant_message_sse_response("patch applied")?,
     ];
     let server = create_mock_responses_server_sequence(responses).await;
-    create_config_toml(&xedoc_home, &server.uri(), "never", &BTreeMap::default())?;
+    create_config_toml(&xkodr_home, &server.uri(), "never", &BTreeMap::default())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3196,8 +3196,8 @@ async fn turn_start_streams_apply_patch_change_updates_v2() -> Result<()> {
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -3255,7 +3255,7 @@ async fn turn_start_streams_apply_patch_change_updates_v2() -> Result<()> {
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "never",
         &BTreeMap::from([
@@ -3265,8 +3265,8 @@ async fn turn_start_streams_apply_patch_change_updates_v2() -> Result<()> {
             (Feature::ShellSnapshot, false),
         ]),
     )?;
-    write_models_cache(&xedoc_home)?;
-    let cache_path = xedoc_home.join("models_cache.json");
+    write_models_cache(&xkodr_home)?;
+    let cache_path = xkodr_home.join("models_cache.json");
     let mut cache: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&cache_path)?)?;
     let models = cache["models"]
@@ -3281,7 +3281,7 @@ async fn turn_start_streams_apply_patch_change_updates_v2() -> Result<()> {
     std::fs::write(&cache_path, serde_json::to_string_pretty(&cache)?)?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3407,16 +3407,16 @@ async fn turn_start_emits_spawn_agent_item_with_model_metadata_v2() -> Result<()
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Collab, true)]),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3627,17 +3627,17 @@ async fn direct_input_to_multi_agent_v2_subagent_is_rejected() -> Result<()> {
         ]),
     )
     .await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::MultiAgentV2, true)]),
     )?;
-    write_models_cache(xedoc_home.path())?;
+    write_models_cache(xkodr_home.path())?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3792,18 +3792,18 @@ async fn turn_start_emits_spawn_agent_item_with_effective_role_model_metadata_v2
     )
     .await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Collab, true)]),
     )?;
     std::fs::write(
-        xedoc_home.path().join("custom-role.toml"),
+        xkodr_home.path().join("custom-role.toml"),
         format!("model = \"{ROLE_MODEL}\"\nmodel_reasoning_effort = \"{ROLE_REASONING_EFFORT}\"\n",),
     )?;
-    let config_path = xedoc_home.path().join("config.toml");
+    let config_path = xkodr_home.path().join("config.toml");
     let base_config = std::fs::read_to_string(&config_path)?;
     std::fs::write(
         &config_path,
@@ -3818,7 +3818,7 @@ config_file = "./custom-role.toml"
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -3937,8 +3937,8 @@ async fn turn_start_file_change_approval_accept_for_session_persists_v2() -> Res
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -3963,14 +3963,14 @@ async fn turn_start_file_change_approval_accept_for_session_persists_v2() -> Res
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -4150,8 +4150,8 @@ async fn run_turn_start_file_change_approval_rejection_v2(
     skip_if_no_network!(Ok(()));
 
     let tmp = TempDir::new()?;
-    let xedoc_home = tmp.path().join("xedoc_home");
-    std::fs::create_dir(&xedoc_home)?;
+    let xkodr_home = tmp.path().join("xkodr_home");
+    std::fs::create_dir(&xkodr_home)?;
     let workspace = tmp.path().join("workspace");
     std::fs::create_dir(&workspace)?;
 
@@ -4166,14 +4166,14 @@ async fn run_turn_start_file_change_approval_rejection_v2(
     ];
     let server = create_mock_responses_server_sequence(responses).await;
     create_config_toml(
-        &xedoc_home,
+        &xkodr_home,
         &server.uri(),
         "untrusted",
         &BTreeMap::default(),
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(&xedoc_home)
+        .with_xkodr_home(&xkodr_home)
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -4323,9 +4323,9 @@ async fn command_execution_notifications_include_process_id() -> Result<()> {
         create_final_assistant_message_sse_response("done")?,
     ];
     let server = create_mock_responses_server_sequence(responses).await;
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml_with_sandbox(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::UnifiedExec, true)]),
@@ -4333,7 +4333,7 @@ async fn command_execution_notifications_include_process_id() -> Result<()> {
     )?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -4459,9 +4459,9 @@ async fn turn_start_with_elevated_override_does_not_persist_project_trust() -> R
     let responses = vec![create_final_assistant_message_sse_response("Done")?];
     let server = create_mock_responses_server_sequence_unchecked(responses).await;
 
-    let xedoc_home = TempDir::new()?;
+    let xkodr_home = TempDir::new()?;
     create_config_toml(
-        xedoc_home.path(),
+        xkodr_home.path(),
         &server.uri(),
         "never",
         &BTreeMap::from([(Feature::Personality, true)]),
@@ -4470,7 +4470,7 @@ async fn turn_start_with_elevated_override_does_not_persist_project_trust() -> R
     let workspace = TempDir::new()?;
 
     let mut mcp = TestAppServer::builder()
-        .with_xedoc_home(xedoc_home.path())
+        .with_xkodr_home(xkodr_home.path())
         .build()
         .await?;
     timeout(DEFAULT_READ_TIMEOUT, mcp.initialize()).await??;
@@ -4511,7 +4511,7 @@ async fn turn_start_with_elevated_override_does_not_persist_project_trust() -> R
     )
     .await??;
 
-    let config_toml = std::fs::read_to_string(xedoc_home.path().join("config.toml"))?;
+    let config_toml = std::fs::read_to_string(xkodr_home.path().join("config.toml"))?;
     assert!(!config_toml.contains("trust_level = \"trusted\""));
     assert!(!config_toml.contains(&workspace.path().display().to_string()));
 
@@ -4520,13 +4520,13 @@ async fn turn_start_with_elevated_override_does_not_persist_project_trust() -> R
 
 // Helper to create a config.toml pointing at the mock model server.
 fn create_config_toml(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
     feature_flags: &BTreeMap<Feature, bool>,
 ) -> std::io::Result<()> {
     create_config_toml_with_sandbox(
-        xedoc_home,
+        xkodr_home,
         server_uri,
         approval_policy,
         feature_flags,
@@ -4535,7 +4535,7 @@ fn create_config_toml(
 }
 
 fn create_config_toml_with_sandbox(
-    xedoc_home: &Path,
+    xkodr_home: &Path,
     server_uri: &str,
     approval_policy: &str,
     feature_flags: &BTreeMap<Feature, bool>,
@@ -4557,7 +4557,7 @@ fn create_config_toml_with_sandbox(
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let config_toml = xedoc_home.join("config.toml");
+    let config_toml = xkodr_home.join("config.toml");
     std::fs::write(
         config_toml,
         format!(
@@ -4582,8 +4582,8 @@ stream_max_retries = 0
     )
 }
 
-fn write_test_skill(xedoc_home: &Path, name: &str) -> std::io::Result<()> {
-    let skill_dir = xedoc_home.join("skills").join(name);
+fn write_test_skill(xkodr_home: &Path, name: &str) -> std::io::Result<()> {
+    let skill_dir = xkodr_home.join("skills").join(name);
     std::fs::create_dir_all(&skill_dir)?;
     std::fs::write(
         skill_dir.join("SKILL.md"),

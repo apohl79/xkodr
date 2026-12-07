@@ -42,7 +42,7 @@ wire_api = "responses"
         ),
     )?;
     let mut app = TestAppServer::builder()
-        .with_xedoc_home(home.path())
+        .with_xkodr_home(home.path())
         .build()
         .await?;
     app.initialize().await?;
@@ -73,7 +73,7 @@ wire_api = "responses"
     let page = url::Url::parse(&opened.url)?;
     let host = page.host_str().context("missing web UI host")?;
     let port = page.port().context("missing web UI port")?;
-    let response = reqwest::get(format!("http://{host}:{port}/XedocAile-Regular.woff2")).await?;
+    let response = reqwest::get(format!("http://{host}:{port}/XkodrAile-Regular.woff2")).await?;
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     assert_eq!(
         response

@@ -41,7 +41,7 @@ pub fn project_rollout_line(line: &RolloutLine) -> ThreadHistoryChangeSet {
                 },
                 error: event.error.as_ref().map(|error| TurnError {
                     message: error.message.clone(),
-                    xedoc_error_info: error.xedoc_error_info.clone().map(Into::into),
+                    xkodr_error_info: error.xkodr_error_info.clone().map(Into::into),
                     additional_details: None,
                 }),
                 started_at: event.started_at,
