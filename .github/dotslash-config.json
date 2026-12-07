@@ -3,23 +3,23 @@
     "xedoc": {
       "platforms": {
         "macos-aarch64": {
-          "regex": "^xedoc-package-aarch64-apple-darwin\\.tar\\.zst$",
+          "regex": "^xkodr-package-aarch64-apple-darwin\\.tar\\.zst$",
           "path": "bin/xedoc"
         },
         "linux-x86_64": {
-          "regex": "^xedoc-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
+          "regex": "^xkodr-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
           "path": "bin/xedoc"
         },
         "linux-aarch64": {
-          "regex": "^xedoc-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
+          "regex": "^xkodr-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
           "path": "bin/xedoc"
         },
         "windows-x86_64": {
-          "regex": "^xedoc-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
+          "regex": "^xkodr-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
           "path": "bin/xedoc.exe"
         },
         "windows-aarch64": {
-          "regex": "^xedoc-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
+          "regex": "^xkodr-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
           "path": "bin/xedoc.exe"
         }
       }
@@ -27,23 +27,23 @@
     "xedoc-app-server": {
       "platforms": {
         "macos-aarch64": {
-          "regex": "^xedoc-app-server-package-aarch64-apple-darwin\\.tar\\.zst$",
+          "regex": "^xkodr-app-server-package-aarch64-apple-darwin\\.tar\\.zst$",
           "path": "bin/xedoc-app-server"
         },
         "linux-x86_64": {
-          "regex": "^xedoc-app-server-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
+          "regex": "^xkodr-app-server-package-x86_64-unknown-linux-gnu\\.tar\\.zst$",
           "path": "bin/xedoc-app-server"
         },
         "linux-aarch64": {
-          "regex": "^xedoc-app-server-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
+          "regex": "^xkodr-app-server-package-aarch64-unknown-linux-gnu\\.tar\\.zst$",
           "path": "bin/xedoc-app-server"
         },
         "windows-x86_64": {
-          "regex": "^xedoc-app-server-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
+          "regex": "^xkodr-app-server-package-x86_64-pc-windows-msvc\\.tar\\.zst$",
           "path": "bin/xedoc-app-server.exe"
         },
         "windows-aarch64": {
-          "regex": "^xedoc-app-server-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
+          "regex": "^xkodr-app-server-package-aarch64-pc-windows-msvc\\.tar\\.zst$",
           "path": "bin/xedoc-app-server.exe"
         }
       }
@@ -51,27 +51,27 @@
     "xedoc-responses-api-proxy": {
       "platforms": {
         "macos-aarch64": {
-          "regex": "^xedoc-responses-api-proxy-aarch64-apple-darwin\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-aarch64-apple-darwin\\.zst$",
           "path": "xedoc-responses-api-proxy"
         },
         "macos-x86_64": {
-          "regex": "^xedoc-responses-api-proxy-x86_64-apple-darwin\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-x86_64-apple-darwin\\.zst$",
           "path": "xedoc-responses-api-proxy"
         },
         "linux-x86_64": {
-          "regex": "^xedoc-responses-api-proxy-x86_64-unknown-linux-musl\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-x86_64-unknown-linux-musl\\.zst$",
           "path": "xedoc-responses-api-proxy"
         },
         "linux-aarch64": {
-          "regex": "^xedoc-responses-api-proxy-aarch64-unknown-linux-musl\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-aarch64-unknown-linux-musl\\.zst$",
           "path": "xedoc-responses-api-proxy"
         },
         "windows-x86_64": {
-          "regex": "^xedoc-responses-api-proxy-x86_64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-x86_64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-responses-api-proxy.exe"
         },
         "windows-aarch64": {
-          "regex": "^xedoc-responses-api-proxy-aarch64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-responses-api-proxy-aarch64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-responses-api-proxy.exe"
         }
       }
@@ -91,11 +91,11 @@
     "xedoc-command-runner": {
       "platforms": {
         "windows-x86_64": {
-          "regex": "^xedoc-command-runner-x86_64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-command-runner-x86_64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-command-runner.exe"
         },
         "windows-aarch64": {
-          "regex": "^xedoc-command-runner-aarch64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-command-runner-aarch64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-command-runner.exe"
         }
       }
@@ -103,11 +103,11 @@
     "xedoc-windows-sandbox-setup": {
       "platforms": {
         "windows-x86_64": {
-          "regex": "^xedoc-windows-sandbox-setup-x86_64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-windows-sandbox-setup-x86_64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-windows-sandbox-setup.exe"
         },
         "windows-aarch64": {
-          "regex": "^xedoc-windows-sandbox-setup-aarch64-pc-windows-msvc\\.exe\\.zst$",
+          "regex": "^xkodr-windows-sandbox-setup-aarch64-pc-windows-msvc\\.exe\\.zst$",
           "path": "xedoc-windows-sandbox-setup.exe"
         }
       }

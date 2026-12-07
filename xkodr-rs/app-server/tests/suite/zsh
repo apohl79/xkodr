@@ -6,8 +6,8 @@
 // integration tests that exercise the zsh fork behavior in app-server tests.
 //
 // This checked-in fixture is still pinned to the latest released bundle that
-// contains this binary. New releases publish standalone `xedoc-zsh-*.tar.gz`
-// assets plus a generated `xedoc-zsh` DotSlash release asset, so this file can
+// contains this binary. New releases publish standalone `xkodr-zsh-*.tar.gz`
+// assets plus a generated `xkodr-zsh` DotSlash release asset, so this file can
 // be retargeted when a newer fork build needs to be exercised in tests.
 {
   "name": "xedoc-zsh",

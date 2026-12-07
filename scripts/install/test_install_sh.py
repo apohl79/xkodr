@@ -17,7 +17,7 @@ INSTALL_SCRIPT = Path(__file__).with_name("install.sh")
 TAG = "v1.0.0"
 VERSION = TAG.removeprefix("v")
 TARGET = "aarch64-apple-darwin"
-ASSET = f"xedoc-{TARGET}-{VERSION}.zip"
+ASSET = f"xkodr-{TARGET}-{VERSION}.zip"
 
 
 class InstallShTest(unittest.TestCase):

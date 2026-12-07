@@ -191,7 +191,7 @@ def runtime_release_tag(runtime_id_value: str) -> str:
 
 
 def runtime_asset_name(runtime_id_value: str, target: str) -> str:
-    return f"xedoc-model-router-runtime-{target}-{runtime_id_value}.zip"
+    return f"xkodr-model-router-runtime-{target}-{runtime_id_value}.zip"
 
 
 def runtime_reference(

@@ -349,7 +349,7 @@ Xedoc supports running connected app-server and exec-server on different operati
   26.2, which does not support this Mac mini.
 - When changing Xcode versions, do not assume `--resume` validates the SDK in cached
   iOS outputs. It can reuse a version-matching
-  `dist/xedoc/<version>/xedoc-ios-<version>.zip` and TestFlight archive at
+  `dist/xedoc/<version>/xkodr-ios-<version>.zip` and TestFlight archive at
   `dist/xedoc/.ios-archive/Xedoc.xcarchive` even if they were built with an older
   SDK. Check `DTSDKName` in `Products/Applications/Xedoc.app/Info.plist` inside the
   archive. If stale, move the archive aside rather than deleting it, then rebuild

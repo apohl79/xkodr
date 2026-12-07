@@ -30,7 +30,6 @@ class PackageVariant:
     name: str
     cargo_bin: str
     executable_stem: str
-    compatibility_stems: tuple[str, ...] = ()
 
     def entrypoint_name(self, spec: TargetSpec) -> str:
         return f"{self.executable_stem}{spec.exe_suffix}"
@@ -53,7 +52,6 @@ PACKAGE_VARIANTS: dict[str, PackageVariant] = {
         name="xkodr",
         cargo_bin="xkodr",
         executable_stem="xkodr",
-        compatibility_stems=("xedoc",),
     ),
     "xedoc-app-server": PackageVariant(
         name="xedoc-app-server",

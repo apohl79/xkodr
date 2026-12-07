@@ -68,7 +68,7 @@ def preflight_release(
                 source_root / "ios/project.yml",
             )
         )
-        outputs.append((output_dir / version / f"xedoc-ios-{version}.zip", "archive"))
+        outputs.append((output_dir / version / f"xkodr-ios-{version}.zip", "archive"))
     if include_macos:
         tools.update(("codesign", "ditto", "lipo", "xcrun", "spctl"))
         outputs.append((output_dir / version / f"xkodr-macos-{version}.zip", "archive"))
@@ -132,14 +132,14 @@ def preflight_release(
             spec, source_root / "scripts/xedoc_package/rg", artifact_label="ripgrep"
         )
         package_dir = args.package_dir or (
-            output_dir / version / f"xedoc-package-{target}"
+            output_dir / version / f"xkodr-package-{target}"
         )
         outputs.append((package_dir, "package"))
         outputs.extend(
             (path, "archive")
             for path in (
                 args.archive_output
-                or [output_dir / version / f"xedoc-{target}-{version}.zip"]
+                or [output_dir / version / f"xkodr-{target}-{version}.zip"]
             )
         )
         asset_name = runtime_asset_name(runtime_id_value, target)

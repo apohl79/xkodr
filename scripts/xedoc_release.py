@@ -499,11 +499,11 @@ def build_release(args: argparse.Namespace) -> None:
             package_dir = (
                 resolve_repo_path(args.package_dir)
                 if args.package_dir is not None
-                else output_dir / version / f"xedoc-package-{target}"
+                else output_dir / version / f"xkodr-package-{target}"
             )
             archive_outputs = [
                 resolve_repo_path(path) for path in args.archive_output
-            ] or [output_dir / version / f"xedoc-{target}-{version}.zip"]
+            ] or [output_dir / version / f"xkodr-{target}-{version}.zip"]
             runtime_id_value = runtime_id(target, codesign_identity)
             runtime_archive_output = (
                 resolve_repo_path(args.model_router_runtime_archive_output)
@@ -744,11 +744,11 @@ def package_release_target(
     package_dir = (
         resolve_repo_path(explicit_package_dir)
         if explicit_package_dir is not None
-        else output_dir / version / f"xedoc-package-{target}"
+        else output_dir / version / f"xkodr-package-{target}"
     )
     archive_outputs = [
         resolve_repo_path(path) for path in getattr(args, "archive_output", [])
-    ] or [output_dir / version / f"xedoc-{target}-{version}.zip"]
+    ] or [output_dir / version / f"xkodr-{target}-{version}.zip"]
     if target.endswith("apple-darwin") and codesign_identity is None:
         raise RuntimeError(f"Missing codesign identity for macOS target {target}.")
     runtime_id_value = runtime_id(target, codesign_identity)
@@ -845,28 +845,25 @@ def package_release_target(
     if target.endswith("apple-darwin"):
         if codesign_identity is None:
             raise RuntimeError(f"Missing codesign identity for macOS target {target}.")
-        for packaged_entrypoint in (
-            package_dir / "bin" / f"xkodr{spec.exe_suffix}",
-            package_dir / "bin" / f"xedoc{spec.exe_suffix}",
-        ):
-            run(
-                build_codesign_command(
-                    target=packaged_entrypoint,
-                    identity=codesign_identity,
-                    entitlements=entitlements,
-                    signing_script=signing_script,
-                ),
-                cwd=source_root,
-            )
-            run(
-                [
-                    "codesign",
-                    "--verify",
-                    "--strict",
-                    "--verbose=2",
-                    str(packaged_entrypoint),
-                ]
-            )
+        packaged_entrypoint = package_dir / "bin" / f"xkodr{spec.exe_suffix}"
+        run(
+            build_codesign_command(
+                target=packaged_entrypoint,
+                identity=codesign_identity,
+                entitlements=entitlements,
+                signing_script=signing_script,
+            ),
+            cwd=source_root,
+        )
+        run(
+            [
+                "codesign",
+                "--verify",
+                "--strict",
+                "--verbose=2",
+                str(packaged_entrypoint),
+            ]
+        )
         packaged_rg = package_dir / "xedoc-path" / spec.rg_name
         run(
             [

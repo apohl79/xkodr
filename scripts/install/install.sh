@@ -21,7 +21,8 @@ elif [ -n "${XEDOC_HOME:-}" ]; then
 else
   XEDOC_HOME_DIR="$HOME/.xkodr"
   if [ -d "$HOME/.xedoc" ]; then
-    marker="$HOME/.xedoc/.xkodr-home-migration-pending"
+    legacy_home="$HOME/.xedoc"
+    marker="$legacy_home/.xkodr-home-migration-pending"
     if [ -e "$marker" ]; then
       [ -f "$marker" ] || {
         printf 'Error: %s is not a regular file\n' "$marker" >&2
@@ -30,26 +31,60 @@ else
     else
       : >"$marker"
     fi
-    backup=""
+
+    rebase_legacy_home_symlinks() {
+      home_root="$1"
+      old_home="$2"
+      new_home="$3"
+      find "$home_root" -type l -exec sh -c '
+        old_home=$1
+        new_home=$2
+        shift 2
+        for link_path do
+          link_target=$(readlink "$link_path") || exit 1
+          case "$link_target" in
+            "$old_home"/*)
+              new_target="$new_home/${link_target#"$old_home"/}"
+              temp_link="$link_path.xkodr-migration.$$"
+              ln -s "$new_target" "$temp_link" || exit 1
+              mv -f "$temp_link" "$link_path" || exit 1
+              ;;
+          esac
+        done
+      ' sh "$old_home" "$new_home" {} + || {
+        printf 'Error: could not update legacy home symlinks under %s\n' "$home_root" >&2
+        exit 1
+      }
+    }
+
     if [ -e "$XEDOC_HOME_DIR" ] || [ -L "$XEDOC_HOME_DIR" ]; then
+      [ -d "$XEDOC_HOME_DIR" ] || {
+        printf 'Error: %s exists and is not a directory\n' "$XEDOC_HOME_DIR" >&2
+        exit 1
+      }
+      merge_output="$(cp -Rn "$legacy_home/." "$XEDOC_HOME_DIR/" 2>&1)" || {
+        if [ -n "$merge_output" ]; then
+          printf 'Error: could not merge legacy home %s into %s: %s\n' \
+            "$legacy_home" "$XEDOC_HOME_DIR" "$merge_output" >&2
+          exit 1
+        fi
+      }
+      rebase_legacy_home_symlinks "$XEDOC_HOME_DIR" "$legacy_home" "$XEDOC_HOME_DIR"
       timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-      backup="$HOME/.xkodr.backup-$timestamp-$$"
+      backup="$HOME/.xedoc.backup-$timestamp-$$"
       suffix=0
       while [ -e "$backup" ] || [ -L "$backup" ]; do
         suffix=$((suffix + 1))
-        backup="$HOME/.xkodr.backup-$timestamp-$$-$suffix"
+        backup="$HOME/.xedoc.backup-$timestamp-$$-$suffix"
       done
-      mv "$XEDOC_HOME_DIR" "$backup"
-    fi
-    if ! mv "$HOME/.xedoc" "$XEDOC_HOME_DIR"; then
-      if [ -n "$backup" ] && [ ! -e "$XEDOC_HOME_DIR" ] && [ ! -L "$XEDOC_HOME_DIR" ]; then
-        if mv "$backup" "$XEDOC_HOME_DIR"; then
-          printf 'Error: migration failed; restored the previous Xkodr home: %s\n' "$XEDOC_HOME_DIR" >&2
-        else
-          printf 'Error: migration failed; previous Xkodr home remains backed up at %s\n' "$backup" >&2
-        fi
-      fi
-      exit 1
+      mv "$legacy_home" "$backup" || {
+        printf 'Error: could not preserve the merged legacy home at %s\n' "$backup" >&2
+        exit 1
+      }
+      printf '==> Merged legacy Xedoc home; preserved it at %s\n' "$backup"
+    else
+      mv "$legacy_home" "$XEDOC_HOME_DIR"
+      rebase_legacy_home_symlinks "$XEDOC_HOME_DIR" "$legacy_home" "$XEDOC_HOME_DIR"
     fi
   fi
 fi
@@ -940,9 +975,9 @@ release_dir_is_complete() {
   [ -d "$release_dir" ] &&
     [ "$(basename "$release_dir")" = "$expected_name" ] &&
     [ -f "$release_dir/xedoc-package.json" ] &&
-    [ -x "$release_dir/bin/xedoc" ] &&
+    [ -x "$release_dir/bin/xkodr" ] &&
+    [ -L "$release_dir/bin/xedoc" ] &&
     [ -x "$release_dir/bin/xedoc-session" ] &&
-    [ -x "$release_dir/xedoc" ] &&
     [ -x "$release_dir/xedoc-path/rg" ]
 }
 
@@ -964,16 +999,16 @@ install_zip_release() {
       die "Archive is missing both bin/xkodr and bin/xedoc."
     cp "$stage_release/bin/xedoc" "$stage_release/bin/xkodr"
   fi
-  if [ ! -f "$stage_release/bin/xedoc" ]; then
-    cp "$stage_release/bin/xkodr" "$stage_release/bin/xedoc"
-  fi
   [ -f "$stage_release/bin/xedoc-session" ] || die "Archive is missing bin/xedoc-session."
   [ -f "$stage_release/xedoc-path/rg" ] || die "Archive is missing xedoc-path/rg."
   chmod 0755 \
     "$stage_release/bin/xkodr" \
-    "$stage_release/bin/xedoc" \
     "$stage_release/bin/xedoc-session" \
     "$stage_release/xedoc-path/rg"
+  if [ -e "$stage_release/bin/xedoc" ] || [ -L "$stage_release/bin/xedoc" ]; then
+    rm -f "$stage_release/bin/xedoc"
+  fi
+  ln -s "xkodr" "$stage_release/bin/xedoc"
   if [ -f "$stage_release/bin/xedoc-remote-agentd" ]; then
     chmod 0755 "$stage_release/bin/xedoc-remote-agentd"
   fi
@@ -1090,7 +1125,7 @@ validate_runtime_metadata() {
   [ "${#runtime_id_digest}" -eq 64 ] ||
     die "Package metadata has an invalid model-router runtime ID."
   case "$runtime_asset" in
-    "xedoc-model-router-runtime-$runtime_target-$runtime_id.zip") ;;
+    "xkodr-model-router-runtime-$runtime_target-$runtime_id.zip") ;;
     *) die "Package metadata has an invalid model-router runtime asset." ;;
   esac
   case "$runtime_tag" in
@@ -1176,7 +1211,10 @@ update_current_link() {
   tmp_link="$STANDALONE_ROOT/.current.$$"
 
   mkdir -p "$STANDALONE_ROOT"
-  replace_path_with_symlink "$CURRENT_LINK" "$release_dir" "$tmp_link"
+  replace_path_with_symlink \
+    "$CURRENT_LINK" \
+    "releases/$(basename "$release_dir")" \
+    "$tmp_link"
 }
 
 update_experimental_link() {
@@ -1184,7 +1222,10 @@ update_experimental_link() {
   tmp_link="$STANDALONE_ROOT/.experimental.$$"
 
   mkdir -p "$STANDALONE_ROOT"
-  replace_path_with_symlink "$EXPERIMENTAL_LINK" "$release_dir" "$tmp_link"
+  replace_path_with_symlink \
+    "$EXPERIMENTAL_LINK" \
+    "releases/$(basename "$release_dir")" \
+    "$tmp_link"
 }
 
 update_visible_command() {
@@ -1195,9 +1236,7 @@ update_visible_command() {
   tmp_remote_agent_link="$BIN_DIR/.xedoc-remote-agentd.$$"
 
   xkodr_entrypoint="$CURRENT_LINK/bin/xkodr"
-  [ -x "$xkodr_entrypoint" ] || xkodr_entrypoint="$CURRENT_LINK/bin/xedoc"
   xedoc_entrypoint="$CURRENT_LINK/bin/xedoc"
-  [ -x "$xedoc_entrypoint" ] || xedoc_entrypoint="$CURRENT_LINK/bin/xkodr"
   replace_path_with_symlink "$XKODR_BIN_PATH" "$xkodr_entrypoint" "$tmp_xkodr_link"
   replace_path_with_symlink "$BIN_PATH" "$xedoc_entrypoint" "$tmp_link"
   replace_path_with_symlink \
@@ -1227,11 +1266,7 @@ update_experimental_visible_command() {
   tmp_session_link="$BIN_DIR/.xedoc-session-experimental.$$"
 
   xkodr_entrypoint="$EXPERIMENTAL_LINK/bin/xkodr"
-  [ -x "$xkodr_entrypoint" ] ||
-    xkodr_entrypoint="$EXPERIMENTAL_LINK/bin/xedoc"
   xedoc_entrypoint="$EXPERIMENTAL_LINK/bin/xedoc"
-  [ -x "$xedoc_entrypoint" ] ||
-    xedoc_entrypoint="$EXPERIMENTAL_LINK/bin/xkodr"
   replace_path_with_symlink \
     "$EXPERIMENTAL_XKODR_BIN_PATH" \
     "$xkodr_entrypoint" \
@@ -1458,7 +1493,7 @@ install_linux_app() {
   else
     app_format=AppImage
   fi
-  app_asset="xedoc-desktop-${tag#v}-linux-$app_arch.$app_format"
+  app_asset="xkodr-desktop-${tag#v}-linux-$app_arch.$app_format"
   if ! app_url="$(release_url_for_asset "$tag" "$app_asset")" ||
     ! app_digest="$(release_asset_digest "$tag" "$app_asset")"; then
     printf 'WARNING: Release %s has no Xkodr desktop app for this system; the Xkodr CLI remains installed.\n' "$tag" >&2
@@ -1516,7 +1551,7 @@ fi
 tag="$(current_release_tag)"
 target="$(detect_target)"
 release_version="${tag#v}"
-asset="xedoc-$target-$release_version.zip"
+asset="xkodr-$target-$release_version.zip"
 release_name="$release_version-$target"
 if [ "$EXPERIMENTAL" = true ]; then
   release_name="$release_name-experimental"

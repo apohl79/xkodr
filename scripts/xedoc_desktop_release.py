@@ -22,7 +22,7 @@ DESKTOP_BUILDS = (
 
 
 def desktop_asset_name(version: str, platform_arch: str, extension: str) -> str:
-    return f"xedoc-desktop-{version}-{platform_arch}.{extension}"
+    return f"xkodr-desktop-{version}-{platform_arch}.{extension}"
 
 
 def build_desktop_release(

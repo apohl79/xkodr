@@ -80,8 +80,8 @@ The `.deb` depends on GTK 3, libnotify, NSS, libsecret, and ALSA. Windows
 builds are unsigned.
 
 The standard release script builds and uploads
-`xedoc-desktop-VERSION-linux-{x86_64,aarch64}.{AppImage,deb}` and
-`xedoc-desktop-VERSION-windows-x86_64-setup.exe`. `--skip-desktop-app` omits
+`xkodr-desktop-VERSION-linux-{x86_64,aarch64}.{AppImage,deb}` and
+`xkodr-desktop-VERSION-windows-x86_64-setup.exe`. `--skip-desktop-app` omits
 them, and `--desktop-app-only` builds only them:
 
 ```sh

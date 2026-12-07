@@ -31,7 +31,7 @@ def build_ios_release(
     installer = source_root / "scripts/install/install_ios.py"
     if not installer.is_file():
         raise RuntimeError(f"Missing iOS device installer: {installer}")
-    archive_output = output_dir / version / f"xedoc-ios-{version}.zip"
+    archive_output = output_dir / version / f"xkodr-ios-{version}.zip"
     if resume and archive_output.is_file():
         try:
             validate_app_archive(

@@ -24,10 +24,10 @@ fn standalone_xedoc_bin(xedoc_home: &Path, release_link: &str) -> PathBuf {
         .join("packages")
         .join("standalone")
         .join(release_link);
-    // Windows has no top-level symlink to bin\xedoc.exe; the binary must run from
+    // Windows has no top-level symlink to bin\xkodr.exe; the binary must run from
     // bin\ so it finds its packaged resources.
     if cfg!(windows) {
-        release.join("bin").join("xedoc.exe")
+        release.join("bin").join("xkodr.exe")
     } else {
         release.join("xedoc")
     }

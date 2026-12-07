@@ -102,12 +102,6 @@ def build_package_dir(
         bin_dir / entrypoint_name,
         is_windows=spec.is_windows,
     )
-    for compatibility_stem in variant.compatibility_stems:
-        copy_executable(
-            inputs.entrypoint_bin,
-            bin_dir / f"{compatibility_stem}{spec.exe_suffix}",
-            is_windows=spec.is_windows,
-        )
     if include_session_control:
         if not SESSION_CONTROL_SOURCE.is_file():
             raise RuntimeError(
@@ -342,10 +336,6 @@ def validate_package_dir(
         Path("xedoc-resources") / MODEL_ROUTER_SEMANTIC_POLICY_PATH,
         Path("xedoc-resources") / MODEL_ROUTER_POLICY_PATH,
     ]
-    compatibility_files = [
-        Path("bin") / f"{stem}{spec.exe_suffix}" for stem in variant.compatibility_stems
-    ]
-    required_files.extend(compatibility_files)
     executable_files = list(required_files)
     executable_files.remove(Path("xedoc-resources") / MODEL_ROUTER_POLICY_PATH)
     executable_files.remove(Path("xedoc-resources") / MODEL_ROUTER_SEMANTIC_POLICY_PATH)

@@ -101,12 +101,12 @@ case "$bundle" in
   primary)
     variant="xedoc"
     entrypoint="xedoc"
-    archive_stem="xedoc-package"
+    archive_stem="xkodr-package"
     ;;
   app-server)
     variant="xedoc-app-server"
     entrypoint="xedoc-app-server"
-    archive_stem="xedoc-app-server-package"
+    archive_stem="xkodr-app-server-package"
     ;;
   *)
     echo "No Xedoc package variant for bundle: $bundle" >&2

@@ -36,6 +36,23 @@ $ReleaseTarget = if ($Target) { $Target } else { $env:XEDOC_RELEASE_TARGET }
 $LocalZipPath = if ($LocalZip) { $LocalZip } else { $env:XEDOC_LOCAL_ZIP }
 $IsExperimental = [bool]$Experimental
 $LegacyXedocHome = Join-Path $env:USERPROFILE ".xedoc"
+
+function Merge-LegacyHome([string]$Source, [string]$Destination) {
+    foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
+        $target = Join-Path $Destination $item.Name
+        $isReparsePoint = ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0
+        if ($isReparsePoint) { continue }
+        if ($item.PSIsContainer) {
+            if (-not (Test-Path -LiteralPath $target -PathType Container)) {
+                New-Item -ItemType Directory -Force -Path $target | Out-Null
+            }
+            Merge-LegacyHome $item.FullName $target
+        } elseif (-not (Test-Path -LiteralPath $target)) {
+            Copy-Item -LiteralPath $item.FullName -Destination $target
+        }
+    }
+}
+
 $XedocHome = if ($env:XKODR_HOME) {
     $env:XKODR_HOME
 } elseif ($env:XEDOC_HOME) {
@@ -50,33 +67,21 @@ $XedocHome = if ($env:XKODR_HOME) {
     } else {
         [System.IO.File]::WriteAllText($MigrationMarker, "")
     }
-    $BackupHome = $null
     if (Test-Path -LiteralPath $XkodrHome) {
+        if (-not (Test-Path -LiteralPath $XkodrHome -PathType Container)) {
+            throw "$XkodrHome exists and is not a directory."
+        }
+        Merge-LegacyHome $LegacyXedocHome $XkodrHome
         $Timestamp = Get-Date -Format "yyyyMMddTHHmmssfffZ"
-        $BackupHome = Join-Path $env:USERPROFILE ".xkodr.backup-$Timestamp-$PID"
+        $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID"
         $Suffix = 0
         while (Test-Path -LiteralPath $BackupHome) {
             $Suffix++
-            $BackupHome = Join-Path $env:USERPROFILE ".xkodr.backup-$Timestamp-$PID-$Suffix"
+            $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID-$Suffix"
         }
-        Move-Item -LiteralPath $XkodrHome -Destination $BackupHome | Out-Null
-    }
-    try {
+        Move-Item -LiteralPath $LegacyXedocHome -Destination $BackupHome -ErrorAction Stop | Out-Null
+    } else {
         Move-Item -LiteralPath $LegacyXedocHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
-    } catch {
-        $MigrationError = $_
-        if ($BackupHome -and -not (Test-Path -LiteralPath $XkodrHome)) {
-            try {
-                Move-Item -LiteralPath $BackupHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
-            } catch {
-                throw "Migration failed ($MigrationError); restoring the previous Xkodr home also failed ($_) and it remains backed up at $BackupHome."
-            }
-            throw "Migration failed; the previous Xkodr home was restored. $MigrationError"
-        }
-        if ($BackupHome) {
-            throw "Migration failed; the previous Xkodr home remains backed up at $BackupHome. $MigrationError"
-        }
-        throw
     }
     $XkodrHome
 } else {
@@ -333,8 +338,8 @@ function Test-ReleaseDirComplete([string]$Dir) {
     foreach ($relative in @("xedoc-package.json", "xedoc-path\rg.exe")) {
         if (-not (Test-Path -LiteralPath (Join-Path $Dir $relative) -PathType Leaf)) { return $false }
     }
-    return (Test-Path -LiteralPath (Join-Path $Dir "bin\xkodr.exe") -PathType Leaf) -or
-        (Test-Path -LiteralPath (Join-Path $Dir "bin\xedoc.exe") -PathType Leaf)
+    return (Test-Path -LiteralPath (Join-Path $Dir "bin\xkodr.exe") -PathType Leaf) -and
+        -not (Test-Path -LiteralPath (Join-Path $Dir "bin\xedoc.exe") -PathType Leaf)
 }
 
 function Install-ZipRelease([string]$ReleaseDir, [string]$ArchivePath) {
@@ -366,8 +371,8 @@ function Install-ZipRelease([string]$ReleaseDir, [string]$ArchivePath) {
         }
         Copy-Item -LiteralPath $xedocPath -Destination $xkodrPath
     }
-    if (-not (Test-Path -LiteralPath $xedocPath -PathType Leaf)) {
-        Copy-Item -LiteralPath $xkodrPath -Destination $xedocPath
+    if (Test-Path -LiteralPath $xedocPath -PathType Leaf) {
+        Remove-Item -Force -LiteralPath $xedocPath
     }
     foreach ($relative in @("bin\xedoc-session.cmd", "bin\xedoc-remote-agentd.cmd")) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
@@ -423,7 +428,7 @@ function Assert-RuntimeMetadata($Runtime, [string]$RuntimeTarget) {
     if ($id -cnotmatch '^r[0-9][0-9a-z-]*-sha256-([0-9a-f]{64})$' -or $id.Contains("..")) {
         Die "Package metadata has an invalid model-router runtime ID."
     }
-    if ($Runtime.assetName -cne "xedoc-model-router-runtime-$RuntimeTarget-$id.zip") {
+    if ($Runtime.assetName -cne "xkodr-model-router-runtime-$RuntimeTarget-$id.zip") {
         Die "Package metadata has an invalid model-router runtime asset."
     }
     if ($Runtime.sourceReleaseTag -cne "model-router-runtime-$id") {
@@ -556,11 +561,8 @@ function Set-CommandShim([string]$Name, [string]$TargetPath, [string]$Arguments 
 function Update-CommandShims([string]$LinkPath, [string]$Suffix) {
     New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
     $xkodrPath = Join-Path $LinkPath "bin\xkodr.exe"
-    $xedocPath = Join-Path $LinkPath "bin\xedoc.exe"
-    if (-not (Test-Path -LiteralPath $xkodrPath -PathType Leaf)) { $xkodrPath = $xedocPath }
-    if (-not (Test-Path -LiteralPath $xedocPath -PathType Leaf)) { $xedocPath = $xkodrPath }
     Set-CommandShim "xkodr$Suffix" $xkodrPath
-    Set-CommandShim "xedoc$Suffix" $xedocPath
+    Set-CommandShim "xedoc$Suffix" $xkodrPath
     foreach ($command in @("xedoc-session", "xedoc-remote-agentd")) {
         if ($Suffix -and $command -eq "xedoc-remote-agentd") { continue }
         $target = Join-Path $LinkPath "bin\$command.cmd"
@@ -601,7 +603,7 @@ function Add-BinDirToUserPath {
 }
 
 function Get-AutostartCommand {
-    $exe = Join-Path $CurrentLink "bin\xedoc.exe"
+    $exe = Join-Path $CurrentLink "bin\xkodr.exe"
     return "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command `"& '$($exe.Replace("'", "''"))' app-server daemon start`""
 }
 
@@ -628,7 +630,7 @@ function Set-AppServerAutostart {
 }
 
 function Test-AppServerRunning {
-    $exe = Join-Path $CurrentLink "bin\xedoc.exe"
+    $exe = Join-Path $CurrentLink "bin\xkodr.exe"
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { return $false }
     return (Invoke-Native $exe @("app-server", "daemon", "version")).ExitCode -eq 0
 }
@@ -636,7 +638,7 @@ function Test-AppServerRunning {
 function Invoke-Xedoc([string[]]$Arguments) {
     # Do not pipe output: the app-server daemon this starts may inherit the pipe and block the read.
     $startInfo = New-Object Diagnostics.ProcessStartInfo
-    $startInfo.FileName = Join-Path $CurrentLink "bin\xedoc.exe"
+    $startInfo.FileName = Join-Path $CurrentLink "bin\xkodr.exe"
     $startInfo.Arguments = $Arguments -join " "
     $startInfo.UseShellExecute = $false
     $startInfo.CreateNoWindow = $true
@@ -773,7 +775,7 @@ if ($LocalZipPath) {
 $tag = Get-CurrentReleaseTag
 $releaseVersion = $tag.Substring(1)
 $target = Get-ReleaseTarget $tag $releaseVersion
-$asset = "xedoc-$target-$releaseVersion.zip"
+$asset = "xkodr-$target-$releaseVersion.zip"
 $releaseName = "$releaseVersion-$target"
 if ($IsExperimental) { $releaseName = "$releaseName-experimental" }
 $releaseDir = Join-Path $ReleasesDir $releaseName

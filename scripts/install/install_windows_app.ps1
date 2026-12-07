@@ -15,7 +15,7 @@ $releaseUrl = if ($env:XEDOC_RELEASE_TAG) {
 }
 $release = Invoke-RestMethod -Uri $releaseUrl -Headers $headers
 $version = $release.tag_name -replace '^v', ''
-$assetName = "xedoc-desktop-$version-windows-x86_64-setup.exe"
+$assetName = "xkodr-desktop-$version-windows-x86_64-setup.exe"
 $asset = $release.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
 if (-not $asset) { throw "Release $($release.tag_name) in $repo has no asset $assetName." }
 if ($asset.digest -notmatch '^sha256:([0-9a-f]{64})$') { throw "Release asset $assetName has no SHA-256 digest." }

@@ -36,9 +36,10 @@ artifacts; pass a GNU Linux target explicitly for native glibc local builds. If
 prints its path after the package is built.
 
 The `--variant` flag selects the package entrypoint. Supported variants are
-`xedoc`, `xkodr`, and `xedoc-app-server`. The `xkodr` variant also includes a
-copy of the CLI as `bin/xedoc[.exe]` for compatibility with existing scripts.
-The `version` field in `xedoc-package.json` is read from
+`xedoc`, `xkodr`, and `xedoc-app-server`. The `xkodr` package contains only the
+`bin/xkodr[.exe]` executable; installers expose the `xedoc` compatibility
+command as a shim targeting that same executable. The `version` field in
+`xedoc-package.json` is read from
 `[workspace.package].version` in `xkodr-rs/Cargo.toml`.
 
 Pass `--include-session-control` for the fork package variant to include the

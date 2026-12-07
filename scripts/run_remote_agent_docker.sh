@@ -205,7 +205,9 @@ find_package() {
   python3 - "$repo_root" "$1" <<'PY'
 from pathlib import Path
 import sys
-items = list((Path(sys.argv[1]) / "dist" / "xedoc").glob(f"*/xedoc-{sys.argv[2]}-*.zip"))
+items = list(
+    (Path(sys.argv[1]) / "dist" / "xedoc").glob(f"*/xkodr-{sys.argv[2]}-*.zip")
+)
 if not items: raise SystemExit(1)
 print(max(items, key=lambda p: p.stat().st_mtime))
 PY

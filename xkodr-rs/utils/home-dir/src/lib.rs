@@ -2,8 +2,6 @@ use dirs::home_dir;
 use std::path::Component;
 use std::path::Path;
 use std::path::PathBuf;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 /// Marker recording that this home was migrated from the legacy Xedoc home.
@@ -12,8 +10,9 @@ const PENDING_HOME_MIGRATION_MARKER: &str = ".xkodr-home-migration-pending";
 
 /// Returns the path to the Xkodr configuration directory, which can be
 /// specified by `XKODR_HOME` or the legacy `XEDOC_HOME` environment variable.
-/// If neither is set, renames an existing `~/.xedoc` directory to `~/.xkodr`
-/// and defaults to `~/.xkodr`.
+/// If neither is set, renames `~/.xedoc` to `~/.xkodr` when the Xkodr home
+/// does not exist. If both homes exist, it keeps `~/.xkodr` and leaves the
+/// legacy home untouched.
 ///
 /// - If either environment variable is set, the value must exist and be a
 ///   directory. The value will be canonicalized and this function will Err
@@ -76,6 +75,12 @@ fn find_xedoc_home_from_env(xedoc_home_env: Option<&str>) -> std::io::Result<Abs
             let legacy = home.join(".xedoc");
             let current = home.join(".xkodr");
             if legacy.is_dir() {
+                match std::fs::symlink_metadata(&current) {
+                    Ok(_) => return AbsolutePathBuf::from_absolute_path(current),
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(err) => return Err(err),
+                }
+
                 let marker = legacy.join(PENDING_HOME_MIGRATION_MARKER);
                 match std::fs::OpenOptions::new()
                     .write(true)
@@ -94,75 +99,43 @@ fn find_xedoc_home_from_env(xedoc_home_env: Option<&str>) -> std::io::Result<Abs
                     Err(err) => return Err(err),
                 }
 
-                let backup = match std::fs::symlink_metadata(&current) {
-                    Ok(_) => {
-                        let timestamp = SystemTime::now()
-                            .duration_since(UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_nanos();
-                        let mut suffix = 0_u64;
-                        let backup = loop {
-                            let candidate = home.join(format!(
-                                ".xkodr.backup-{timestamp}-{}-{suffix}",
-                                std::process::id()
-                            ));
-                            match std::fs::symlink_metadata(&candidate) {
-                                Ok(_) => suffix += 1,
-                                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                                    break candidate;
-                                }
-                                Err(err) => return Err(err),
-                            }
-                        };
-                        std::fs::rename(&current, &backup)?;
-                        Some(backup)
-                    }
-                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-                    Err(err) => return Err(err),
-                };
-
                 match std::fs::rename(&legacy, &current) {
-                    Ok(()) => {}
+                    Ok(()) => rebase_legacy_standalone_links(&legacy, &current)?,
                     Err(err) if err.kind() == std::io::ErrorKind::NotFound && current.is_dir() => {
                         // Another Xkodr process completed the same migration.
                     }
-                    Err(err) => {
-                        if let Some(backup) = backup {
-                            let restore_status = match std::fs::symlink_metadata(&current) {
-                                Err(current_err)
-                                    if current_err.kind() == std::io::ErrorKind::NotFound =>
-                                {
-                                    match std::fs::rename(&backup, &current) {
-                                        Ok(()) => {
-                                            "the previous Xkodr home was restored".to_string()
-                                        }
-                                        Err(restore_err) => format!(
-                                            "the previous Xkodr home remains backed up at {} because restoring it failed: {restore_err}",
-                                            backup.display()
-                                        ),
-                                    }
-                                }
-                                _ => format!(
-                                    "the previous Xkodr home remains backed up at {}",
-                                    backup.display()
-                                ),
-                            };
-                            return Err(std::io::Error::new(
-                                err.kind(),
-                                format!(
-                                    "failed to migrate {} to {}: {err}; {restore_status}",
-                                    legacy.display(),
-                                    current.display()
-                                ),
-                            ));
-                        }
-                        return Err(err);
-                    }
+                    Err(err) => return Err(err),
                 }
             }
             AbsolutePathBuf::from_absolute_path(current)
         }
     }
+}
+
+#[cfg(unix)]
+fn rebase_legacy_standalone_links(legacy: &Path, current: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::symlink;
+
+    for name in ["current", "experimental"] {
+        let link = current.join("packages/standalone").join(name);
+        let target = match std::fs::read_link(&link) {
+            Ok(target) => target,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+        };
+        let Some(relative_target) = target.strip_prefix(legacy).ok() else {
+            continue;
+        };
+        std::fs::remove_file(&link)?;
+        symlink(current.join(relative_target), link)?;
+    }
+
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn rebase_legacy_standalone_links(_legacy: &Path, _current: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 /// Returns the former `~/.xedoc` path when `xkodr_home` was migrated.

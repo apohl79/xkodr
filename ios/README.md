@@ -207,7 +207,7 @@ distribution signing with production APNs, not macOS notarization. iOS
 alternative-distribution notarization requires a separate App Store Connect
 workflow and is not performed by this script.
 
-The macOS release script builds a signed `xedoc-ios-VERSION.zip` alongside the
+The macOS release script builds a signed `xkodr-ios-VERSION.zip` alongside the
 desktop packages and uploads it to the same GitHub release. Use `--skip-ios` to
 omit it, or build only the iOS artifact:
 
@@ -245,7 +245,7 @@ only the mobile app without changing the desktop installation:
 ```sh
 sh scripts/install/install.sh --ios-only
 # Or use a previously downloaded/built artifact:
-sh scripts/install/install.sh --ios-only --local-ios-zip /path/to/xedoc-ios-VERSION.zip
+sh scripts/install/install.sh --ios-only --local-ios-zip /path/to/xkodr-ios-VERSION.zip
 ```
 
 `--ios-only` defaults to the latest published release, including from a checkout

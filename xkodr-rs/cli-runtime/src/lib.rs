@@ -746,7 +746,7 @@ fn handle_app_exit(exit_info: AppExitInfo) -> anyhow::Result<()> {
     if let Some(action) = update_action {
         run_update_action(action)?;
         println!("\n🎉 Update ran successfully! Launching the updated Xkodr binary.");
-        return relaunch_xedoc();
+        return relaunch_xkodr();
     }
     Ok(())
 }
@@ -765,12 +765,12 @@ fn run_update_action(action: UpdateAction) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn relaunch_xedoc() -> anyhow::Result<()> {
+fn relaunch_xkodr() -> anyhow::Result<()> {
     #[cfg(windows)]
     {
         let xedoc_home = find_xedoc_home()?;
         let binary = xedoc_home
-            .join("packages/standalone/current/bin/xedoc.exe")
+            .join("packages/standalone/current/bin/xkodr.exe")
             .to_path_buf();
         let status = std::process::Command::new(binary)
             .args(std::env::args_os().skip(1))
@@ -783,7 +783,7 @@ fn relaunch_xedoc() -> anyhow::Result<()> {
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/bin")))
             .ok_or_else(|| anyhow::anyhow!("cannot locate the Xkodr install directory"))?;
-        let binary = install_dir.join("xedoc");
+        let binary = install_dir.join("xkodr");
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
