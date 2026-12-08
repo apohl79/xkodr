@@ -14,17 +14,54 @@ EXPERIMENTAL_XKODR_BIN_PATH="$BIN_DIR/xkodr-experimental"
 SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session"
 EXPERIMENTAL_SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session-experimental"
 REMOTE_AGENT_BIN_PATH="$BIN_DIR/xkodr-remote-agentd"
+normalize_path() {
+  printf '%s\n' "$1" | awk '
+    {
+      absolute = substr($0, 1, 1) == "/"
+      count = split($0, components, "/")
+      for (i = 1; i <= count; i++) {
+        component = components[i]
+        if (component == "" || component == ".") {
+          continue
+        }
+        if (component == "..") {
+          if (size > 0 && stack[size] != "..") {
+            delete stack[size--]
+          } else if (!absolute) {
+            stack[++size] = component
+          }
+          continue
+        }
+        stack[++size] = component
+      }
+      result = absolute ? "/" : ""
+      for (i = 1; i <= size; i++) {
+        result = result (result == "/" || result == "" ? "" : "/") stack[i]
+      }
+      print (result == "" ? "." : result)
+    }
+  '
+}
+LEGACY_HOME_PATH="$(normalize_path "$HOME/.xedoc")"
 if [ -n "${XKODR_HOME:-}" ]; then
   XKODR_HOME_DIR="$XKODR_HOME"
 elif [ -n "${XEDOC_HOME:-}" ]; then
-  XKODR_HOME_DIR="$XEDOC_HOME"
+  normalized_xedoc_home="$(normalize_path "$XEDOC_HOME")"
+  if [ "$normalized_xedoc_home" = "$LEGACY_HOME_PATH" ]; then
+    XKODR_HOME_DIR="$HOME/.xkodr"
+  else
+    XKODR_HOME_DIR="$XEDOC_HOME"
+  fi
 else
   XKODR_HOME_DIR="$HOME/.xkodr"
 fi
 
 migrate_legacy_home() {
-  [ -n "${XKODR_HOME:-}" ] && return 0
-  [ -n "${XEDOC_HOME:-}" ] && return 0
+  normalized_xkodr_home="$(normalize_path "$XKODR_HOME_DIR")"
+  if [ "$normalized_xkodr_home" = "$LEGACY_HOME_PATH" ]; then
+    printf 'Error: XKODR_HOME cannot point to the legacy home %s\n' "$HOME/.xedoc" >&2
+    exit 1
+  fi
   migration_complete_marker="$XKODR_HOME_DIR/.xedoc-home-migration-complete"
   if [ -e "$migration_complete_marker" ] || [ -L "$migration_complete_marker" ]; then
     [ -f "$migration_complete_marker" ] || {

@@ -36,6 +36,18 @@ $ReleaseTarget = if ($Target) { $Target } else { $env:XKODR_RELEASE_TARGET }
 $LocalZipPath = if ($LocalZip) { $LocalZip } else { $env:XKODR_LOCAL_ZIP }
 $IsExperimental = [bool]$Experimental
 $LegacyXkodrHome = Join-Path $env:USERPROFILE ".xedoc"
+$DefaultXkodrHome = Join-Path $env:USERPROFILE ".xkodr"
+$DirectorySeparators = [char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+$LegacyHomePath = [IO.Path]::GetFullPath($LegacyXkodrHome).TrimEnd($DirectorySeparators)
+$XedocHomeOverrideIsLegacy = $false
+if ($env:XEDOC_HOME) {
+    $XedocHomeOverridePath = [IO.Path]::GetFullPath($env:XEDOC_HOME).TrimEnd($DirectorySeparators)
+    $XedocHomeOverrideIsLegacy = [string]::Equals(
+        $XedocHomeOverridePath,
+        $LegacyHomePath,
+        [StringComparison]::OrdinalIgnoreCase
+    )
+}
 
 function Merge-LegacyHome([string]$Source, [string]$Destination) {
     foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
@@ -55,10 +67,17 @@ function Merge-LegacyHome([string]$Source, [string]$Destination) {
 
 $XkodrHome = if ($env:XKODR_HOME) {
     $env:XKODR_HOME
-} elseif ($env:XEDOC_HOME) {
+} elseif ($env:XEDOC_HOME -and -not $XedocHomeOverrideIsLegacy) {
     $env:XEDOC_HOME
-} elseif (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container) {
-    $XkodrHome = Join-Path $env:USERPROFILE ".xkodr"
+} else {
+    $DefaultXkodrHome
+}
+$XkodrHomePath = [IO.Path]::GetFullPath($XkodrHome).TrimEnd($DirectorySeparators)
+if ([string]::Equals($XkodrHomePath, $LegacyHomePath, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "XKODR_HOME cannot point to the legacy home $LegacyXkodrHome."
+}
+
+if (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container) {
     $MigrationMarker = Join-Path $LegacyXkodrHome ".xkodr-home-migration-pending"
     if (Test-Path -LiteralPath $MigrationMarker) {
         if (-not (Test-Path -LiteralPath $MigrationMarker -PathType Leaf)) {
@@ -83,10 +102,8 @@ $XkodrHome = if ($env:XKODR_HOME) {
     } else {
         Move-Item -LiteralPath $LegacyXkodrHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
     }
-    $XkodrHome
-} else {
-    Join-Path $env:USERPROFILE ".xkodr"
 }
+$env:XKODR_HOME = $XkodrHome
 $BinDir = if ($env:XKODR_INSTALL_DIR) { $env:XKODR_INSTALL_DIR } else { Join-Path $XkodrHome "bin" }
 $StandaloneRoot = Join-Path $XkodrHome "packages\standalone"
 $ReleasesDir = Join-Path $StandaloneRoot "releases"

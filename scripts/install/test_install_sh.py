@@ -66,7 +66,6 @@ class InstallShTest(unittest.TestCase):
                 "PATH": f"{bin_dir}:/usr/bin:/bin",
                 "SHELL": "/bin/sh",
             }
-
             result = subprocess.run(
                 [
                     "/bin/sh",
@@ -154,10 +153,12 @@ class InstallShTest(unittest.TestCase):
                 "XKODR_TEST_BREW_LOG": str(root / "brew.log"),
                 "XKODR_TEST_LAUNCHCTL_LOG": str(root / "launchctl.log"),
                 "XKODR_NON_INTERACTIVE": "1",
+                "XEDOC_HOME": f"{home}/tmp/../.xedoc//",
                 "HOME": str(home),
                 "PATH": f"{bin_dir}:/usr/bin:/bin",
                 "SHELL": "/bin/sh",
             }
+            env.pop("XKODR_HOME", None)
 
             result = subprocess.run(
                 ["/bin/sh", str(INSTALL_SCRIPT), "--local-zip", str(archive_path)],
@@ -241,6 +242,7 @@ class InstallShTest(unittest.TestCase):
             (legacy_home / "late-data").write_text(
                 "merge and preserve\n", encoding="utf-8"
             )
+            env["XKODR_HOME"] = str(xkodr_home)
             second_rerun = run_local_package_installer(env, archive_path)
 
             self.assertEqual(second_rerun.returncode, 0, second_rerun.stderr)
