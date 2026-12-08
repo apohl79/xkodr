@@ -56,6 +56,23 @@ else
   XKODR_HOME_DIR="$HOME/.xkodr"
 fi
 
+repair_legacy_home_paths() {
+  # Host configs written before the rename keep absolute ~/.xedoc/ paths after the home is renamed.
+  for config_file in \
+    remote-agent/bootstrap.toml \
+    host-gui/server.json \
+    bridge/host-gui/server.json \
+    bridge/connector/connector.json; do
+    [ -f "$XKODR_HOME_DIR/$config_file" ] || continue
+    grep -qF "$HOME/.xedoc/" "$XKODR_HOME_DIR/$config_file" || continue
+    sed "s|$HOME/\.xedoc/|$XKODR_HOME_DIR/|g" "$XKODR_HOME_DIR/$config_file" \
+      >"$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" &&
+      mv "$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" "$XKODR_HOME_DIR/$config_file" ||
+      die "Could not rewrite legacy home paths in $XKODR_HOME_DIR/$config_file."
+    printf '==> Repaired legacy Xedoc paths in %s\n' "$XKODR_HOME_DIR/$config_file"
+  done
+}
+
 migrate_legacy_home() {
   migration_state="$HOME/.xkodr-installer-migration-incomplete"
   if [ -e "$migration_state" ] || [ -L "$migration_state" ]; then
@@ -72,7 +89,10 @@ migrate_legacy_home() {
       printf 'Error: %s is not a regular file\n' "$migration_complete_marker" >&2
       exit 1
     }
-    [ -d "$HOME/.xedoc" ] || return 0
+    [ -d "$HOME/.xedoc" ] || {
+      repair_legacy_home_paths
+      return 0
+    }
   fi
 
   if [ -d "$HOME/.xedoc" ]; then
@@ -140,18 +160,7 @@ migrate_legacy_home() {
     rsync -a --progress --exclude='/packages/' "$XKODR_HOME_DIR/" "$backup/" ||
       die "Backup failed; the migrated home remains at $XKODR_HOME_DIR."
     rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
-    for config_file in \
-      remote-agent/bootstrap.toml \
-      host-gui/server.json \
-      bridge/host-gui/server.json \
-      bridge/connector/connector.json; do
-      [ -f "$XKODR_HOME_DIR/$config_file" ] || continue
-      grep -qF "$legacy_home/" "$XKODR_HOME_DIR/$config_file" || continue
-      sed "s|$legacy_home/|$XKODR_HOME_DIR/|g" "$XKODR_HOME_DIR/$config_file" \
-        >"$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" &&
-        mv "$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" "$XKODR_HOME_DIR/$config_file" ||
-        die "Could not rewrite legacy home paths in $XKODR_HOME_DIR/$config_file."
-    done
+    repair_legacy_home_paths
     if [ -n "$previous_home" ]; then
       printf '==> Merging missing files from %s\n' "$previous_home"
       (
