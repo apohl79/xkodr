@@ -21,6 +21,195 @@ ASSET = f"xkodr-{TARGET}-{VERSION}.zip"
 
 
 class InstallShTest(unittest.TestCase):
+    def test_check_does_not_uninstall_or_migrate_legacy_xedoc(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            home = root / "home"
+            home.mkdir()
+            archive_path = root / "offline-package.zip"
+            write_package_archive(archive_path)
+            bin_dir = root / "fake-bin"
+            bin_dir.mkdir()
+            write_fake_platform(bin_dir / "uname")
+            write_fake_launchctl(bin_dir / "launchctl")
+            write_fake_brew(bin_dir / "brew")
+            cleanup_log = root / "cleanup.log"
+            brew_state = root / "brew-installed"
+            brew_state.touch()
+            install_bin = root / "install-bin"
+            install_bin.mkdir()
+            legacy_cli = install_bin / "xedoc"
+            legacy_cli.write_text(
+                "#!/bin/sh\nprintf 'stop:%s\\n' \"$XEDOC_HOME\" >> \"$XKODR_TEST_CLEANUP_LOG\"\n",
+                encoding="utf-8",
+            )
+            legacy_cli.chmod(0o755)
+            launch_agent = home / "Library/LaunchAgents/com.xedoc.app-server.plist"
+            launch_agent.parent.mkdir(parents=True)
+            launch_agent.write_text("legacy launch agent\n", encoding="utf-8")
+            legacy_app = home / "Applications/Xedoc.app"
+            legacy_app.mkdir(parents=True)
+            legacy_home = home / ".xedoc"
+            legacy_home.mkdir()
+            (legacy_home / "legacy-data").write_text("preserve me\n", encoding="utf-8")
+
+            env = {
+                **os.environ,
+                "XKODR_INSTALL_DIR": str(install_bin),
+                "XKODR_TEST_CLEANUP_LOG": str(cleanup_log),
+                "XKODR_TEST_BREW_STATE": str(brew_state),
+                "XKODR_TEST_BREW_LOG": str(root / "brew.log"),
+                "XKODR_TEST_LAUNCHCTL_LOG": str(root / "launchctl.log"),
+                "XKODR_NON_INTERACTIVE": "1",
+                "HOME": str(home),
+                "PATH": f"{bin_dir}:/usr/bin:/bin",
+                "SHELL": "/bin/sh",
+            }
+
+            result = subprocess.run(
+                [
+                    "/bin/sh",
+                    str(INSTALL_SCRIPT),
+                    "--local-zip",
+                    str(archive_path),
+                    "--check",
+                ],
+                capture_output=True,
+                check=False,
+                env=env,
+                text=True,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(legacy_home.is_dir())
+            self.assertTrue(launch_agent.is_file())
+            self.assertTrue(legacy_app.is_dir())
+            self.assertTrue(brew_state.is_file())
+            self.assertFalse(cleanup_log.exists())
+            self.assertFalse((root / "launchctl.log").exists())
+            self.assertFalse((root / "brew.log").exists())
+
+    def test_install_uninstalls_legacy_xedoc_and_repoints_compatibility_links(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            home = root / "home"
+            home.mkdir()
+            archive_path = root / "offline-package.zip"
+            write_package_archive(archive_path)
+            bin_dir = root / "fake-bin"
+            bin_dir.mkdir()
+            write_fake_platform(bin_dir / "uname")
+            cleanup_log = root / "cleanup.log"
+            brew_state = root / "brew-installed"
+            brew_state.touch()
+
+            install_bin = root / "install-bin"
+            install_bin.mkdir()
+            legacy_cli = install_bin / "xedoc"
+            legacy_cli.write_text(
+                "#!/bin/sh\nprintf 'stop:%s\\n' \"$XEDOC_HOME\" >> \"$XKODR_TEST_CLEANUP_LOG\"\n",
+                encoding="utf-8",
+            )
+            legacy_cli.chmod(0o755)
+            launch_agent = home / "Library/LaunchAgents/com.xedoc.app-server.plist"
+            launch_agent.parent.mkdir(parents=True)
+            launch_agent.write_text("legacy launch agent\n", encoding="utf-8")
+            legacy_app = home / "Applications/Xedoc.app"
+            legacy_app.mkdir(parents=True)
+            (legacy_app / "Contents").mkdir()
+
+            for startup_file in (home / ".zshrc", home / ".profile"):
+                startup_file.write_text(
+                    "keep this\n"
+                    "# >>> Xedoc app-server installer >>>\n"
+                    "xedoc app-server daemon start\n"
+                    "# <<< Xedoc app-server installer <<<\n"
+                    "keep this too\n",
+                    encoding="utf-8",
+                )
+            legacy_home = home / ".xedoc"
+            legacy_home.mkdir()
+            (legacy_home / "legacy-data").write_text("preserve me\n", encoding="utf-8")
+            xkodr_home = home / ".xkodr"
+            xkodr_home.mkdir()
+            (xkodr_home / "existing-data").write_text("keep me\n", encoding="utf-8")
+
+            write_fake_launchctl(bin_dir / "launchctl")
+            write_fake_brew(bin_dir / "brew")
+            env = {
+                **os.environ,
+                "XKODR_INSTALL_DIR": str(install_bin),
+                "XKODR_LOCAL_ZIP": str(archive_path),
+                "XKODR_TEST_CLEANUP_LOG": str(cleanup_log),
+                "XKODR_TEST_BREW_STATE": str(brew_state),
+                "XKODR_TEST_BREW_LOG": str(root / "brew.log"),
+                "XKODR_TEST_LAUNCHCTL_LOG": str(root / "launchctl.log"),
+                "XKODR_NON_INTERACTIVE": "1",
+                "HOME": str(home),
+                "PATH": f"{bin_dir}:/usr/bin:/bin",
+                "SHELL": "/bin/sh",
+            }
+
+            result = subprocess.run(
+                ["/bin/sh", str(INSTALL_SCRIPT), "--local-zip", str(archive_path)],
+                capture_output=True,
+                check=False,
+                env=env,
+                text=True,
+            )
+
+            backup_dirs = list(home.glob(".xedoc.backup-*"))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(legacy_home.exists())
+            self.assertEqual(len(backup_dirs), 1)
+            self.assertEqual(
+                (backup_dirs[0] / "legacy-data").read_text(encoding="utf-8"),
+                "preserve me\n",
+            )
+            self.assertEqual(
+                (xkodr_home / "existing-data").read_text(encoding="utf-8"),
+                "keep me\n",
+            )
+            self.assertFalse(launch_agent.exists())
+            self.assertFalse(legacy_app.exists())
+            self.assertFalse(brew_state.exists())
+            self.assertEqual(
+                cleanup_log.read_text(encoding="utf-8"),
+                f"stop:{home / '.xedoc'}\n",
+            )
+            self.assertEqual(
+                (root / "launchctl.log").read_text(encoding="utf-8"),
+                "bootout\n",
+            )
+            self.assertEqual(
+                (root / "brew.log").read_text(encoding="utf-8").splitlines(),
+                ["uninstall --cask xedoc", "untap apohl79/xedoc"],
+            )
+            for startup_file in (home / ".zshrc", home / ".profile"):
+                contents = startup_file.read_text(encoding="utf-8")
+                self.assertIn("keep this\n", contents)
+                self.assertIn("keep this too\n", contents)
+                self.assertNotIn("Xedoc app-server installer", contents)
+            current_bin = xkodr_home / "packages/standalone/current/bin"
+            self.assertEqual(os.readlink(install_bin / "xkodr"), str(current_bin / "xkodr"))
+            self.assertEqual(os.readlink(install_bin / "xedoc"), str(current_bin / "xkodr"))
+            self.assertEqual(
+                os.readlink(install_bin / "xkodr-session"),
+                str(current_bin / "xkodr-session"),
+            )
+            self.assertEqual(
+                os.readlink(install_bin / "xedoc-session"),
+                str(current_bin / "xkodr-session"),
+            )
+            self.assertEqual(
+                os.readlink(install_bin / "xkodr-remote-agentd"),
+                str(current_bin / "xkodr-remote-agentd"),
+            )
+            self.assertEqual(
+                os.readlink(install_bin / "xedoc-remote-agentd"),
+                str(current_bin / "xkodr-remote-agentd"),
+            )
+
     def test_local_package_install_skips_github_requests(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -616,6 +805,12 @@ def write_package_archive(archive_path: Path) -> None:
             "#!/bin/sh\nexit 0\n",
             mode=0o755,
         )
+        write_zip_text(
+            archive,
+            "bin/xkodr-remote-agentd",
+            "#!/bin/sh\nexit 0\n",
+            mode=0o755,
+        )
         write_zip_text(archive, "xkodr-path/rg", "#!/bin/sh\nexit 0\n", mode=0o755)
 
 
@@ -692,6 +887,55 @@ def write_fake_curl(path: Path) -> None:
                 ;;
               *)
                 exit 22
+                ;;
+            esac
+            """
+        ),
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def write_fake_platform(path: Path) -> None:
+    path.write_text(
+        "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "  -s) printf 'Darwin\\n' ;;\n"
+        "  -m) printf 'arm64\\n' ;;\n"
+        "  *) /usr/bin/uname \"$@\" ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def write_fake_launchctl(path: Path) -> None:
+    path.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' \"$1\" >> \"$XKODR_TEST_LAUNCHCTL_LOG\"\n",
+        encoding="utf-8",
+    )
+    path.chmod(0o755)
+
+
+def write_fake_brew(path: Path) -> None:
+    path.write_text(
+        textwrap.dedent(
+            """\
+            #!/bin/sh
+            case "$*" in
+              "tap")
+                printf 'apohl79/xedoc\\n'
+                ;;
+              "list --cask xedoc")
+                [ -f "$XKODR_TEST_BREW_STATE" ]
+                ;;
+              "uninstall --cask xedoc")
+                printf '%s\\n' "$*" >> "$XKODR_TEST_BREW_LOG"
+                rm -f "$XKODR_TEST_BREW_STATE"
+                ;;
+              "untap apohl79/xedoc")
+                printf '%s\\n' "$*" >> "$XKODR_TEST_BREW_LOG"
                 ;;
             esac
             """

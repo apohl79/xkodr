@@ -93,9 +93,82 @@ migrate_legacy_home() {
     fi
   fi
 }
+
+remove_legacy_startup_blocks() {
+  for startup_file in \
+    "$HOME/.zshrc" \
+    "$HOME/.zprofile" \
+    "$HOME/.bashrc" \
+    "$HOME/.bash_profile" \
+    "$HOME/.profile"; do
+    [ -f "$startup_file" ] || continue
+    tmp_startup_file="$startup_file.xkodr-migration.$$"
+    if awk '
+      BEGIN { in_block = 0; found_begin = 0; found_end = 0 }
+      $0 == "# >>> Xedoc app-server installer >>>" {
+        in_block = 1
+        found_begin = 1
+        next
+      }
+      in_block && $0 == "# <<< Xedoc app-server installer <<<" {
+        in_block = 0
+        found_end = 1
+        next
+      }
+      !in_block { print }
+      END { if (in_block || found_begin != found_end) exit 2 }
+    ' "$startup_file" >"$tmp_startup_file"; then
+      if ! cmp -s "$startup_file" "$tmp_startup_file"; then
+        chmod --reference="$startup_file" "$tmp_startup_file" 2>/dev/null ||
+          chmod "$(stat -f '%Lp' "$startup_file" 2>/dev/null || stat -c '%a' "$startup_file")" "$tmp_startup_file"
+        mv "$tmp_startup_file" "$startup_file"
+      else
+        rm -f "$tmp_startup_file"
+      fi
+    else
+      rm -f "$tmp_startup_file"
+      printf 'WARNING: Could not safely remove the legacy Xedoc startup block from %s\n' \
+        "$startup_file" >&2
+    fi
+  done
+}
+
+uninstall_legacy_xedoc() {
+  [ "$(uname -s)" = Darwin ] || return 0
+  legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
+  legacy_app="$HOME/Applications/Xedoc.app"
+
+  if [ -x "$BIN_PATH" ]; then
+    XEDOC_HOME="$HOME/.xedoc" "$BIN_PATH" app-server daemon stop >/dev/null 2>&1 || true
+  fi
+  if [ -f "$legacy_launch_agent" ]; then
+    launchctl bootout "gui/$(id -u)" "$legacy_launch_agent" >/dev/null 2>&1 || true
+    rm -f "$legacy_launch_agent" ||
+      printf 'WARNING: Could not remove legacy LaunchAgent %s\n' "$legacy_launch_agent" >&2
+  fi
+  remove_legacy_startup_blocks
+
+  for legacy_app_path in "$legacy_app" "/Applications/Xedoc.app"; do
+    [ -e "$legacy_app_path" ] || continue
+    rm -rf "$legacy_app_path" ||
+      printf 'WARNING: Could not remove legacy Xedoc app %s\n' "$legacy_app_path" >&2
+  done
+
+  if command -v brew >/dev/null 2>&1; then
+    if brew list --cask xedoc >/dev/null 2>&1; then
+      brew uninstall --cask xedoc >/dev/null 2>&1 ||
+        printf 'WARNING: Could not uninstall the legacy Xedoc Homebrew cask\n' >&2
+    fi
+    if brew tap 2>/dev/null | grep -Fx "apohl79/xedoc" >/dev/null 2>&1 &&
+      ! brew list --cask xedoc >/dev/null 2>&1; then
+      brew untap apohl79/xedoc >/dev/null 2>&1 ||
+        printf 'WARNING: Could not remove the legacy Homebrew tap apohl79/xedoc\n' >&2
+    fi
+  fi
+}
 NON_INTERACTIVE="${XKODR_NON_INTERACTIVE:-false}"
 ZSHRC_PATH="$HOME/.zshrc"
-LAUNCH_AGENT_LABEL="com.xedoc.app-server"
+LAUNCH_AGENT_LABEL="com.xkodr.app-server"
 LAUNCH_AGENT_PATH="$HOME/Library/LaunchAgents/$LAUNCH_AGENT_LABEL.plist"
 STANDALONE_ROOT="$XKODR_HOME_DIR/packages/standalone"
 RELEASES_DIR="$STANDALONE_ROOT/releases"
@@ -207,7 +280,6 @@ parse_args() {
 }
 
 parse_args "$@"
-migrate_legacy_home
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || die "$1 is required."
@@ -1241,21 +1313,32 @@ update_visible_command() {
   tmp_xkodr_link="$BIN_DIR/.xkodr.$$"
   tmp_link="$BIN_DIR/.xedoc.$$"
   tmp_session_link="$BIN_DIR/.xkodr-session.$$"
+  tmp_legacy_session_link="$BIN_DIR/.xedoc-session.$$"
   tmp_remote_agent_link="$BIN_DIR/.xkodr-remote-agentd.$$"
+  tmp_legacy_remote_agent_link="$BIN_DIR/.xedoc-remote-agentd.$$"
 
   xkodr_entrypoint="$CURRENT_LINK/bin/xkodr"
-  xkodr_entrypoint="$CURRENT_LINK/bin/xedoc"
   replace_path_with_symlink "$XKODR_BIN_PATH" "$xkodr_entrypoint" "$tmp_xkodr_link"
   replace_path_with_symlink "$BIN_PATH" "$xkodr_entrypoint" "$tmp_link"
   replace_path_with_symlink \
     "$SESSION_CONTROL_BIN_PATH" \
     "$CURRENT_LINK/bin/xkodr-session" \
     "$tmp_session_link"
+  if [ -x "$CURRENT_LINK/bin/xkodr-session" ]; then
+    replace_path_with_symlink \
+      "$BIN_DIR/xedoc-session" \
+      "$CURRENT_LINK/bin/xkodr-session" \
+      "$tmp_legacy_session_link"
+  fi
   if [ -x "$CURRENT_LINK/bin/xkodr-remote-agentd" ]; then
     replace_path_with_symlink \
       "$REMOTE_AGENT_BIN_PATH" \
       "$CURRENT_LINK/bin/xkodr-remote-agentd" \
       "$tmp_remote_agent_link"
+    replace_path_with_symlink \
+      "$BIN_DIR/xedoc-remote-agentd" \
+      "$CURRENT_LINK/bin/xkodr-remote-agentd" \
+      "$tmp_legacy_remote_agent_link"
   elif [ "$(readlink "$REMOTE_AGENT_BIN_PATH" 2>/dev/null || true)" = \
     "$CURRENT_LINK/bin/xkodr-remote-agentd" ]; then
     rm -f "$REMOTE_AGENT_BIN_PATH"
@@ -1584,6 +1667,9 @@ printf 'Target:     %s\n' "$target"
 if [ "$CHECK_ONLY" = true ]; then
   exit 0
 fi
+
+uninstall_legacy_xedoc
+migrate_legacy_home
 
 if app_server_is_running; then
   app_server_was_running=true
