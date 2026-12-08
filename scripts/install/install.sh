@@ -137,7 +137,7 @@ migrate_legacy_home() {
     fi
     printf '==> Backing up legacy Xedoc home to %s\n' "$backup"
     mkdir "$backup"
-    rsync -a --progress "$XKODR_HOME_DIR/" "$backup/" ||
+    rsync -a --progress --exclude='/packages/' "$XKODR_HOME_DIR/" "$backup/" ||
       die "Backup failed; the migrated home remains at $XKODR_HOME_DIR."
     rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
     if [ -n "$previous_home" ]; then

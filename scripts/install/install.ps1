@@ -126,7 +126,7 @@ function Migrate-LegacyHome {
         throw
     }
     Write-Host "==> Backing up legacy Xedoc home to $BackupHome"
-    & robocopy.exe $XkodrHome $BackupHome /E /COPY:DAT /DCOPY:T /SL /R:0 /W:0
+    & robocopy.exe $XkodrHome $BackupHome /E /COPY:DAT /DCOPY:T /SL /XD (Join-Path $XkodrHome "packages") /R:0 /W:0
     if ($LASTEXITCODE -ge 8) { throw "Backup failed; the migrated home remains at $XkodrHome." }
     if ($PreviousHome) {
         Write-Host "==> Merging missing files from $PreviousHome"
