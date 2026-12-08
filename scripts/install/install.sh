@@ -31,7 +31,7 @@ migrate_legacy_home() {
       printf 'Error: %s is not a regular file\n' "$migration_complete_marker" >&2
       exit 1
     }
-    return 0
+    [ -d "$HOME/.xedoc" ] || return 0
   fi
 
   if [ -d "$HOME/.xedoc" ]; then

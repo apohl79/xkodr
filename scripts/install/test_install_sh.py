@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pty
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -40,7 +41,7 @@ class InstallShTest(unittest.TestCase):
             install_bin.mkdir()
             legacy_cli = install_bin / "xedoc"
             legacy_cli.write_text(
-                "#!/bin/sh\nprintf 'stop:%s\\n' \"$XEDOC_HOME\" >> \"$XKODR_TEST_CLEANUP_LOG\"\n",
+                '#!/bin/sh\nprintf \'stop:%s\\n\' "$XEDOC_HOME" >> "$XKODR_TEST_CLEANUP_LOG"\n',
                 encoding="utf-8",
             )
             legacy_cli.chmod(0o755)
@@ -89,7 +90,9 @@ class InstallShTest(unittest.TestCase):
             self.assertFalse((root / "launchctl.log").exists())
             self.assertFalse((root / "brew.log").exists())
 
-    def test_install_uninstalls_legacy_xedoc_and_repoints_compatibility_links(self) -> None:
+    def test_install_uninstalls_legacy_xedoc_and_repoints_compatibility_links(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             home = root / "home"
@@ -110,7 +113,7 @@ class InstallShTest(unittest.TestCase):
             existing_xkodr.chmod(0o755)
             legacy_cli = install_bin / "xedoc"
             legacy_cli.write_text(
-                "#!/bin/sh\nprintf 'stop:%s\\n' \"$XEDOC_HOME\" >> \"$XKODR_TEST_CLEANUP_LOG\"\n",
+                '#!/bin/sh\nprintf \'stop:%s\\n\' "$XEDOC_HOME" >> "$XKODR_TEST_CLEANUP_LOG"\n',
                 encoding="utf-8",
             )
             legacy_cli.chmod(0o755)
@@ -205,8 +208,12 @@ class InstallShTest(unittest.TestCase):
                 self.assertIn("keep this too\n", contents)
                 self.assertNotIn("Xedoc app-server installer", contents)
             current_bin = xkodr_home / "packages/standalone/current/bin"
-            self.assertEqual(os.readlink(install_bin / "xkodr"), str(current_bin / "xkodr"))
-            self.assertEqual(os.readlink(install_bin / "xedoc"), str(current_bin / "xkodr"))
+            self.assertEqual(
+                os.readlink(install_bin / "xkodr"), str(current_bin / "xkodr")
+            )
+            self.assertEqual(
+                os.readlink(install_bin / "xedoc"), str(current_bin / "xkodr")
+            )
             self.assertEqual(
                 os.readlink(install_bin / "xkodr-session"),
                 str(current_bin / "xkodr-session"),
@@ -231,17 +238,40 @@ class InstallShTest(unittest.TestCase):
             self.assertEqual(len(list(home.glob(".xedoc.backup-*"))), 1)
 
             legacy_home.mkdir()
-            (legacy_home / "late-data").write_text("do not migrate again\n", encoding="utf-8")
+            (legacy_home / "late-data").write_text(
+                "merge and preserve\n", encoding="utf-8"
+            )
             second_rerun = run_local_package_installer(env, archive_path)
 
             self.assertEqual(second_rerun.returncode, 0, second_rerun.stderr)
-            self.assertNotIn("Merged legacy Xkodr home", second_rerun.stdout)
-            self.assertEqual(len(list(home.glob(".xedoc.backup-*"))), 1)
+            self.assertIn("Merged legacy Xkodr home", second_rerun.stdout)
+            self.assertFalse(legacy_home.exists())
+            self.assertEqual(len(list(home.glob(".xedoc.backup-*"))), 2)
             self.assertEqual(
-                (legacy_home / "late-data").read_text(encoding="utf-8"),
-                "do not migrate again\n",
+                (xkodr_home / "late-data").read_text(encoding="utf-8"),
+                "merge and preserve\n",
             )
-            self.assertFalse((xkodr_home / "late-data").exists())
+            resolver_env = {
+                **os.environ,
+                "HOME": str(home),
+                "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "remote-agent"),
+            }
+            resolver_env.pop("XKODR_HOME", None)
+            resolver_env.pop("XEDOC_HOME", None)
+            resolved_home = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from xkodr_remote_agent.user_home import resolve_user_home; "
+                    "print(resolve_user_home())",
+                ],
+                capture_output=True,
+                check=False,
+                env=resolver_env,
+                text=True,
+            )
+            self.assertEqual(resolved_home.returncode, 0, resolved_home.stderr)
+            self.assertEqual(resolved_home.stdout.strip(), str(xkodr_home))
 
     def test_local_package_install_skips_github_requests(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -835,15 +865,15 @@ def write_package_archive(archive_path: Path) -> None:
         write_zip_text(
             archive,
             "bin/xkodr-session",
-            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$XKODR_TEST_SESSION_LOG\"\n",
+            '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$XKODR_TEST_SESSION_LOG"\n',
             mode=0o755,
         )
         write_zip_text(
             archive,
             "bin/xkodr-remote-agentd",
             "#!/bin/sh\n"
-            "case \"$1\" in device-pairing) "
-            "printf '%s\\n' \"$*\" >> \"$XKODR_TEST_REMOTE_AGENT_LOG\" ;; esac\n"
+            'case "$1" in device-pairing) '
+            'printf \'%s\\n\' "$*" >> "$XKODR_TEST_REMOTE_AGENT_LOG" ;; esac\n'
             "exit 0\n",
             mode=0o755,
         )
@@ -941,10 +971,10 @@ def write_fake_curl(path: Path) -> None:
 def write_fake_platform(path: Path) -> None:
     path.write_text(
         "#!/bin/sh\n"
-        "case \"$1\" in\n"
+        'case "$1" in\n'
         "  -s) printf 'Darwin\\n' ;;\n"
         "  -m) printf 'arm64\\n' ;;\n"
-        "  *) /usr/bin/uname \"$@\" ;;\n"
+        '  *) /usr/bin/uname "$@" ;;\n'
         "esac\n",
         encoding="utf-8",
     )
@@ -953,8 +983,7 @@ def write_fake_platform(path: Path) -> None:
 
 def write_fake_launchctl(path: Path) -> None:
     path.write_text(
-        "#!/bin/sh\n"
-        "printf '%s\\n' \"$1\" >> \"$XKODR_TEST_LAUNCHCTL_LOG\"\n",
+        '#!/bin/sh\nprintf \'%s\\n\' "$1" >> "$XKODR_TEST_LAUNCHCTL_LOG"\n',
         encoding="utf-8",
     )
     path.chmod(0o755)
