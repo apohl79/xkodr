@@ -931,6 +931,18 @@ try {
         Update-CommandShims $CurrentLink ""
         if ((Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("--version")).ExitCode -ne 0) { Die "The installed xkodr command failed to run." }
         if ((Invoke-Native (Join-Path $BinDir "xedoc.cmd") @("--version")).ExitCode -ne 0) { Die "The installed xedoc compatibility command failed to run." }
+        $marketplaces = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "marketplace", "list", "--json")
+        if ($marketplaces.ExitCode -ne 0) { Die "Could not inspect configured plugin marketplaces: $($marketplaces.Output)" }
+        $e47 = @(($marketplaces.Output | ConvertFrom-Json).marketplaces | Where-Object { $_.name -eq "e47" })
+        if ($e47.Count -gt 0) {
+            if ($e47[0].marketplaceSource.sourceType -ne "git") {
+                Die "The e47 marketplace does not use a Git source; update its source to the Xkodr version before continuing."
+            }
+            Step "Updating the e47 plugin marketplace"
+            $upgrade = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "marketplace", "upgrade", "e47")
+            if ($upgrade.ExitCode -ne 0) { Die "Could not update the e47 plugin marketplace: $($upgrade.Output)" }
+            Write-Host $upgrade.Output
+        }
         Set-AppServerAutostart
         Start-AppServer
     }

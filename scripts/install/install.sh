@@ -229,7 +229,7 @@ legacy_xedoc_pids() {
   ps -u "$(id -u)" -o pid= -o stat= -o command= | while read -r process_id process_state executable; do
     case "$process_state" in Z*) continue ;; esac
     case "$executable" in
-      xedoc|xedoc\ *|xkodr|xkodr\ *|"$HOME/.xedoc/"*|"$XKODR_HOME_DIR/"*|"$HOME/Applications/Xedoc.app/"*|"/Applications/Xedoc.app/"*|"$HOME/Applications/Xkodr.app/"*|"/Applications/Xkodr.app/"*|*"$HOME/.xedoc/"*reference-router-embedder.py*|*"$HOME/.xedoc/"*remote-agent.pyz*|*"$XKODR_HOME_DIR/"*reference-router-embedder.py*|*"$XKODR_HOME_DIR/"*remote-agent.pyz*)
+      xedoc|xedoc\ *|xkodr|xkodr\ *|"$HOME/.xedoc/"*|"$XKODR_HOME_DIR/"*|"$HOME/Applications/Xedoc.app/"*|"/Applications/Xedoc.app/"*|"$HOME/Applications/Xkodr.app/"*|"/Applications/Xkodr.app/"*|*"$HOME/.xedoc/"*reference-router-embedder.py*|*"$HOME/.xedoc/"*remote-agent.pyz*|*"$HOME/.xedoc/"*matrix*/extensions/host_chat.py*|*"$XKODR_HOME_DIR/"*reference-router-embedder.py*|*"$XKODR_HOME_DIR/"*remote-agent.pyz*|*"$XKODR_HOME_DIR/"*matrix*/extensions/host_chat.py*)
         printf '%s\n' "$process_id"
         ;;
     esac
@@ -237,6 +237,29 @@ legacy_xedoc_pids() {
 }
 
 stop_legacy_xedoc() {
+  matrix_label="io.xedoc.matrix-host-chat"
+  case "$(uname -s)" in
+    Darwin)
+      matrix_plist="$HOME/Library/LaunchAgents/$matrix_label.plist"
+      if [ -f "$matrix_plist" ]; then
+        launchctl bootout "gui/$(id -u)" "$matrix_plist" >/dev/null 2>&1 || true
+        mv "$matrix_plist" "$matrix_plist.xkodr-disabled.$$" ||
+          die "Could not disable the legacy Matrix LaunchAgent."
+      fi
+      ;;
+    Linux)
+      matrix_unit="$HOME/.config/systemd/user/$matrix_label.service"
+      if [ -f "$matrix_unit" ]; then
+        command -v systemctl >/dev/null 2>&1 ||
+          die "systemctl is required to stop the legacy Matrix service."
+        systemctl --user disable --now "$matrix_label.service" ||
+          die "Could not stop and disable the legacy Matrix service."
+        mv "$matrix_unit" "$matrix_unit.xkodr-disabled.$$" ||
+          die "Could not disable the legacy Matrix service."
+        systemctl --user daemon-reload || die "Could not reload user services."
+      fi
+      ;;
+  esac
   [ -d "$HOME/.xedoc" ] || return 0
   legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
   legacy_app="$HOME/Applications/Xedoc.app"
@@ -1878,6 +1901,65 @@ else
   update_visible_command
   "$XKODR_BIN_PATH" --version >/dev/null
   "$BIN_PATH" --version >/dev/null
+  marketplace_json="$("$XKODR_BIN_PATH" plugin marketplace list --json)" ||
+    die "Could not inspect configured plugin marketplaces."
+  e47_source="$(printf '%s' "$marketplace_json" | python3 -c '
+import json, sys
+marketplaces = json.load(sys.stdin)["marketplaces"]
+for marketplace in marketplaces:
+    if marketplace["name"] == "e47":
+        print(marketplace.get("marketplaceSource", {}).get("sourceType", "unknown"))
+        break
+')"
+  if [ -n "$e47_source" ]; then
+    python3 - "$XKODR_BIN_PATH" <<'PY' || die "Could not disable the Matrix plugin."
+import json
+import queue
+import subprocess
+import sys
+import threading
+
+binary = sys.argv[1]
+plugins = json.loads(subprocess.check_output([binary, "plugin", "list", "--json"]))
+if any(p["pluginId"] == "matrix@e47" and p["enabled"] for p in plugins["installed"]):
+    server = subprocess.Popen(
+        [binary, "app-server", "-c", "features.plugins=false"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    lines = queue.Queue()
+    threading.Thread(target=lambda: [lines.put(line) for line in server.stdout], daemon=True).start()
+    def request(request_id, method, params):
+        server.stdin.write(json.dumps({"id": request_id, "method": method, "params": params}) + "\n")
+        server.stdin.flush()
+        while True:
+            response = json.loads(lines.get(timeout=30))
+            if response.get("id") == request_id:
+                if "error" in response:
+                    raise RuntimeError(response["error"])
+                return
+    try:
+        request(1, "initialize", {"clientInfo": {"name": "xkodr-installer", "version": "1"}, "capabilities": {}})
+        server.stdin.write('{"method":"initialized"}\n')
+        server.stdin.flush()
+        request(2, "config/value/write", {"keyPath": 'plugins."matrix@e47".enabled', "value": False, "mergeStrategy": "replace"})
+    finally:
+        server.stdin.close()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.terminate()
+            server.wait(timeout=10)
+PY
+  fi
+  case "$e47_source" in
+    git)
+      step "Updating the e47 plugin marketplace"
+      "$XKODR_BIN_PATH" plugin marketplace upgrade e47 ||
+        die "Could not update the e47 plugin marketplace."
+      ;;
+    "") ;;
+    *) die "The e47 marketplace uses a $e47_source source; update that source to the Xkodr version before continuing." ;;
+  esac
   configure_app_server_startup
   restart_running_app_server
 fi
