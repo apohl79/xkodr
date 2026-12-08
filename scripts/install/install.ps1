@@ -435,16 +435,9 @@ function Install-ZipRelease([string]$ReleaseDir, [string]$ArchivePath) {
         }
     }
     $xkodrPath = Join-Path $stage "bin\xkodr.exe"
-    $xkodrPath = Join-Path $stage "bin\xedoc.exe"
     if (-not (Test-Path -LiteralPath $xkodrPath -PathType Leaf)) {
-        if (-not (Test-Path -LiteralPath $xkodrPath -PathType Leaf)) {
-            Remove-PathSafely $stage
-            Die "Archive is missing both bin\xkodr.exe and bin\xedoc.exe."
-        }
-        Copy-Item -LiteralPath $xkodrPath -Destination $xkodrPath
-    }
-    if (Test-Path -LiteralPath $xkodrPath -PathType Leaf) {
-        Remove-Item -Force -LiteralPath $xkodrPath
+        Remove-PathSafely $stage
+        Die "Archive is missing bin\xkodr.exe."
     }
     foreach ($relative in @("bin\xkodr-session.cmd", "bin\xkodr-remote-agentd.cmd")) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
@@ -933,8 +926,42 @@ try {
         if ((Invoke-Native (Join-Path $BinDir "xedoc.cmd") @("--version")).ExitCode -ne 0) { Die "The installed xedoc compatibility command failed to run." }
         $marketplaces = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "marketplace", "list", "--json")
         if ($marketplaces.ExitCode -ne 0) { Die "Could not inspect configured plugin marketplaces: $($marketplaces.Output)" }
-        $e47 = @(($marketplaces.Output | ConvertFrom-Json).marketplaces | Where-Object { $_.name -eq "e47" })
+        $e47 = @(($marketplaces.Output.Substring($marketplaces.Output.IndexOf("{")) | ConvertFrom-Json).marketplaces | Where-Object { $_.name -eq "e47" })
         if ($e47.Count -gt 0) {
+            $plugins = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "list", "--json")
+            if ($plugins.ExitCode -ne 0) { Die "Could not list installed plugins: $($plugins.Output)" }
+            $matrix = @(($plugins.Output.Substring($plugins.Output.IndexOf("{")) | ConvertFrom-Json).installed | Where-Object { $_.pluginId -eq "matrix@e47" -and $_.enabled })
+            if ($matrix.Count -gt 0) {
+                Step "Disabling the Matrix plugin"
+                $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+                $startInfo.FileName = Join-Path $CurrentLink "bin\xkodr.exe"
+                $startInfo.Arguments = "app-server -c features.plugins=false"
+                $startInfo.UseShellExecute = $false
+                $startInfo.CreateNoWindow = $true
+                $startInfo.RedirectStandardInput = $true
+                $startInfo.RedirectStandardOutput = $true
+                $server = [System.Diagnostics.Process]::Start($startInfo)
+                try {
+                    $requests = @(
+                        @{ id = 1; method = "initialize"; params = @{ clientInfo = @{ name = "xkodr-installer"; version = "1" }; capabilities = @{} } },
+                        @{ id = 2; method = "config/value/write"; params = @{ keyPath = 'plugins."matrix@e47".enabled'; value = $false; mergeStrategy = "replace" } }
+                    )
+                    foreach ($request in $requests) {
+                        $server.StandardInput.WriteLine(($request | ConvertTo-Json -Compress -Depth 6))
+                        if ($request.id -eq 1) { $server.StandardInput.WriteLine('{"method":"initialized"}') }
+                        $response = $null
+                        while (-not $response -or $response.id -ne $request.id) {
+                            $read = $server.StandardOutput.ReadLineAsync()
+                            if (-not $read.Wait(30000)) { throw "Timed out waiting for the app-server." }
+                            $response = $read.Result | ConvertFrom-Json
+                        }
+                        if ($response.error) { throw "Could not disable the Matrix plugin: $($response.error.message)" }
+                    }
+                } finally {
+                    $server.StandardInput.Close()
+                    if (-not $server.WaitForExit(10000)) { $server.Kill() }
+                }
+            }
             if ($e47[0].marketplaceSource.sourceType -ne "git") {
                 Die "The e47 marketplace does not use a Git source; update its source to the Xkodr version before continuing."
             }
