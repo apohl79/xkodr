@@ -105,6 +105,9 @@ class InstallShTest(unittest.TestCase):
 
             install_bin = root / "install-bin"
             install_bin.mkdir()
+            existing_xkodr = install_bin / "xkodr"
+            write_fake_xkodr(existing_xkodr)
+            existing_xkodr.chmod(0o755)
             legacy_cli = install_bin / "xedoc"
             legacy_cli.write_text(
                 "#!/bin/sh\nprintf 'stop:%s\\n' \"$XEDOC_HOME\" >> \"$XKODR_TEST_CLEANUP_LOG\"\n",
@@ -141,6 +144,7 @@ class InstallShTest(unittest.TestCase):
                 "XKODR_INSTALL_DIR": str(install_bin),
                 "XKODR_LOCAL_ZIP": str(archive_path),
                 "XKODR_TEST_CLEANUP_LOG": str(cleanup_log),
+                "XKODR_TEST_HOME_LOG": str(root / "xkodr-home.log"),
                 "XKODR_TEST_BREW_STATE": str(brew_state),
                 "XKODR_TEST_BREW_LOG": str(root / "brew.log"),
                 "XKODR_TEST_LAUNCHCTL_LOG": str(root / "launchctl.log"),
@@ -169,6 +173,10 @@ class InstallShTest(unittest.TestCase):
             self.assertEqual(
                 (xkodr_home / "existing-data").read_text(encoding="utf-8"),
                 "keep me\n",
+            )
+            self.assertEqual(
+                (root / "xkodr-home.log").read_text(encoding="utf-8").splitlines(),
+                [str(xkodr_home)],
             )
             self.assertFalse(launch_agent.exists())
             self.assertFalse(legacy_app.exists())
@@ -209,6 +217,25 @@ class InstallShTest(unittest.TestCase):
                 os.readlink(install_bin / "xedoc-remote-agentd"),
                 str(current_bin / "xkodr-remote-agentd"),
             )
+
+            rerun = run_local_package_installer(env, archive_path)
+
+            self.assertEqual(rerun.returncode, 0, rerun.stderr)
+            self.assertFalse(legacy_home.exists())
+            self.assertEqual(len(list(home.glob(".xedoc.backup-*"))), 1)
+
+            legacy_home.mkdir()
+            (legacy_home / "late-data").write_text("do not migrate again\n", encoding="utf-8")
+            second_rerun = run_local_package_installer(env, archive_path)
+
+            self.assertEqual(second_rerun.returncode, 0, second_rerun.stderr)
+            self.assertNotIn("Merged legacy Xkodr home", second_rerun.stdout)
+            self.assertEqual(len(list(home.glob(".xedoc.backup-*"))), 1)
+            self.assertEqual(
+                (legacy_home / "late-data").read_text(encoding="utf-8"),
+                "do not migrate again\n",
+            )
+            self.assertFalse((xkodr_home / "late-data").exists())
 
     def test_local_package_install_skips_github_requests(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -824,7 +851,13 @@ def fake_xkodr_content() -> str:
         #!/bin/sh
         case "$*" in
           "app-server daemon version")
+            if [ -n "${XKODR_TEST_HOME_LOG:-}" ]; then
+              printf '%s\\n' "$XKODR_HOME" >> "$XKODR_TEST_HOME_LOG"
+            fi
             [ "${XKODR_TEST_APP_SERVER_RUNNING:-}" = "1" ]
+            ;;
+          "app-server daemon stop")
+            [ -z "${XEDOC_HOME:-}" ] || mkdir -p "$XEDOC_HOME"
             ;;
           "app-server daemon restart")
             if [ -n "${XKODR_TEST_RESTART_LOG:-}" ]; then

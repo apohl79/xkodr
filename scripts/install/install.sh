@@ -25,6 +25,15 @@ fi
 migrate_legacy_home() {
   [ -n "${XKODR_HOME:-}" ] && return 0
   [ -n "${XEDOC_HOME:-}" ] && return 0
+  migration_complete_marker="$XKODR_HOME_DIR/.xedoc-home-migration-complete"
+  if [ -e "$migration_complete_marker" ] || [ -L "$migration_complete_marker" ]; then
+    [ -f "$migration_complete_marker" ] || {
+      printf 'Error: %s is not a regular file\n' "$migration_complete_marker" >&2
+      exit 1
+    }
+    return 0
+  fi
+
   if [ -d "$HOME/.xedoc" ]; then
     legacy_home="$HOME/.xedoc"
     marker="$legacy_home/.xkodr-home-migration-pending"
@@ -92,6 +101,8 @@ migrate_legacy_home() {
       rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
     fi
   fi
+  mkdir -p "$XKODR_HOME_DIR"
+  : >"$migration_complete_marker"
 }
 
 remove_legacy_startup_blocks() {
@@ -138,7 +149,7 @@ uninstall_legacy_xedoc() {
   legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
   legacy_app="$HOME/Applications/Xedoc.app"
 
-  if [ -x "$BIN_PATH" ]; then
+  if [ -d "$HOME/.xedoc" ] && [ -x "$BIN_PATH" ]; then
     XEDOC_HOME="$HOME/.xedoc" "$BIN_PATH" app-server daemon stop >/dev/null 2>&1 || true
   fi
   if [ -f "$legacy_launch_agent" ]; then
@@ -1670,6 +1681,8 @@ fi
 
 uninstall_legacy_xedoc
 migrate_legacy_home
+XKODR_HOME="$XKODR_HOME_DIR"
+export XKODR_HOME
 
 if app_server_is_running; then
   app_server_was_running=true
