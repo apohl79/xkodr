@@ -181,16 +181,53 @@ remove_legacy_startup_blocks() {
   done
 }
 
+legacy_xedoc_pids() {
+  ps -u "$(id -u)" -o pid= -o stat= -o comm= | while read -r process_id process_state executable; do
+    case "$process_state" in Z*) continue ;; esac
+    case "$executable" in
+      xedoc|"$HOME/.xedoc/"*|"$HOME/Applications/Xedoc.app/"*|"/Applications/Xedoc.app/"*)
+        printf '%s\n' "$process_id"
+        ;;
+    esac
+  done
+}
+
 uninstall_legacy_xedoc() {
-  [ "$(uname -s)" = Darwin ] || return 0
   legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
   legacy_app="$HOME/Applications/Xedoc.app"
 
-  if [ -d "$HOME/.xedoc" ] && [ -x "$BIN_PATH" ]; then
-    XEDOC_HOME="$HOME/.xedoc" "$BIN_PATH" app-server daemon stop >/dev/null 2>&1 || true
-  fi
-  if [ -f "$legacy_launch_agent" ]; then
+  if [ "$(uname -s)" = Darwin ] && [ -f "$legacy_launch_agent" ]; then
     launchctl bootout "gui/$(id -u)" "$legacy_launch_agent" >/dev/null 2>&1 || true
+  fi
+  legacy_agent="$HOME/.xedoc/packages/standalone/current/bin/xedoc-remote-agentd"
+  legacy_cli="$HOME/.xedoc/packages/standalone/current/bin/xedoc"
+  if [ -x "$legacy_agent" ]; then
+    env -u XKODR_HOME XEDOC_HOME="$HOME/.xedoc" "$legacy_agent" shutdown --xedoc-home "$HOME/.xedoc" --timeout 5 >/dev/null 2>&1 || true
+  fi
+  if [ -x "$legacy_cli" ]; then
+    env -u XKODR_HOME XEDOC_HOME="$HOME/.xedoc" "$legacy_cli" app-server daemon stop >/dev/null 2>&1 || true
+  fi
+  legacy_pids="$(legacy_xedoc_pids)"
+  if [ -n "$legacy_pids" ]; then
+    printf '==> Stopping legacy Xedoc processes before migration\n'
+    for process_id in $legacy_pids; do
+      kill "$process_id" 2>/dev/null || true
+    done
+    attempts=0
+    while [ "$attempts" -lt 10 ]; do
+      legacy_pids="$(legacy_xedoc_pids)"
+      [ -n "$legacy_pids" ] || break
+      sleep 1
+      attempts=$((attempts + 1))
+    done
+    if [ -n "$legacy_pids" ]; then
+      printf 'Error: legacy Xedoc processes are still running; stop them before installing.\n' >&2
+      exit 1
+    fi
+  fi
+
+  [ "$(uname -s)" = Darwin ] || return 0
+  if [ -f "$legacy_launch_agent" ]; then
     rm -f "$legacy_launch_agent" ||
       printf 'WARNING: Could not remove legacy LaunchAgent %s\n' "$legacy_launch_agent" >&2
   fi
