@@ -32,6 +32,7 @@ use super::SecretScope;
 use super::SecretsBackend;
 use super::compute_keyring_account;
 use super::keyring_service;
+use super::legacy_keyring_service;
 
 const SECRETS_VERSION: u8 = 1;
 const LOCAL_SECRETS_FILENAME: &str = "local.age";
@@ -157,7 +158,18 @@ impl LocalSecretsBackend {
         let ciphertext = fs::read(&path)
             .with_context(|| format!("failed to read secrets file at {}", path.display()))?;
         let passphrase = self.load_or_create_passphrase()?;
-        let plaintext = decrypt_with_passphrase(&ciphertext, &passphrase)?;
+        let plaintext = match decrypt_with_passphrase(&ciphertext, &passphrase) {
+            Ok(plaintext) => plaintext,
+            Err(err) => {
+                let Some(plaintext) = self.decrypt_with_legacy_passphrase(&ciphertext) else {
+                    return Err(err);
+                };
+                // Re-encrypt under the current keyring entry so this migration runs once.
+                let migrated = encrypt_with_passphrase(&plaintext, &passphrase)?;
+                write_file_atomically(&path, &migrated)?;
+                plaintext
+            }
+        };
         let mut parsed: SecretsFile = serde_json::from_slice(&plaintext).with_context(|| {
             format!(
                 "failed to deserialize decrypted secrets file at {}",
@@ -187,6 +199,21 @@ impl LocalSecretsBackend {
         let path = self.secrets_path();
         write_file_atomically(&path, &ciphertext)?;
         Ok(())
+    }
+
+    /// Decrypts a file written before the Xedoc to Xkodr rename, when the key lived under the
+    /// `xedoc` keyring service and an account derived from the `.xedoc` home path.
+    fn decrypt_with_legacy_passphrase(&self, ciphertext: &[u8]) -> Option<Vec<u8>> {
+        if self.xkodr_home.file_name()? != ".xkodr" {
+            return None;
+        }
+        let legacy_account = compute_keyring_account(&self.xkodr_home.with_file_name(".xedoc"));
+        let legacy = self
+            .keyring_store
+            .load(legacy_keyring_service(), &legacy_account)
+            .ok()
+            .flatten()?;
+        decrypt_with_passphrase(ciphertext, &SecretString::from(legacy)).ok()
     }
 
     fn load_or_create_passphrase(&self) -> Result<SecretString> {

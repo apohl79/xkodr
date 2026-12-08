@@ -21,6 +21,7 @@ pub use local::LocalSecretsNamespace;
 pub use sanitizer::redact_secrets;
 
 const KEYRING_SERVICE: &str = "xkodr";
+const LEGACY_KEYRING_SERVICE: &str = "xedoc";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SecretName(String);
@@ -196,4 +197,8 @@ pub fn compute_keyring_account(xkodr_home: &Path) -> String {
 
 pub(crate) fn keyring_service() -> &'static str {
     KEYRING_SERVICE
+}
+
+pub(crate) fn legacy_keyring_service() -> &'static str {
+    LEGACY_KEYRING_SERVICE
 }
