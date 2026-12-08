@@ -498,9 +498,9 @@ fn write_plugin_source(
     app_ids: &[&str],
 ) -> Result<()> {
     let plugin_root = repo_root.join(plugin_name);
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         format!(r#"{{"name":"{plugin_name}"}}"#),
     )?;
 

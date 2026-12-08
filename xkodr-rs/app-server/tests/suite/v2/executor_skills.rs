@@ -73,7 +73,7 @@ stream_max_retries = 0
         ),
     )?;
     let plugin_dir = TempDir::new()?;
-    let manifest_dir = plugin_dir.path().join(".xedoc-plugin");
+    let manifest_dir = plugin_dir.path().join(".xkodr-plugin");
     let skill_dir = plugin_dir.path().join("skills/deploy");
     std::fs::create_dir_all(&manifest_dir)?;
     std::fs::create_dir_all(&skill_dir)?;

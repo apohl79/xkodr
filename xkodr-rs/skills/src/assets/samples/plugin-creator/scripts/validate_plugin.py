@@ -48,7 +48,7 @@ def main() -> None:
 
 def validate_plugin(plugin_root: Path) -> list[str]:
     errors: list[str] = []
-    manifest_path = plugin_root / ".xedoc-plugin" / "plugin.json"
+    manifest_path = plugin_root / ".xkodr-plugin" / "plugin.json"
     manifest = load_json_object(manifest_path, errors)
     if manifest is None:
         return errors
@@ -60,18 +60,18 @@ def validate_plugin(plugin_root: Path) -> list[str]:
 
 def load_json_object(path: Path, errors: list[str]) -> dict[str, Any] | None:
     if not path.is_file():
-        errors.append("missing `.xedoc-plugin/plugin.json`")
+        errors.append("missing `.xkodr-plugin/plugin.json`")
         return None
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except OSError:
-        errors.append("unable to read `.xedoc-plugin/plugin.json`")
+        errors.append("unable to read `.xkodr-plugin/plugin.json`")
         return None
     except json.JSONDecodeError:
-        errors.append("`.xedoc-plugin/plugin.json` must be valid JSON")
+        errors.append("`.xkodr-plugin/plugin.json` must be valid JSON")
         return None
     if not isinstance(payload, dict):
-        errors.append("`.xedoc-plugin/plugin.json` must contain a JSON object")
+        errors.append("`.xkodr-plugin/plugin.json` must contain a JSON object")
         return None
     return payload
 

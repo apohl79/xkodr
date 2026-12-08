@@ -110,7 +110,7 @@ class HostPluginPanels:
                 if not root_path:
                     continue
                 root = Path(root_path).resolve()
-                manifest = root / ".xedoc-plugin" / "plugin.json"
+                manifest = root / ".xkodr-plugin" / "plugin.json"
                 if not manifest.is_file() or manifest.stat().st_size > 256 * 1024:
                     continue
                 try:

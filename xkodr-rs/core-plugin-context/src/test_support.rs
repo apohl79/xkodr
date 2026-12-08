@@ -16,7 +16,7 @@ pub fn write_file(path: &Path, contents: &str) {
 pub fn write_curated_plugin(root: &Path, plugin_name: &str) {
     let plugin_root = root.join("plugins").join(plugin_name);
     write_file(
-        &plugin_root.join(".xedoc-plugin/plugin.json"),
+        &plugin_root.join(".xkodr-plugin/plugin.json"),
         &format!(
             r#"{{
   "name": "{plugin_name}",

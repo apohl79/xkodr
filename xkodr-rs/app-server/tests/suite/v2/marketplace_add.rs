@@ -18,13 +18,13 @@ async fn marketplace_add_local_directory_source() -> Result<()> {
     let xkodr_home = TempDir::new()?;
     let source = xkodr_home.path().join("marketplace");
     std::fs::create_dir_all(source.join(".agents/plugins"))?;
-    std::fs::create_dir_all(source.join("plugins/sample/.xedoc-plugin"))?;
+    std::fs::create_dir_all(source.join("plugins/sample/.xkodr-plugin"))?;
     std::fs::write(
         source.join(".agents/plugins/marketplace.json"),
         r#"{"name":"debug","plugins":[]}"#,
     )?;
     std::fs::write(
-        source.join("plugins/sample/.xedoc-plugin/plugin.json"),
+        source.join("plugins/sample/.xkodr-plugin/plugin.json"),
         r#"{"name":"sample"}"#,
     )?;
     std::fs::write(source.join("plugins/sample/marker.txt"), "local ref")?;

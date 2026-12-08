@@ -224,9 +224,9 @@ async fn loads_nearest_plugin_namespaces_without_reading_unused_sibling_manifest
         (&inner_root, "inner"),
         (&unused_root, "unused"),
     ] {
-        fs::create_dir_all(plugin_root.join(".xedoc-plugin")).expect("manifest dir");
+        fs::create_dir_all(plugin_root.join(".xkodr-plugin")).expect("manifest dir");
         fs::write(
-            plugin_root.join(".xedoc-plugin/plugin.json"),
+            plugin_root.join(".xkodr-plugin/plugin.json"),
             format!(r#"{{"name":"{name}"}}"#),
         )
         .expect("manifest");
@@ -294,7 +294,7 @@ async fn loads_nearest_plugin_namespaces_without_reading_unused_sibling_manifest
     let mut expected_manifest_reads = [&outer_root, &inner_root]
         .into_iter()
         .map(|plugin_root| {
-            PathUri::from_host_native_path(plugin_root.join(".xedoc-plugin/plugin.json")).unwrap()
+            PathUri::from_host_native_path(plugin_root.join(".xkodr-plugin/plugin.json")).unwrap()
         })
         .collect::<Vec<_>>();
     expected_manifest_reads.sort_by_key(ToString::to_string);
@@ -306,7 +306,7 @@ async fn reuses_walk_inventory_for_missing_skill_metadata() {
     const SKILL_COUNT: usize = 66;
 
     let root = tempdir().expect("tempdir");
-    let manifest_path = root.path().join(".xedoc-plugin/plugin.json");
+    let manifest_path = root.path().join(".xkodr-plugin/plugin.json");
     fs::create_dir_all(manifest_path.parent().expect("manifest parent")).expect("manifest dir");
     fs::write(&manifest_path, r#"{"name":"inventory"}"#).expect("manifest");
 
@@ -375,7 +375,7 @@ async fn reuses_walk_inventory_for_missing_skill_metadata() {
 #[tokio::test]
 async fn reads_skill_files_while_resolving_plugin_namespaces() {
     let root = tempdir().expect("tempdir");
-    let manifest_path = root.path().join(".xedoc-plugin/plugin.json");
+    let manifest_path = root.path().join(".xkodr-plugin/plugin.json");
     fs::create_dir_all(manifest_path.parent().expect("manifest parent")).expect("manifest dir");
     fs::write(&manifest_path, r#"{"name":"parallel"}"#).expect("manifest");
     let skill_path = root.path().join("demo/SKILL.md");
@@ -432,7 +432,7 @@ async fn host_loading_reuses_walk_inventory_for_symlinked_skill_pack() {
 
     let root = tempdir().expect("tempdir");
     let shared_plugin_root = tempdir().expect("tempdir");
-    let manifest_path = shared_plugin_root.path().join(".xedoc-plugin/plugin.json");
+    let manifest_path = shared_plugin_root.path().join(".xkodr-plugin/plugin.json");
     fs::create_dir_all(manifest_path.parent().expect("manifest parent")).expect("manifest dir");
     fs::write(&manifest_path, r#"{"name":"linked"}"#).expect("manifest");
 
@@ -548,7 +548,7 @@ async fn host_loading_reuses_walk_inventory_for_symlinked_skill_pack() {
 #[tokio::test]
 async fn executor_bundle_parser_matches_the_existing_environment_loader() {
     let root = tempdir().expect("tempdir");
-    let plugin_manifest = root.path().join(".xedoc-plugin/plugin.json");
+    let plugin_manifest = root.path().join(".xkodr-plugin/plugin.json");
     let nested_manifest = root.path().join("nested/.claude-plugin/plugin.json");
     let deploy_skill = root.path().join("skills/deploy/SKILL.md");
     let deploy_metadata = root.path().join("skills/deploy/agents/openai.yaml");
@@ -622,7 +622,7 @@ async fn executor_bundle_parser_matches_the_existing_environment_loader() {
 async fn executor_bundle_preserves_parent_namespace_and_manifest_precedence() {
     let plugin = tempdir().expect("tempdir");
     for (relative_path, name) in [
-        (".xedoc-plugin/plugin.json", "xkodr-name"),
+        (".xkodr-plugin/plugin.json", "xkodr-name"),
         (".claude-plugin/plugin.json", "claude-name"),
         (".cursor-plugin/plugin.json", "cursor-name"),
     ] {
@@ -668,7 +668,7 @@ async fn executor_bundle_preserves_parent_namespace_and_manifest_precedence() {
         discovery.namespace_manifests[0]
             .path
             .to_string()
-            .ends_with("/.xedoc-plugin/plugin.json")
+            .ends_with("/.xkodr-plugin/plugin.json")
     );
     assert_eq!(bundled.warnings, existing.warnings);
     assert_eq!(

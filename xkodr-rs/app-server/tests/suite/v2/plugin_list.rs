@@ -236,7 +236,7 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
     std::fs::create_dir_all(
         valid_repo_root
             .path()
-            .join("plugins/valid-plugin/.xedoc-plugin"),
+            .join("plugins/valid-plugin/.xkodr-plugin"),
     )?;
     std::fs::create_dir_all(invalid_repo_root.path().join(".git"))?;
     std::fs::create_dir_all(invalid_repo_root.path().join(".agents/plugins"))?;
@@ -273,7 +273,7 @@ async fn plugin_list_keeps_valid_marketplaces_when_another_marketplace_fails_to_
     std::fs::write(
         valid_repo_root
             .path()
-            .join("plugins/valid-plugin/.xedoc-plugin/plugin.json"),
+            .join("plugins/valid-plugin/.xkodr-plugin/plugin.json"),
         r#"{"name":"valid-plugin","keywords":["api-key","developer tools"]}"#,
     )?;
     std::fs::write(invalid_marketplace_path.as_path(), "{not json")?;
@@ -774,7 +774,7 @@ async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Res
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     write_plugins_enabled_config(xkodr_home.path())?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
@@ -797,7 +797,7 @@ async fn plugin_list_returns_plugin_interface_with_absolute_asset_paths() -> Res
 }"#,
     )?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         r##"{
   "name": "demo-plugin",
   "interface": {
@@ -911,7 +911,7 @@ async fn plugin_list_accepts_legacy_string_default_prompt() -> Result<()> {
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     write_plugins_enabled_config(xkodr_home.path())?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
@@ -929,7 +929,7 @@ async fn plugin_list_accepts_legacy_string_default_prompt() -> Result<()> {
 }"#,
     )?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         r##"{
   "name": "demo-plugin",
   "interface": {
@@ -1095,9 +1095,9 @@ async fn plugin_list_returns_installed_git_source_interface_from_cache() -> Resu
         ),
     )?;
     let cached_plugin_root = xkodr_home.path().join("plugins/cache/debug/toolkit/local");
-    std::fs::create_dir_all(cached_plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(cached_plugin_root.join(".xkodr-plugin"))?;
     std::fs::write(
-        cached_plugin_root.join(".xedoc-plugin/plugin.json"),
+        cached_plugin_root.join(".xkodr-plugin/plugin.json"),
         r##"{
   "name": "toolkit",
   "interface": {
@@ -1206,7 +1206,7 @@ fn write_installed_plugin_with_version(
         .join(marketplace_name)
         .join(plugin_name)
         .join(plugin_version)
-        .join(".xedoc-plugin");
+        .join(".xkodr-plugin");
     std::fs::create_dir_all(&plugin_root)?;
     std::fs::write(
         plugin_root.join("plugin.json"),
@@ -1289,7 +1289,7 @@ fn write_curated_marketplace(
     )?;
 
     for plugin_name in plugin_names {
-        let plugin_root = curated_root.join(format!("plugins/{plugin_name}/.xedoc-plugin"));
+        let plugin_root = curated_root.join(format!("plugins/{plugin_name}/.xkodr-plugin"));
         std::fs::create_dir_all(&plugin_root)?;
         std::fs::write(
             plugin_root.join("plugin.json"),

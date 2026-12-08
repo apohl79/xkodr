@@ -13,7 +13,7 @@ use std::path::Path;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 const PLUGIN_COMMANDS_DIR: &str = "commands";
-const PLUGIN_METADATA_DIR: &str = ".xedoc-plugin";
+const PLUGIN_METADATA_DIR: &str = ".xkodr-plugin";
 const MIGRATED_COMMAND_SKILLS_DIR: &str = "migrated-command-skills";
 const MAX_MIGRATED_COMMAND_SKILL_BYTES: usize = 4_000;
 

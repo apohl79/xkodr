@@ -228,7 +228,7 @@ wait_for_process_exit() {
 write_config() {
   local port
   port="$(<"$mock_port_file")"
-  mkdir -p "$runtime_home" "$router_dir" "$plugin_root/.xedoc-plugin" \
+  mkdir -p "$runtime_home" "$router_dir" "$plugin_root/.xkodr-plugin" \
     "$plugin_root/extensions"
   cp "$source_router" "$router"
   cp "$source_router_policy" "$router_policy"
@@ -266,7 +266,7 @@ JSON
       "$python_bin" "$session_extension" "$session_extension_log"
   } >"$plugin_entrypoint"
   chmod +x "$plugin_entrypoint"
-  cat >"$plugin_root/.xedoc-plugin/plugin.json" <<'JSON'
+  cat >"$plugin_root/.xkodr-plugin/plugin.json" <<'JSON'
 {
   "name": "session-script-e2e",
   "version": "1.0.0",

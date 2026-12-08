@@ -147,9 +147,9 @@ HTTP_PROXY = {http_proxy}
     )?;
 
     let plugin = TempDir::new()?;
-    std::fs::create_dir_all(plugin.path().join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin.path().join(".xkodr-plugin"))?;
     std::fs::write(
-        plugin.path().join(".xedoc-plugin/plugin.json"),
+        plugin.path().join(".xkodr-plugin/plugin.json"),
         r#"{"name":"executor-demo"}"#,
     )?;
     std::fs::write(

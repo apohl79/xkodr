@@ -275,12 +275,12 @@ def main():
 
             legacy_entrypoint = plugin_root / "runtime/bin/xkodr-panel"
             plugin_root = root / "legacy-plugin"
-            (plugin_root / ".xedoc-plugin").mkdir(parents=True)
+            (plugin_root / ".xkodr-plugin").mkdir(parents=True)
             (plugin_root / "panel.py").write_text(
                 "import os, sys\n"
                 f"os.execv(sys.executable, [sys.executable, {str(legacy_entrypoint)!r}])\n"
             )
-            (plugin_root / ".xedoc-plugin/plugin.json").write_text(
+            (plugin_root / ".xkodr-plugin/plugin.json").write_text(
                 json.dumps(
                     {
                         "gui": {

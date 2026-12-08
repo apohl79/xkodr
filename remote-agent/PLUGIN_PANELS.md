@@ -1,6 +1,6 @@
 # Host GUI plugin panels
 
-This optional Xkodr-only contribution lives in `.xedoc-plugin/plugin.json`.
+This optional Xkodr-only contribution lives in `.xkodr-plugin/plugin.json`.
 Other harness manifests and skill commands remain independent.
 
 ```json

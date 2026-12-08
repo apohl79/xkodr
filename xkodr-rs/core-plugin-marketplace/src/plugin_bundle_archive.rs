@@ -63,7 +63,7 @@ pub fn pack_plugin_bundle_tar_gz(
     if find_plugin_manifest_path(plugin_path).is_none() {
         return Err(PluginBundlePackError::InvalidPluginPath {
             path: plugin_path.to_path_buf(),
-            reason: "missing plugin manifest (.xedoc-plugin/plugin.json)".to_string(),
+            reason: "missing plugin manifest (.xkodr-plugin/plugin.json)".to_string(),
         });
     }
 

@@ -90,10 +90,10 @@ additionalContextLimit = 4096
 
 fn write_plugin_hook_config(xkodr_home: &std::path::Path, hooks_json: &str) -> Result<()> {
     let plugin_root = xkodr_home.join("plugins/cache/test/demo/local");
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     std::fs::create_dir_all(plugin_root.join("hooks"))?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         r#"{"name":"demo"}"#,
     )?;
     std::fs::write(plugin_root.join("hooks/hooks.json"), hooks_json)?;

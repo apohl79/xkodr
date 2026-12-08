@@ -1297,7 +1297,7 @@ fn bounded_manifest_evidence(
     plugin: &LoadedPlugin<xkodr_config::McpServerConfig>,
 ) -> Result<serde_json::Value, ()> {
     const MANIFEST_PATHS: [&str; 4] = [
-        ".xedoc-plugin/plugin.json",
+        ".xkodr-plugin/plugin.json",
         ".codex-plugin/plugin.json",
         ".claude-plugin/plugin.json",
         ".cursor-plugin/plugin.json",

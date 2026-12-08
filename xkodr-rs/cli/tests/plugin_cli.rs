@@ -57,7 +57,7 @@ plugins = true
 
 fn write_marketplace_source_with_manifest(source: &Path, marketplace_manifest: &str) -> Result<()> {
     std::fs::create_dir_all(source.join(".agents").join("plugins"))?;
-    std::fs::create_dir_all(source.join("plugins").join("sample").join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(source.join("plugins").join("sample").join(".xkodr-plugin"))?;
     std::fs::write(
         source
             .join(".agents")
@@ -69,7 +69,7 @@ fn write_marketplace_source_with_manifest(source: &Path, marketplace_manifest: &
         source
             .join("plugins")
             .join("sample")
-            .join(".xedoc-plugin")
+            .join(".xkodr-plugin")
             .join("plugin.json"),
         r#"{"name":"sample","version":"1.2.3","description":"Sample plugin"}"#,
     )?;
@@ -1047,7 +1047,7 @@ async fn plugin_add_reinstalls_from_configured_marketplace_snapshot() -> Result<
     assert!(
         xkodr_home
             .path()
-            .join("plugins/cache/debug/sample/1.2.3/.xedoc-plugin/plugin.json")
+            .join("plugins/cache/debug/sample/1.2.3/.xkodr-plugin/plugin.json")
             .is_file()
     );
 
@@ -1100,7 +1100,7 @@ async fn plugin_add_rejects_cached_plugins_without_authorizing_marketplace_snaps
     assert!(
         xkodr_home
             .path()
-            .join("plugins/cache/debug/sample/1.2.3/.xedoc-plugin/plugin.json")
+            .join("plugins/cache/debug/sample/1.2.3/.xkodr-plugin/plugin.json")
             .is_file()
     );
 

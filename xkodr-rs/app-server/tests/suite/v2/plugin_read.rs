@@ -27,11 +27,11 @@ async fn plugin_read_returns_canonical_openai_curated_marketplace_name() -> Resu
         "demo-plugin",
         "./demo-plugin",
     )?;
-    std::fs::create_dir_all(repo_root.path().join("demo-plugin/.xedoc-plugin"))?;
+    std::fs::create_dir_all(repo_root.path().join("demo-plugin/.xkodr-plugin"))?;
     std::fs::write(
         repo_root
             .path()
-            .join("demo-plugin/.xedoc-plugin/plugin.json"),
+            .join("demo-plugin/.xkodr-plugin/plugin.json"),
         r#"{
   "name": "demo-plugin",
   "description": "OpenAI curated plugin"
@@ -85,7 +85,7 @@ async fn plugin_read_returns_plugin_details_with_bundle_contents() -> Result<()>
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     std::fs::create_dir_all(plugin_root.join("hooks"))?;
     std::fs::create_dir_all(plugin_root.join("skills/thread-summarizer"))?;
     std::fs::create_dir_all(plugin_root.join("skills/chatgpt-only"))?;
@@ -110,7 +110,7 @@ async fn plugin_read_returns_plugin_details_with_bundle_contents() -> Result<()>
 }"#,
     )?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         r##"{
   "name": "demo-plugin",
   "description": "Longer manifest description",
@@ -369,7 +369,7 @@ async fn plugin_read_accepts_legacy_string_default_prompt() -> Result<()> {
     let plugin_root = repo_root.path().join("plugins/demo-plugin");
     std::fs::create_dir_all(repo_root.path().join(".git"))?;
     std::fs::create_dir_all(repo_root.path().join(".agents/plugins"))?;
-    std::fs::create_dir_all(plugin_root.join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.join(".xkodr-plugin"))?;
     std::fs::write(
         repo_root.path().join(".agents/plugins/marketplace.json"),
         r#"{
@@ -386,7 +386,7 @@ async fn plugin_read_accepts_legacy_string_default_prompt() -> Result<()> {
 }"#,
     )?;
     std::fs::write(
-        plugin_root.join(".xedoc-plugin/plugin.json"),
+        plugin_root.join(".xkodr-plugin/plugin.json"),
         r##"{
   "name": "demo-plugin",
   "interface": {
@@ -619,7 +619,7 @@ fn write_installed_plugin(
         .join("plugins/cache")
         .join(marketplace_name)
         .join(plugin_name)
-        .join("local/.xedoc-plugin");
+        .join("local/.xkodr-plugin");
     std::fs::create_dir_all(&plugin_root)?;
     std::fs::write(
         plugin_root.join("plugin.json"),

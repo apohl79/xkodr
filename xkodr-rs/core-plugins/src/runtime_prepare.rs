@@ -32,7 +32,7 @@ fn read_preparation(plugin_root: &Path) -> Result<Option<Preparation>, String> {
     let root = plugin_root
         .canonicalize()
         .map_err(|err| format!("cannot resolve plugin preparation root: {err}"))?;
-    let manifest_path = root.join(".xedoc-plugin/plugin.json");
+    let manifest_path = root.join(".xkodr-plugin/plugin.json");
     let manifest = match File::open(&manifest_path) {
         Ok(manifest) => manifest,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),

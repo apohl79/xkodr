@@ -27,7 +27,7 @@ def main():
         source = root / "source"
         plugin = source / "plugins/sample"
         home.mkdir()
-        (plugin / ".xedoc-plugin").mkdir(parents=True)
+        (plugin / ".xkodr-plugin").mkdir(parents=True)
         (source / ".agents/plugins").mkdir(parents=True)
         log = root / "preparation.log"
         environment = {
@@ -84,7 +84,7 @@ def main():
             return result
 
         def commit_preparation(body):
-            (plugin / ".xedoc-plugin/plugin.json").write_text(json.dumps(manifest))
+            (plugin / ".xkodr-plugin/plugin.json").write_text(json.dumps(manifest))
             (plugin / "prepare.mjs").write_text(body)
             run("git", "add", ".")
             run("git", "commit", "-qm", "Fixture revision")

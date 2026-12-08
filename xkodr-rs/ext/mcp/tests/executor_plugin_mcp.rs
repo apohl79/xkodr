@@ -37,9 +37,9 @@ struct PackageSummary {
 async fn selected_plugin_servers_use_managed_requirements_for_the_selected_root_id() -> TestResult {
     let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
-    std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.path().join(".xkodr-plugin"))?;
     std::fs::write(
-        plugin_root.path().join(".xedoc-plugin/plugin.json"),
+        plugin_root.path().join(".xkodr-plugin/plugin.json"),
         r#"{"name":"different-manifest-name","interface":{"displayName":"Selected Demo"}}"#,
     )?;
     std::fs::write(
@@ -104,10 +104,10 @@ command = "expected-command"
 async fn selected_plugin_package_is_contributed_without_servers() -> TestResult {
     let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
-    std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.path().join(".xkodr-plugin"))?;
     std::fs::create_dir_all(plugin_root.path().join("skills/deploy"))?;
     std::fs::write(
-        plugin_root.path().join(".xedoc-plugin/plugin.json"),
+        plugin_root.path().join(".xkodr-plugin/plugin.json"),
         r#"{"name":"skill-only","interface":{"displayName":"Skill Only"}}"#,
     )?;
     std::fs::write(
@@ -149,9 +149,9 @@ async fn selected_plugin_package_is_contributed_without_servers() -> TestResult 
 async fn high_level_discovery_matches_the_existing_plugin_provider() -> TestResult {
     let xkodr_home = tempfile::tempdir()?;
     let plugin_root = tempfile::tempdir()?;
-    std::fs::create_dir_all(plugin_root.path().join(".xedoc-plugin"))?;
+    std::fs::create_dir_all(plugin_root.path().join(".xkodr-plugin"))?;
     std::fs::write(
-        plugin_root.path().join(".xedoc-plugin/plugin.json"),
+        plugin_root.path().join(".xkodr-plugin/plugin.json"),
         r#"{"name":"demo","interface":{"displayName":"Demo"},"mcpServers":"./servers.json"}"#,
     )?;
     std::fs::write(

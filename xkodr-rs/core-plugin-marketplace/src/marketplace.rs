@@ -1060,7 +1060,7 @@ fn resolve_marketplace_interface(
 }
 
 fn fallback_plugin_manifest_path(plugin_root: &Path) -> PathBuf {
-    plugin_root.join(".xedoc-plugin/plugin.json")
+    plugin_root.join(".xkodr-plugin/plugin.json")
 }
 
 fn marketplace_plugin_manifest_fallback(
