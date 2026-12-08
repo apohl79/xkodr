@@ -49,22 +49,6 @@ if ($env:XEDOC_HOME) {
     )
 }
 
-function Merge-LegacyHome([string]$Source, [string]$Destination) {
-    foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
-        $target = Join-Path $Destination $item.Name
-        $isReparsePoint = ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0
-        if ($isReparsePoint) { continue }
-        if ($item.PSIsContainer) {
-            if (-not (Test-Path -LiteralPath $target -PathType Container)) {
-                New-Item -ItemType Directory -Force -Path $target | Out-Null
-            }
-            Merge-LegacyHome $item.FullName $target
-        } elseif (-not (Test-Path -LiteralPath $target)) {
-            Copy-Item -LiteralPath $item.FullName -Destination $target
-        }
-    }
-}
-
 $XkodrHome = if ($env:XKODR_HOME) {
     $env:XKODR_HOME
 } elseif ($env:XEDOC_HOME -and -not $XedocHomeOverrideIsLegacy) {
@@ -77,7 +61,42 @@ if ([string]::Equals($XkodrHomePath, $LegacyHomePath, [StringComparison]::Ordina
     throw "XKODR_HOME cannot point to the legacy home $LegacyXkodrHome."
 }
 
-if (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container) {
+function Migrate-LegacyHome {
+    $MigrationState = Join-Path $env:USERPROFILE ".xkodr-installer-migration-incomplete"
+    if (Test-Path -LiteralPath $MigrationState) {
+        throw "An earlier home migration was interrupted. Inspect $MigrationState and its listed homes before retrying."
+    }
+    if (-not (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container)) { return }
+    $LegacyAutostartKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+    $LegacyAutostartName = "Xedoc app-server"
+    if (Get-ItemProperty -Path $LegacyAutostartKey -Name $LegacyAutostartName -ErrorAction SilentlyContinue) {
+        Remove-ItemProperty -Path $LegacyAutostartKey -Name $LegacyAutostartName -ErrorAction Stop
+    }
+    $legacyPrefix = $LegacyHomePath + [IO.Path]::DirectorySeparatorChar
+    $currentPrefix = $XkodrHomePath + [IO.Path]::DirectorySeparatorChar
+    $legacyAppPrefix = (Join-Path $env:LOCALAPPDATA "Programs\Xedoc") + [IO.Path]::DirectorySeparatorChar
+    foreach ($process in Get-CimInstance Win32_Process) {
+        $processPath = $process.ExecutablePath
+        $command = $process.CommandLine
+        $managedProcess = $processPath -and (
+            $processPath.StartsWith($legacyPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            $processPath.StartsWith($currentPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            $processPath.StartsWith($legacyAppPrefix, [StringComparison]::OrdinalIgnoreCase)
+        )
+        $managedPython = $command -and (
+            $command.IndexOf($legacyPrefix, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+            $command.IndexOf($currentPrefix, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        ) -and ($command.IndexOf("remote-agent.pyz", [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+            $command.IndexOf("reference-router-embedder.py", [StringComparison]::OrdinalIgnoreCase) -ge 0)
+        if ($managedProcess -or $managedPython) {
+            Stop-Process -Id $process.ProcessId -ErrorAction Stop
+            Wait-Process -Id $process.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
+            $remainingProcess = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+            if ($remainingProcess -and -not $remainingProcess.HasExited) {
+                throw "Xedoc or Xkodr process $($process.ProcessId) is still running."
+            }
+        }
+    }
     $MigrationMarker = Join-Path $LegacyXkodrHome ".xkodr-home-migration-pending"
     if (Test-Path -LiteralPath $MigrationMarker) {
         if (-not (Test-Path -LiteralPath $MigrationMarker -PathType Leaf)) {
@@ -86,24 +105,60 @@ if (Test-Path -LiteralPath $LegacyXkodrHome -PathType Container) {
     } else {
         [System.IO.File]::WriteAllText($MigrationMarker, "")
     }
+    $Timestamp = Get-Date -Format "yyyyMMddTHHmmssfffZ"
+    $PreviousHome = $null
+    $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID"
+    if (Test-Path -LiteralPath $BackupHome) { throw "Backup already exists: $BackupHome" }
     if (Test-Path -LiteralPath $XkodrHome) {
         if (-not (Test-Path -LiteralPath $XkodrHome -PathType Container)) {
             throw "$XkodrHome exists and is not a directory."
         }
-        Merge-LegacyHome $LegacyXkodrHome $XkodrHome
-        $Timestamp = Get-Date -Format "yyyyMMddTHHmmssfffZ"
-        $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID"
-        $Suffix = 0
-        while (Test-Path -LiteralPath $BackupHome) {
-            $Suffix++
-            $BackupHome = Join-Path $env:USERPROFILE ".xedoc.backup-$Timestamp-$PID-$Suffix"
-        }
-        Move-Item -LiteralPath $LegacyXkodrHome -Destination $BackupHome -ErrorAction Stop | Out-Null
-    } else {
-        Move-Item -LiteralPath $LegacyXkodrHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
+        $PreviousHome = "$XkodrHome.backup-$Timestamp-$PID"
+        if (Test-Path -LiteralPath $PreviousHome) { throw "Backup already exists: $PreviousHome" }
     }
+    [IO.File]::WriteAllText($MigrationState, "legacy=$LegacyXkodrHome`ncurrent=$XkodrHome`nprevious=$PreviousHome`nbackup=$BackupHome`n")
+    if ($PreviousHome) { Move-Item -LiteralPath $XkodrHome -Destination $PreviousHome -ErrorAction Stop }
+    try {
+        Move-Item -LiteralPath $LegacyXkodrHome -Destination $XkodrHome -ErrorAction Stop | Out-Null
+    } catch {
+        if ($PreviousHome) { Move-Item -LiteralPath $PreviousHome -Destination $XkodrHome -ErrorAction Stop }
+        Remove-Item -LiteralPath $MigrationState -Force
+        throw
+    }
+    Write-Host "==> Backing up legacy Xedoc home to $BackupHome"
+    & robocopy.exe $XkodrHome $BackupHome /E /COPY:DAT /DCOPY:T /SL /R:0 /W:0
+    if ($LASTEXITCODE -ge 8) { throw "Backup failed; the migrated home remains at $XkodrHome." }
+    if ($PreviousHome) {
+        Write-Host "==> Merging missing files from $PreviousHome"
+        $previousPrefix = [IO.Path]::GetFullPath($PreviousHome).TrimEnd($DirectorySeparators) + [IO.Path]::DirectorySeparatorChar
+        $currentPrefix = [IO.Path]::GetFullPath($XkodrHome).TrimEnd($DirectorySeparators) + [IO.Path]::DirectorySeparatorChar
+        foreach ($sidecar in Get-ChildItem -LiteralPath $XkodrHome -File -Recurse) {
+            if ($sidecar.Name -notmatch '(-wal|-shm|-journal)$') { continue }
+            $relative = $sidecar.FullName.Substring($currentPrefix.Length)
+            $database = $relative -replace '(-wal|-shm|-journal)$', ''
+            if (-not (Test-Path -LiteralPath (Join-Path $XkodrHome $database)) -and
+                (Test-Path -LiteralPath (Join-Path $PreviousHome $database) -PathType Leaf)) {
+                throw "Orphan database sidecar $relative prevents a safe merge."
+            }
+        }
+        foreach ($sidecar in Get-ChildItem -LiteralPath $PreviousHome -File -Recurse) {
+            if ($sidecar.Name -notmatch '(-wal|-shm|-journal)$') { continue }
+            $relative = $sidecar.FullName.Substring($previousPrefix.Length)
+            $database = $relative -replace '(-wal|-shm|-journal)$', ''
+            if ((Test-Path -LiteralPath (Join-Path $PreviousHome $database) -PathType Leaf) -and
+                -not (Test-Path -LiteralPath (Join-Path $XkodrHome $database))) {
+                $destination = Join-Path $XkodrHome $relative
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+                if (-not (Test-Path -LiteralPath $destination)) {
+                    Copy-Item -LiteralPath $sidecar.FullName -Destination $destination -ErrorAction Stop
+                }
+            }
+        }
+        & robocopy.exe $PreviousHome $XkodrHome /E /COPY:DAT /DCOPY:T /SL /XC /XN /XO /XF *-wal *-shm *-journal /R:0 /W:0
+        if ($LASTEXITCODE -ge 8) { throw "Merge failed; the previous Xkodr home remains at $PreviousHome." }
+    }
+    Remove-Item -LiteralPath $MigrationState -Force
 }
-$env:XKODR_HOME = $XkodrHome
 $BinDir = if ($env:XKODR_INSTALL_DIR) { $env:XKODR_INSTALL_DIR } else { Join-Path $XkodrHome "bin" }
 $StandaloneRoot = Join-Path $XkodrHome "packages\standalone"
 $ReleasesDir = Join-Path $StandaloneRoot "releases"
@@ -764,6 +819,17 @@ function Write-AutostartSummary {
 
 Assert-Repo $ReleaseRepo
 if ($IsExperimental -and -not $LocalZipPath) { Die "-Experimental requires -LocalZip." }
+if (-not $Check) {
+    Migrate-LegacyHome
+    $legacyUninstaller = Join-Path $env:LOCALAPPDATA "Programs\Xedoc\Uninstall Xedoc.exe"
+    if (Test-Path -LiteralPath $legacyUninstaller -PathType Leaf) {
+        Write-Host "==> Uninstalling the legacy Xedoc desktop app"
+        $uninstaller = Start-Process -FilePath $legacyUninstaller -ArgumentList "/S" -Wait -PassThru
+        if ($uninstaller.ExitCode -ne 0) { throw "Legacy Xedoc desktop uninstall failed with exit code $($uninstaller.ExitCode)." }
+    }
+    $env:XKODR_HOME = $XkodrHome
+    $env:XEDOC_HOME = $XkodrHome
+}
 if ($LocalZipPath) {
     $localPackage = Initialize-LocalPackage
     $LocalZipPath = $localPackage.Zip
@@ -874,8 +940,11 @@ try {
     Step "Skipping NAT bridge connector setup: automatic setup supports macOS and Linux only. Direct host pairing is unchanged."
 
     if (-not $IsExperimental) { Write-AutostartSummary }
-    Write-Host "Xkodr CLI $releaseVersion installed successfully; the xedoc compatibility command is also available."
     Install-DesktopApp $tag
+    if (Test-Path -LiteralPath $LegacyXkodrHome) {
+        Die "Legacy home $LegacyXkodrHome reappeared after migration; stop the process recreating it."
+    }
+    Write-Host "Xkodr CLI $releaseVersion installed successfully; the xedoc compatibility command is also available."
 } finally {
     Remove-PathSafely $tmpDir
 }

@@ -57,6 +57,10 @@ else
 fi
 
 migrate_legacy_home() {
+  migration_state="$HOME/.xkodr-installer-migration-incomplete"
+  if [ -e "$migration_state" ] || [ -L "$migration_state" ]; then
+    die "An earlier home migration was interrupted. Inspect $migration_state and its listed homes before retrying."
+  fi
   normalized_xkodr_home="$(normalize_path "$XKODR_HOME_DIR")"
   if [ "$normalized_xkodr_home" = "$LEGACY_HOME_PATH" ]; then
     printf 'Error: XKODR_HOME cannot point to the legacy home %s\n' "$HOME/.xedoc" >&2
@@ -108,35 +112,75 @@ migrate_legacy_home() {
       }
     }
 
+    require_command rsync
+    timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    previous_home=""
+    backup="$HOME/.xedoc.backup-$timestamp-$$"
+    [ ! -e "$backup" ] && [ ! -L "$backup" ] || die "Backup already exists: $backup"
     if [ -e "$XKODR_HOME_DIR" ] || [ -L "$XKODR_HOME_DIR" ]; then
       [ -d "$XKODR_HOME_DIR" ] || {
         printf 'Error: %s exists and is not a directory\n' "$XKODR_HOME_DIR" >&2
         exit 1
       }
-      merge_output="$(cp -Rn "$legacy_home/." "$XKODR_HOME_DIR/" 2>&1)" || {
-        if [ -n "$merge_output" ]; then
-          printf 'Error: could not merge legacy home %s into %s: %s\n' \
-            "$legacy_home" "$XKODR_HOME_DIR" "$merge_output" >&2
-          exit 1
-        fi
-      }
-      rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
-      timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-      backup="$HOME/.xedoc.backup-$timestamp-$$"
-      suffix=0
-      while [ -e "$backup" ] || [ -L "$backup" ]; do
-        suffix=$((suffix + 1))
-        backup="$HOME/.xedoc.backup-$timestamp-$$-$suffix"
-      done
-      mv "$legacy_home" "$backup" || {
-        printf 'Error: could not preserve the merged legacy home at %s\n' "$backup" >&2
-        exit 1
-      }
-      printf '==> Merged legacy Xkodr home; preserved it at %s\n' "$backup"
-    else
-      mv "$legacy_home" "$XKODR_HOME_DIR"
-      rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
+      previous_home="$XKODR_HOME_DIR.backup-$timestamp-$$"
+      [ ! -e "$previous_home" ] && [ ! -L "$previous_home" ] ||
+        die "Backup already exists: $previous_home"
     fi
+    (set -C; printf 'legacy=%s\ncurrent=%s\nprevious=%s\nbackup=%s\n' \
+      "$legacy_home" "$XKODR_HOME_DIR" "$previous_home" "$backup" >"$migration_state") ||
+      die "Could not record migration state at $migration_state."
+    [ -z "$previous_home" ] || mv "$XKODR_HOME_DIR" "$previous_home"
+    if ! mv "$legacy_home" "$XKODR_HOME_DIR"; then
+      [ -z "$previous_home" ] || mv "$previous_home" "$XKODR_HOME_DIR"
+      rm -f "$migration_state"
+      die "Could not rename $legacy_home to $XKODR_HOME_DIR."
+    fi
+    printf '==> Backing up legacy Xedoc home to %s\n' "$backup"
+    mkdir "$backup"
+    rsync -a --progress "$XKODR_HOME_DIR/" "$backup/" ||
+      die "Backup failed; the migrated home remains at $XKODR_HOME_DIR."
+    rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
+    if [ -n "$previous_home" ]; then
+      printf '==> Merging missing files from %s\n' "$previous_home"
+      (
+        cd "$XKODR_HOME_DIR"
+        find . -type f \( -name '*-wal' -o -name '*-shm' -o -name '*-journal' \) -exec sh -c '
+          previous=$1
+          shift
+          for sidecar do
+            case "$sidecar" in
+              *-wal) database=${sidecar%-wal} ;;
+              *-shm) database=${sidecar%-shm} ;;
+              *-journal) database=${sidecar%-journal} ;;
+            esac
+            if [ ! -e "$database" ] && [ -f "$previous/$database" ]; then
+              printf "Error: orphan database sidecar %s prevents a safe merge.\n" "$sidecar" >&2
+              exit 1
+            fi
+          done
+        ' sh "$previous_home" {} +
+      ) || die "Cannot safely merge the previous Xkodr home."
+      (
+        cd "$previous_home"
+        find . -type f \( -name '*-wal' -o -name '*-shm' -o -name '*-journal' \) -exec sh -c '
+          destination=$1
+          shift
+          for sidecar do
+            case "$sidecar" in
+              *-wal) database=${sidecar%-wal} ;;
+              *-shm) database=${sidecar%-shm} ;;
+              *-journal) database=${sidecar%-journal} ;;
+            esac
+            if [ -f "$database" ] && [ ! -e "$destination/$database" ] && [ ! -L "$destination/$database" ]; then
+              rsync -a --relative --ignore-existing --progress "$sidecar" "$destination/" || exit 1
+            fi
+          done
+        ' sh "$XKODR_HOME_DIR" {} +
+      ) || die "SQLite sidecar merge failed; the previous Xkodr home remains at $previous_home."
+      rsync -a --ignore-existing --exclude='*-wal' --exclude='*-shm' --exclude='*-journal' --progress "$previous_home/" "$XKODR_HOME_DIR/" ||
+        die "Merge failed; the previous Xkodr home remains at $previous_home."
+    fi
+    rm -f "$migration_state"
   fi
   mkdir -p "$XKODR_HOME_DIR"
   : >"$migration_complete_marker"
@@ -182,17 +226,18 @@ remove_legacy_startup_blocks() {
 }
 
 legacy_xedoc_pids() {
-  ps -u "$(id -u)" -o pid= -o stat= -o comm= | while read -r process_id process_state executable; do
+  ps -u "$(id -u)" -o pid= -o stat= -o command= | while read -r process_id process_state executable; do
     case "$process_state" in Z*) continue ;; esac
     case "$executable" in
-      xedoc|"$HOME/.xedoc/"*|"$HOME/Applications/Xedoc.app/"*|"/Applications/Xedoc.app/"*)
+      xedoc|xedoc\ *|xkodr|xkodr\ *|"$HOME/.xedoc/"*|"$XKODR_HOME_DIR/"*|"$HOME/Applications/Xedoc.app/"*|"/Applications/Xedoc.app/"*|"$HOME/Applications/Xkodr.app/"*|"/Applications/Xkodr.app/"*|*"$HOME/.xedoc/"*reference-router-embedder.py*|*"$HOME/.xedoc/"*remote-agent.pyz*|*"$XKODR_HOME_DIR/"*reference-router-embedder.py*|*"$XKODR_HOME_DIR/"*remote-agent.pyz*)
         printf '%s\n' "$process_id"
         ;;
     esac
   done
 }
 
-uninstall_legacy_xedoc() {
+stop_legacy_xedoc() {
+  [ -d "$HOME/.xedoc" ] || return 0
   legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
   legacy_app="$HOME/Applications/Xedoc.app"
 
@@ -206,6 +251,14 @@ uninstall_legacy_xedoc() {
   fi
   if [ -x "$legacy_cli" ]; then
     env -u XKODR_HOME XEDOC_HOME="$HOME/.xedoc" "$legacy_cli" app-server daemon stop >/dev/null 2>&1 || true
+  fi
+  current_agent="$XKODR_HOME_DIR/packages/standalone/current/bin/xkodr-remote-agentd"
+  current_cli="$XKODR_HOME_DIR/packages/standalone/current/bin/xkodr"
+  if [ -x "$current_agent" ]; then
+    XKODR_HOME="$XKODR_HOME_DIR" "$current_agent" shutdown --xkodr-home "$XKODR_HOME_DIR" --timeout 5 >/dev/null 2>&1 || true
+  fi
+  if [ -x "$current_cli" ]; then
+    XKODR_HOME="$XKODR_HOME_DIR" "$current_cli" app-server daemon stop >/dev/null 2>&1 || true
   fi
   legacy_pids="$(legacy_xedoc_pids)"
   if [ -n "$legacy_pids" ]; then
@@ -226,7 +279,12 @@ uninstall_legacy_xedoc() {
     fi
   fi
 
+}
+
+uninstall_legacy_xedoc() {
   [ "$(uname -s)" = Darwin ] || return 0
+  legacy_launch_agent="$HOME/Library/LaunchAgents/com.xedoc.app-server.plist"
+  legacy_app="$HOME/Applications/Xedoc.app"
   if [ -f "$legacy_launch_agent" ]; then
     rm -f "$legacy_launch_agent" ||
       printf 'WARNING: Could not remove legacy LaunchAgent %s\n' "$legacy_launch_agent" >&2
@@ -1665,6 +1723,15 @@ if [ "$EXPERIMENTAL" = true ] && [ -z "$LOCAL_ZIP" ]; then
   die "--experimental requires --local-zip."
 fi
 
+if [ "$CHECK_ONLY" = false ]; then
+  stop_legacy_xedoc
+  migrate_legacy_home
+  uninstall_legacy_xedoc
+  XKODR_HOME="$XKODR_HOME_DIR"
+  XEDOC_HOME="$XKODR_HOME_DIR"
+  export XKODR_HOME XEDOC_HOME
+fi
+
 if [ -n "$LOCAL_ZIP" ]; then
   require_command unzip
   prepare_local_package
@@ -1700,12 +1767,6 @@ printf 'Target:     %s\n' "$target"
 if [ "$CHECK_ONLY" = true ]; then
   exit 0
 fi
-
-uninstall_legacy_xedoc
-migrate_legacy_home
-XKODR_HOME="$XKODR_HOME_DIR"
-XEDOC_HOME="$XKODR_HOME_DIR"
-export XKODR_HOME XEDOC_HOME
 
 if app_server_is_running; then
   app_server_was_running=true
@@ -1869,9 +1930,8 @@ fi
 gui_progress 95
 install_macos_app
 install_linux_app
-migrate_legacy_home
 if [ -e "$HOME/.xedoc" ] || [ -L "$HOME/.xedoc" ]; then
-  die "Legacy home $HOME/.xedoc still exists after migration."
+  die "Legacy home $HOME/.xedoc reappeared after migration; stop the process recreating it."
 fi
 printf 'Xkodr CLI %s installed successfully; the xedoc compatibility command is also available.\n' "$release_version"
 gui_progress 100
