@@ -1667,7 +1667,8 @@ fi
 uninstall_legacy_xedoc
 migrate_legacy_home
 XKODR_HOME="$XKODR_HOME_DIR"
-export XKODR_HOME
+XEDOC_HOME="$XKODR_HOME_DIR"
+export XKODR_HOME XEDOC_HOME
 
 if app_server_is_running; then
   app_server_was_running=true
@@ -1828,8 +1829,12 @@ print_path_note
 if [ "$EXPERIMENTAL" = false ]; then
   print_zshrc_app_server_instructions
 fi
-printf 'Xkodr CLI %s installed successfully; the xedoc compatibility command is also available.\n' "$release_version"
 gui_progress 95
 install_macos_app
 install_linux_app
+migrate_legacy_home
+if [ -e "$HOME/.xedoc" ] || [ -L "$HOME/.xedoc" ]; then
+  die "Legacy home $HOME/.xedoc still exists after migration."
+fi
+printf 'Xkodr CLI %s installed successfully; the xedoc compatibility command is also available.\n' "$release_version"
 gui_progress 100
