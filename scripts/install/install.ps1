@@ -962,13 +962,17 @@ try {
                     if (-not $server.WaitForExit(10000)) { $server.Kill() }
                 }
             }
-            if ($e47[0].marketplaceSource.sourceType -ne "git") {
+            $e47Source = $e47[0].marketplaceSource.sourceType
+            if ($e47Source -eq "local") {
+                Warn "The e47 marketplace uses a local source; update that checkout yourself (git pull) to get the Xkodr plugins."
+            } elseif ($e47Source -ne "git") {
                 Die "The e47 marketplace does not use a Git source; update its source to the Xkodr version before continuing."
+            } else {
+                Step "Updating the e47 plugin marketplace"
+                $upgrade = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "marketplace", "upgrade", "e47")
+                if ($upgrade.ExitCode -ne 0) { Die "Could not update the e47 plugin marketplace: $($upgrade.Output)" }
+                Write-Host $upgrade.Output
             }
-            Step "Updating the e47 plugin marketplace"
-            $upgrade = Invoke-Native (Join-Path $BinDir "xkodr.cmd") @("plugin", "marketplace", "upgrade", "e47")
-            if ($upgrade.ExitCode -ne 0) { Die "Could not update the e47 plugin marketplace: $($upgrade.Output)" }
-            Write-Host $upgrade.Output
         }
         Set-AppServerAutostart
         Start-AppServer

@@ -1958,6 +1958,9 @@ PY
         die "Could not update the e47 plugin marketplace."
       ;;
     "") ;;
+    local)
+      printf 'WARNING: The e47 marketplace uses a local source; update that checkout yourself (git pull) to get the Xkodr plugins.\n' >&2
+      ;;
     *) die "The e47 marketplace uses a $e47_source source; update that source to the Xkodr version before continuing." ;;
   esac
   configure_app_server_startup
