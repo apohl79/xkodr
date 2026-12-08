@@ -1382,58 +1382,6 @@ update_experimental_visible_command() {
     "$tmp_session_link"
 }
 
-configure_remote_agent() {
-  remote_agent_command="$SESSION_CONTROL_BIN_PATH"
-  remote_agent_release="$CURRENT_LINK"
-  if [ "$EXPERIMENTAL" = true ]; then
-    remote_agent_command="$EXPERIMENTAL_SESSION_CONTROL_BIN_PATH"
-    remote_agent_release="$EXPERIMENTAL_LINK"
-  fi
-  [ -x "$remote_agent_release/bin/xkodr-remote-agentd" ] || return 0
-
-  if ! prompt_user_available; then
-    step "Remote-agent onboarding requires an interactive terminal"
-    printf 'Run after installation:\n  %s remote-agent-configure\n' \
-      "$remote_agent_command"
-    return 0
-  fi
-
-  # remote-agent-configure restarts the app-server from this installer's chain.
-  app_server_restart_pending=true
-  if "$remote_agent_command" remote-agent-configure </dev/tty; then
-    step "Remote-agent configuration is ready"
-  else
-    printf 'WARNING: Remote-agent onboarding was not completed. Re-run:\n  %s remote-agent-configure\n' \
-      "$remote_agent_command" >&2
-  fi
-}
-
-configure_host_bridge() (
-  bridge_release="$CURRENT_LINK"
-  [ "$EXPERIMENTAL" = false ] || bridge_release="$EXPERIMENTAL_LINK"
-  bridge_command="$bridge_release/bin/xkodr-remote-agentd"
-  [ -x "$bridge_command" ] || return 0
-  "$bridge_command" device-pairing --help 2>/dev/null | grep -q 'setup' || return 0
-  if [ ! -f "$XKODR_HOME_DIR/bridge/host-gui/server.json" ]; then
-    prompt_user_available || return 0
-    if ! prompt_yes_no "Configure a sendnix bridge for this host behind NAT (requires its transport certificate and key)?"; then
-      return 0
-    fi
-  fi
-  step "Setting up the host bridge connector and verifying its public route"
-  if bridge_result="$("$bridge_command" device-pairing setup --xkodr-home "$XKODR_HOME_DIR")"; then
-    printf '%s\n' "$bridge_result"
-    if printf '%s\n' "$bridge_result" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"disabled"'; then
-      step "Bridge access remains disabled by this computer's saved setting"
-    else
-      step "Host bridge connector is ready"
-    fi
-  else
-    printf 'WARNING: Bridge setup is incomplete. Direct host pairing is unchanged. Provision this host'\''s transport credentials, then run:\n  "%s" device-pairing setup --xkodr-home "%s"\n' \
-      "$bridge_command" "$XKODR_HOME_DIR" >&2
-  fi
-)
-
 configure_host_push() (
   set +x
   push_release="$CURRENT_LINK"
@@ -1800,9 +1748,7 @@ fi
 
 gui_progress 70
 configure_host_push
-configure_remote_agent
 restart_app_server_through_launch_agent
-configure_host_bridge
 
 gui_progress 85
 # Deploy statusline script

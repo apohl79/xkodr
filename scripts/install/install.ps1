@@ -705,24 +705,6 @@ function Initialize-HostPush {
     }
 }
 
-function Initialize-RemoteAgent {
-    if (-not (Get-RemoteAgentCommand)) { return }
-    $suffix = if ($IsExperimental) { "-experimental" } else { "" }
-    $sessionCommand = Join-Path $BinDir "xkodr-session$suffix.cmd"
-    if (-not (Test-Path -LiteralPath $sessionCommand -PathType Leaf)) { return }
-    if (-not (Test-PromptAvailable)) {
-        Step "Remote-agent onboarding requires an interactive terminal"
-        Write-Host "Run after installation:`n  xkodr-session$suffix remote-agent-configure"
-        return
-    }
-    & $sessionCommand remote-agent-configure
-    if ($LASTEXITCODE -eq 0) {
-        Step "Remote-agent configuration is ready"
-    } else {
-        Warn "Remote-agent onboarding was not completed. Re-run:`n  xkodr-session$suffix remote-agent-configure"
-    }
-}
-
 function Install-DesktopApp([string]$Tag) {
     if ($LocalZipPath -or $IsExperimental -or $Tag -match '-(alpha|beta)') { return }
     if (-not (Read-YesNo "Install or update the Xkodr desktop app?")) {
@@ -872,7 +854,6 @@ try {
     Add-BinDirToUserPath
 
     Initialize-HostPush
-    Initialize-RemoteAgent
     Step "Skipping NAT bridge connector setup: automatic setup supports macOS and Linux only. Direct host pairing is unchanged."
 
     if (-not $IsExperimental) { Write-AutostartSummary }

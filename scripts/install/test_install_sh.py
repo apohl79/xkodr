@@ -145,6 +145,8 @@ class InstallShTest(unittest.TestCase):
                 "XKODR_LOCAL_ZIP": str(archive_path),
                 "XKODR_TEST_CLEANUP_LOG": str(cleanup_log),
                 "XKODR_TEST_HOME_LOG": str(root / "xkodr-home.log"),
+                "XKODR_TEST_REMOTE_AGENT_LOG": str(root / "remote-agent.log"),
+                "XKODR_TEST_SESSION_LOG": str(root / "xkodr-session.log"),
                 "XKODR_TEST_BREW_STATE": str(brew_state),
                 "XKODR_TEST_BREW_LOG": str(root / "brew.log"),
                 "XKODR_TEST_LAUNCHCTL_LOG": str(root / "launchctl.log"),
@@ -178,6 +180,10 @@ class InstallShTest(unittest.TestCase):
                 (root / "xkodr-home.log").read_text(encoding="utf-8").splitlines(),
                 [str(xkodr_home)],
             )
+            self.assertFalse((root / "xkodr-session.log").exists())
+            self.assertFalse((root / "remote-agent.log").exists())
+            self.assertNotIn("Remote-agent onboarding", result.stdout)
+            self.assertNotIn("Configure a sendnix bridge", result.stdout)
             self.assertFalse(launch_agent.exists())
             self.assertFalse(legacy_app.exists())
             self.assertFalse(brew_state.exists())
@@ -829,13 +835,16 @@ def write_package_archive(archive_path: Path) -> None:
         write_zip_text(
             archive,
             "bin/xkodr-session",
-            "#!/bin/sh\nexit 0\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$XKODR_TEST_SESSION_LOG\"\n",
             mode=0o755,
         )
         write_zip_text(
             archive,
             "bin/xkodr-remote-agentd",
-            "#!/bin/sh\nexit 0\n",
+            "#!/bin/sh\n"
+            "case \"$1\" in device-pairing) "
+            "printf '%s\\n' \"$*\" >> \"$XKODR_TEST_REMOTE_AGENT_LOG\" ;; esac\n"
+            "exit 0\n",
             mode=0o755,
         )
         write_zip_text(archive, "xkodr-path/rg", "#!/bin/sh\nexit 0\n", mode=0o755)
