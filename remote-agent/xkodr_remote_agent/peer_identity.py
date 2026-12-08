@@ -18,6 +18,8 @@ from .models import MAX_ID_LENGTH
 
 MAX_CERTIFICATE_BYTES = 128 * 1024
 HOST_ID_URI_PREFIX = "urn:xkodr:host:"
+# Certificates issued before the Xedoc to Xkodr rename; the signed URI cannot be rewritten.
+LEGACY_HOST_ID_URI_PREFIX = "urn:xedoc:host:"
 MAX_HOST_ID_URI_BYTES = 2048
 
 
@@ -341,16 +343,19 @@ def _certificate_host_id(certificate: object) -> str:
     uri = names[0].value
     if (
         not isinstance(uri, str)
-        or not uri.startswith(HOST_ID_URI_PREFIX)
+        or not uri.startswith((HOST_ID_URI_PREFIX, LEGACY_HOST_ID_URI_PREFIX))
         or len(uri.encode("utf-8")) > MAX_HOST_ID_URI_BYTES
     ):
         raise ValueError
+    prefix = (
+        HOST_ID_URI_PREFIX if uri.startswith(HOST_ID_URI_PREFIX) else LEGACY_HOST_ID_URI_PREFIX
+    )
     try:
-        host_id = unquote_to_bytes(uri.removeprefix(HOST_ID_URI_PREFIX)).decode("utf-8")
+        host_id = unquote_to_bytes(uri.removeprefix(prefix)).decode("utf-8")
     except UnicodeDecodeError as error:
         raise ValueError from error
     validate_host_id(host_id)
-    if _host_id_uri(host_id) != uri:
+    if f"{prefix}{_host_id_uri(host_id).removeprefix(HOST_ID_URI_PREFIX)}" != uri:
         raise ValueError
     return host_id
 

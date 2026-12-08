@@ -128,6 +128,16 @@ function Migrate-LegacyHome {
     Write-Host "==> Backing up legacy Xedoc home to $BackupHome"
     & robocopy.exe $XkodrHome $BackupHome /E /COPY:DAT /DCOPY:T /SL /XD (Join-Path $XkodrHome "packages") /R:0 /W:0
     if ($LASTEXITCODE -ge 8) { throw "Backup failed; the migrated home remains at $XkodrHome." }
+    foreach ($configFile in @("remote-agent\bootstrap.toml", "host-gui\server.json", "bridge\host-gui\server.json", "bridge\connector\connector.json")) {
+        $configPath = Join-Path $XkodrHome $configFile
+        if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { continue }
+        $text = [IO.File]::ReadAllText($configPath)
+        foreach ($legacyForm in @($LegacyXkodrHome, $LegacyXkodrHome.Replace("\", "\\"), $LegacyXkodrHome.Replace("\", "/"))) {
+            $currentForm = $legacyForm.Replace(".xedoc", ".xkodr")
+            $text = $text.Replace($legacyForm, $currentForm)
+        }
+        [IO.File]::WriteAllText($configPath, $text, (New-Object Text.UTF8Encoding($false)))
+    }
     if ($PreviousHome) {
         Write-Host "==> Merging missing files from $PreviousHome"
         $previousPrefix = [IO.Path]::GetFullPath($PreviousHome).TrimEnd($DirectorySeparators) + [IO.Path]::DirectorySeparatorChar

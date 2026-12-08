@@ -140,6 +140,18 @@ migrate_legacy_home() {
     rsync -a --progress --exclude='/packages/' "$XKODR_HOME_DIR/" "$backup/" ||
       die "Backup failed; the migrated home remains at $XKODR_HOME_DIR."
     rebase_legacy_home_symlinks "$XKODR_HOME_DIR" "$legacy_home" "$XKODR_HOME_DIR"
+    for config_file in \
+      remote-agent/bootstrap.toml \
+      host-gui/server.json \
+      bridge/host-gui/server.json \
+      bridge/connector/connector.json; do
+      [ -f "$XKODR_HOME_DIR/$config_file" ] || continue
+      grep -qF "$legacy_home/" "$XKODR_HOME_DIR/$config_file" || continue
+      sed "s|$legacy_home/|$XKODR_HOME_DIR/|g" "$XKODR_HOME_DIR/$config_file" \
+        >"$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" &&
+        mv "$XKODR_HOME_DIR/$config_file.xkodr-migration.$$" "$XKODR_HOME_DIR/$config_file" ||
+        die "Could not rewrite legacy home paths in $XKODR_HOME_DIR/$config_file."
+    done
     if [ -n "$previous_home" ]; then
       printf '==> Merging missing files from %s\n' "$previous_home"
       (
