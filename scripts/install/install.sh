@@ -609,33 +609,32 @@ configure_first_run_host_gui() {
   [ "$EXPERIMENTAL" = false ] || return 0
 
   bootstrap_config="$XKODR_HOME_DIR/remote-agent/bootstrap.toml"
-  if [ -f "$bootstrap_config" ]; then
-    return 0
-  fi
-
-  if ! prompt_user_available; then
-    step "Setting up local Host GUI access without prompts; run xkodr-session remote-agent-configure to enable remote sessions"
-    mkdir -p "$XKODR_HOME_DIR/remote-agent" &&
-      chmod 700 "$XKODR_HOME_DIR/remote-agent" &&
-      (
-        umask 077
-        printf 'controller = "unix://%s/app-server-control/app-server-control.sock"\n' \
-          "$XKODR_HOME_DIR" >"$bootstrap_config"
-      ) || die "Could not write the remote-agent bootstrap."
-    "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
-    XKODR_REMOTE_AGENT_BOOTSTRAP="$bootstrap_config" \
-      "$CURRENT_LINK/bin/xkodr-remote-agentd" ensure \
-      --xkodr-home "$XKODR_HOME_DIR" --initialize-empty-config-if-fresh >/dev/null ||
-      printf 'WARNING: Could not start the local Host GUI; run: xkodr-remote-agentd ensure --initialize-empty-config-if-fresh\n' >&2
-    if [ "$zshrc_app_server_action" = "launchagent" ]; then
-      app_server_restart_pending=true
+  if [ ! -f "$bootstrap_config" ]; then
+    if prompt_user_available; then
+      step "Running first-time remote-agent setup"
+      "$CURRENT_LINK/bin/xkodr-session" remote-agent-configure ||
+        die "First-time remote-agent setup failed."
+    else
+      step "Setting up local Host GUI access without prompts; run xkodr-session remote-agent-configure to enable remote sessions"
     fi
-    return 0
+    if [ ! -f "$bootstrap_config" ]; then
+      mkdir -p "$XKODR_HOME_DIR/remote-agent" &&
+        chmod 700 "$XKODR_HOME_DIR/remote-agent" &&
+        (
+          umask 077
+          printf 'controller = "unix://%s/app-server-control/app-server-control.sock"\n' \
+            "$XKODR_HOME_DIR" >"$bootstrap_config"
+        ) || die "Could not write the remote-agent bootstrap."
+    fi
   fi
 
-  step "Running first-time remote-agent setup"
-  "$CURRENT_LINK/bin/xkodr-session" remote-agent-configure ||
-    die "First-time remote-agent setup failed."
+  # Idempotent: starts the broker (and so the local Host GUI) when it is not
+  # running, including after an earlier setup that left only the bootstrap.
+  "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
+  XKODR_REMOTE_AGENT_BOOTSTRAP="$bootstrap_config" \
+    "$CURRENT_LINK/bin/xkodr-remote-agentd" ensure \
+    --xkodr-home "$XKODR_HOME_DIR" --initialize-empty-config-if-fresh >/dev/null ||
+    printf 'WARNING: Could not start the local Host GUI; run: xkodr-remote-agentd ensure --initialize-empty-config-if-fresh\n' >&2
 
   if [ "$zshrc_app_server_action" = "launchagent" ]; then
     app_server_restart_pending=true
