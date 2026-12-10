@@ -58,6 +58,10 @@
         position: static !important; inset: auto !important;
         flex-shrink: 0; min-height: 44px; font-size: 11px; box-shadow: none;
       }
+      #voice, #send, #mobile-interrupt {
+        box-sizing: border-box; width: 44px; height: 44px; min-width: 44px;
+        min-height: 44px; flex: none;
+      }
       .ios-phone #input { min-height: 44px; }
       .ios-phone #attach, .ios-phone #voice, .ios-phone #send {
         width: 44px; height: 44px; min-height: 44px; font-size: 22px;
@@ -252,6 +256,42 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         menu.hidePopover();
+      }, true);
+    }
+    const voice = document.getElementById("voice");
+    if (voice) {
+      voice.style.webkitTouchCallout = "none";
+      voice.style.userSelect = "none";
+      let timer;
+      let held = false;
+      let start;
+      const cancel = () => clearTimeout(timer);
+      voice.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary || event.button !== 0 || voice.disabled) return;
+        cancel();
+        held = false;
+        start = [event.clientX, event.clientY];
+        timer = setTimeout(() => {
+          voice.dispatchEvent(new MouseEvent("contextmenu", {
+            bubbles: true, cancelable: true, clientX: start[0], clientY: start[1],
+          }));
+        }, 500);
+      });
+      voice.addEventListener("pointermove", (event) => {
+        if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 10) cancel();
+      });
+      for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+        voice.addEventListener(type, cancel);
+      }
+      voice.addEventListener("contextmenu", () => {
+        cancel();
+        held = true;
+      }, true);
+      voice.addEventListener("click", (event) => {
+        if (!held) return;
+        held = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
       }, true);
     }
     hostView = document.getElementById("host-view");
