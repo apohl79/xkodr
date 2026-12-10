@@ -614,7 +614,22 @@ configure_first_run_host_gui() {
   fi
 
   if ! prompt_user_available; then
-    step "First-time Host GUI setup requires an interactive terminal; run xkodr-session remote-agent-configure after installation"
+    step "Setting up local Host GUI access without prompts; run xkodr-session remote-agent-configure to enable remote sessions"
+    mkdir -p "$XKODR_HOME_DIR/remote-agent" &&
+      chmod 700 "$XKODR_HOME_DIR/remote-agent" &&
+      (
+        umask 077
+        printf 'controller = "unix://%s/app-server-control/app-server-control.sock"\n' \
+          "$XKODR_HOME_DIR" >"$bootstrap_config"
+      ) || die "Could not write the remote-agent bootstrap."
+    "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
+    XKODR_REMOTE_AGENT_BOOTSTRAP="$bootstrap_config" \
+      "$CURRENT_LINK/bin/xkodr-remote-agentd" ensure \
+      --xkodr-home "$XKODR_HOME_DIR" --initialize-empty-config-if-fresh >/dev/null ||
+      printf 'WARNING: Could not start the local Host GUI; run: xkodr-remote-agentd ensure --initialize-empty-config-if-fresh\n' >&2
+    if [ "$zshrc_app_server_action" = "launchagent" ]; then
+      app_server_restart_pending=true
+    fi
     return 0
   fi
 
