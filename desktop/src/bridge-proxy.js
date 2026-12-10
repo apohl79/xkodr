@@ -28,11 +28,21 @@ function bareHostname(hostname) {
 }
 
 // The pinned CA is the only trust anchor, the hostname must match, and the leaf must equal the pin.
-async function connectPinned(trust, timeout) {
+async function connectPinned(trust, timeout, sshPort) {
   const url = new URL(trust.origin);
   const host = bareHostname(url.hostname);
   const deadline = Date.now() + timeout;
-  const upstream = await bridgeSocket(host, Number(url.port || 443), timeout);
+  const upstream = sshPort === undefined
+    ? await bridgeSocket(host, Number(url.port || 443), timeout)
+    : await new Promise((resolve, reject) => {
+      const socket = require("node:net").connect(sshPort, "127.0.0.1");
+      socket.setTimeout(timeout, () => socket.destroy(timeoutError()));
+      socket.once("connect", () => {
+        socket.setTimeout(0);
+        resolve(socket);
+      });
+      socket.once("error", reject);
+    });
   return new Promise((resolve, reject) => {
     let socket;
     try {

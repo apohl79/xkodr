@@ -538,6 +538,11 @@ class LocalIpcServer:
                 result = self._gui_peers.accept_device(params["offer"], certificate)
             else:
                 result = self._gui_peers.receive(dict(params))
+        elif method == "host/ssh-tunnel/open":
+            _require_absent_lease(extension_lease)
+            from .ssh_tunnel import ssh_tunnel_manager
+
+            result = {"localPort": ssh_tunnel_manager.open(params)}
         elif method == "enrollment/create":
             _require_absent_lease(extension_lease)
             _exact_fields(params, {"ttlSeconds"})

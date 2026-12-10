@@ -65,6 +65,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "enrollment" and args.action == "unpair":
         if args.peer_host_id is None:
             parser.error("enrollment unpair requires --peer-host-id")
+    if args.command == "enrollment":
+        print(
+            "Deprecated: code-based peer enrollment. Use device-pairing invitations to pair hosts.",
+            file=sys.stderr,
+        )
     try:
         if args.command == "serve":
             from .runtime import configure_runtime

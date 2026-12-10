@@ -474,6 +474,11 @@ def remote_agent_enroll(args: argparse.Namespace) -> dict[str, object]:
         raise AppServerError(
             f"remote host {host_id!r} is {status!r}; only unpaired hosts can pair"
         )
+    print(
+        "Deprecated: code-based peer enrollment will be removed. Prefer a device "
+        "invitation via `xkodr-remote-agentd device-pairing invite` and `accept`.",
+        file=sys.stderr,
+    )
     code = (
         None
         if args.no_ssh
@@ -998,7 +1003,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     enroll_parser = subparsers.add_parser(
         "remote-agent-enroll",
-        help="List discovered hosts and pair or unpair one with arrow-key navigation.",
+        help="Deprecated: discover or unpair old peers; use device-pairing invitations to pair.",
     )
     enroll_parser.add_argument(
         "--host-id",
@@ -1047,10 +1052,9 @@ def configure_remote_agent_with_lifecycle(
     write_remote_agent_bootstrap(args.socket, args.experimental)
     run_daemon_command(args.experimental, "restart")
     print(
-        "Pair this host through the UI, or copy this fresh one-time enrollment "
-        "code to another host and run `xkodr-session remote-agent-enroll` there."
+        "Pair this host through the desktop UI, or create a device invitation with "
+        "`xkodr-remote-agentd device-pairing invite` and accept it on the other host."
     )
-    result["enrollment"] = remote_agent_enrollment_command("create")
     return result
 
 

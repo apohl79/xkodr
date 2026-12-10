@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import socket
 import ssl
 import stat
 import tempfile
@@ -141,8 +142,13 @@ class GuiPeerTransport:
     def forget(self, host_id):
         with self._lock:
             records = self._records()
+            record = records.get(host_id)
             records.pop(host_id, None)
             self._write_records(records)
+            if record and isinstance(record.get("ssh"), dict):
+                from .ssh_tunnel import ssh_tunnel_manager
+
+                ssh_tunnel_manager.close(record["ssh"])
 
     def unpair_device(self, certificate):
         pairing = HostDevicePairing(self.home)
@@ -282,9 +288,12 @@ class GuiPeerTransport:
             or set(params) not in (
                 {"trust", "certificate", "privateKey"},
                 {"trust", "certificate", "privateKey", "route"},
+                {"trust", "certificate", "privateKey", "route", "ssh"},
             )
-            or params.get("route", "direct") not in ("direct", "bridge")
+            or params.get("route", "direct") not in ("direct", "bridge", "ssh")
         ):
+            raise BrokerError.invalid_request()
+        if (params.get("route") == "ssh") != isinstance(params.get("ssh"), dict):
             raise BrokerError.invalid_request()
         trust = _trust(params["trust"])
         credentials = {
@@ -292,6 +301,8 @@ class GuiPeerTransport:
             "certificate": params["certificate"],
             "privateKey": params["privateKey"],
         }
+        if params.get("route") == "ssh":
+            credentials["ssh"] = dict(params["ssh"])
         nonce = secrets.token_urlsafe(24)
         offer = self._offer(nonce, params.get("route", "direct"))
         response = self._request(credentials, "/api/agent/pair", offer, 30)
@@ -299,7 +310,9 @@ class GuiPeerTransport:
             raise BrokerError.unauthorized()
         # The invitation's pinned route, not a remote route suggestion, stays authoritative.
         with self._lock:
-            relationship = self._accept(response, {"trust": trust})
+            relationship = self._accept(response, {
+                **credentials,
+            })
         return relationship.public_dict()
 
     def accept_device(self, offer, device_certificate):
@@ -311,6 +324,7 @@ class GuiPeerTransport:
                 raise BrokerError.unauthorized()
             self._accept(offer, {
                 "boundDevice": base64.b64encode(device_certificate).decode(),
+                "trust": None,
             })
         return response
 
@@ -327,7 +341,12 @@ class GuiPeerTransport:
 
     def exchange(self, peer, frame, *, timeout_seconds):
         record = self._records().get(peer.certificate.host_id)
-        if record is None or record["trust"]["origin"] != peer.endpoint.value:
+        trust = record.get("trust") if record is not None else None
+        if trust is None:
+            raise BrokerError.unavailable(
+                "This host was paired as the target; start sessions from the initiating host"
+            )
+        if trust["origin"] != peer.endpoint.value:
             raise BrokerError.unavailable("Pair this host through the desktop UI")
         return self._request(record, "/api/agent", frame, timeout_seconds)
 
@@ -352,14 +371,26 @@ class GuiPeerTransport:
                 origin.hostname, origin.port or 443, context=context, timeout=timeout
             )
             try:
-                proxy = bridge_ssh.proxy_port(self.home, origin.hostname, origin.port or 443)
-                if proxy is None:
-                    connection.connect()
+                ssh = record.get("ssh")
+                if ssh is not None:
+                    from .ssh_tunnel import ssh_tunnel_manager
+
+                    local_port = ssh_tunnel_manager.open(ssh)
+                    transport = socket.create_connection(("127.0.0.1", local_port), timeout)
+                    connection.sock = context.wrap_socket(
+                        transport, server_hostname=origin.hostname
+                    )
                 else:
-                    with bridge_ssh.create_connection(
-                        origin.hostname, origin.port or 443, timeout, proxy_port=proxy
-                    ) as transport:
-                        connection.sock = context.wrap_socket(transport, server_hostname=origin.hostname)
+                    proxy = bridge_ssh.proxy_port(self.home, origin.hostname, origin.port or 443)
+                    if proxy is None:
+                        connection.connect()
+                    else:
+                        with bridge_ssh.create_connection(
+                            origin.hostname, origin.port or 443, timeout, proxy_port=proxy
+                        ) as transport:
+                            connection.sock = context.wrap_socket(
+                                transport, server_hostname=origin.hostname
+                            )
                 if not secrets.compare_digest(
                     connection.sock.getpeercert(binary_form=True),
                     _der(trust["serverCertificate"]),

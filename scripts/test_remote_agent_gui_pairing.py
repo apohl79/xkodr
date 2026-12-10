@@ -101,6 +101,10 @@ def main():
         from xkodr_remote_agent.host_device_pairing import HostDevicePairing
         from xkodr_remote_agent.host_gui import HostServer
         from xkodr_remote_agent.host_gui_config import HostGuiConfig
+        from xkodr_remote_agent.host_pairing_activation import (
+            can_invite_device,
+            invite_device,
+        )
         from xkodr_remote_agent.models import BrokerConfig, BrokerLimits
         from xkodr_remote_agent.peer import PeerService
         from xkodr_remote_agent.peer_state import PeerState
@@ -182,6 +186,13 @@ def main():
             home,
             tls_config=tls_config,
         )
+        assert can_invite_device(server)
+        invitation = invite_device(server)["invitation"]
+        invitation_value = json.loads(
+            base64.urlsafe_b64decode(invitation + "=" * (-len(invitation) % 4))
+        )
+        assert invitation_value["route"] == "direct"
+        print("PASS: default desktop pairing invitation uses the secure direct route")
         server.workspaces._config = lambda: (
             {"workspace": str(workspace_root)},
             {

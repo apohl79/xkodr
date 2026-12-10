@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from .host_gui_config import HostGuiConfig, _write_file
+from .errors import BrokerError
 from .host_pairing_scope import normalize_scope
 from .user_home import resolve_user_home
 
@@ -117,12 +118,12 @@ class HostDevicePairing:
 
     def invite_details(
         self, config: HostGuiConfig, server_ca: Path, *, route: str | None = None,
-        scope=None,
+        scope=None, ssh=None,
     ) -> dict:
         scope = normalize_scope(scope)
         config.validate()
-        if route not in (None, "direct", "bridge"):
-            raise ValueError("Expected a direct or bridge pairing route")
+        if route not in (None, "direct", "bridge", "ssh"):
+            raise ValueError("Expected a direct, bridge, or SSH pairing route")
         if config.tls_cert is None or not config.origin.startswith("https://"):
             raise ValueError("Configure private-CA HTTPS before pairing devices")
         try:
@@ -153,6 +154,25 @@ class HostDevicePairing:
                 leaf.public_bytes(serialization.Encoding.DER)
             ).decode(),
         }
+        if route == "ssh":
+            allowed = {
+                "destination", "port", "forwardHost", "forwardPort",
+                "serverHostKeyAlgorithms", "keepaliveInterval", "keepaliveCountMax",
+            }
+            if (
+                not isinstance(ssh, dict) or set(ssh) - allowed
+                or not isinstance(ssh.get("destination"), str)
+            ):
+                raise ValueError("SSH tunnel invitations require an explicit user@host destination")
+            ssh_value = {
+                **ssh,
+                "forwardHost": ssh.get("forwardHost", "127.0.0.1"),
+                "forwardPort": ssh.get("forwardPort", config.port),
+            }
+            from .ssh_tunnel import _normalize_config
+
+            _normalize_config(ssh_value)
+            value["ssh"] = ssh_value
         invitation = base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
         return {"invitation": invitation, "invitationId": digest, "expiresAt": expires, "scope": scope}
 
@@ -323,8 +343,27 @@ def _bridge_config(home, pairing, bridge_origin):
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="xkodr-remote-agentd device-pairing")
-    parser.add_argument("action", choices=("setup", "invite", "list", "revoke"))
+    parser.add_argument("action", choices=("setup", "invite", "accept", "list", "revoke"))
     parser.add_argument("fingerprint", nargs="?")
+    parser.add_argument("--invitation", help="Single-use invitation copied from a trusted host")
+    parser.add_argument("--expected-fingerprint", help="Expected SHA-256 host certificate fingerprint")
+    parser.add_argument("--device-name", help="Display name for this paired device")
+    parser.add_argument("--identity-file", type=Path, help="Local SSH private key for an SSH invitation")
+    parser.add_argument("--known-hosts-file", type=Path, help="Local strict known_hosts file for an SSH invitation")
+    parser.add_argument(
+        "--allow-ssh-agent", action="store_true",
+        help="Allow SSH-agent identities in addition to the selected private key",
+    )
+    parser.add_argument(
+        "--route", choices=("direct", "bridge", "ssh"), default="bridge",
+        help="Invitation transport (default: bridge)",
+    )
+    parser.add_argument("--ssh-tunnel-target", help="SSH user@host used by the accepting device")
+    parser.add_argument("--ssh-tunnel-port", type=int, default=22, help="SSH server port")
+    parser.add_argument("--ssh-forward-host", default="127.0.0.1", help="Host-side tunnel destination")
+    parser.add_argument("--ssh-host-key-algorithms", default="ssh-ed25519", help="Comma-separated strict host-key algorithms")
+    parser.add_argument("--ssh-keepalive-interval", type=int, default=30)
+    parser.add_argument("--ssh-keepalive-count-max", type=int, default=3)
     parser.add_argument("--xkodr-home", type=Path, default=resolve_user_home())
     parser.add_argument("--server-ca", type=Path)
     parser.add_argument(
@@ -359,6 +398,21 @@ def main(argv=None) -> int:
             )
             print(json.dumps(result))
             return 0
+        if args.action == "accept":
+            if not args.invitation or not args.expected_fingerprint:
+                parser.error("accept requires --invitation and --expected-fingerprint")
+            from .device_pairing_cli import accept_invitation
+
+            print(json.dumps(accept_invitation(
+                args.xkodr_home,
+                args.invitation,
+                name=args.device_name,
+                identity_file=str(args.identity_file) if args.identity_file else None,
+                known_hosts_file=str(args.known_hosts_file) if args.known_hosts_file else None,
+                identities_only=not args.allow_ssh_agent,
+                expected_fingerprint=args.expected_fingerprint,
+            )))
+            return 0
         if any((args.transport_ca, args.transport_cert, args.transport_key)):
             raise ValueError("Transport credential options require device-pairing setup")
         if args.ssh_destination is not None or args.disable_ssh_workaround:
@@ -367,30 +421,61 @@ def main(argv=None) -> int:
         if args.action == "invite":
             bridge_home = args.xkodr_home / "bridge"
             direct = HostGuiConfig.load(args.xkodr_home)
-            config = _bridge_config(args.xkodr_home, pairing, args.bridge_origin)
-            invitation = pairing.invite(
-                config, args.server_ca or bridge_home / "host-gui" / "ca-cert.pem"
-            )
-            config.create_tls_context()
-            config.save(bridge_home)
-            if (
-                direct.tls_client_ca is not None
-                and direct.tls_client_ca.resolve() == pairing.ca_path.resolve()
-            ):
-                replace(direct, tls_client_ca=None).save(args.xkodr_home)
+            ssh = None
+            if args.route == "ssh":
+                if not args.ssh_tunnel_target:
+                    parser.error("SSH invitations require --ssh-tunnel-target user@host")
+                if direct is None:
+                    raise ValueError("Configure host-gui HTTPS before creating an SSH invitation")
+                config = direct
+                ssh = {
+                    "destination": args.ssh_tunnel_target,
+                    "port": args.ssh_tunnel_port,
+                    "forwardHost": args.ssh_forward_host,
+                    "forwardPort": config.port,
+                    "serverHostKeyAlgorithms": args.ssh_host_key_algorithms.split(","),
+                    "keepaliveInterval": args.ssh_keepalive_interval,
+                    "keepaliveCountMax": args.ssh_keepalive_count_max,
+                }
+                server_ca = args.server_ca or config.tls_cert.parent / "ca-cert.pem"
+            elif args.route == "direct":
+                if direct is None:
+                    raise ValueError("Configure host-gui HTTPS before creating a direct invitation")
+                config = direct
+                server_ca = args.server_ca or config.tls_cert.parent / "ca-cert.pem"
+            else:
+                config = _bridge_config(args.xkodr_home, pairing, args.bridge_origin)
+                server_ca = args.server_ca or bridge_home / "host-gui" / "ca-cert.pem"
+            invitation = pairing.invite_details(
+                config, server_ca, route=args.route, ssh=ssh,
+            )["invitation"]
+            if args.route == "bridge":
+                config.create_tls_context()
+                config.save(bridge_home)
+                if (
+                    direct.tls_client_ca is not None
+                    and direct.tls_client_ca.resolve() == pairing.ca_path.resolve()
+                ):
+                    replace(direct, tls_client_ca=None).save(args.xkodr_home)
             print(invitation)
             fingerprint = x509.load_pem_x509_certificate(
                 config.tls_cert.read_bytes()
             ).fingerprint(hashes.SHA256()).hex(":")
             print(f"Host: {config.origin}", file=sys.stderr)
             print(f"Host certificate SHA-256: {fingerprint}", file=sys.stderr)
-            print("Restart Host GUI to start the bridge listener. Direct pairing stays available.", file=sys.stderr)
+            if args.route == "bridge":
+                print("Restart Host GUI to start the bridge listener.", file=sys.stderr)
+            else:
+                print(f"Invitation transport: {args.route}.", file=sys.stderr)
         elif args.action == "list":
             print(json.dumps(pairing.devices()))
         else:
             if args.fingerprint is None:
                 parser.error("revoke requires a certificate fingerprint")
             pairing.revoke(args.fingerprint)
-    except (OSError, ValueError, ssl.SSLError, InvalidSignature, x509.ExtensionNotFound) as error:
+    except (
+        OSError, ValueError, ssl.SSLError, InvalidSignature,
+        x509.ExtensionNotFound, BrokerError,
+    ) as error:
         parser.error(str(error))
     return 0

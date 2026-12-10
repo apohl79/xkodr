@@ -68,12 +68,12 @@
       </div>
       <div class="stack scroll">
         <div class="stack" data-step="0">
-          <p>Pair directly on the same local network, or use a sendnix bridge across networks. Pairing also connects your agents; no account login is needed.</p>
+          <p>Pair directly on the same local network, through SSH, or use a sendnix bridge across networks. Pairing lets this device’s agents start sessions on the target host; it does not grant reverse access.</p>
           <h2>On a trusted computer connected to the host</h2>
           <p>In Xkodr, open the host on its own computer or an already-paired device. Choose File → Pair Device… and create an invitation.</p>
           <p>If you only have terminal access to the host, run this command there:</p>
           <p class="mono selectable">xkodr-remote-agentd host-gui pair-device</p>
-          <p>In Pair Device, choose Local network for a direct invitation with no bridge. Enable LAN HTTPS on both hosts with host-gui setup so their agents can reach each other.</p>
+          <p>In Pair Device, choose Local network for a direct invitation, or SSH Tunnel · Direct for an SSH forward.</p>
           <p>For hosts on different networks, choose Across networks, or use device-pairing invite from a terminal. For first-time bridge setup, use Pair Device to check for an unused sendnix port, then run device-pairing setup on the host. Each public port serves one host.</p>
           <h2>Then return to this device</h2>
           <p>Transfer the invitation directly using a trusted channel. Never get it from sendnix or the bridge.</p>
@@ -91,7 +91,18 @@
           <h2 id="preview-origin" class="selectable"></h2>
           <div>
             <p class="caption">Host certificate · SHA-256</p>
-            <p id="preview-fingerprint" class="mono caption selectable"></p>
+          <p id="preview-fingerprint" class="mono caption selectable"></p>
+          </div>
+          <div id="ssh-client-settings" class="stack" hidden>
+            <p>SSH target: <span id="ssh-preview-target" class="mono selectable"></span>. Strict host-key checking is always enabled. Leave file paths blank to use default key and known_hosts files.</p>
+            <label class="stack">Private key file on this device
+              <input id="ssh-identity-file" type="text" autocomplete="off" spellcheck="false" placeholder="~/.ssh/id_ed25519">
+            </label>
+            <label class="stack">known_hosts file on this device
+              <input id="ssh-known-hosts" type="text" autocomplete="off" spellcheck="false" placeholder="~/.ssh/known_hosts">
+            </label>
+            <label class="row"><input id="ssh-identities-only" type="checkbox" checked> IdentitiesOnly · do not try SSH agent keys</label>
+            <p class="secondary">Clear this to allow SSH-agent identities. Configure OS keychain-backed keys in your SSH agent before pairing.</p>
           </div>
           <label class="row"><input id="verified" type="checkbox"> I verified the host address and fingerprint</label>
           <p class="secondary">Pair creates a private key on this device. The key is not sent to the host or bridge.</p>

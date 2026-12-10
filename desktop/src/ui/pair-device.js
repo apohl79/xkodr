@@ -109,6 +109,17 @@ async function update(create) {
   render();
   try {
     const body = model.supportsRoutes ? { route: model.route } : {};
+    if (create && model.route === "ssh") {
+      body.ssh = {
+        destination: $("ssh-destination").value.trim(),
+        port: Number($("ssh-port").value),
+        forwardHost: $("ssh-forward-host").value.trim(),
+        forwardPort: Number($("ssh-forward-port").value),
+        serverHostKeyAlgorithms: $("ssh-algorithms").value.split(",").map((value) => value.trim()).filter(Boolean),
+        keepaliveInterval: Number($("ssh-keepalive-interval").value),
+        keepaliveCountMax: Number($("ssh-keepalive-count").value),
+      };
+    }
     const scope = create ? selectedScope() : null;
     if (create && model.scopeChoices !== null) body.scope = scope;
     const result = await request(create ? "device/invite" : "device/pairing", create ? body : null);
@@ -136,6 +147,9 @@ async function update(create) {
         : routes.some((entry) => entry.route === "bridge") ? "bridge" : "direct";
       const selected = routes.find((entry) => entry.route === model.route);
       model.origin = selected?.origin ?? "";
+      try {
+        $("ssh-forward-port").value = String(new URL(model.origin).port || 443);
+      } catch {}
       model.enabled = result.enabled;
       model.canInvite = (typeof result.canInvite === "boolean" ? result.canInvite : result.enabled)
         && Boolean(selected);
@@ -191,6 +205,13 @@ function render() {
   $("route-choice").hidden = completed || Boolean(preview) || !model.supportsRoutes;
   $("route").value = model.route ?? "direct";
   $("route").disabled = working;
+  $("ssh-settings").hidden = model.route !== "ssh" || Boolean(preview);
+  for (const id of [
+    "ssh-destination", "ssh-port", "ssh-forward-host", "ssh-forward-port",
+    "ssh-algorithms", "ssh-keepalive-interval", "ssh-keepalive-count",
+  ]) {
+    $(id).disabled = working;
+  }
   $("scope-mode").value = model.scopeMode;
   $("scope-mode").disabled = working;
   $("scope-mode").querySelector('[value="selected"]').disabled = model.scopeChoices === null;
@@ -210,7 +231,9 @@ function render() {
   $("invitation-scope").textContent = model.invitationScope;
   $("route-help").textContent = model.route === "bridge"
     ? "Create a single-use invitation to reach this host across networks through its sendnix bridge."
-    : "Create a single-use invitation to reach this host directly on your local network. No bridge is needed.";
+    : model.route === "ssh"
+      ? "Create a single-use invitation that reaches this host through an SSH local forward."
+      : "Create a single-use invitation to reach this host directly on your local network. No bridge is needed.";
   $("completed").hidden = !completed;
   $("invitation").hidden = completed || !preview;
   $("ready").hidden = completed || Boolean(preview) || !model.canInvite;

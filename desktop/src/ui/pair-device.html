@@ -17,8 +17,33 @@
       <select id="route">
         <option value="direct">Local network · Direct</option>
         <option value="bridge">Across networks · sendnix bridge</option>
+        <option value="ssh">SSH Tunnel · Direct</option>
       </select>
     </label>
+    <div id="ssh-settings" class="stack" hidden>
+      <label class="stack">SSH destination · user@host
+        <input id="ssh-destination" type="text" autocomplete="off" spellcheck="false" placeholder="azureuser@20.229.135.50">
+      </label>
+      <label class="stack">SSH port
+        <input id="ssh-port" type="number" min="1" max="65535" value="22">
+      </label>
+      <label class="stack">Host-side forward address
+        <input id="ssh-forward-host" type="text" value="127.0.0.1" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="stack">Host GUI HTTPS port
+        <input id="ssh-forward-port" type="number" min="1" max="65535">
+      </label>
+      <label class="stack">SSH server host-key algorithms
+        <input id="ssh-algorithms" type="text" value="ssh-ed25519" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="stack">Keepalive interval (seconds)
+        <input id="ssh-keepalive-interval" type="number" min="1" max="300" value="30">
+      </label>
+      <label class="stack">Keepalive failure count
+        <input id="ssh-keepalive-count" type="number" min="1" max="20" value="3">
+      </label>
+      <p class="secondary">SSH runs on the device accepting this invitation. Its SSH key and known_hosts stay on that device and are never included in the invitation.</p>
+    </div>
     <h2 id="origin" class="selectable"></h2>
     <div id="completed" class="stack" hidden>
       <h2>The host accepted the device</h2>
@@ -60,7 +85,7 @@
         <div id="scope-items" class="pairing-scope-items" hidden></div>
         <p id="scope-empty" class="warning" hidden>Select at least one workspace or project.</p>
       </div>
-      <p>Pairing also lets the other computer’s agents start and control sessions within the allowed scope. Enable the chosen route on both hosts for agents to reach each other.</p>
+      <p>After pairing, agents on the device accepting this invitation can start and control sessions on this host within the allowed scope. This pairing allows that direction only.</p>
       <p>Next, you’ll transfer the invitation and compare the host fingerprint on both devices.</p>
     </div>
     <div id="lan-setup" class="stack" hidden>

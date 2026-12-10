@@ -36,7 +36,7 @@
     },
     {
       "name": "remote_host_pair",
-      "description": "Pair a discovered host using the local broker. Pairing requires approval on the target or a one-time enrollment code remembered locally with xkodr-session remote-agent-enroll.",
+      "description": "Deprecated code-based peer pairing. Use device-pairing invitations to pair hosts; discovery and unpair remain available.",
       "inputSchema": {
         "type": "object",
         "properties": {

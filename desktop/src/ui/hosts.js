@@ -151,6 +151,8 @@ function renderWizard() {
   $("invalid-invitation").hidden = step !== 1 || !$("invitation").value || Boolean(wizard.preview);
   $("preview-origin").textContent = wizard.preview?.origin ?? "";
   $("preview-fingerprint").textContent = wizard.preview?.fingerprint ?? "";
+  $("ssh-client-settings").hidden = wizard.step !== 2 || wizard.preview?.route !== "ssh";
+  $("ssh-preview-target").textContent = wizard.preview?.ssh?.destination ?? "";
   $("paired-origin").textContent = wizard.url ? new URL(wizard.url).origin : "";
   $("pairing-failure").hidden = !wizard.failure;
   $("pairing-failure").firstElementChild.textContent = wizard.failure ?? "";
@@ -171,6 +173,9 @@ $("pair-host").addEventListener("click", () => {
   }
   Object.assign(wizard, { step: 0, preview: null, url: null, working: false, failure: null });
   $("invitation").value = "";
+  $("ssh-identity-file").value = "";
+  $("ssh-known-hosts").value = "";
+  $("ssh-identities-only").checked = true;
   $("verified").checked = false;
   renderWizard();
   $("pairing").showModal();
@@ -214,7 +219,11 @@ $("pairing-next").addEventListener("click", async () => {
     wizard.working = true;
     wizard.failure = null;
     renderWizard();
-    const result = await api.invoke("pair", $("invitation").value);
+    const result = await api.invoke("pair", $("invitation").value, {
+      identityFile: $("ssh-identity-file").value,
+      knownHostsFile: $("ssh-known-hosts").value,
+      identitiesOnly: $("ssh-identities-only").checked,
+    });
     wizard.working = false;
     if (result.error) {
       wizard.failure = result.error;

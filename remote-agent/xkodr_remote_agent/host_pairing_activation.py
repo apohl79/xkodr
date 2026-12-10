@@ -7,18 +7,18 @@ from .host_pairing_scope import normalize_scope, require_project, scope_workspac
 
 
 def pairing_target(server, route: str | None = None):
-    if route not in (None, "direct", "bridge"):
-        raise ValueError("Expected a direct or bridge pairing route")
-    if route != "bridge" and server.secure and server.device_pairing is not None:
+    if route not in (None, "direct", "bridge", "ssh"):
+        raise ValueError("Expected a direct, bridge, or SSH pairing route")
+    if route in (None, "direct", "ssh") and server.secure and server.device_pairing is not None:
         return server
-    return server.bridge_access.server if route != "direct" else None
+    return server.bridge_access.server if route in (None, "bridge") else None
 
 
 def can_invite_device(server) -> bool:
     return pairing_target(server) is not None
 
 
-def invite_device(server, route: str | None = None, *, scope=None) -> dict:
+def invite_device(server, route: str | None = None, *, scope=None, ssh=None) -> dict:
     scope = normalize_scope(scope)
     if scope is not None:
         configured = {entry["workspaceId"] for entry in server.workspaces.snapshot()["workspaces"]}
@@ -55,6 +55,6 @@ def invite_device(server, route: str | None = None, *, scope=None) -> dict:
             )
         return pairing.invite_details(
             config, config.tls_cert.parent / "ca-cert.pem",
-            route="bridge" if getattr(target, "bridge_only", False) else "direct",
-            scope=scope,
+            route=route or ("bridge" if getattr(target, "bridge_only", False) else "direct"),
+            scope=scope, ssh=ssh,
         )

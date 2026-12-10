@@ -68,10 +68,11 @@ function parseInvitation(text) {
     serverCertificate: base64(value.serverCertificate),
     token: value.token,
     route: value.route ?? null,
+    ssh: value.ssh ?? null,
   } : null;
   if (!invitation || !Number.isInteger(invitation.version) || typeof invitation.origin !== "string"
       || !invitation.serverCA || !invitation.serverCertificate || typeof invitation.token !== "string"
-      || ![null, "direct", "bridge"].includes(invitation.route)) {
+      || ![null, "direct", "bridge", "ssh"].includes(invitation.route)) {
     throw new Error("Invalid host invitation.");
   }
   const url = validatedHostURL(invitation.origin);
@@ -80,6 +81,10 @@ function parseInvitation(text) {
       || tokenLength < 32 || tokenLength > 128
       || !isCertificate(invitation.serverCA) || !isCertificate(invitation.serverCertificate)) {
     throw new Error("Invalid host invitation.");
+  }
+  if (invitation.route === "ssh" && (!invitation.ssh || typeof invitation.ssh !== "object"
+      || Array.isArray(invitation.ssh) || typeof invitation.ssh.destination !== "string")) {
+    throw new Error("Invalid SSH tunnel invitation.");
   }
   const fingerprint = crypto.createHash("sha256").update(invitation.serverCertificate).digest("hex")
     .match(/../g).join(":");
@@ -134,6 +139,7 @@ function decodeRecord(entry, origin) {
     protection: entry.protection,
     storeID: entry.storeID,
     route: entry.route ?? null,
+    ssh: entry.ssh ?? null,
     pairingCA: entry.pairingCA ?? null,
     hostId: entry.hostId ?? null,
     hostname: validHostname(entry.hostname) ? entry.hostname : null,
@@ -141,7 +147,7 @@ function decodeRecord(entry, origin) {
   if (!record || record.origin !== origin || !record.serverCA || !record.serverCertificate || !record.certificate
       || !record.privateKey || !["safeStorage", "none"].includes(record.protection)
       || typeof record.storeID !== "string" || !/^[0-9a-f-]{36}$/.test(record.storeID)
-      || ![null, "direct", "bridge"].includes(record.route)) {
+      || ![null, "direct", "bridge", "ssh"].includes(record.route)) {
     throw new Error("Invalid saved host pairing.");
   }
   return record;
@@ -193,10 +199,10 @@ async function identity(record) {
 
 // One HTTP/1.1 request over a verified pinned connection; no redirects, cookies, or keep-alive.
 // Resolves with a null body when the response exceeds `limit` bytes.
-async function request(trust, { method = "GET", target, headers = {}, body, limit, idle, total = idle }) {
+async function request(trust, { method = "GET", target, headers = {}, body, limit, idle, total = idle, sshPort }) {
   const deadline = Date.now() + total;
   const url = new URL(target, trust.origin);
-  const socket = await connectPinned(trust, Math.min(idle, total));
+  const socket = await connectPinned(trust, Math.min(idle, total), sshPort);
   return new Promise((resolve, reject) => {
     const outgoing = http.request({
       method, path: url.pathname, setHost: false, headers: { Host: url.host, ...headers },
@@ -278,6 +284,7 @@ async function performPair(invitation, name) {
     const privateKey = crypto.createPrivateKey(client.key).export({ type: "pkcs8", format: "der" });
     const relationship = await localPairing.send(local.url, "device/agent-host", {
       route: invitation.route ?? "direct",
+      ssh: invitation.ssh,
       trust: {
         origin: invitation.origin,
         serverCA: invitation.serverCA.toString("base64"),
@@ -289,14 +296,22 @@ async function performPair(invitation, name) {
     writeStore(readStore().map((entry) => entry.storeID === record.storeID
       ? { ...entry, hostId: relationship.hostId } : entry));
   };
+  const sshPort = invitation.route === "ssh"
+    ? (await localPairing.send(local.url, "device/ssh-tunnel", { ssh: invitation.ssh })).localPort
+    : undefined;
+  const targetTrust = { origin: invitation.origin, serverCA: invitation.serverCA, serverCertificate: invitation.serverCertificate };
+  const routedRequest = (trust, options) => request(trust, { ...options, sshPort });
   const previous = stored(url.href);
   if (previous && previous.serverCertificate.equals(invitation.serverCertificate)) {
-    const response = await request({ ...previous, ...(await identity(previous)) }, {
+    const response = await routedRequest({ ...previous, ...(await identity(previous)) }, {
       target: "api/host-info", limit: 4096, idle: 3_000, total: 4_000,
     }).catch(() => null);
     if (response?.status === 200) {
       if (response.body) rememberHostInfo(previous, JSON.parse(response.body.toString("utf8")));
-      await enrollAgents(previous);
+      const updated = { ...previous, route: invitation.route, ssh: invitation.ssh };
+      writeStore(readStore().map((entry) => entry.storeID === previous.storeID
+        ? { ...entry, route: updated.route, ssh: updated.ssh } : entry));
+      await enrollAgents(updated);
       return url.href;
     }
   }
@@ -308,7 +323,7 @@ async function performPair(invitation, name) {
   const signature = crypto.sign("sha256", Buffer.from(proof), privateKey).toString("base64");
   let response;
   try {
-    response = await request(invitation, {
+    response = await routedRequest(targetTrust, {
       method: "POST",
       target: "api/device/enroll",
       headers: { Origin: invitation.origin, "Content-Type": "application/json" },
@@ -349,6 +364,7 @@ async function performPair(invitation, name) {
     protection,
     storeID: crypto.randomUUID(),
     route: invitation.route,
+    ssh: invitation.ssh,
     pairingCA,
   };
   if (full()) throw new Error("Paired host limit reached.");
@@ -379,7 +395,30 @@ function partitionFor(url) {
 
 async function startProxy(entry, hostSession, hostname, record) {
   const trust = { ...record, ...(await identity(record)) };
-  entry.proxy = await new BridgeProxy(record.origin, () => connectPinned(trust, 15_000)).listen();
+  let connect;
+  if (record.route === "ssh") {
+    const local = localAccess();
+    if (!local) throw new Error("Start this computer’s Xkodr host to open the SSH tunnel.");
+    const localPairing = new LocalDevicePairing();
+    if (!await localPairing.request(local.url, "device/pairing", null)) {
+      throw new Error("Could not access this computer’s Xkodr host.");
+    }
+    connect = async () => {
+      const currentLocal = localAccess();
+      if (!currentLocal) throw new Error("Start this computer’s Xkodr host to open the SSH tunnel.");
+      const tunnel = await localPairing.request(
+        currentLocal.url, "device/ssh-tunnel", { ssh: record.ssh },
+      );
+      if (!tunnel || !Number.isInteger(tunnel.localPort)) {
+        throw new Error("Could not reopen the SSH tunnel.");
+      }
+      const { localPort } = tunnel;
+      return connectPinned(trust, 15_000, localPort);
+    };
+  } else {
+    connect = () => connectPinned(trust, 15_000);
+  }
+  entry.proxy = await new BridgeProxy(record.origin, connect).listen();
   if (entry.cancelled) {
     entry.proxy.close();
     throw identityFailure();

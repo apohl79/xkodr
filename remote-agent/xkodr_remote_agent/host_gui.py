@@ -1258,6 +1258,19 @@ class HostHandler(BaseHTTPRequestHandler):
                 )
                 self.reply(200, client.call("host/pair-device", body))
                 return
+            if self.command == "POST" and path == "/api/device/ssh-tunnel":
+                if local_token is None or set(body) != {"ssh"}:
+                    raise PermissionError("Use this computer's local desktop connection")
+                from .ipc import LocalIpcClient
+
+                client = LocalIpcClient(
+                    xkodr_home=service.home,
+                    max_message_bytes=16 * 1024,
+                    max_result_bytes=16 * 1024,
+                    timeout_seconds=40,
+                )
+                self.reply(200, client.call("host/ssh-tunnel/open", body["ssh"]))
+                return
             pairing_server = getattr(self.server, "pairing_server", self.server)
             bridge = pairing_server.bridge_access.server
             target = pairing_target(pairing_server)
@@ -1299,7 +1312,7 @@ class HostHandler(BaseHTTPRequestHandler):
                     "networkMode": pairing_server.tls_config.network_mode,
                     "routes": [
                         {"route": route, "origin": listener.origin}
-                        for route in ("direct", "bridge")
+                        for route in ("direct", "bridge", "ssh")
                         if (listener := pairing_target(pairing_server, route)) is not None
                     ],
                     "scopeChoices": scope_choices(service),
@@ -1322,12 +1335,13 @@ class HostHandler(BaseHTTPRequestHandler):
                         raise ValueError("Expected an invitation ID")
                     self.reply(200, pairing.invitation_status(body["invitationId"]))
                     return
-                if set(body) - {"route", "scope"} or (
-                    "route" in body and body["route"] not in ("direct", "bridge")
+                if set(body) - {"route", "scope", "ssh"} or (
+                    "route" in body and body["route"] not in ("direct", "bridge", "ssh")
                 ):
-                    raise ValueError("Expected a direct or bridge invitation request")
+                    raise ValueError("Expected a direct, bridge, or SSH invitation request")
                 self.reply(200, invite_device(
                     pairing_server, body.get("route"), scope=body.get("scope"),
+                    ssh=body.get("ssh"),
                 ))
                 return
             if self.command == "POST" and path in (

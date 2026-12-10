@@ -1,5 +1,6 @@
 {
   "dependencies": [
+    {"name":"asyncssh","version":"2.22.0"},
     {
       "name": "certifi",
       "version": "2026.10.23"
@@ -41,6 +42,10 @@
       "version": "2.23"
     },
     {
+      "name": "typing-extensions",
+      "version": "4.16.0"
+    },
+    {
       "name": "zeroconf",
       "version": "0.148.0"
     }
@@ -49,6 +54,7 @@
   "pythonVersion": "3.12",
   "targets": {
     "aarch64-apple-darwin": [
+      {"filename":"asyncssh-2.22.0-py3-none-any.whl","name":"asyncssh","sha256":"d16465ccdf1ed20eba1131b14415b155e047f6f5be0d19f39c2e0b61331ee0e7","url":"https://files.pythonhosted.org/packages/ed/ae/0da2f2214fc183338af1afe5a103a2052fd03464e8eafbd827abff58a4d0/asyncssh-2.22.0-py3-none-any.whl","version":"2.22.0"},
       {"filename": "certifi-2026.10.23-py3-none-any.whl", "name": "certifi", "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1", "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl", "version": "2026.10.23"},
       {
         "filename": "cffi-2.0.0-cp312-cp312-macosx_11_0_arm64.whl",
@@ -83,6 +89,7 @@
         "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
         "version": "2.23"
       },
+      {"filename":"typing_extensions-4.16.0-py3-none-any.whl","name":"typing-extensions","sha256":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
       {
         "filename": "zeroconf-0.148.0-cp312-cp312-macosx_11_0_arm64.whl",
         "name": "zeroconf",
@@ -92,6 +99,7 @@
       }
     ],
     "aarch64-unknown-linux-gnu": [
+      {"filename":"asyncssh-2.22.0-py3-none-any.whl","name":"asyncssh","sha256":"d16465ccdf1ed20eba1131b14415b155e047f6f5be0d19f39c2e0b61331ee0e7","url":"https://files.pythonhosted.org/packages/ed/ae/0da2f2214fc183338af1afe5a103a2052fd03464e8eafbd827abff58a4d0/asyncssh-2.22.0-py3-none-any.whl","version":"2.22.0"},
       {"filename": "certifi-2026.10.23-py3-none-any.whl", "name": "certifi", "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1", "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl", "version": "2026.10.23"},
       {
         "filename": "cffi-2.0.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
@@ -126,6 +134,7 @@
         "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
         "version": "2.23"
       },
+      {"filename":"typing_extensions-4.16.0-py3-none-any.whl","name":"typing-extensions","sha256":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
       {
         "filename": "zeroconf-0.148.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl",
         "name": "zeroconf",
@@ -135,6 +144,7 @@
       }
     ],
     "x86_64-apple-darwin": [
+      {"filename":"asyncssh-2.22.0-py3-none-any.whl","name":"asyncssh","sha256":"d16465ccdf1ed20eba1131b14415b155e047f6f5be0d19f39c2e0b61331ee0e7","url":"https://files.pythonhosted.org/packages/ed/ae/0da2f2214fc183338af1afe5a103a2052fd03464e8eafbd827abff58a4d0/asyncssh-2.22.0-py3-none-any.whl","version":"2.22.0"},
       {"filename": "certifi-2026.10.23-py3-none-any.whl", "name": "certifi", "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1", "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl", "version": "2026.10.23"},
       {
         "filename": "cffi-2.0.0-cp312-cp312-macosx_10_13_x86_64.whl",
@@ -169,6 +179,7 @@
         "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
         "version": "2.23"
       },
+      {"filename":"typing_extensions-4.16.0-py3-none-any.whl","name":"typing-extensions","sha256":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
       {
         "filename": "zeroconf-0.148.0-cp312-cp312-macosx_10_13_x86_64.whl",
         "name": "zeroconf",
@@ -178,6 +189,7 @@
       }
     ],
     "x86_64-pc-windows-msvc": [
+      {"filename":"asyncssh-2.22.0-py3-none-any.whl","name":"asyncssh","sha256":"d16465ccdf1ed20eba1131b14415b155e047f6f5be0d19f39c2e0b61331ee0e7","url":"https://files.pythonhosted.org/packages/ed/ae/0da2f2214fc183338af1afe5a103a2052fd03464e8eafbd827abff58a4d0/asyncssh-2.22.0-py3-none-any.whl","version":"2.22.0"},
       {"filename": "certifi-2026.10.23-py3-none-any.whl", "name": "certifi", "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1", "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl", "version": "2026.10.23"},
       {
         "filename": "cffi-2.0.0-cp312-cp312-win_amd64.whl",
@@ -212,6 +224,7 @@
         "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
         "version": "2.23"
       },
+      {"filename":"typing_extensions-4.16.0-py3-none-any.whl","name":"typing-extensions","sha256":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
       {
         "filename": "zeroconf-0.148.0-cp312-cp312-win_amd64.whl",
         "name": "zeroconf",
@@ -221,6 +234,7 @@
       }
     ],
     "x86_64-unknown-linux-gnu": [
+      {"filename":"asyncssh-2.22.0-py3-none-any.whl","name":"asyncssh","sha256":"d16465ccdf1ed20eba1131b14415b155e047f6f5be0d19f39c2e0b61331ee0e7","url":"https://files.pythonhosted.org/packages/ed/ae/0da2f2214fc183338af1afe5a103a2052fd03464e8eafbd827abff58a4d0/asyncssh-2.22.0-py3-none-any.whl","version":"2.22.0"},
       {"filename": "certifi-2026.10.23-py3-none-any.whl", "name": "certifi", "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1", "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl", "version": "2026.10.23"},
       {
         "filename": "cffi-2.0.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
@@ -255,6 +269,7 @@
         "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl",
         "version": "2.23"
       },
+      {"filename":"typing_extensions-4.16.0-py3-none-any.whl","name":"typing-extensions","sha256":"481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8","url":"https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl","version":"4.16.0"},
       {
         "filename": "zeroconf-0.148.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
         "name": "zeroconf",

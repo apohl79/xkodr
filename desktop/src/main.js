@@ -83,16 +83,23 @@ function showHosts() {
     },
     previewInvitation: (text) => {
       try {
-        const { origin, fingerprint } = pairing.parseInvitation(String(text ?? ""));
-        return { origin, fingerprint };
+        const { origin, fingerprint, route, ssh } = pairing.parseInvitation(String(text ?? ""));
+        return { origin, fingerprint, route, ssh };
       } catch (error) {
         return failure(error);
       }
     },
-    pair: async (text) => {
+    pair: async (text, sshOptionsInput) => {
       pairingDismissDisabled = true;
       try {
-        return { url: await pairing.pair(pairing.parseInvitation(String(text ?? "")), pairing.deviceName()) };
+        const invitation = pairing.parseInvitation(String(text ?? ""));
+        const sshOptions = sshOptionsInput && typeof sshOptionsInput === "object" ? {
+          identityFile: String(sshOptionsInput.identityFile ?? "").trim() || null,
+          knownHostsFile: String(sshOptionsInput.knownHostsFile ?? "").trim() || null,
+          identitiesOnly: sshOptionsInput.identitiesOnly !== false,
+        } : null;
+        if (invitation.route === "ssh" && sshOptions) invitation.ssh = { ...invitation.ssh, ...sshOptions };
+        return { url: await pairing.pair(invitation, pairing.deviceName()) };
       } catch (error) {
         pairingDismissDisabled = false;
         return failure(error);
