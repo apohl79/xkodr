@@ -96,15 +96,17 @@ function showHosts() {
         const sshOptions = sshOptionsInput && typeof sshOptionsInput === "object" ? {
           identityFile: String(sshOptionsInput.identityFile ?? "").trim() || null,
           knownHostsFile: String(sshOptionsInput.knownHostsFile ?? "").trim() || null,
-          identitiesOnly: sshOptionsInput.identitiesOnly !== false,
+          agentPath: String(sshOptionsInput.agentPath ?? "").trim() || null,
+          identitiesOnly: sshOptionsInput.identitiesOnly !== false
+            && !String(sshOptionsInput.agentPath ?? "").trim(),
         } : null;
-        if (invitation.route === "ssh" && sshOptions) invitation.ssh = { ...invitation.ssh, ...sshOptions };
-        return { url: await pairing.pair(invitation, pairing.deviceName()) };
+        return { url: await pairing.pair(invitation, pairing.deviceName(), sshOptions) };
       } catch (error) {
         pairingDismissDisabled = false;
         return failure(error);
       }
     },
+    sshAgentSocket: () => process.env.SSH_AUTH_SOCK ?? "",
     openPairing: () => {
       if (process.platform !== "darwin") return;
       if (pairingWindow) { pairingWindow.focus(); return; }

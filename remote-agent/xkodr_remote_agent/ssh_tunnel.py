@@ -75,6 +75,7 @@ def _normalize_config(config, *, check_files=True):
         "forwardPort",
         "identityFile",
         "knownHostsFile",
+        "agentPath",
         "identitiesOnly",
         "serverHostKeyAlgorithms",
         "keepaliveInterval",
@@ -111,6 +112,13 @@ def _normalize_config(config, *, check_files=True):
     identities_only = config.get("identitiesOnly", True)
     if not isinstance(identities_only, bool):
         raise ValueError("Invalid SSH identitiesOnly setting")
+    agent_path = config.get("agentPath")
+    if agent_path is not None:
+        if not isinstance(agent_path, str) or not 1 <= len(agent_path) <= _MAX_PATH_LENGTH:
+            raise ValueError("Invalid SSH agent socket path")
+        agent_path = str(Path(agent_path).expanduser())
+        if not Path(agent_path).is_absolute():
+            raise ValueError("SSH agent socket path must be absolute")
 
     return {
         "destination": f"{match['user']}@{host}",
@@ -121,7 +129,8 @@ def _normalize_config(config, *, check_files=True):
         "forwardPort": _integer(config.get("forwardPort"), 1, 65535, None),
         "identityFile": _absolute_file(config.get("identityFile"), must_exist=check_files),
         "knownHostsFile": _absolute_file(config.get("knownHostsFile"), must_exist=check_files),
-        "identitiesOnly": identities_only,
+        "agentPath": agent_path,
+        "identitiesOnly": identities_only and agent_path is None,
         "serverHostKeyAlgorithms": algorithms,
         "keepaliveInterval": _integer(
             config.get("keepaliveInterval"), 1, _MAX_KEEPALIVE_INTERVAL, 30
@@ -142,6 +151,7 @@ def _config_key(config):
             "forwardPort",
             "identityFile",
             "knownHostsFile",
+            "agentPath",
             "identitiesOnly",
             "serverHostKeyAlgorithms",
             "keepaliveInterval",
@@ -245,7 +255,9 @@ class SshTunnelManager:
         }
         if config["identityFile"] is not None:
             connection_config["client_keys"] = [config["identityFile"]]
-        if config["identitiesOnly"]:
+        if config["agentPath"] is not None:
+            connection_config["agent_path"] = config["agentPath"]
+        elif config["identitiesOnly"]:
             connection_config["agent_path"] = None
         if config["serverHostKeyAlgorithms"] is not None:
             connection_config["server_host_key_algs"] = config[

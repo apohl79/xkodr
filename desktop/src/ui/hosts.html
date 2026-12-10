@@ -101,8 +101,11 @@
             <label class="stack">known_hosts file on this device
               <input id="ssh-known-hosts" type="text" autocomplete="off" spellcheck="false" placeholder="~/.ssh/known_hosts">
             </label>
+            <label class="stack">SSH agent socket on this device (optional)
+              <input id="ssh-agent-socket" type="text" autocomplete="off" spellcheck="false" placeholder="Path from echo $SSH_AUTH_SOCK">
+            </label>
             <label class="row"><input id="ssh-identities-only" type="checkbox" checked> IdentitiesOnly · do not try SSH agent keys</label>
-            <p class="secondary">Clear this to allow SSH-agent identities. Configure OS keychain-backed keys in your SSH agent before pairing.</p>
+            <p class="secondary">An agent socket enables SSH-agent identities. Apple’s UseKeychain option is not read by the SSH library; for a protected Mac key, configure UseKeychain and AddKeysToAgent in OpenSSH, then connect once so the key is available in the agent.</p>
           </div>
           <label class="row"><input id="verified" type="checkbox"> I verified the host address and fingerprint</label>
           <p class="secondary">Pair creates a private key on this device. The key is not sent to the host or bridge.</p>
@@ -115,7 +118,7 @@
         </div>
         <div id="pairing-failure" class="stack" hidden>
           <p class="failure"></p>
-          <p>For a direct connection, check that both devices are on the same network and LAN HTTPS is enabled. For a bridge connection, check the host’s bridge connector. If the invitation expired or was already used, create another on the trusted computer and paste it here.</p>
+          <p id="pairing-failure-help">For a direct connection, check that both devices are on the same network and LAN HTTPS is enabled. For a bridge connection, check the host’s bridge connector. If the invitation expired or was already used, create another on the trusted computer and paste it here.</p>
         </div>
       </div>
       <div class="actions">

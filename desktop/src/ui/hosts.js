@@ -4,8 +4,17 @@
 const api = window.xkodr;
 const $ = (id) => document.getElementById(id);
 const pairingOnly = api.platform === "darwin" && new URLSearchParams(location.search).has("pairing");
+let defaultSSHAgentSocket = "";
 if (pairingOnly) document.body.classList.add("pairing-only");
 if (api.platform === "darwin") $("local-section").firstElementChild.textContent = "THIS MAC";
+api.invoke("sshAgentSocket").then((value) => {
+  if (typeof value !== "string") return;
+  defaultSSHAgentSocket = value;
+  if (pairingOnly && !$("ssh-agent-socket").value) {
+    $("ssh-agent-socket").value = value;
+    if (value) $("ssh-identities-only").checked = false;
+  }
+});
 const icons = {
   scanning: null,
   empty: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/><circle cx="12" cy="12" r="1"/></svg>',
@@ -156,6 +165,9 @@ function renderWizard() {
   $("paired-origin").textContent = wizard.url ? new URL(wizard.url).origin : "";
   $("pairing-failure").hidden = !wizard.failure;
   $("pairing-failure").firstElementChild.textContent = wizard.failure ?? "";
+  $("pairing-failure-help").textContent = wizard.preview?.route === "ssh"
+    ? "Check that the SSH server is reachable, the destination and port are correct, the SSH key or agent can authenticate, and the server key is trusted in known_hosts. If the invitation expired or was already used, create another on the trusted computer and paste it here."
+    : "For a direct connection, check that both devices are on the same network and LAN HTTPS is enabled. For a bridge connection, check the host’s bridge connector. If the invitation expired or was already used, create another on the trusted computer and paste it here.";
   $("pairing-cancel").hidden = step === 3;
   $("pairing-back").hidden = step === 0 || step === 3;
   $("pairing-cancel").disabled = wizard.working;
@@ -175,7 +187,8 @@ $("pair-host").addEventListener("click", () => {
   $("invitation").value = "";
   $("ssh-identity-file").value = "";
   $("ssh-known-hosts").value = "";
-  $("ssh-identities-only").checked = true;
+  $("ssh-agent-socket").value = defaultSSHAgentSocket;
+  $("ssh-identities-only").checked = !defaultSSHAgentSocket;
   $("verified").checked = false;
   renderWizard();
   $("pairing").showModal();
@@ -211,6 +224,9 @@ $("invitation").addEventListener("input", async () => {
 });
 
 $("verified").addEventListener("change", renderWizard);
+$("ssh-agent-socket").addEventListener("input", () => {
+  if ($("ssh-agent-socket").value.trim()) $("ssh-identities-only").checked = false;
+});
 
 $("pairing-next").addEventListener("click", async () => {
   if (wizard.step < 2) {
@@ -222,6 +238,7 @@ $("pairing-next").addEventListener("click", async () => {
     const result = await api.invoke("pair", $("invitation").value, {
       identityFile: $("ssh-identity-file").value,
       knownHostsFile: $("ssh-known-hosts").value,
+      agentPath: $("ssh-agent-socket").value,
       identitiesOnly: $("ssh-identities-only").checked,
     });
     wizard.working = false;

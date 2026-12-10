@@ -540,9 +540,23 @@ class LocalIpcServer:
                 result = self._gui_peers.receive(dict(params))
         elif method == "host/ssh-tunnel/open":
             _require_absent_lease(extension_lease)
+            import asyncssh
             from .ssh_tunnel import ssh_tunnel_manager
 
-            result = {"localPort": ssh_tunnel_manager.open(params)}
+            try:
+                result = {"localPort": ssh_tunnel_manager.open(params)}
+            except asyncssh.PermissionDenied as error:
+                raise BrokerError.unauthorized(
+                    "SSH authentication failed. Check the SSH username, key, or agent settings."
+                ) from error
+            except asyncssh.HostKeyNotVerifiable as error:
+                raise BrokerError.unauthorized(
+                    "The SSH server host key is not trusted. Check the known_hosts file."
+                ) from error
+            except (asyncssh.Error, OSError) as error:
+                raise BrokerError.unavailable(
+                    "Could not establish the SSH tunnel. Check the SSH destination, port, and server availability."
+                ) from error
         elif method == "enrollment/create":
             _require_absent_lease(extension_lease)
             _exact_fields(params, {"ttlSeconds"})

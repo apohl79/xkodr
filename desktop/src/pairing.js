@@ -266,7 +266,7 @@ async function availableHost(host) {
   }
 }
 
-async function performPair(invitation, name) {
+async function performPair(invitation, name, sshOptions) {
   const url = new URL(invitation.origin);
   const full = () => {
     const hosts = pairedHosts();
@@ -279,12 +279,15 @@ async function performPair(invitation, name) {
   if (!await localPairing.request(local.url, "device/pairing", null)) {
     throw new Error("Could not access this computer’s Xkodr host.");
   }
+  const clientSsh = invitation.route === "ssh"
+    ? { ...invitation.ssh, ...sshOptions }
+    : invitation.ssh;
   const enrollAgents = async (record) => {
     const client = await identity(record);
     const privateKey = crypto.createPrivateKey(client.key).export({ type: "pkcs8", format: "der" });
     const relationship = await localPairing.send(local.url, "device/agent-host", {
       route: invitation.route ?? "direct",
-      ssh: invitation.ssh,
+      ssh: clientSsh,
       trust: {
         origin: invitation.origin,
         serverCA: invitation.serverCA.toString("base64"),
@@ -297,7 +300,7 @@ async function performPair(invitation, name) {
       ? { ...entry, hostId: relationship.hostId } : entry));
   };
   const sshPort = invitation.route === "ssh"
-    ? (await localPairing.send(local.url, "device/ssh-tunnel", { ssh: invitation.ssh })).localPort
+    ? (await localPairing.send(local.url, "device/ssh-tunnel", { ssh: clientSsh })).localPort
     : undefined;
   const targetTrust = { origin: invitation.origin, serverCA: invitation.serverCA, serverCertificate: invitation.serverCertificate };
   const routedRequest = (trust, options) => request(trust, { ...options, sshPort });
@@ -308,7 +311,7 @@ async function performPair(invitation, name) {
     }).catch(() => null);
     if (response?.status === 200) {
       if (response.body) rememberHostInfo(previous, JSON.parse(response.body.toString("utf8")));
-      const updated = { ...previous, route: invitation.route, ssh: invitation.ssh };
+      const updated = { ...previous, route: invitation.route, ssh: clientSsh };
       writeStore(readStore().map((entry) => entry.storeID === previous.storeID
         ? { ...entry, route: updated.route, ssh: updated.ssh } : entry));
       await enrollAgents(updated);
@@ -364,7 +367,7 @@ async function performPair(invitation, name) {
     protection,
     storeID: crypto.randomUUID(),
     route: invitation.route,
-    ssh: invitation.ssh,
+    ssh: clientSsh,
     pairingCA,
   };
   if (full()) throw new Error("Paired host limit reached.");
@@ -374,11 +377,11 @@ async function performPair(invitation, name) {
   return url.href;
 }
 
-async function pair(invitation, name) {
+async function pair(invitation, name, sshOptions) {
   if (removing || pairingInProgress) throw new Error("Wait for the current pairing change to finish.");
   pairingInProgress = true;
   try {
-    return await performPair(invitation, name);
+    return await performPair(invitation, name, sshOptions);
   } finally {
     pairingInProgress = false;
   }
