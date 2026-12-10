@@ -24,8 +24,9 @@ const CONTRACT_VERSION: &str = "xkodr.remote-agent/v1";
 const PAYLOAD_VERSION: &str = "0.1.0";
 const PYTHON_VERSION: &str = "3.12.14";
 const DEPENDENCY_LOCK_SHA256: &str =
-    "b936555fea8ba67e461bbd050d485f1ec95b3a9a17c2c122c68cd6e73829e5dc";
+    "44fd066b28af3133d13a7f8f1b077389053e1b7302a1e51f54e815af4c224f75";
 const EXPECTED_DEPENDENCIES: &[&str] = &[
+    "asyncssh==2.22.0",
     "certifi==2026.10.23",
     "cffi==2.0.0",
     "cryptography==46.0.5",
@@ -36,6 +37,7 @@ const EXPECTED_DEPENDENCIES: &[&str] = &[
     "hyperframe==6.1.0",
     "ifaddr==0.2.0",
     "pycparser==2.23",
+    "typing-extensions==4.16.0",
     "zeroconf==0.148.0",
 ];
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
