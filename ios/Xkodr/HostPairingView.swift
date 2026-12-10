@@ -17,6 +17,7 @@ struct HostPairingView: View {
     @State private var knownHosts: String?
     @State private var knownHostsName: String?
     @State private var sshPassphrase = ""
+    @State private var sshPassword = ""
 
     private var preview: HostInvitation? { try? HostInvitation(invitation) }
 
@@ -68,16 +69,23 @@ struct HostPairingView: View {
                                 .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                             Text("Forward \(ssh.forwardHost):\(ssh.forwardPort)")
                                 .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-                            Button(privateKeyName ?? "Choose SSH private key", systemImage: "key") {
-                                importingIdentity = true
+                            if ssh.hostKey != nil {
+                                SecureField("SSH password (used once)", text: $sshPassword)
+                                    .textFieldStyle(.roundedBorder)
+                                Text("This device creates a new passwordless SSH key, installs it on the host limited to this tunnel, and saves it only in its Keychain. The password is not stored. The host key comes from the invitation.")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            } else {
+                                Button(privateKeyName ?? "Choose SSH private key", systemImage: "key") {
+                                    importingIdentity = true
+                                }
+                                Button(knownHostsName ?? "Choose known_hosts file", systemImage: "checkmark.shield") {
+                                    importingKnownHosts = true
+                                }
+                                SecureField("SSH key passphrase (if needed)", text: $sshPassphrase)
+                                    .textFieldStyle(.roundedBorder)
+                                Text("The SSH key is saved only in this device’s Keychain. Host-key checking uses the matching entry from known_hosts.")
+                                    .font(.callout).foregroundStyle(.secondary)
                             }
-                            Button(knownHostsName ?? "Choose known_hosts file", systemImage: "checkmark.shield") {
-                                importingKnownHosts = true
-                            }
-                            SecureField("SSH key passphrase (if needed)", text: $sshPassphrase)
-                                .textFieldStyle(.roundedBorder)
-                            Text("The SSH key is saved only in this device’s Keychain. Host-key checking uses the matching entry from known_hosts.")
-                                .font(.callout).foregroundStyle(.secondary)
                         }
                         Text("Host certificate · SHA-256").font(.caption).foregroundStyle(.secondary)
                         Text(preview.fingerprint).font(.system(.caption, design: .monospaced))
@@ -122,7 +130,12 @@ struct HostPairingView: View {
                                 let name = UIDevice.current.name
                                 #endif
                                 let credentials: SSHCredentials?
-                                if let ssh = preview.ssh {
+                                if let ssh = preview.ssh, ssh.hostKey != nil {
+                                    credentials = try await SSHKeyProvisioner.provision(
+                                        settings: ssh, password: sshPassword
+                                    )
+                                    sshPassword = ""
+                                } else if let ssh = preview.ssh {
                                     guard let privateKey, let knownHosts else {
                                         throw pairingError("Choose your SSH private key and known_hosts file.")
                                     }
@@ -145,7 +158,9 @@ struct HostPairingView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!verified || working || (preview?.route == .ssh && (privateKey == nil || knownHosts == nil)))
+                    .disabled(!verified || working || (preview?.route == .ssh && (
+                        preview?.ssh?.hostKey != nil ? sshPassword.isEmpty : (privateKey == nil || knownHosts == nil)
+                    )))
                 }
             }
         }

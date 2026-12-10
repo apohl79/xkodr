@@ -16,6 +16,7 @@ struct SSHForwardSettings: Codable, Equatable {
     let serverHostKeyAlgorithms: [String]
     let keepaliveInterval: Int
     let keepaliveCountMax: Int
+    let hostKey: String?
 
     var username: String { String(destination.prefix { $0 != "@" }) }
     var host: String { String(destination.drop { $0 != "@" }.dropFirst()) }
@@ -43,6 +44,10 @@ struct SSHForwardSettings: Codable, Equatable {
         let keepaliveInterval = value["keepaliveInterval"] as? Int ?? 30
         let keepaliveCountMax = value["keepaliveCountMax"] as? Int ?? 3
         let algorithms = value["serverHostKeyAlgorithms"] as? [String] ?? ["ssh-ed25519"]
+        let hostKey = value["hostKey"] as? String
+        if let hostKey, hostKey.utf8.count > 8300 || !hostKey.hasPrefix("ssh-ed25519 ") {
+            throw pairingError("This invitation uses unsupported SSH settings. Use an ssh-ed25519 host key.")
+        }
         guard (1...65535).contains(port), let forwardPort, (1...65535).contains(forwardPort),
               (1...300).contains(keepaliveInterval), (1...20).contains(keepaliveCountMax),
               (1...16).contains(algorithms.count),
@@ -55,6 +60,7 @@ struct SSHForwardSettings: Codable, Equatable {
         self.serverHostKeyAlgorithms = algorithms
         self.keepaliveInterval = keepaliveInterval
         self.keepaliveCountMax = keepaliveCountMax
+        self.hostKey = hostKey
     }
 
     init(from decoder: Decoder) throws {
@@ -66,7 +72,8 @@ struct SSHForwardSettings: Codable, Equatable {
             "forwardPort": container.decode(Int.self, forKey: .forwardPort),
             "serverHostKeyAlgorithms": container.decodeIfPresent([String].self, forKey: .serverHostKeyAlgorithms) ?? ["ssh-ed25519"],
             "keepaliveInterval": container.decodeIfPresent(Int.self, forKey: .keepaliveInterval) ?? 30,
-            "keepaliveCountMax": container.decodeIfPresent(Int.self, forKey: .keepaliveCountMax) ?? 3
+            "keepaliveCountMax": container.decodeIfPresent(Int.self, forKey: .keepaliveCountMax) ?? 3,
+            "hostKey": container.decodeIfPresent(String.self, forKey: .hostKey) as Any
         ])
     }
 
@@ -79,10 +86,11 @@ struct SSHForwardSettings: Codable, Equatable {
         try container.encode(serverHostKeyAlgorithms, forKey: .serverHostKeyAlgorithms)
         try container.encode(keepaliveInterval, forKey: .keepaliveInterval)
         try container.encode(keepaliveCountMax, forKey: .keepaliveCountMax)
+        try container.encodeIfPresent(hostKey, forKey: .hostKey)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case destination, port, forwardHost, forwardPort, serverHostKeyAlgorithms, keepaliveInterval, keepaliveCountMax
+        case destination, port, forwardHost, forwardPort, serverHostKeyAlgorithms, keepaliveInterval, keepaliveCountMax, hostKey
     }
 }
 
@@ -90,6 +98,46 @@ struct SSHCredentials {
     let privateKey: Data
     let hostKey: String
     let passphrase: String
+}
+
+/// Creates a passwordless tunnel key and installs it on the host using a one-time SSH password.
+enum SSHKeyProvisioner {
+    static func provision(settings: SSHForwardSettings, password: String) async throws -> SSHCredentials {
+        guard let hostKey = settings.hostKey,
+              let trusted = try? NIOSSHPublicKey(openSSHPublicKey: hostKey)
+        else { throw pairingError("This invitation does not carry the SSH server host key.") }
+        guard !password.isEmpty, password.utf8.count <= 1024 else { throw pairingError("Enter the SSH password.") }
+        let key = Curve25519.Signing.PrivateKey()
+        func field(_ bytes: Data) -> Data {
+            var length = UInt32(bytes.count).bigEndian
+            return Data(bytes: &length, count: 4) + bytes
+        }
+        let wire = field(Data("ssh-ed25519".utf8)) + field(key.publicKey.rawRepresentation)
+        let forward = settings.forwardHost.contains(":") ? "[\(settings.forwardHost)]" : settings.forwardHost
+        let line = "restrict,port-forwarding,permitopen=\"\(forward):\(settings.forwardPort)\" "
+            + "ssh-ed25519 \(wire.base64EncodedString()) xkodr-tunnel"
+        let command = "umask 077 && mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && "
+            + "(grep -qxF '\(line)' ~/.ssh/authorized_keys || printf '%s\\n' '\(line)' >> ~/.ssh/authorized_keys)"
+        let channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
+            .connectTimeout(.seconds(30))
+            .connect(host: settings.host, port: settings.port).get()
+        let client = try await SSHClient.connect(
+            on: channel,
+            authenticationMethod: .passwordBased(username: settings.username, password: password),
+            hostKeyValidator: .trustedKeys([trusted])
+        )
+        do {
+            _ = try await client.executeCommand(command)
+        } catch {
+            try? await client.close()
+            throw pairingError("Could not install the SSH key. Check the SSH password and server access.")
+        }
+        try? await client.close()
+        return SSHCredentials(
+            privateKey: Data(key.makeSSHRepresentation(comment: "xkodr-tunnel").utf8),
+            hostKey: hostKey, passphrase: ""
+        )
+    }
 }
 
 private struct StoredSSHIdentity: Codable {

@@ -1270,6 +1270,19 @@ class HostHandler(BaseHTTPRequestHandler):
                 )
                 self.reply(200, client.call("host/pair-device", body))
                 return
+            if self.command == "POST" and path == "/api/device/ssh-provision":
+                if local_token is None or set(body) != {"ssh", "password"}:
+                    raise PermissionError("Use this computer's local desktop connection")
+                from .ipc import LocalIpcClient
+
+                client = LocalIpcClient(
+                    xkodr_home=service.home,
+                    max_message_bytes=16 * 1024,
+                    max_result_bytes=16 * 1024,
+                    timeout_seconds=60,
+                )
+                self.reply(200, client.call("host/ssh-tunnel/provision", body))
+                return
             if self.command == "POST" and path == "/api/device/ssh-tunnel":
                 if local_token is None or set(body) != {"ssh"}:
                     raise PermissionError("Use this computer's local desktop connection")

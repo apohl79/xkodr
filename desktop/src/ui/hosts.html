@@ -94,7 +94,11 @@
           <p id="preview-fingerprint" class="mono caption selectable"></p>
           </div>
           <div id="ssh-client-settings" class="stack" hidden>
-            <p>SSH target: <span id="ssh-preview-target" class="mono selectable"></span>. Strict host-key checking is always enabled. Leave file paths blank to use default key and known_hosts files.</p>
+            <p>SSH target: <span id="ssh-preview-target" class="mono selectable"></span>. Strict host-key checking is always enabled.</p>
+            <label class="stack">SSH password (used once)
+              <input id="ssh-password" type="password" autocomplete="off" spellcheck="false">
+            </label>
+            <p class="secondary">Xkodr creates a new passwordless key on this device and installs it on the host, limited to this tunnel. The password is not stored. Leave it blank to use an existing key file or SSH agent below.</p>
             <label class="stack">Private key file on this device
               <input id="ssh-identity-file" type="text" autocomplete="off" spellcheck="false" placeholder="~/.ssh/id_ed25519">
             </label>

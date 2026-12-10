@@ -163,6 +163,7 @@ function renderWizard() {
   $("ssh-client-settings").hidden = wizard.step !== 2 || wizard.preview?.route !== "ssh";
   $("ssh-preview-target").textContent = wizard.preview?.ssh?.destination ?? "";
   $("paired-origin").textContent = wizard.url ? new URL(wizard.url).origin : "";
+  if (wizard.step === 3) $("ssh-password").value = "";
   $("pairing-failure").hidden = !wizard.failure;
   $("pairing-failure").firstElementChild.textContent = wizard.failure ?? "";
   $("pairing-failure-help").textContent = wizard.preview?.route === "ssh"
@@ -185,6 +186,7 @@ $("pair-host").addEventListener("click", () => {
   }
   Object.assign(wizard, { step: 0, preview: null, url: null, working: false, failure: null });
   $("invitation").value = "";
+  $("ssh-password").value = "";
   $("ssh-identity-file").value = "";
   $("ssh-known-hosts").value = "";
   $("ssh-agent-socket").value = defaultSSHAgentSocket;
@@ -236,6 +238,7 @@ $("pairing-next").addEventListener("click", async () => {
     wizard.failure = null;
     renderWizard();
     const result = await api.invoke("pair", $("invitation").value, {
+      password: $("ssh-password").value,
       identityFile: $("ssh-identity-file").value,
       knownHostsFile: $("ssh-known-hosts").value,
       agentPath: $("ssh-agent-socket").value,

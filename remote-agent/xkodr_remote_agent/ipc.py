@@ -538,6 +538,28 @@ class LocalIpcServer:
                 result = self._gui_peers.accept_device(params["offer"], certificate)
             else:
                 result = self._gui_peers.receive(dict(params))
+        elif method == "host/ssh-tunnel/provision":
+            _require_absent_lease(extension_lease)
+            _exact_fields(params, {"ssh", "password"}, {"ssh", "password"})
+            import asyncssh
+            from .ssh_tunnel import provision_key
+
+            try:
+                result = {"ssh": provision_key(
+                    params["ssh"], params["password"], self.directory.parent / "host-gui" / "ssh"
+                )}
+            except asyncssh.PermissionDenied as error:
+                raise BrokerError.unauthorized(
+                    "SSH password was rejected. Check the SSH username and password."
+                ) from error
+            except asyncssh.HostKeyNotVerifiable as error:
+                raise BrokerError.unauthorized(
+                    "The SSH server host key does not match the invitation."
+                ) from error
+            except (asyncssh.Error, OSError) as error:
+                raise BrokerError.unavailable(
+                    "Could not install the SSH key. Check the SSH destination, port, and server availability."
+                ) from error
         elif method == "host/ssh-tunnel/open":
             _require_absent_lease(extension_lease)
             import asyncssh

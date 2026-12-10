@@ -279,9 +279,15 @@ async function performPair(invitation, name, sshOptions) {
   if (!await localPairing.request(local.url, "device/pairing", null)) {
     throw new Error("Could not access this computer’s Xkodr host.");
   }
-  const clientSsh = invitation.route === "ssh"
-    ? { ...invitation.ssh, ...sshOptions }
+  const { password: sshPassword, ...sshFiles } = sshOptions ?? {};
+  let clientSsh = invitation.route === "ssh"
+    ? { ...invitation.ssh, ...sshFiles }
     : invitation.ssh;
+  if (invitation.route === "ssh" && sshPassword) {
+    clientSsh = (await localPairing.send(local.url, "device/ssh-provision", {
+      ssh: clientSsh, password: sshPassword,
+    })).ssh;
+  }
   const enrollAgents = async (record) => {
     const client = await identity(record);
     const privateKey = crypto.createPrivateKey(client.key).export({ type: "pkcs8", format: "der" });

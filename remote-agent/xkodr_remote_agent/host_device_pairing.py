@@ -29,6 +29,24 @@ from .host_pairing_scope import normalize_scope
 from .user_home import resolve_user_home
 
 
+def local_ssh_host_key(algorithms) -> str | None:
+    """Return this machine's sshd host public key (type and base64) for pinning."""
+    wanted = {"ssh-ed25519": "ed25519", "ecdsa-sha2-nistp256": "ecdsa", "ssh-rsa": "rsa"}
+    if isinstance(algorithms, str):
+        algorithms = algorithms.split(",")
+    for algorithm in algorithms or ["ssh-ed25519"]:
+        suffix = wanted.get(algorithm)
+        if suffix is None:
+            continue
+        try:
+            parts = Path(f"/etc/ssh/ssh_host_{suffix}_key.pub").read_text().split()
+        except OSError:
+            continue
+        if len(parts) >= 2 and parts[0] == algorithm:
+            return f"{parts[0]} {parts[1]}"
+    return None
+
+
 class HostDevicePairing:
     def __init__(self, home: Path):
         self.directory = home / "host-gui" / "device-pairing"
@@ -172,6 +190,9 @@ class HostDevicePairing:
             from .ssh_tunnel import _normalize_config
 
             _normalize_config(ssh_value)
+            host_key = local_ssh_host_key(ssh_value.get("serverHostKeyAlgorithms"))
+            if host_key is not None:
+                ssh_value["hostKey"] = host_key
             value["ssh"] = ssh_value
         invitation = base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
         return {"invitation": invitation, "invitationId": digest, "expiresAt": expires, "scope": scope}

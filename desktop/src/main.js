@@ -94,6 +94,7 @@ function showHosts() {
       try {
         const invitation = pairing.parseInvitation(String(text ?? ""));
         const sshOptions = sshOptionsInput && typeof sshOptionsInput === "object" ? {
+          password: typeof sshOptionsInput.password === "string" ? sshOptionsInput.password : "",
           identityFile: String(sshOptionsInput.identityFile ?? "").trim() || null,
           knownHostsFile: String(sshOptionsInput.knownHostsFile ?? "").trim() || null,
           agentPath: String(sshOptionsInput.agentPath ?? "").trim() || null,

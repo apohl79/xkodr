@@ -1,10 +1,12 @@
 """Manage SSH local forwards in a persistent background event loop."""
 
 import asyncio
+import hashlib
 from concurrent.futures import TimeoutError as FutureTimeoutError
 import ipaddress
 from pathlib import Path
 import re
+import shlex
 import threading
 
 import asyncssh
@@ -75,6 +77,7 @@ def _normalize_config(config, *, check_files=True):
         "forwardPort",
         "identityFile",
         "knownHostsFile",
+        "hostKey",
         "agentPath",
         "identitiesOnly",
         "serverHostKeyAlgorithms",
@@ -112,6 +115,12 @@ def _normalize_config(config, *, check_files=True):
     identities_only = config.get("identitiesOnly", True)
     if not isinstance(identities_only, bool):
         raise ValueError("Invalid SSH identitiesOnly setting")
+    host_key = config.get("hostKey")
+    if host_key is not None and (
+        not isinstance(host_key, str)
+        or not re.fullmatch(r"[A-Za-z0-9@._+-]{1,128} [A-Za-z0-9+/=]{1,8192}", host_key)
+    ):
+        raise ValueError("Invalid SSH server host key")
     agent_path = config.get("agentPath")
     if agent_path is not None:
         if not isinstance(agent_path, str) or not 1 <= len(agent_path) <= _MAX_PATH_LENGTH:
@@ -129,6 +138,7 @@ def _normalize_config(config, *, check_files=True):
         "forwardPort": _integer(config.get("forwardPort"), 1, 65535, None),
         "identityFile": _absolute_file(config.get("identityFile"), must_exist=check_files),
         "knownHostsFile": _absolute_file(config.get("knownHostsFile"), must_exist=check_files),
+        "hostKey": host_key,
         "agentPath": agent_path,
         "identitiesOnly": identities_only and agent_path is None,
         "serverHostKeyAlgorithms": algorithms,
@@ -151,6 +161,7 @@ def _config_key(config):
             "forwardPort",
             "identityFile",
             "knownHostsFile",
+            "hostKey",
             "agentPath",
             "identitiesOnly",
             "serverHostKeyAlgorithms",
@@ -158,6 +169,72 @@ def _config_key(config):
             "keepaliveCountMax",
         )
     )
+
+
+def _pinned_host_key(config):
+    host = config["host"]
+    name = f"[{host}]:{config['port']}" if config["port"] != 22 else host
+    return asyncssh.import_known_hosts(f"{name} {config['hostKey']}\n")
+
+
+def provision_key(config, password, directory):
+    """Install a new passwordless tunnel key using a one-time SSH password.
+
+    The invitation's pinned host key is required, so the password is never sent to
+    an unverified server. The key may only open the invited forward.
+    """
+    normalized = _normalize_config(config, check_files=False)
+    if normalized["hostKey"] is None:
+        raise ValueError("This invitation does not carry the SSH server host key")
+    if not isinstance(password, str) or not 1 <= len(password) <= 1024:
+        raise ValueError("Invalid SSH password")
+    name = hashlib.sha256(
+        f"{normalized['destination']}:{normalized['port']}".encode()
+    ).hexdigest()[:16]
+    folder = Path(directory) / name
+    key_path = folder / "id_ed25519"
+    if key_path.is_file():
+        key = asyncssh.read_private_key(str(key_path))
+    else:
+        key = asyncssh.generate_private_key("ssh-ed25519", comment="xkodr-tunnel")
+    forward = normalized["forwardHost"]
+    forward = f"[{forward}]" if ":" in forward else forward
+    public = key.export_public_key().decode().strip().split(" ")
+    line = (
+        f'restrict,port-forwarding,permitopen="{forward}:{normalized["forwardPort"]}" '
+        f"{public[0]} {public[1]} xkodr-tunnel"
+    )
+    quoted = shlex.quote(line)
+    command = (
+        "umask 077 && mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && "
+        f"(grep -qxF {quoted} ~/.ssh/authorized_keys || "
+        f"printf '%s\\n' {quoted} >> ~/.ssh/authorized_keys)"
+    )
+
+    async def install():
+        async with asyncssh.connect(
+            normalized["host"],
+            config=[],
+            port=normalized["port"],
+            username=normalized["username"],
+            password=password,
+            client_keys=None,
+            agent_path=None,
+            known_hosts=_pinned_host_key(normalized),
+            preferred_auth="password,keyboard-interactive",
+            login_timeout=15,
+        ) as connection:
+            await connection.run(command, check=True, timeout=20)
+
+    asyncio.run(install())
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    key_path.touch(mode=0o600)
+    key_path.write_bytes(key.export_private_key())
+    return {
+        **{k: v for k, v in config.items() if k not in ("knownHostsFile", "agentPath")},
+        "identityFile": str(key_path),
+        "identitiesOnly": True,
+    }
 
 
 class SshTunnelManager:
@@ -263,7 +340,9 @@ class SshTunnelManager:
             connection_config["server_host_key_algs"] = config[
                 "serverHostKeyAlgorithms"
             ]
-        if config["knownHostsFile"] is not None:
+        if config["hostKey"] is not None:
+            connection_config["known_hosts"] = _pinned_host_key(config)
+        elif config["knownHostsFile"] is not None:
             connection_config["known_hosts"] = config["knownHostsFile"]
         connection = await asyncssh.connect(config["host"], **connection_config)
         try:
