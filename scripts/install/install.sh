@@ -592,6 +592,29 @@ restart_app_server_through_launch_agent() {
     "$(id -u)" "$LAUNCH_AGENT_LABEL" >&2
 }
 
+configure_first_run_host_gui() {
+  [ "$EXPERIMENTAL" = false ] || return 0
+
+  bootstrap_config="$XKODR_HOME_DIR/remote-agent/bootstrap.toml"
+  host_gui_config="$XKODR_HOME_DIR/host-gui/server.json"
+  if [ -f "$bootstrap_config" ] && [ -f "$host_gui_config" ]; then
+    return 0
+  fi
+
+  if ! prompt_user_available; then
+    step "First-time Host GUI setup requires an interactive terminal; run xkodr-session remote-agent-configure after installation"
+    return 0
+  fi
+
+  step "Running first-time remote-agent and Host GUI setup"
+  "$CURRENT_LINK/bin/xkodr-session" remote-agent-configure ||
+    die "First-time remote-agent and Host GUI setup failed."
+
+  if [ "$zshrc_app_server_action" = "launchagent" ]; then
+    app_server_restart_pending=true
+  fi
+}
+
 embedder_daemon_is_running() {
   state_path="$1"
   [ -f "$state_path" ] || return 1
@@ -2078,7 +2101,10 @@ PY
     *) die "The e47 marketplace uses a $e47_source source; update that source to the Xkodr version before continuing." ;;
   esac
   configure_app_server_startup
-  restart_running_app_server
+  configure_first_run_host_gui
+  if [ "$app_server_restart_pending" != true ]; then
+    restart_running_app_server
+  fi
 fi
 
 gui_progress 70
