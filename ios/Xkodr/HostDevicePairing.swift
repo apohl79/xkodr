@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Network
 import Security
 import WebKit
 
@@ -12,6 +13,9 @@ struct PairedHost: Codable {
     var pairingCA: Data?
     let storeID: UUID
     let route: HostRoute?
+    let ssh: SSHForwardSettings?
+    let sshKeyTag: String?
+    let sshHostKey: String?
 }
 
 enum HostAvailability {
@@ -27,6 +31,7 @@ struct HostInvitation: Decodable {
     let serverCertificate: Data
     let token: String
     let route: HostRoute?
+    let ssh: SSHForwardSettings?
 
     init(_ text: String) throws {
         let encoded = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -35,7 +40,10 @@ struct HostInvitation: Decodable {
         guard let data = Data(base64Encoded: base64 + String(repeating: "=", count: (4 - base64.count % 4) % 4))
         else { throw pairingError("Paste the invitation from your trusted host.") }
         self = try JSONDecoder().decode(Self.self, from: data)
-        guard route == .bridge || route == .direct else {
+        if route == .ssh, ssh == nil {
+            throw pairingError("This SSH invitation has invalid tunnel settings.")
+        }
+        guard route == .bridge || route == .direct || route == .ssh else {
             throw pairingError("Create a new device invitation on the trusted host.")
         }
         guard version == 1, let url = DiscoveredHost.validatedURL(origin), url.scheme == "https",
@@ -77,6 +85,9 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
     static func availableHost(_ host: DiscoveredHost) async -> HostAvailability {
         guard let record = try? stored(for: host.url), (try? identity(for: record)) != nil else { return .rejected }
         let configuration = URLSessionConfiguration.ephemeral
+        do {
+            try await configureSSHProxy(configuration, record: record, url: host.url)
+        } catch { return .unreachable }
         configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 15
         let session = URLSession(configuration: configuration, delegate: HostDevicePairing(trust: record),
@@ -149,6 +160,16 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
         return WKWebsiteDataStore(forIdentifier: record.storeID)
     }
 
+    @MainActor
+    static func websiteProxy(for url: URL) async throws -> ProxyConfiguration? {
+        guard let record = try stored(for: url), record.route == .ssh else { return nil }
+        let forward = try await SSHForwardManager.shared.forward(for: record)
+        guard let host = url.host else { throw pairingError("The SSH tunnel is unavailable.") }
+        var proxy = try forward.proxyConfiguration(for: host)
+        proxy.allowFailover = false
+        return proxy
+    }
+
     static func authenticate(_ challenge: URLAuthenticationChallenge, for url: URL,
                              completion: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         guard url.scheme == "https" else {
@@ -167,11 +188,15 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
     }
 
     @MainActor
-    static func pair(_ invitation: HostInvitation, name: String) async throws -> URL {
+    static func pair(_ invitation: HostInvitation, name: String, sshCredentials: SSHCredentials? = nil) async throws -> URL {
         guard let url = URL(string: invitation.origin), hosts.count < 128 || hosts.contains(where: { $0.id == url.absoluteString })
         else { throw pairingError("Paired host limit reached.") }
+        guard (invitation.route == .ssh) == (sshCredentials != nil) else {
+            throw pairingError("Select an SSH private key and known_hosts file for this invitation.")
+        }
         let previous = try stored(for: url)
         let tag = "\(service).\(UUID().uuidString)"
+        let sshKeyTag = invitation.route == .ssh ? "\(service).ssh.\(UUID().uuidString)" : nil
         var attributes: [String: Any] = [
             kSecAttrIsPermanent as String: true, kSecAttrApplicationTag as String: Data(tag.utf8),
             kSecAttrLabel as String: tag, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -188,10 +213,19 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
         else { throw pairingError("Could not create a device key in Keychain.") }
         var record = PairedHost(origin: invitation.origin, serverCA: invitation.serverCA,
                                 serverCertificate: invitation.serverCertificate, keyTag: tag, storeID: UUID(),
-                                route: invitation.route)
+                                route: invitation.route, ssh: invitation.ssh, sshKeyTag: sshKeyTag,
+                                sshHostKey: sshCredentials?.hostKey)
         var saved = false
         defer {
-            if !saved { try? removeIdentity(for: record) }
+            if !saved {
+                try? removeIdentity(for: record)
+                if let sshKeyTag { SSHForwardManager.shared.removeIdentity(tag: sshKeyTag) }
+            }
+        }
+        if let sshCredentials, let sshKeyTag {
+            try SSHForwardManager.shared.importIdentity(
+                sshCredentials.privateKey, passphrase: sshCredentials.passphrase, tag: sshKeyTag
+            )
         }
         let deviceName = String(name.replacingOccurrences(of: "\n", with: " ").prefix(64))
         let encodedKey = publicData.base64EncodedString()
@@ -199,7 +233,9 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
         guard let signature = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256,
                                                    Data(proof.utf8) as CFData, &keyError) as Data?
         else { throw pairingError("Could not sign the pairing request.") }
-        let session = URLSession(configuration: .ephemeral, delegate: HostDevicePairing(trust: record), delegateQueue: nil)
+        let configuration = URLSessionConfiguration.ephemeral
+        try await configureSSHProxy(configuration, record: record, url: url)
+        let session = URLSession(configuration: configuration, delegate: HostDevicePairing(trust: record), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url.appendingPathComponent("api/device/enroll"))
         request.httpMethod = "POST"
@@ -244,7 +280,10 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
             guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw pairingError("Could not save host trust.") }
         } else if update != errSecSuccess { throw pairingError("Could not update host trust.") }
         saved = true
-        if let previous { try? removeIdentity(for: previous) }
+        if let previous {
+            try? removeIdentity(for: previous)
+            if let sshKeyTag = previous.sshKeyTag { SSHForwardManager.shared.removeIdentity(tag: sshKeyTag) }
+        }
         var origins = hosts.map { origin($0.url) }.filter { $0 != record.origin }
         origins.append(record.origin)
         UserDefaults.standard.set(origins, forKey: "pairedHosts")
@@ -270,11 +309,14 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
                 guard let url = URL(string: route.origin) else { continue }
                 var credential = PairedHost(origin: route.origin, serverCA: route.serverCA,
                                             serverCertificate: route.serverCertificate, keyTag: record.keyTag,
-                                            storeID: record.storeID, route: route.route)
+                                            storeID: record.storeID, route: route.route, ssh: route.ssh,
+                                            sshKeyTag: route.sshKeyTag, sshHostKey: route.sshHostKey)
                 credential.certificate = record.certificate
                 let configuration = URLSessionConfiguration.ephemeral
                 configuration.timeoutIntervalForRequest = 10
                 configuration.timeoutIntervalForResource = 15
+                do { try await configureSSHProxy(configuration, record: credential, url: url) }
+                catch { continue }
                 let session = URLSession(configuration: configuration, delegate: HostDevicePairing(trust: credential),
                                          delegateQueue: nil)
                 defer { session.invalidateAndCancel() }
@@ -315,6 +357,10 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
                 try await WKWebsiteDataStore.remove(forIdentifier: record.storeID)
             }
             try removeIdentity(for: record)
+            if let sshKeyTag = record.sshKeyTag {
+                SSHForwardManager.shared.stop(origin: record.origin)
+                SSHForwardManager.shared.removeIdentity(tag: sshKeyTag)
+            }
             let status = SecItemDelete(storageQuery(record.origin) as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound
             else { throw pairingError("Could not remove this host’s saved pairing from Keychain.") }
@@ -339,6 +385,17 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
     private static func storageQuery(_ origin: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
          kSecAttrAccount as String: origin]
+    }
+
+    @MainActor
+    private static func configureSSHProxy(
+        _ configuration: URLSessionConfiguration, record: PairedHost, url: URL
+    ) async throws {
+        guard record.route == .ssh else { return }
+        guard let proxy = try await websiteProxy(for: url) else {
+            throw pairingError("The SSH tunnel is unavailable.")
+        }
+        configuration.proxyConfigurations = [proxy]
     }
 
     private static func identity(for record: PairedHost) throws -> SecIdentity {

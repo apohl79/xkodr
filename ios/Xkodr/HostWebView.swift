@@ -60,7 +60,7 @@ struct HostWebView: UIViewRepresentable {
         view.isOpaque = false
         view.backgroundColor = .systemBackground
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        view.load(URLRequest(url: url))
+        loadHost(in: view)
         return view
     }
 
@@ -69,7 +69,20 @@ struct HostWebView: UIViewRepresentable {
         context.coordinator.updateRoute(route, in: view)
         if context.coordinator.reload != reload {
             context.coordinator.reload = reload
-            view.load(URLRequest(url: url))
+            loadHost(in: view)
+        }
+    }
+
+    private func loadHost(in view: MobileWebView) {
+        Task { @MainActor in
+            do {
+                if let store = HostDevicePairing.dataStore(for: url) {
+                    store.proxyConfigurations = try await HostDevicePairing.websiteProxy(for: url).map { [$0] } ?? []
+                }
+                view.load(URLRequest(url: url))
+            } catch {
+                self.error = .connection("Could not start the SSH tunnel: \(error.localizedDescription)")
+            }
         }
     }
 

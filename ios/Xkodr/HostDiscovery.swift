@@ -4,8 +4,15 @@ import Foundation
 enum HostRoute: String, Codable {
     case direct
     case bridge
+    case ssh
 
-    var label: String { self == .bridge ? "Bridge" : "Direct" }
+    var label: String {
+        switch self {
+        case .direct: "Direct"
+        case .bridge: "Bridge"
+        case .ssh: "SSH Tunnel"
+        }
+    }
 }
 
 struct DiscoveredHost: Identifiable {
@@ -119,7 +126,12 @@ final class HostDiscovery: ObservableObject {
         var selected: [String: (host: DiscoveredHost, rank: Int)] = [:]
         for (url, entry) in routes {
             let key = entry.host.pairingId ?? url
-            let rank = (entry.available ? 2 : 0) + (entry.host.route == .direct ? 1 : 0)
+            let routeRank = switch entry.host.route {
+            case .direct: 2
+            case .ssh: 1
+            case .bridge: 0
+            }
+            let rank = (entry.available ? 3 : 0) + routeRank
             if selected[key] == nil || rank > selected[key]!.rank {
                 selected[key] = (entry.host, rank)
             }

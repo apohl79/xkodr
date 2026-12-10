@@ -13,7 +13,9 @@ Select an iPhone or iPad and run the existing `Xkodr` Xcode scheme. The host sel
 launch and when returning to it. Only paired hosts appear; Direct takes precedence
 when both routes are available. Probes allow 15 seconds and retain recently
 reachable hosts for 90 seconds through brief outages. A paired host can also be
-entered by its HTTPS origin. Device pairing replaces user login.
+entered by its HTTPS origin. SSH Tunnel invitations require selecting the SSH private key and
+matching `known_hosts` file in the pairing flow; the key is stored in the iOS Keychain. Device
+pairing replaces user login.
 
 The sidebar starts hidden on iPhone in either orientation and on iPad in
 portrait. It docks automatically on iPad in landscape. Swipe right to open it

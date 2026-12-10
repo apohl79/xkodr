@@ -33,7 +33,7 @@ struct HostUnpairingView: View {
             ), titleVisibility: .visible, presenting: candidate) { host in
                 Button("Unpair host", role: .destructive) { remove(host) }
             } message: { host in
-                Text("Remove all Direct and Bridge pairings for \(host.url.host ?? host.hostname) and its saved website data. Remote access is revoked when the host is reachable.")
+                Text("Remove all Direct, Bridge, and SSH Tunnel pairings for \(host.url.host ?? host.hostname) and its saved website data. Remote access is revoked when the host is reachable.")
             }
             .alert("Pairing removal", isPresented: Binding(
                 get: { message != nil }, set: { if !$0 { message = nil } }

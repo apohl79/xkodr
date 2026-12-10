@@ -18,7 +18,9 @@ final class PushSubscription: ObservableObject {
     private var storageError: Error?
     private var revocationTask: Task<Void, Never>?
     private var record = Record()
-    private let session = URLSession(configuration: .ephemeral, delegate: PushRedirectGuard(), delegateQueue: nil)
+    private let redirectGuard = PushRedirectGuard()
+    private var session: URLSession?
+    private var sessionOrigin: String?
     private let keychain: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
         kSecAttrService as String: "org.e47.xedoc.mobile.push",
@@ -343,6 +345,17 @@ final class PushSubscription: ObservableObject {
         for (name, value) in HTTPCookie.requestHeaderFields(with: matching) {
             request.setValue(value, forHTTPHeaderField: name)
         }
+        let sessionKey = "\(HostDevicePairing.origin(origin))|\((try? HostDevicePairing.stored(for: origin))?.sshKeyTag ?? "direct")"
+        if self.sessionOrigin != sessionKey {
+            session?.invalidateAndCancel()
+            let configuration = URLSessionConfiguration.ephemeral
+            if let proxy = try await HostDevicePairing.websiteProxy(for: origin) {
+                configuration.proxyConfigurations = [proxy]
+            }
+            session = URLSession(configuration: configuration, delegate: redirectGuard, delegateQueue: nil)
+            self.sessionOrigin = sessionKey
+        }
+        guard let session else { throw failure("Could not configure the host connection.") }
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw failure("The host returned an invalid response.") }
         return (http.statusCode, (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:])
