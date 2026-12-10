@@ -318,6 +318,19 @@ stop_legacy_xedoc() {
       attempts=$((attempts + 1))
     done
     if [ -n "$legacy_pids" ]; then
+      printf '==> Forcing remaining legacy Xedoc processes to stop\n'
+      for process_id in $legacy_pids; do
+        kill -KILL "$process_id" 2>/dev/null || true
+      done
+      attempts=0
+      while [ "$attempts" -lt 5 ]; do
+        legacy_pids="$(legacy_xedoc_pids)"
+        [ -n "$legacy_pids" ] || break
+        sleep 1
+        attempts=$((attempts + 1))
+      done
+    fi
+    if [ -n "$legacy_pids" ]; then
       printf 'Error: legacy Xedoc processes are still running; stop them before installing.\n' >&2
       exit 1
     fi
