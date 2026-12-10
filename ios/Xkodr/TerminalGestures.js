@@ -2,11 +2,13 @@
   const style = new CSSStyleSheet();
   style.replaceSync(`
     .terminal-frame.mobile-terminal-pane {
-      position: relative; padding-bottom: calc(56px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; padding-bottom: 6px;
+    }
+    .terminal-frame.mobile-terminal-pane > .xterm {
+      flex: 1; min-height: 0; height: auto;
     }
     .mobile-terminal-keys {
-      position: absolute; bottom: 6px; left: 8px; right: 8px;
-      display: flex; gap: 4px;
+      flex: none; display: flex; gap: 4px; margin-top: 6px;
       padding-bottom: env(safe-area-inset-bottom);
     }
     .ios-phone .mobile-terminal-keys button {
