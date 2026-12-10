@@ -357,6 +357,8 @@ NON_INTERACTIVE="${XKODR_NON_INTERACTIVE:-false}"
 ZSHRC_PATH="$HOME/.zshrc"
 LAUNCH_AGENT_LABEL="com.xkodr.app-server"
 LAUNCH_AGENT_PATH="$HOME/Library/LaunchAgents/$LAUNCH_AGENT_LABEL.plist"
+SYSTEMD_USER_SERVICE_LABEL="xkodr-app-server"
+SYSTEMD_USER_SERVICE_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$SYSTEMD_USER_SERVICE_LABEL.service"
 STANDALONE_ROOT="$XKODR_HOME_DIR/packages/standalone"
 RELEASES_DIR="$STANDALONE_ROOT/releases"
 CURRENT_LINK="$STANDALONE_ROOT/current"
@@ -538,6 +540,15 @@ restart_running_app_server() {
   fi
 
   step "Restarting Xkodr app-server"
+  if [ "$zshrc_app_server_action" = "systemd" ]; then
+    if systemctl --user restart "$SYSTEMD_USER_SERVICE_LABEL.service"; then
+      step "Xkodr app-server restarted"
+    else
+      printf 'WARNING: Could not restart the Xkodr app-server systemd user service. Run: systemctl --user restart %s.service\n' \
+        "$SYSTEMD_USER_SERVICE_LABEL" >&2
+    fi
+    return
+  fi
   if "$XKODR_BIN_PATH" app-server daemon restart >/dev/null 2>&1; then
     step "Xkodr app-server restarted"
   else
@@ -726,6 +737,38 @@ EOF
   printf 'WARNING: Could not load the Xkodr app-server LaunchAgent. Load it with: launchctl bootstrap gui/$(id -u) "%s"\n' "$LAUNCH_AGENT_PATH" >&2
 }
 
+write_systemd_user_service() {
+  mkdir -p "$(dirname "$SYSTEMD_USER_SERVICE_PATH")"
+  systemd_binary_path="$(
+    printf '%s\n' "$XKODR_BIN_PATH" |
+      sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/ /\\x20/g' -e 's/\$/$$/g' -e 's/%/%%/g'
+  )"
+  cat >"$SYSTEMD_USER_SERVICE_PATH" <<EOF
+[Unit]
+Description=Xkodr app-server
+After=default.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart="$systemd_binary_path" app-server daemon start
+ExecStop="$systemd_binary_path" app-server daemon stop
+TimeoutStartSec=90
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
+EOF
+  if systemctl --user daemon-reload &&
+    systemctl --user enable --now "$SYSTEMD_USER_SERVICE_LABEL.service"; then
+    zshrc_app_server_action="systemd"
+  else
+    printf 'WARNING: Wrote %s but could not enable it. Run: systemctl --user enable --now %s.service\n' \
+      "$SYSTEMD_USER_SERVICE_PATH" "$SYSTEMD_USER_SERVICE_LABEL" >&2
+    zshrc_app_server_action="systemd"
+  fi
+}
+
 configure_app_server_startup() {
   zshrc_app_server_action="skipped"
   choice=""
@@ -734,6 +777,11 @@ configure_app_server_startup() {
   zshrc_end_marker="# <<< Xkodr app-server installer <<<"
   if [ -f "$LAUNCH_AGENT_PATH" ]; then
     choice="launchagent"
+  elif [ "$(uname -s)" = "Linux" ] &&
+    [ -f "$SYSTEMD_USER_SERVICE_PATH" ] &&
+    command -v systemctl >/dev/null 2>&1 &&
+    systemctl --user show-environment >/dev/null 2>&1; then
+    choice="systemd"
   elif [ -f "$ZSHRC_PATH" ] &&
     grep -F "$zshrc_begin_marker" "$ZSHRC_PATH" >/dev/null 2>&1 &&
     grep -F "$zshrc_end_marker" "$ZSHRC_PATH" >/dev/null 2>&1; then
@@ -748,6 +796,11 @@ configure_app_server_startup() {
       if [ "$(uname -s)" = Darwin ] &&
         prompt_yes_no "Start Xkodr app-server automatically with a LaunchAgent?"; then
         choice="launchagent"
+      elif [ "$(uname -s)" = Linux ] &&
+        command -v systemctl >/dev/null 2>&1 &&
+        systemctl --user show-environment >/dev/null 2>&1 &&
+        prompt_yes_no "Start Xkodr app-server automatically with a systemd user service?"; then
+        choice="systemd"
       elif prompt_yes_no "Start Xkodr app-server from .zshrc?"; then
         choice="zshrc"
       else
@@ -757,6 +810,9 @@ configure_app_server_startup() {
     while [ -z "$choice" ]; do
       if [ "$(uname -s)" = "Darwin" ]; then
         prompt='Choose Xkodr app-server auto-start: [l]aunchagent, [z]shrc, [n]one: '
+      elif command -v systemctl >/dev/null 2>&1 &&
+        systemctl --user show-environment >/dev/null 2>&1; then
+        prompt='Choose Xkodr app-server auto-start: [s]ystemd, [z]shrc, [n]one: '
       else
         prompt='Choose Xkodr app-server auto-start: [z]shrc, [n]one: '
       fi
@@ -767,6 +823,16 @@ configure_app_server_startup() {
         IFS= read -r answer || return
       fi
       case "$answer" in
+        s | S | systemd | Systemd)
+          if [ "$(uname -s)" = Linux ] &&
+            command -v systemctl >/dev/null 2>&1 &&
+            systemctl --user show-environment >/dev/null 2>&1; then
+            choice="systemd"
+          else
+            printf 'A systemd user session is not available. Enter z or n.\n' >/dev/tty 2>/dev/null ||
+              printf 'A systemd user session is not available. Enter z or n.\n'
+          fi
+          ;;
         l | L | launchagent | LaunchAgent)
           if [ "$(uname -s)" = "Darwin" ]; then
             choice="launchagent"
@@ -780,6 +846,9 @@ configure_app_server_startup() {
         *)
           if [ "$(uname -s)" = "Darwin" ]; then
             printf 'Enter l, z, or n.\n' >/dev/tty 2>/dev/null || printf 'Enter l, z, or n.\n'
+          elif command -v systemctl >/dev/null 2>&1 &&
+            systemctl --user show-environment >/dev/null 2>&1; then
+            printf 'Enter s, z, or n.\n' >/dev/tty 2>/dev/null || printf 'Enter s, z, or n.\n'
           else
             printf 'Enter z or n.\n' >/dev/tty 2>/dev/null || printf 'Enter z or n.\n'
           fi
@@ -795,6 +864,10 @@ configure_app_server_startup() {
     fi
     write_launch_agent
     zshrc_app_server_action="launchagent"
+    return
+  fi
+  if [ "$choice" = "systemd" ]; then
+    write_systemd_user_service
     return
   fi
   if [ "$choice" != "zshrc" ]; then
@@ -1638,6 +1711,9 @@ print_zshrc_app_server_instructions() {
   case "$zshrc_app_server_action" in
     launchagent)
       step "App-server startup is configured with $LAUNCH_AGENT_PATH"
+      ;;
+    systemd)
+      step "App-server startup is configured with $SYSTEMD_USER_SERVICE_PATH"
       ;;
     added)
       step "App-server startup was added to $ZSHRC_PATH"
