@@ -755,18 +755,35 @@ configure_app_server_startup() {
       fi
     fi
     while [ -z "$choice" ]; do
-      printf 'Choose Xkodr app-server auto-start: [l]aunchagent, [z]shrc, [n]one: ' >/dev/tty 2>/dev/null ||
-        printf 'Choose Xkodr app-server auto-start: [l]aunchagent, [z]shrc, [n]one: '
+      if [ "$(uname -s)" = "Darwin" ]; then
+        prompt='Choose Xkodr app-server auto-start: [l]aunchagent, [z]shrc, [n]one: '
+      else
+        prompt='Choose Xkodr app-server auto-start: [z]shrc, [n]one: '
+      fi
+      printf '%s' "$prompt" >/dev/tty 2>/dev/null || printf '%s' "$prompt"
       if ( : </dev/tty ) 2>/dev/null; then
         IFS= read -r answer </dev/tty || return
       else
         IFS= read -r answer || return
       fi
       case "$answer" in
-        l | L | launchagent | LaunchAgent) choice="launchagent" ;;
+        l | L | launchagent | LaunchAgent)
+          if [ "$(uname -s)" = "Darwin" ]; then
+            choice="launchagent"
+          else
+            printf 'LaunchAgents are only available on macOS. Enter z or n.\n' >/dev/tty 2>/dev/null ||
+              printf 'LaunchAgents are only available on macOS. Enter z or n.\n'
+          fi
+          ;;
         z | Z | zshrc | ZSHRC) choice="zshrc" ;;
         n | N | none | NONE) choice="none" ;;
-        *) printf 'Enter l, z, or n.\n' >/dev/tty 2>/dev/null || printf 'Enter l, z, or n.\n' ;;
+        *)
+          if [ "$(uname -s)" = "Darwin" ]; then
+            printf 'Enter l, z, or n.\n' >/dev/tty 2>/dev/null || printf 'Enter l, z, or n.\n'
+          else
+            printf 'Enter z or n.\n' >/dev/tty 2>/dev/null || printf 'Enter z or n.\n'
+          fi
+          ;;
       esac
     done
   fi
