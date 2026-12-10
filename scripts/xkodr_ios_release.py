@@ -68,6 +68,7 @@ def build_ios_release(
             str(archive_path),
             "-allowProvisioningUpdates",
             "CODE_SIGN_IDENTITY=Apple Development",
+            "DEVELOPMENT_TEAM=62QZB3NCZR",
             f"MARKETING_VERSION={numeric_version}",
             f"CURRENT_PROJECT_VERSION={numeric_version}",
             "archive",
