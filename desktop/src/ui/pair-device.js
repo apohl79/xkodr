@@ -140,6 +140,9 @@ async function update(create) {
         throw new Error("Update the host to a version that supports device pairing.");
       }
       loadScopeChoices(result.scopeChoices);
+      if (typeof result.sshDestination === "string" && !$("ssh-destination").value) {
+        $("ssh-destination").value = result.sshDestination;
+      }
       model.supportsRoutes = Array.isArray(result.routes);
       const routes = model.supportsRoutes ? result.routes : result.enabled
         ? [{ route: result.networkMode === "external" ? "direct" : "bridge", origin: result.origin }] : [];

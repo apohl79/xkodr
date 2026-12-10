@@ -5,6 +5,7 @@ import base64
 from dataclasses import replace
 import getpass
 import hashlib
+import ipaddress
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -20,6 +21,7 @@ import threading
 import time
 from typing import Callable
 from urllib.parse import parse_qs, urlsplit
+from urllib.request import urlopen
 
 from .errors import BrokerError, ErrorCode
 from .bridge_settings import bridge_enabled
@@ -56,6 +58,16 @@ from .host_panel_transport import PanelBroker, proxy_plugin_panel
 from .host_updates import HostUpdates
 from .host_push import HostPush
 from .work_admission import WorkAdmissionGate
+
+
+def ssh_destination_default() -> str | None:
+    try:
+        with urlopen("https://ifconfig.me/ip", timeout=2) as response:
+            address = ipaddress.ip_address(response.read(64).decode("ascii").strip())
+        host = f"[{address}]" if address.version == 6 else str(address)
+        return f"{getpass.getuser()}@{host}"
+    except (OSError, UnicodeError, ValueError):
+        return None
 
 
 class HostServer(ThreadingHTTPServer):
@@ -1315,6 +1327,7 @@ class HostHandler(BaseHTTPRequestHandler):
                         for route in ("direct", "bridge", "ssh")
                         if (listener := pairing_target(pairing_server, route)) is not None
                     ],
+                    "sshDestination": ssh_destination_default(),
                     "scopeChoices": scope_choices(service),
                 })
                 return
