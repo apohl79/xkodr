@@ -1,16 +1,22 @@
 (() => {
   let docked = false;
   let hostView;
-  let lock;
+  let toggle;
   let sidebar;
+  let applyingLayout = false;
   function open(show) {
-    if (!hostView) return;
+    if (!hostView || !toggle) return;
     hostView.classList.toggle("sidebar-open", show);
-    document.getElementById("sidebar-toggle").setAttribute("aria-expanded", String(show));
+    toggle.setAttribute("aria-expanded", String(show));
   }
   function layout() {
-    if (!lock) return;
-    if ((lock.getAttribute("aria-pressed") === "true") !== docked) lock.click();
+    if (!toggle || !hostView || hostView.hidden) return;
+    const locked = !hostView.classList.contains("sidebar-hidden");
+    if (locked !== docked) {
+      applyingLayout = true;
+      toggle.click();
+      applyingLayout = false;
+    }
     open(docked);
   }
   window.xkodrMobileSidebar = (action, landscape) => {
@@ -249,9 +255,9 @@
       }, true);
     }
     hostView = document.getElementById("host-view");
-    lock = document.getElementById("sidebar-lock");
+    toggle = document.getElementById("sidebar-toggle");
     sidebar = document.getElementById("sidebar");
-    if (!hostView || !lock || !sidebar) return;
+    if (!hostView || !toggle || !sidebar) return;
     const style = document.createElement("style");
     style.textContent = `
       #sidebar-toggle, #sidebar-toggle:hover, #sidebar-toggle:focus-visible { width: 2px; color: transparent; }
@@ -266,7 +272,6 @@
       #sidebar .workspace-remove, #sidebar .project-pin {
         width: 34px; height: 44px; opacity: 1; pointer-events: auto;
       }
-      #sidebar-lock { display: none; }
       .login { width: min(100%, 360px); }
       input, select, textarea, [contenteditable="true"] { font-size: 16px !important; }
     `;
@@ -278,7 +283,6 @@
       input.setAttribute("autocapitalize", "none");
       input.setAttribute("autocorrect", "off");
     });
-    const toggle = document.getElementById("sidebar-toggle");
     toggle.addEventListener("pointerenter", (event) => event.stopImmediatePropagation(), true);
     sidebar.addEventListener("pointerleave", (event) => event.stopImmediatePropagation(), true);
     sidebar.addEventListener("focusout", (event) => event.stopImmediatePropagation(), true);
@@ -286,6 +290,7 @@
       if (!docked && event.target.closest("button.project")) open(false);
     });
     toggle.addEventListener("click", (event) => {
+      if (applyingLayout) return;
       event.stopImmediatePropagation();
       open(!hostView.classList.contains("sidebar-open"));
     }, true);
