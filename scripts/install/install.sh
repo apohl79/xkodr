@@ -629,7 +629,7 @@ configure_first_run_host_gui() {
   fi
 
   # The broker rejects a bootstrap that is readable by group or others.
-  chmod 600 "$bootstrap_config" || die "Could not secure the remote-agent bootstrap."
+  /bin/chmod 600 "$bootstrap_config" || die "Could not secure the remote-agent bootstrap."
 
   # Idempotent: starts the broker (and so the local Host GUI) when it is not
   # running, including after an earlier setup that left only the bootstrap.
