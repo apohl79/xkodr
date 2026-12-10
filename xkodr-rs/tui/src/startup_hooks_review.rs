@@ -67,6 +67,15 @@ pub(crate) async fn load_startup_hooks_review_entry(
     hooks_list_entry_for_cwd(response, &cwd)
 }
 
+/// A GUI-hosted TUI has no terminal user before its web UI starts, so the review opens as the
+/// in-app hooks browser, which the web UI mirrors, instead of a blocking full-screen prompt.
+pub(crate) fn gui_hosted_startup_hooks_browser(
+    bypass_hook_trust: bool,
+    entry: HooksListEntry,
+) -> Option<HooksListEntry> {
+    review_is_needed(bypass_hook_trust, &entry).then_some(entry)
+}
+
 pub(crate) async fn maybe_run_startup_hooks_review(
     app_server: &mut AppServerSession,
     tui: &mut Tui,

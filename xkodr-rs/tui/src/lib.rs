@@ -168,6 +168,7 @@ pub(crate) use xkodr_tui_test_support as test_support;
 use crate::onboarding::onboarding_screen::OnboardingScreenArgs;
 use crate::onboarding::onboarding_screen::run_onboarding_app;
 use crate::startup_hooks_review::StartupHooksReviewOutcome;
+use crate::startup_hooks_review::gui_hosted_startup_hooks_browser;
 use crate::startup_hooks_review::load_startup_hooks_review_entry;
 use crate::startup_hooks_review::maybe_run_startup_hooks_review;
 use crate::tui::Tui;
@@ -1611,17 +1612,21 @@ async fn run_ratatui_app(
         duration_ms = %startup_elapsed_before_app.as_millis(),
         "tui bootstrap prefetch completed"
     );
-    let startup_hooks_browser = match maybe_run_startup_hooks_review(
-        &mut app_server,
-        &mut tui,
-        &config,
-        bypass_hook_trust_for_startup_review,
-        startup_hooks_entry,
-    )
-    .await?
-    {
-        StartupHooksReviewOutcome::Continue => None,
-        StartupHooksReviewOutcome::OpenHooksBrowser(data) => Some(data),
+    let startup_hooks_browser = if cli.gui_hosted {
+        gui_hosted_startup_hooks_browser(bypass_hook_trust_for_startup_review, startup_hooks_entry)
+    } else {
+        match maybe_run_startup_hooks_review(
+            &mut app_server,
+            &mut tui,
+            &config,
+            bypass_hook_trust_for_startup_review,
+            startup_hooks_entry,
+        )
+        .await?
+        {
+            StartupHooksReviewOutcome::Continue => None,
+            StartupHooksReviewOutcome::OpenHooksBrowser(data) => Some(data),
+        }
     };
 
     let app_result = App::run(
