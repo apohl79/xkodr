@@ -70,6 +70,7 @@ pub(super) async fn run_remote_compact_attempt(
         window_id,
         XkodrResponsesRequestKind::Compaction(compaction_metadata),
     );
+    let mut network_retries = 0;
     loop {
         let result = sess
             .services
@@ -96,7 +97,7 @@ pub(super) async fn run_remote_compact_attempt(
             .await;
         match result {
             Err(err @ XkodrErr::NetworkDisconnected(_)) => {
-                wait_for_network_retry(sess, turn_context, err).await;
+                wait_for_network_retry(sess, turn_context, &mut network_retries, err).await;
             }
             result => return result,
         }

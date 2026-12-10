@@ -360,6 +360,7 @@ impl ModelRouterScriptHost {
             .model_client_session_for_turn(&classifier_turn)
             .await;
         let mut retries = 0;
+        let mut network_retries = 0;
         let max_retries = classifier_turn.provider.info().stream_max_retries();
         loop {
             let attempt = tokio::time::timeout(CLASSIFIER_REQUEST_TIMEOUT, async {
@@ -414,6 +415,7 @@ impl ModelRouterScriptHost {
                 Err(error) if error.is_retryable() => {
                     handle_retryable_response_stream_error(
                         &mut retries,
+                        &mut network_retries,
                         max_retries,
                         error,
                         &mut client_session,

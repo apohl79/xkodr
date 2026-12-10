@@ -3,19 +3,19 @@
 use core_test_support::responses;
 use core_test_support::skip_if_no_network;
 use core_test_support::streaming_sse::StreamingSseChunk;
+use core_test_support::streaming_sse::StreamingSseServer;
 use core_test_support::streaming_sse::start_streaming_sse_server;
 use core_test_support::test_xkodr::test_xkodr;
 use core_test_support::wait_for_event;
 use tokio::sync::oneshot;
 use tokio::time::Duration;
 use tokio::time::advance;
+use xkodr_core::XkodrThread;
 use xkodr_features::Feature;
 use xkodr_login::XkodrAuth;
 use xkodr_protocol::protocol::EventMsg;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::user_input::UserInput;
-
-const NETWORK_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 fn input(text: &str) -> Op {
     Op::UserInput {
@@ -41,12 +41,44 @@ fn disconnected_stream(gate: oneshot::Receiver<()>) -> Vec<StreamingSseChunk> {
     }]
 }
 
+/// Waits for `notice`, then checks that the retry request is sent only after `delay`.
+async fn expect_network_retry(
+    xkodr: &XkodrThread,
+    server: &StreamingSseServer,
+    notice: &str,
+    requests_before_retry: usize,
+    delay: Duration,
+) {
+    wait_for_event(
+        xkodr,
+        |event| matches!(event, EventMsg::StreamError(error) if error.message == notice),
+    )
+    .await;
+    if delay.is_zero() {
+        server
+            .wait_for_request_count(requests_before_retry + 1)
+            .await;
+        return;
+    }
+    tokio::task::yield_now().await;
+    tokio::time::pause();
+    advance(delay - Duration::from_secs(1)).await;
+    assert_eq!(server.requests().await.len(), requests_before_retry);
+    advance(Duration::from_secs(1)).await;
+    server
+        .wait_for_request_count(requests_before_retry + 1)
+        .await;
+    tokio::time::resume();
+}
+
 #[tokio::test]
 async fn retries_repeated_network_disconnects_without_replaying_completed_tools() {
     skip_if_no_network!();
 
     let (disconnect_first, first_gate) = oneshot::channel();
     let (disconnect_second, second_gate) = oneshot::channel();
+    let (disconnect_third, third_gate) = oneshot::channel();
+    let (disconnect_fourth, fourth_gate) = oneshot::channel();
     let (server, _) = start_streaming_sse_server(vec![
         vec![chunk(responses::sse(vec![
             responses::ev_function_call(
@@ -58,6 +90,8 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
         ]))],
         disconnected_stream(first_gate),
         disconnected_stream(second_gate),
+        disconnected_stream(third_gate),
+        disconnected_stream(fourth_gate),
         vec![chunk(responses::sse(vec![
             responses::ev_assistant_message("msg-recovered", "recovered"),
             responses::ev_completed("resp-recovered"),
@@ -82,33 +116,41 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
     .await;
     server.wait_for_request_count(2).await;
     drop(disconnect_first);
-    let first_retry_state =
-        wait_for_event(&xkodr, |event| matches!(event, EventMsg::StreamError(_))).await;
-    let EventMsg::StreamError(first_retry_state) = first_retry_state else {
-        unreachable!();
-    };
-    assert!(first_retry_state.message.contains("Network disconnected"));
-
-    tokio::task::yield_now().await;
-    tokio::time::pause();
-    advance(NETWORK_RETRY_DELAY - Duration::from_secs(1)).await;
-    assert_eq!(server.requests().await.len(), 2);
-    advance(Duration::from_secs(1)).await;
-    server.wait_for_request_count(3).await;
-    tokio::time::resume();
+    expect_network_retry(
+        &xkodr,
+        &server,
+        "Network disconnected. Retrying...",
+        2,
+        Duration::ZERO,
+    )
+    .await;
     drop(disconnect_second);
-    let second_retry_state =
-        wait_for_event(&xkodr, |event| matches!(event, EventMsg::StreamError(_))).await;
-    let EventMsg::StreamError(second_retry_state) = second_retry_state else {
-        unreachable!();
-    };
-    assert!(second_retry_state.message.contains("Network disconnected"));
-
-    tokio::task::yield_now().await;
-    tokio::time::pause();
-    advance(NETWORK_RETRY_DELAY).await;
-    server.wait_for_request_count(4).await;
-    tokio::time::resume();
+    expect_network_retry(
+        &xkodr,
+        &server,
+        "Network disconnected. Retrying in 10 seconds...",
+        3,
+        Duration::from_secs(10),
+    )
+    .await;
+    drop(disconnect_third);
+    expect_network_retry(
+        &xkodr,
+        &server,
+        "Network disconnected. Retrying in 20 seconds...",
+        4,
+        Duration::from_secs(20),
+    )
+    .await;
+    drop(disconnect_fourth);
+    expect_network_retry(
+        &xkodr,
+        &server,
+        "Network disconnected. Retrying in 30 seconds...",
+        5,
+        Duration::from_secs(30),
+    )
+    .await;
 
     let mut later_tool_executions = 0;
     loop {
@@ -129,7 +171,7 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
     );
 
     let requests = server.requests().await;
-    assert_eq!(requests.len(), 4);
+    assert_eq!(requests.len(), 6);
     for request in &requests[2..] {
         let body = String::from_utf8_lossy(request);
         assert!(body.contains("preserve this turn"));
@@ -143,8 +185,13 @@ async fn retries_repeated_network_disconnects_without_replaying_completed_tools(
 async fn interrupt_cancels_pending_network_retry() {
     skip_if_no_network!();
 
-    let (disconnect, gate) = oneshot::channel();
-    let (server, _) = start_streaming_sse_server(vec![disconnected_stream(gate)]).await;
+    let (first_disconnect, first_gate) = oneshot::channel();
+    let (second_disconnect, second_gate) = oneshot::channel();
+    let (server, _) = start_streaming_sse_server(vec![
+        disconnected_stream(first_gate),
+        disconnected_stream(second_gate),
+    ])
+    .await;
     let mut builder = test_xkodr().with_config(|config| {
         config.model_provider.request_max_retries = Some(0);
         config.model_provider.stream_max_retries = Some(0);
@@ -160,18 +207,26 @@ async fn interrupt_cancels_pending_network_retry() {
         .unwrap();
 
     server.wait_for_request_count(1).await;
-    drop(disconnect);
-    let retry_state = wait_for_event(&xkodr, |event| {
-        matches!(event, EventMsg::StreamError(error) if error.message.contains("Network disconnected"))
+    drop(first_disconnect);
+    expect_network_retry(
+        &xkodr,
+        &server,
+        "Network disconnected. Retrying...",
+        1,
+        Duration::ZERO,
+    )
+    .await;
+    drop(second_disconnect);
+    wait_for_event(&xkodr, |event| {
+        matches!(event, EventMsg::StreamError(error) if error.message == "Network disconnected. Retrying in 10 seconds...")
     })
     .await;
-    assert!(matches!(retry_state, EventMsg::StreamError(_)));
 
     xkodr.submit(Op::Interrupt).await.unwrap();
     wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnAborted(_))).await;
     tokio::time::pause();
-    advance(NETWORK_RETRY_DELAY * 2).await;
-    assert_eq!(server.requests().await.len(), 1);
+    advance(Duration::from_secs(20)).await;
+    assert_eq!(server.requests().await.len(), 2);
     server.shutdown().await;
 }
 
@@ -218,15 +273,12 @@ async fn classic_remote_compaction_retries_network_disconnect() {
     server.wait_for_request_count(2).await;
     drop(disconnect);
     let retry_state = wait_for_event(&xkodr, |event| {
-        matches!(event, EventMsg::StreamError(error) if error.message.contains("Network disconnected"))
+        matches!(event, EventMsg::StreamError(error) if error.message == "Network disconnected. Retrying...")
     })
     .await;
     assert!(matches!(retry_state, EventMsg::StreamError(_)));
 
-    tokio::time::pause();
-    advance(NETWORK_RETRY_DELAY).await;
     server.wait_for_request_count(3).await;
-    tokio::time::resume();
     wait_for_event(&xkodr, |event| matches!(event, EventMsg::TurnComplete(_))).await;
 
     let requests = server.requests().await;
@@ -288,14 +340,10 @@ async fn v2_remote_compaction_retries_network_disconnect() {
     })
     .await;
     assert!(
-        matches!(&retry_state, EventMsg::StreamError(error) if error.message.contains("Network disconnected")),
-        "expected network retry state, got {retry_state:?}"
+        matches!(&retry_state, EventMsg::StreamError(error) if error.message == "Network disconnected. Retrying..."),
+        "expected immediate network retry state, got {retry_state:?}"
     );
-    tokio::task::yield_now().await;
-    tokio::time::pause();
-    advance(NETWORK_RETRY_DELAY).await;
     server.wait_for_request_count(3).await;
-    tokio::time::resume();
     let completion = wait_for_event(&xkodr, |event| {
         matches!(event, EventMsg::TurnComplete(_) | EventMsg::Error(_))
     })

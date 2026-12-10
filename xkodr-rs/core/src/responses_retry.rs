@@ -19,8 +19,10 @@ pub(crate) enum ResponsesStreamRequest {
 
 /// Handles a retryable stream error and returns `Ok(())` when the caller should
 /// retry the request loop.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn handle_retryable_response_stream_error(
     retries: &mut u64,
+    network_retries: &mut u64,
     max_retries: u64,
     err: XkodrErr,
     client_session: &mut ModelClientSession,
@@ -29,7 +31,7 @@ pub(crate) async fn handle_retryable_response_stream_error(
     request: ResponsesStreamRequest,
 ) -> Result<(), XkodrErr> {
     if matches!(err, XkodrErr::NetworkDisconnected(_)) {
-        wait_for_network_retry(sess, turn_context, err).await;
+        wait_for_network_retry(sess, turn_context, network_retries, err).await;
         return Ok(());
     }
 
@@ -87,18 +89,26 @@ pub(crate) async fn handle_retryable_response_stream_error(
     Err(err)
 }
 
+/// Waits before retrying a disconnected network request: the first retry is
+/// immediate, then 10s, 20s, and 30s (capped) for later attempts.
 pub(crate) async fn wait_for_network_retry(
     sess: &Session,
     turn_context: &TurnContext,
+    network_retries: &mut u64,
     err: XkodrErr,
 ) {
-    sess.notify_stream_error(
-        turn_context,
-        "Network disconnected. Retrying in 60 seconds...".to_string(),
-        err,
-    )
-    .await;
-    tokio::time::sleep(Duration::from_secs(60)).await;
+    let delay = Duration::from_secs((*network_retries).min(3) * 10);
+    *network_retries += 1;
+    let message = if delay.is_zero() {
+        "Network disconnected. Retrying...".to_string()
+    } else {
+        format!(
+            "Network disconnected. Retrying in {} seconds...",
+            delay.as_secs()
+        )
+    };
+    sess.notify_stream_error(turn_context, message, err).await;
+    tokio::time::sleep(delay).await;
 }
 
 fn log_retry(

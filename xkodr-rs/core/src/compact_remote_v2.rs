@@ -301,6 +301,7 @@ async fn run_remote_compaction_request_v2(
         .stream_max_retries()
         .min(MAX_REMOTE_COMPACTION_V2_STREAM_RETRIES);
     let mut retries = 0;
+    let mut network_retries = 0;
     loop {
         let result = match client_session
             .stream(
@@ -321,7 +322,7 @@ async fn run_remote_compaction_request_v2(
         match result {
             Ok(compaction_output) => return Ok(compaction_output),
             Err(err @ XkodrErr::NetworkDisconnected(_)) => {
-                wait_for_network_retry(sess, turn_context, err).await;
+                wait_for_network_retry(sess, turn_context, &mut network_retries, err).await;
             }
             Err(err) if !err.is_retryable() && !matches!(err, XkodrErr::ServerOverloaded) => {
                 return Err(err);
@@ -329,6 +330,7 @@ async fn run_remote_compaction_request_v2(
             Err(err) => {
                 handle_retryable_response_stream_error(
                     &mut retries,
+                    &mut network_retries,
                     max_retries,
                     err,
                     client_session,
