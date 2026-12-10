@@ -285,6 +285,8 @@ a { color: #8fc4e7; }
 #menu { position: fixed; z-index: 10; width: min(360px, calc(100vw - 24px)); max-height: 50dvh; padding: 6px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-prompt); box-shadow: 0 12px 36px #0006; }
 #menu input { width: 100%; padding: 8px 10px; margin-bottom: 5px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 5px; color: inherit; outline: none; }
 @media (pointer: coarse) {
+  #attach, #voice, #send { width: 44px; height: 44px; }
+  #settings button { min-height: 44px; }
   #menu input { font-size: 16px; }
 }
 #menu button { display: block; width: 100%; text-align: left; padding: 7px 10px; font-size: 13px; }
@@ -305,6 +307,9 @@ a { color: #8fc4e7; }
 #plugin-tools { display: inline-flex; align-items: center; gap: 3px; }
 #plugin-tools:empty { display: none; }
 #plugin-tools button { min-width: 28px; }
+@media (pointer: coarse) {
+  #plugin-tools button { min-width: 44px; min-height: 44px; }
+}
 #plugin-tools button[aria-busy="true"] { opacity: .6; cursor: wait; }
 #plugin-composer-menu { position: fixed; z-index: 12; width: min(360px, calc(100vw - 16px)); padding: 8px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-prompt); box-shadow: 0 12px 36px #0006; font-size: 13px; overflow-wrap: anywhere; }
 #plugin-composer-menu summary { padding: 7px 4px; cursor: pointer; }
@@ -328,5 +333,8 @@ body.dragging #entry { outline: 2px dashed var(--accent); outline-offset: 3px; }
   #settings button { padding: 4px; max-width: 37vw; }
   #session-name { display: none; }
   .entry-footer { gap: 3px; }
-  #voice { width: 26px; }
+}
+@media (max-width: 600px) and (pointer: coarse) {
+  .entry-footer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  #settings { grid-column: 1 / -1; grid-row: 2; justify-content: flex-end; margin-left: 0; }
 }

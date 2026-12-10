@@ -289,10 +289,10 @@
       event.stopImmediatePropagation();
       open(!hostView.classList.contains("sidebar-open"));
     }, true);
-    document.addEventListener("pointerdown", (event) => {
+    document.addEventListener("click", (event) => {
       if (!docked && !sidebar.contains(event.target)
         && !event.target.closest("#sidebar-toggle")) open(false);
-    }, true);
+    });
     new MutationObserver(layout).observe(hostView, { attributes: true, attributeFilter: ["hidden"] });
     layout();
   }, { once: true });
