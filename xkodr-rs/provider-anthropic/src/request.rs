@@ -223,12 +223,19 @@ fn supports_adaptive_thinking(model: &str) -> bool {
             | "claude-sonnet-5-5"
             | "claude-haiku-5-5"
             | "claude-fable-5-1"
+            | "claude-fable-5"
+            | "claude-fable-5-2"
+            | "claude-mythos-5"
+            | "claude-mythos-5-1"
+            | "claude-mythos-5-2"
     )
 }
 
 fn supports_prefix_locked_thinking(model: &str) -> bool {
     let model = model.to_ascii_lowercase();
-    model.starts_with("claude-fable-") || model == "claude-opus-5-5"
+    model.starts_with("claude-fable-")
+        || model.starts_with("claude-mythos-")
+        || model == "claude-opus-5-5"
 }
 
 fn fixed_thinking_budget(effort: &ReasoningEffort) -> u32 {
