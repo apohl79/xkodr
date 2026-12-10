@@ -596,8 +596,7 @@ configure_first_run_host_gui() {
   [ "$EXPERIMENTAL" = false ] || return 0
 
   bootstrap_config="$XKODR_HOME_DIR/remote-agent/bootstrap.toml"
-  host_gui_config="$XKODR_HOME_DIR/host-gui/server.json"
-  if [ -f "$bootstrap_config" ] && [ -f "$host_gui_config" ]; then
+  if [ -f "$bootstrap_config" ]; then
     return 0
   fi
 
@@ -606,9 +605,9 @@ configure_first_run_host_gui() {
     return 0
   fi
 
-  step "Running first-time remote-agent and Host GUI setup"
+  step "Running first-time remote-agent setup"
   "$CURRENT_LINK/bin/xkodr-session" remote-agent-configure ||
-    die "First-time remote-agent and Host GUI setup failed."
+    die "First-time remote-agent setup failed."
 
   if [ "$zshrc_app_server_action" = "launchagent" ]; then
     app_server_restart_pending=true
