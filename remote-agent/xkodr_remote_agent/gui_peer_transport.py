@@ -69,11 +69,11 @@ class GuiPeerTransport:
         self.service = service
         self.path = home / "remote-agent" / "gui-peers.json"
         self._lock = threading.RLock()
+        self._access_clock = 0
+        self._access_versions = {}
         if service is not None:
             service.state.pairing_scope_loader = self.pairing_scope
-            service.state.pairing_device_bound = lambda host_id: (
-                "boundDevice" in self._records().get(host_id, {})
-            )
+            service.state.pairing_device_bound = self._pairing_agent_access
             service.state.pairing_workspaces = service.catalog.workspaces
 
     def _records(self):
@@ -99,6 +99,8 @@ class GuiPeerTransport:
             existing = records.get(host_id, {})
             if "boundDevice" in existing and "boundDevice" not in record:
                 record = {**record, "boundDevice": existing["boundDevice"]}
+            if "reverseAgentAccess" in existing and "reverseAgentAccess" not in record:
+                record = {**record, "reverseAgentAccess": existing["reverseAgentAccess"]}
             devices = _device_fingerprints(existing) | _device_fingerprints(record)
             origins = set(existing.get("origins", []))
             for value in (existing, record):
@@ -109,6 +111,13 @@ class GuiPeerTransport:
             record = {**record, "boundDevices": sorted(devices), "origins": sorted(origins)}
             records[host_id] = record
             self._write_records(records)
+            if "boundDevice" in record and "reverseAgentAccess" in record:
+                pairing = HostDevicePairing(self.home)
+                for fingerprint in _device_fingerprints(record):
+                    try:
+                        pairing.set_agent_access(fingerprint, record["reverseAgentAccess"])
+                    except ValueError:
+                        pass
 
     def _write_records(self, records):
         content = json.dumps(records).encode()
@@ -128,10 +137,24 @@ class GuiPeerTransport:
         return {"hosts": [
             {"hostId": peer.peer_host_id,
              "hostname": records.get(peer.peer_host_id, {}).get("hostname") or peer.peer_host_id,
+             "agentAccess": self.authorized(peer.peer_host_id),
              "origins": sorted(set(records.get(peer.peer_host_id, {}).get("origins", []))
                                | ({peer.endpoint} if peer.endpoint.startswith("https://") else set()))[:16]}
             for peer in self.service.state.relationships()
         ]}
+
+    def set_device_agent_access(self, fingerprint, enabled):
+        with self._lock:
+            pairing = HostDevicePairing(self.home)
+            pairing.set_agent_access(fingerprint, enabled)
+            self._access_clock += 1
+            access_sequence = self._access_clock
+            for host_id, record in self._records().items():
+                if fingerprint in _device_fingerprints(record):
+                    self._access_versions[host_id] = access_sequence
+                    self._save(host_id, {
+                        **record, "reverseAgentAccess": enabled,
+                    })
 
     def revoke_bindings(self, host_id):
         pairing = HostDevicePairing(self.home)
@@ -165,9 +188,19 @@ class GuiPeerTransport:
 
     def authorized(self, host_id):
         record = self._records().get(host_id)
-        if record is None or "boundDevice" not in record:
+        if record is None:
             return True
-        return HostDevicePairing(self.home).allowed(_der(record["boundDevice"]))
+        return self._pairing_agent_access(host_id)
+
+    def _pairing_agent_access(self, host_id):
+        record = self._records().get(host_id)
+        if record is None:
+            return False
+        if "boundDevice" in record:
+            pairing = HostDevicePairing(self.home)
+            certificate = _der(record["boundDevice"])
+            return pairing.allowed(certificate) and record.get("reverseAgentAccess") is True
+        return record.get("reverseAgentAccess") is True
 
     def authorize_device(self, certificate):
         fingerprint = hashlib.sha256(certificate).hexdigest()
@@ -184,7 +217,9 @@ class GuiPeerTransport:
 
     def pairing_scope(self, host_id):
         record = self._records().get(host_id)
-        if record is None or "boundDevice" not in record:
+        if record is None:
+            return None
+        if "boundDevice" not in record:
             return None
         try:
             return HostDevicePairing(self.home).scope(_der(record["boundDevice"]))
@@ -221,7 +256,7 @@ class GuiPeerTransport:
             ).decode(),
         })
 
-    def _offer(self, nonce, route="direct"):
+    def _offer(self, nonce, route="direct", reverse_agent_access=False):
         value = {
             "certificate": self.service.identity.certificate.pem.decode("ascii"),
             "gui": self._public_route(route),
@@ -229,12 +264,17 @@ class GuiPeerTransport:
             "nonce": nonce,
             "expiresAt": int(time.time()) + 120,
         }
+        if reverse_agent_access:
+            value["reverseAgentAccess"] = True
         return {**value, "signature": sign(self.service.identity, canonical(value))}
 
-    def _accept(self, offer, record):
-        if not isinstance(offer, dict) or set(offer) != {
+    def _accept(self, offer, record, *, preserve_agent_access=False):
+        if not isinstance(offer, dict) or set(offer) - {
+            "certificate", "gui", "hostname", "reverseAgentAccess", "nonce",
+            "expiresAt", "signature"
+        } or not {
             "certificate", "gui", "hostname", "nonce", "expiresAt", "signature"
-        }:
+        } <= set(offer):
             raise BrokerError.invalid_request()
         if (
             not isinstance(offer["certificate"], str)
@@ -244,6 +284,7 @@ class GuiPeerTransport:
             or not isinstance(offer["hostname"], str)
             or not 1 <= len(offer["hostname"]) <= 255
             or any(ord(character) < 33 for character in offer["hostname"])
+            or not isinstance(offer.get("reverseAgentAccess", False), bool)
         ):
             raise BrokerError.invalid_request()
         certificate = certificate_material(offer["certificate"].encode("ascii"))
@@ -260,6 +301,14 @@ class GuiPeerTransport:
         route_value = record.get("trust", offer["gui"])
         route = _trust(route_value) if route_value is not None else None
         existing = self.service.state.relationship(certificate.host_id)
+        existing_record = self._records().get(certificate.host_id)
+        if (
+            preserve_agent_access and existing_record is not None
+            and "reverseAgentAccess" in existing_record
+        ):
+            record = {
+                **record, "reverseAgentAccess": existing_record["reverseAgentAccess"],
+            }
         if existing is not None and existing.status in {"suspended", "revoked"}:
             raise BrokerError.unauthorized("Restore this peer locally before pairing again")
         if (
@@ -289,8 +338,14 @@ class GuiPeerTransport:
                 {"trust", "certificate", "privateKey"},
                 {"trust", "certificate", "privateKey", "route"},
                 {"trust", "certificate", "privateKey", "route", "ssh"},
+                {"trust", "certificate", "privateKey", "reverseAgentAccess"},
+                {"trust", "certificate", "privateKey", "route", "reverseAgentAccess"},
+                {"trust", "certificate", "privateKey", "route", "ssh", "reverseAgentAccess"},
+                {"trust", "certificate", "privateKey", "route", "reverseAgentAccess", "hostId"},
+                {"trust", "certificate", "privateKey", "route", "ssh", "reverseAgentAccess", "hostId"},
             )
             or params.get("route", "direct") not in ("direct", "bridge", "ssh")
+            or not isinstance(params.get("reverseAgentAccess", False), bool)
         ):
             raise BrokerError.invalid_request()
         if (params.get("route") == "ssh") != isinstance(params.get("ssh"), dict):
@@ -303,29 +358,70 @@ class GuiPeerTransport:
         }
         if params.get("route") == "ssh":
             credentials["ssh"] = dict(params["ssh"])
-        nonce = secrets.token_urlsafe(24)
-        offer = self._offer(nonce, params.get("route", "direct"))
-        response = self._request(credentials, "/api/agent/pair", offer, 30)
-        if response.get("nonce") != nonce:
-            raise BrokerError.unauthorized()
-        # The invitation's pinned route, not a remote route suggestion, stays authoritative.
+        host_id = params.get("hostId")
         with self._lock:
-            relationship = self._accept(response, {
-                **credentials,
-            })
-        return relationship.public_dict()
+            self._access_clock += 1
+            access_sequence = self._access_clock
+            if isinstance(host_id, str):
+                existing = self._records().get(host_id)
+                relationship = self.service.state.relationship(host_id)
+                if existing is None or relationship is None or relationship.status != "paired":
+                    raise BrokerError.not_found()
+                self._access_versions[host_id] = access_sequence
+                if not params.get("reverseAgentAccess", False):
+                    self._save(host_id, {
+                        **existing, "reverseAgentAccess": False,
+                    })
+        nonce = secrets.token_urlsafe(24)
+        try:
+            offer = self._offer(
+                nonce, params.get("route", "direct"),
+                reverse_agent_access=params.get("reverseAgentAccess", False),
+            )
+            response = self._request(credentials, "/api/agent/pair", offer, 30)
+            if response.get("nonce") != nonce:
+                raise BrokerError.unauthorized()
+            # The invitation's pinned route, not a remote route suggestion, stays authoritative.
+            with self._lock:
+                response_host_id = certificate_material(
+                    response["certificate"].encode("ascii")
+                ).host_id
+                preserve_agent_access = (
+                    self._access_versions.get(response_host_id, 0) > access_sequence
+                )
+                if not preserve_agent_access:
+                    self._access_versions[response_host_id] = access_sequence
+                relationship = self._accept(response, {
+                    **credentials,
+                    "reverseAgentAccess": params.get("reverseAgentAccess", False),
+                }, preserve_agent_access=preserve_agent_access)
+            return relationship.public_dict()
+        except Exception:
+            if isinstance(params.get("hostId"), str) and not params.get("reverseAgentAccess", False):
+                return {
+                    "hostId": params["hostId"],
+                    "warning": "Agent access is disabled locally; the paired host could not be notified.",
+                }
+            raise
 
     def accept_device(self, offer, device_certificate):
         if not isinstance(offer, dict) or not isinstance(offer.get("nonce"), str):
             raise BrokerError.invalid_request()
+        pairing = HostDevicePairing(self.home)
         response = self._offer(offer["nonce"])
         with self._lock:
-            if not HostDevicePairing(self.home).allowed(device_certificate):
+            if not pairing.allowed(device_certificate):
                 raise BrokerError.unauthorized()
+            certificate = certificate_material(offer["certificate"].encode("ascii"))
             self._accept(offer, {
                 "boundDevice": base64.b64encode(device_certificate).decode(),
-                "trust": None,
-            })
+                "reverseAgentAccess": pairing.agent_access_for_fingerprint(
+                    hashlib.sha256(device_certificate).hexdigest()
+                ),
+                "trust": offer["gui"] if offer.get("reverseAgentAccess", False) else None,
+            }, preserve_agent_access=True)
+            self._access_clock += 1
+            self._access_versions[certificate.host_id] = self._access_clock
         return response
 
     def receive(self, frame):

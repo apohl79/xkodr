@@ -18,7 +18,9 @@ def can_invite_device(server) -> bool:
     return pairing_target(server) is not None
 
 
-def invite_device(server, route: str | None = None, *, scope=None, ssh=None) -> dict:
+def invite_device(
+    server, route: str | None = None, *, scope=None, ssh=None, agent_access=False
+) -> dict:
     scope = normalize_scope(scope)
     if scope is not None:
         configured = {entry["workspaceId"] for entry in server.workspaces.snapshot()["workspaces"]}
@@ -56,5 +58,5 @@ def invite_device(server, route: str | None = None, *, scope=None, ssh=None) -> 
         return pairing.invite_details(
             config, config.tls_cert.parent / "ca-cert.pem",
             route=route or ("bridge" if getattr(target, "bridge_only", False) else "direct"),
-            scope=scope, ssh=ssh,
+            scope=scope, ssh=ssh, agent_access=agent_access,
         )

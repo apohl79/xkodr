@@ -85,8 +85,13 @@
         <div id="scope-items" class="pairing-scope-items" hidden></div>
         <p id="scope-empty" class="warning" hidden>Select at least one workspace or project.</p>
       </div>
-      <p>After pairing, agents on the device accepting this invitation can start and control sessions on this host within the allowed scope. This pairing allows that direction only.</p>
+      <label id="agent-access-choice" hidden><input id="agent-access" type="checkbox"> Allow agents on the paired device to start and control sessions on this host</label>
+      <p class="secondary">Agent access applies only within the allowed scope and only in this direction.</p>
       <p>Next, you’ll transfer the invitation and compare the host fingerprint on both devices.</p>
+    </div>
+    <div id="devices" class="stack" hidden>
+      <h2>Paired devices</h2>
+      <div id="device-list" class="stack"></div>
     </div>
     <div id="lan-setup" class="stack" hidden>
       <h2>Local network HTTPS required</h2>

@@ -1342,7 +1342,30 @@ class HostHandler(BaseHTTPRequestHandler):
                     ],
                     "sshDestination": ssh_destination_default(),
                     "scopeChoices": scope_choices(service),
+                    "agentAccessSupported": local_token is not None,
+                    "devices": pairing.devices() if local_token is not None and pairing else [],
                 })
+                return
+            if self.command == "POST" and path == "/api/device/agent-access":
+                if local_token is None:
+                    raise PermissionError("Use this computer's local desktop connection")
+                if pairing is None:
+                    raise ValueError("Device pairing is not configured")
+                if set(body) != {"fingerprint", "agentAccess"}:
+                    raise ValueError("Expected a device fingerprint and agent access setting")
+                from .ipc import LocalIpcClient
+
+                client = LocalIpcClient(
+                    xkodr_home=service.home,
+                    max_message_bytes=16 * 1024,
+                    max_result_bytes=16 * 1024,
+                    timeout_seconds=30,
+                )
+                client.call("device/agent-access", {
+                    "fingerprint": body["fingerprint"],
+                    "agentAccess": body["agentAccess"],
+                })
+                self.reply(200, {"devices": pairing.devices()})
                 return
             if self.command == "POST" and path in (
                 "/api/device/invite", "/api/device/pairing-status"
@@ -1361,13 +1384,15 @@ class HostHandler(BaseHTTPRequestHandler):
                         raise ValueError("Expected an invitation ID")
                     self.reply(200, pairing.invitation_status(body["invitationId"]))
                     return
-                if set(body) - {"route", "scope", "ssh"} or (
+                if set(body) - {"route", "scope", "ssh", "agentAccess"} or (
                     "route" in body and body["route"] not in ("direct", "bridge", "ssh")
                 ):
                     raise ValueError("Expected a direct, bridge, or SSH invitation request")
+                if body.get("agentAccess", False) and local_token is None:
+                    raise PermissionError("Use this computer's local desktop connection")
                 self.reply(200, invite_device(
                     pairing_server, body.get("route"), scope=body.get("scope"),
-                    ssh=body.get("ssh"),
+                    ssh=body.get("ssh"), agent_access=body.get("agentAccess", False),
                 ))
                 return
             if self.command == "POST" and path in (

@@ -87,7 +87,35 @@ async function renderPairings() {
     const routes = document.createElement("p");
     routes.className = "secondary caption";
     routes.textContent = host.origins.join("\n");
-    label.append(name, routes);
+    const access = document.createElement("label");
+    const accessControl = document.createElement("input");
+    accessControl.type = "checkbox";
+    accessControl.checked = host.reverseAgentAccess === true;
+    accessControl.disabled = unpairing;
+    accessControl.addEventListener("change", async () => {
+      const enabled = accessControl.checked;
+      accessControl.disabled = true;
+      $("unpair-status").textContent = "Updating agent access…";
+      $("unpair-status").hidden = false;
+      try {
+        const result = await api.invoke("setReverseAgentAccess", host.origin, enabled);
+        if (result.error) {
+          accessControl.checked = !enabled;
+          accessControl.disabled = false;
+          $("unpair-status").textContent = result.error;
+        } else {
+          $("unpair-status").textContent = result.warning
+            ?? (result.enabled ? "Reciprocal agent access enabled." : "Reciprocal agent access disabled.");
+          await renderPairings();
+        }
+      } catch (error) {
+        accessControl.checked = !enabled;
+        accessControl.disabled = false;
+        $("unpair-status").textContent = error.message;
+      }
+    });
+    access.append(accessControl, document.createTextNode(" Allow incoming agent sessions"));
+    label.append(name, routes, access);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "destructive";
@@ -192,6 +220,7 @@ $("pair-host").addEventListener("click", () => {
   $("ssh-agent-socket").value = defaultSSHAgentSocket;
   $("ssh-identities-only").checked = !defaultSSHAgentSocket;
   $("verified").checked = false;
+  $("reverse-agent-access").checked = false;
   renderWizard();
   $("pairing").showModal();
 });
@@ -243,7 +272,7 @@ $("pairing-next").addEventListener("click", async () => {
       knownHostsFile: $("ssh-known-hosts").value,
       agentPath: $("ssh-agent-socket").value,
       identitiesOnly: $("ssh-identities-only").checked,
-    });
+    }, $("reverse-agent-access").checked);
     wizard.working = false;
     if (result.error) {
       wizard.failure = result.error;

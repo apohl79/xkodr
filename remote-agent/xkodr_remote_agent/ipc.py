@@ -477,13 +477,21 @@ class LocalIpcServer:
             _exact_fields(params, set())
             self._peer().reload_discovery()
             result = {"applied": True}
-        elif method in {"host/paired", "device/peer/unpair", "device/peer/authorize"}:
+        elif method in {
+            "host/paired", "device/agent-access", "device/peer/unpair", "device/peer/authorize"
+        }:
             _require_absent_lease(extension_lease)
             if self._gui_peers is None:
                 raise BrokerError.unavailable()
             if method == "host/paired":
                 _exact_fields(params, set())
                 result = self._gui_peers.paired_hosts()
+            elif method == "device/agent-access":
+                _exact_fields(params, {"fingerprint", "agentAccess"}, {"fingerprint", "agentAccess"})
+                self._gui_peers.set_device_agent_access(
+                    params["fingerprint"], params["agentAccess"]
+                )
+                result = {"agentAccess": params["agentAccess"]}
             elif method == "device/peer/authorize":
                 _exact_fields(params, {"certificate"}, {"certificate"})
                 import base64

@@ -83,6 +83,10 @@ class HostDevicePairing:
                 columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
                 if "scope" not in columns:
                     connection.execute(f"ALTER TABLE {table} ADD COLUMN scope TEXT")
+                if "agent_access" not in columns:
+                    connection.execute(
+                        f"ALTER TABLE {table} ADD COLUMN agent_access INTEGER NOT NULL DEFAULT 0"
+                    )
 
     @contextmanager
     def _connect(self):
@@ -136,9 +140,11 @@ class HostDevicePairing:
 
     def invite_details(
         self, config: HostGuiConfig, server_ca: Path, *, route: str | None = None,
-        scope=None, ssh=None,
+        scope=None, ssh=None, agent_access=False,
     ) -> dict:
         scope = normalize_scope(scope)
+        if not isinstance(agent_access, bool):
+            raise ValueError("Expected a boolean agent access setting")
         config.validate()
         if route not in (None, "direct", "bridge", "ssh"):
             raise ValueError("Expected a direct, bridge, or SSH pairing route")
@@ -161,8 +167,8 @@ class HostDevicePairing:
         expires = int(time.time()) + 600
         with self._connect() as connection:
             connection.execute(
-                "INSERT OR REPLACE INTO invite (id, digest, expires, scope) VALUES (1, ?, ?, ?)",
-                (digest, expires, json.dumps(scope)),
+                "INSERT OR REPLACE INTO invite (id, digest, expires, scope, agent_access) VALUES (1, ?, ?, ?, ?)",
+                (digest, expires, json.dumps(scope), int(agent_access)),
             )
         value = {
             "version": 1, "origin": config.origin, "token": token,
@@ -205,7 +211,9 @@ class HostDevicePairing:
         ):
             raise ValueError("Expected an invitation ID")
         with self._connect() as connection:
-            row = connection.execute("SELECT digest, expires, scope FROM invite WHERE id=1").fetchone()
+            row = connection.execute(
+                "SELECT digest, expires, scope, agent_access FROM invite WHERE id=1"
+            ).fetchone()
         if row is None or not secrets.compare_digest(row[0], invitation_id):
             status = "replaced"
         elif row[1] == 0:
@@ -244,7 +252,9 @@ class HostDevicePairing:
         expires = now + timedelta(days=90)
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            row = connection.execute("SELECT digest, expires, scope FROM invite WHERE id=1").fetchone()
+            row = connection.execute(
+                "SELECT digest, expires, scope, agent_access FROM invite WHERE id=1"
+            ).fetchone()
             if (
                 row is None or row[1] <= time.time()
                 or not secrets.compare_digest(row[0], hashlib.sha256(token.encode()).hexdigest())
@@ -270,8 +280,8 @@ class HostDevicePairing:
             )
             der = certificate.public_bytes(serialization.Encoding.DER)
             connection.execute(
-                "INSERT INTO devices (fingerprint, name, expires, scope) VALUES (?, ?, ?, ?)",
-                (hashlib.sha256(der).hexdigest(), name, expires.timestamp(), row[2]),
+                "INSERT INTO devices (fingerprint, name, expires, scope, agent_access) VALUES (?, ?, ?, ?, ?)",
+                (hashlib.sha256(der).hexdigest(), name, expires.timestamp(), row[2], row[3]),
             )
             connection.execute("UPDATE invite SET expires=0 WHERE id=1")
         return {
@@ -308,12 +318,36 @@ class HostDevicePairing:
     def devices(self) -> list[dict]:
         with self._connect() as connection:
             return [
-                {"fingerprint": row[0], "name": row[1], "expiresAt": int(row[2])}
+                {"fingerprint": row[0], "name": row[1], "expiresAt": int(row[2]),
+                 "agentAccess": row[3] == 1}
                 for row in connection.execute(
-                    "SELECT fingerprint, name, expires FROM devices WHERE expires>? LIMIT 128",
+                    "SELECT fingerprint, name, expires, agent_access FROM devices WHERE expires>? LIMIT 128",
                     (time.time(),),
                 )
             ]
+
+    def agent_access_for_fingerprint(self, fingerprint: str) -> bool:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT agent_access FROM devices WHERE fingerprint=? AND expires>?",
+                (fingerprint, time.time()),
+            ).fetchone()
+        return row is not None and row[0] == 1
+
+    def set_agent_access(self, fingerprint: str, agent_access: bool):
+        if not isinstance(fingerprint, str) or len(fingerprint) != 64 or any(
+            char not in "0123456789abcdef" for char in fingerprint
+        ):
+            raise ValueError("Expected a lowercase SHA-256 certificate fingerprint")
+        if not isinstance(agent_access, bool):
+            raise ValueError("Expected a boolean agent access setting")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE devices SET agent_access=? WHERE fingerprint=? AND expires>?",
+                (int(agent_access), fingerprint, time.time()),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Paired device not found")
 
     def revoke(self, fingerprint: str):
         if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):

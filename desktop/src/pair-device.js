@@ -6,7 +6,7 @@ const pairing = require("./pairing");
 const { LocalDevicePairing } = require("./local-host");
 const { canonicalOrigin } = require("./urls");
 
-const paths = new Set(["device/pairing", "device/bridge-setup", "device/invite", "device/pairing-status"]);
+const paths = new Set(["device/pairing", "device/bridge-setup", "device/invite", "device/pairing-status", "device/agent-access"]);
 
 // Same request the macOS app evaluates in the paired host page when this is not the local host.
 function pageRequest(origin, apiPath, body) {

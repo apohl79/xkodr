@@ -266,7 +266,7 @@ async function availableHost(host) {
   }
 }
 
-async function performPair(invitation, name, sshOptions) {
+async function performPair(invitation, name, sshOptions, reverseAgentAccess) {
   const url = new URL(invitation.origin);
   const full = () => {
     const hosts = pairedHosts();
@@ -293,6 +293,8 @@ async function performPair(invitation, name, sshOptions) {
     const privateKey = crypto.createPrivateKey(client.key).export({ type: "pkcs8", format: "der" });
     const relationship = await localPairing.send(local.url, "device/agent-host", {
       route: invitation.route ?? "direct",
+      reverseAgentAccess,
+      ...(record.hostId ? { hostId: record.hostId } : {}),
       ssh: clientSsh,
       trust: {
         origin: invitation.origin,
@@ -303,7 +305,7 @@ async function performPair(invitation, name, sshOptions) {
       privateKey: privateKey.toString("base64"),
     });
     writeStore(readStore().map((entry) => entry.storeID === record.storeID
-      ? { ...entry, hostId: relationship.hostId } : entry));
+      ? { ...entry, hostId: relationship.hostId, reverseAgentAccess } : entry));
   };
   const sshPort = invitation.route === "ssh"
     ? (await localPairing.send(local.url, "device/ssh-tunnel", { ssh: clientSsh })).localPort
@@ -317,9 +319,9 @@ async function performPair(invitation, name, sshOptions) {
     }).catch(() => null);
     if (response?.status === 200) {
       if (response.body) rememberHostInfo(previous, JSON.parse(response.body.toString("utf8")));
-      const updated = { ...previous, route: invitation.route, ssh: clientSsh };
+      const updated = { ...previous, route: invitation.route, ssh: clientSsh, reverseAgentAccess };
       writeStore(readStore().map((entry) => entry.storeID === previous.storeID
-        ? { ...entry, route: updated.route, ssh: updated.ssh } : entry));
+        ? { ...entry, route: updated.route, ssh: updated.ssh, reverseAgentAccess } : entry));
       await enrollAgents(updated);
       return url.href;
     }
@@ -375,6 +377,7 @@ async function performPair(invitation, name, sshOptions) {
     route: invitation.route,
     ssh: clientSsh,
     pairingCA,
+    reverseAgentAccess,
   };
   if (full()) throw new Error("Paired host limit reached.");
   writeStore([...readStore().filter((item) => item?.origin !== entry.origin), entry]);
@@ -383,14 +386,52 @@ async function performPair(invitation, name, sshOptions) {
   return url.href;
 }
 
-async function pair(invitation, name, sshOptions) {
+async function pair(invitation, name, sshOptions, reverseAgentAccess = false) {
   if (removing || pairingInProgress) throw new Error("Wait for the current pairing change to finish.");
+  if (typeof reverseAgentAccess !== "boolean") throw new Error("Invalid reciprocal agent access setting.");
   pairingInProgress = true;
   try {
-    return await performPair(invitation, name, sshOptions);
+    return await performPair(invitation, name, sshOptions, reverseAgentAccess);
   } finally {
     pairingInProgress = false;
   }
+}
+
+async function setReverseAgentAccess(origin, enabled) {
+  if (removing || pairingInProgress) throw new Error("Wait for the current pairing change to finish.");
+  if (typeof enabled !== "boolean") throw new Error("Invalid reciprocal agent access setting.");
+  const record = stored(origin);
+  if (!record) throw new Error("This host is no longer paired.");
+  if (!record.hostId) throw new Error("Reconnect this host once to manage agent access.");
+  const records = readStore().map((entry) => decodeRecord(entry, entry.origin));
+  const authority = records.find((item) => signedBy(record, item.pairingCA))?.pairingCA ?? null;
+  const grouped = authority ? records.filter((item) => signedBy(item, authority)) : [record];
+  const origins = new Set(grouped.map((item) => item.origin));
+  const persistSetting = () => writeStore(readStore().map((entry) =>
+    origins.has(entry.origin) ? { ...entry, reverseAgentAccess: enabled } : entry));
+  const local = localAccess();
+  if (!local) throw new Error("Start this computer’s Xkodr host to manage reciprocal agent access.");
+  const client = new LocalDevicePairing();
+  if (!await client.request(local.url, "device/pairing", null)) {
+    throw new Error("Could not access this computer’s Xkodr host.");
+  }
+  const credentials = await identity(record);
+  const privateKey = crypto.createPrivateKey(credentials.key).export({ type: "pkcs8", format: "der" });
+  const relationship = await client.send(local.url, "device/agent-host", {
+    route: record.route ?? "direct",
+    ...(record.route === "ssh" ? { ssh: record.ssh } : {}),
+    trust: {
+      origin: record.origin,
+      serverCA: record.serverCA.toString("base64"),
+      serverCertificate: record.serverCertificate.toString("base64"),
+    },
+    certificate: record.certificate.toString("base64"),
+    privateKey: privateKey.toString("base64"),
+    reverseAgentAccess: enabled,
+    hostId: record.hostId,
+  });
+  persistSetting();
+  return { enabled, warning: relationship.warning ?? null };
 }
 
 function partitionFor(url) {
@@ -506,7 +547,22 @@ function rememberHostInfo(record, info) {
   writeStore(entries.map((entry) => entry.storeID === record.storeID ? { ...entry, ...metadata } : entry));
 }
 
-function savedPairings() {
+async function savedPairings() {
+  const inboundAccess = new Map();
+  const local = localAccess();
+  if (local) {
+    try {
+      const client = new LocalDevicePairing();
+      if (await client.request(local.url, "device/pairing", null)) {
+        const { hosts } = await client.send(local.url, "hosts/paired", null);
+        for (const host of hosts ?? []) {
+          if (typeof host.hostId === "string" && typeof host.agentAccess === "boolean") {
+            inboundAccess.set(host.hostId, host.agentAccess);
+          }
+        }
+      }
+    } catch {}
+  }
   const groups = [];
   const records = readStore().slice(0, HOST_LIMIT).map((entry) => decodeRecord(entry, entry.origin));
   for (const record of records) {
@@ -516,10 +572,11 @@ function savedPairings() {
       const hostname = records.find((item) => item.hostname
         && (item.storeID === record.storeID || authority && signedBy(item, authority)))?.hostname;
       group = { origin: record.origin, hostname: hostname ?? bareHostname(new URL(record.origin).hostname),
-        pairingCA: authority, origins: [] };
+        pairingCA: authority, origins: [], reverseAgentAccess: false };
       groups.push(group);
     }
     group.origins.push(record.origin);
+    group.reverseAgentAccess ||= inboundAccess.get(record.hostId) ?? record.reverseAgentAccess === true;
   }
   return groups.map(({ pairingCA: _authority, ...group }) => group);
 }
@@ -610,5 +667,5 @@ async function unpair(origin, closeHosts) {
 
 module.exports = {
   parseInvitation, pairedHosts, stored, availableHost, pair, partitionFor, configureSession, answerProxyLogin,
-  deviceName, savedPairings, unpair,
+  deviceName, savedPairings, unpair, setReverseAgentAccess,
 };

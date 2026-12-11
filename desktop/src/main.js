@@ -53,8 +53,12 @@ function showHosts() {
       discovery.scan();
       return readLocalHost();
     },
-    pairings: () => {
-      try { return { hosts: pairing.savedPairings() }; } catch (error) { return failure(error); }
+    pairings: async () => {
+      try { return { hosts: await pairing.savedPairings() }; } catch (error) { return failure(error); }
+    },
+    setReverseAgentAccess: async (origin, enabled) => {
+      try { return await pairing.setReverseAgentAccess(String(origin), enabled); }
+      catch (error) { return failure(error); }
     },
     unpair: async (origin) => {
       try {
@@ -89,7 +93,7 @@ function showHosts() {
         return failure(error);
       }
     },
-    pair: async (text, sshOptionsInput) => {
+    pair: async (text, sshOptionsInput, reverseAgentAccess) => {
       pairingDismissDisabled = true;
       try {
         const invitation = pairing.parseInvitation(String(text ?? ""));
@@ -101,7 +105,9 @@ function showHosts() {
           identitiesOnly: sshOptionsInput.identitiesOnly !== false
             && !String(sshOptionsInput.agentPath ?? "").trim(),
         } : null;
-        return { url: await pairing.pair(invitation, pairing.deviceName(), sshOptions) };
+        return { url: await pairing.pair(
+          invitation, pairing.deviceName(), sshOptions, reverseAgentAccess === true,
+        ) };
       } catch (error) {
         pairingDismissDisabled = false;
         return failure(error);
