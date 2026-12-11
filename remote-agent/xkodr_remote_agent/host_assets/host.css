@@ -362,6 +362,10 @@ aside button.project {
 #plugin-panel-divider:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .panel-resizing, .panel-resizing * { cursor: col-resize !important; user-select: none !important; }
 #plugin-panel-tabs { flex: none; align-self: stretch; margin: 0; padding: 0 4px; }
+#plugin-panel-background-tabs { flex: none; align-self: stretch; margin: 0; padding: 0 4px; }
+#plugin-panel-background-tabs .session-tab { align-self: start; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 4px 4px; }
+#plugin-panel-background-tabs .session-tab[aria-selected="true"] { align-self: start; background: linear-gradient(to top, var(--raised), var(--canvas)); border-top: 0; }
+#plugin-panel-background-tabs .new-browser-tab { display: none; }
 .new-browser-tab { flex: none; border: 0; padding: 2px 7px; background: transparent; color: var(--accent); }
 .new-browser-tab:hover { background: var(--hover); }
 .plugin-panel-tab { min-width: 0; }

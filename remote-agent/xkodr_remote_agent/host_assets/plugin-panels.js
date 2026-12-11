@@ -16,6 +16,7 @@ window.XkodrPluginPanels = class {
     this.browserPanels = new Map();
     this.container = document.getElementById("plugin-panels");
     this.tabs = document.getElementById("plugin-panel-tabs");
+    this.backgroundTabs = document.getElementById("plugin-panel-background-tabs");
     this.frames = document.getElementById("plugin-panel-frames");
     this.divider = document.getElementById("plugin-panel-divider");
     this.newBrowserTab = document.getElementById("new-browser-tab");
@@ -517,6 +518,7 @@ window.XkodrPluginPanels = class {
       entry.frame.hidden = entry.key !== this.key || entry.presentation === "background" || entry.panelId !== selected;
     }
     this.tabs.replaceChildren();
+    this.backgroundTabs.replaceChildren();
     for (const entry of visible) {
       const tab = document.createElement("div");
       tab.className = "session-tab plugin-panel-tab";
@@ -614,7 +616,7 @@ window.XkodrPluginPanels = class {
         tab.append(presentation);
       }
       tab.append(select, expand, browser, close);
-      this.tabs.append(tab);
+      (entry.presentation === "background" ? this.backgroundTabs : this.tabs).append(tab);
     }
     if (this.key && nativeBrowser) {
       const add = document.createElement("button");
@@ -627,6 +629,7 @@ window.XkodrPluginPanels = class {
       this.tabs.append(add);
     }
     this.container.hidden = !visible.length;
+    this.backgroundTabs.hidden = !visible.some((entry) => entry.presentation === "background");
     this.container.classList.toggle("background-only", visible.length > 0 && !foreground.length);
     this.frames.hidden = !foreground.length;
     this.divider.hidden = !foreground.length || fullscreen;
