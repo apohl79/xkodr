@@ -118,6 +118,16 @@
     const send = document.getElementById("send");
     const input = document.getElementById("input");
     if (input) {
+      if (document.documentElement.classList.contains("ios-phone")) {
+        input.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          input.dispatchEvent(new KeyboardEvent("keydown", {
+            key: "Enter", shiftKey: true, bubbles: true, cancelable: true,
+          }));
+        }, true);
+      }
       let swipe;
       input.addEventListener("touchstart", (event) => {
         swipe = null;
