@@ -23,7 +23,8 @@ class WebsitePanel {
     this.window = window;
     this.changed = changed;
     this.openNew = openNew;
-    const contents = this.view.webContents;
+    this.webContents = this.view.webContents;
+    const contents = this.webContents;
     this.devtools = new BrowserDevtools(contents);
     this.downloads = new BrowserDownloads(contents);
     this.findMatches = 0;
@@ -130,7 +131,9 @@ class WebsitePanel {
   }
 
   close() {
-    this.view.webContents.close({ waitForBeforeUnload: false });
+    if (!this.webContents.isDestroyed()) {
+      this.webContents.close({ waitForBeforeUnload: false });
+    }
   }
 }
 
