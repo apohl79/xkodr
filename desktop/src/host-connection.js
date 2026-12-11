@@ -189,6 +189,15 @@ class HostConnection {
     }
     const flags = params.editFlags;
     if (params.isEditable) {
+      if (params.dictionarySuggestions?.length) {
+        template.push(
+          ...params.dictionarySuggestions.map((suggestion) => ({
+            label: suggestion,
+            click: () => contents.replaceMisspelling(suggestion),
+          })),
+          { type: "separator" },
+        );
+      }
       template.push(
         { role: "undo", enabled: flags.canUndo }, { role: "redo", enabled: flags.canRedo }, { type: "separator" },
         { role: "cut", enabled: flags.canCut },
