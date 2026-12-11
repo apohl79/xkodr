@@ -1261,11 +1261,13 @@
 
   function fitLiveFrame() {
     liveFrame.style.zoom = "1";
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    document.documentElement.style.setProperty("--live-max-height", `${viewportHeight * 0.82}px`);
     if (!liveOverlay || !liveFrame.firstElementChild) return;
     const { width, height } = liveFrame.getBoundingClientRect();
     if (!width || !height) return;
     const maxWidth = Math.max(1, live.clientWidth);
-    const maxHeight = Math.max(1, Math.min(window.innerHeight * 0.82, 720));
+    const maxHeight = Math.max(1, Math.min(viewportHeight * 0.82, 720));
     liveFrame.style.zoom = String(Math.min(1, maxWidth / width, maxHeight / height));
   }
 
@@ -1788,9 +1790,14 @@
     history.querySelectorAll(".history-image-trigger img").forEach(updateImagePreview);
   }).observe(history);
   window.addEventListener("resize", () => {
-    if (liveOverlay) fitLiveFrame();
+    fitLiveFrame();
     syncBrowserTerminalWidth();
   });
+  window.visualViewport?.addEventListener("resize", () => {
+    fitLiveFrame();
+    positionMenu();
+  });
+  fitLiveFrame();
 
   async function upload(file, destination, threadId) {
     if (!ready || destination !== socket || threadId !== activeThread) return;
