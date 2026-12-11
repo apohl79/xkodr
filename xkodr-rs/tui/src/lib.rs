@@ -162,9 +162,6 @@ mod updates_cache;
 pub(crate) use xkodr_tui_transcript::version;
 mod workspace_command;
 
-#[cfg(test)]
-pub(crate) use xkodr_tui_test_support as test_support;
-
 use crate::onboarding::onboarding_screen::OnboardingScreenArgs;
 use crate::onboarding::onboarding_screen::run_onboarding_app;
 use crate::startup_hooks_review::StartupHooksReviewOutcome;
@@ -435,20 +432,6 @@ pub(crate) async fn start_app_server_for_picker(
         app_server,
         target.thread_params_mode(),
     ))
-}
-
-#[cfg(test)]
-pub(crate) async fn start_embedded_app_server_for_picker(
-    config: &Config,
-) -> color_eyre::Result<AppServerSession> {
-    let state_db = init_state_db_for_app_server_target(config, &AppServerTarget::Embedded).await?;
-    start_app_server_for_picker(
-        config,
-        &AppServerTarget::Embedded,
-        state_db,
-        Arc::new(EnvironmentManager::default_for_tests()),
-    )
-    .await
 }
 
 #[allow(clippy::too_many_arguments)]

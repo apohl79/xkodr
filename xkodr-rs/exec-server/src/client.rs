@@ -887,20 +887,6 @@ impl ExecServerClient {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) async fn register_session(
-        &self,
-        process_id: &ProcessId,
-    ) -> Result<Session, ExecServerError> {
-        let state = Arc::new(SessionState::new(/*recoverable*/ true));
-        self.inner.insert_session(process_id, Arc::clone(&state))?;
-        Ok(Session {
-            client: self.clone(),
-            process_id: process_id.clone(),
-            state,
-        })
-    }
-
     pub fn session_id(&self) -> Option<String> {
         self.inner.session_id.get().cloned()
     }

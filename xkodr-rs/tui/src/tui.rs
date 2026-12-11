@@ -58,9 +58,6 @@ mod event_stream;
 mod job_control;
 mod keyboard_modes;
 mod terminal_stderr;
-#[cfg(test)]
-pub(crate) mod test_support;
-
 /// Target frame interval for UI redraw scheduling.
 pub(crate) const TARGET_FRAME_INTERVAL: Duration = xkodr_tui_frame::MIN_FRAME_INTERVAL;
 

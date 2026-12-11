@@ -29,11 +29,6 @@ pub(crate) struct ConnectionProcessor {
 }
 
 impl ConnectionProcessor {
-    #[cfg(test)]
-    pub(crate) fn new(runtime_paths: ExecServerRuntimePaths) -> Self {
-        Self::new_with_telemetry(runtime_paths, ExecServerTelemetry::default())
-    }
-
     pub(crate) fn new_with_telemetry(
         runtime_paths: ExecServerRuntimePaths,
         telemetry: ExecServerTelemetry,

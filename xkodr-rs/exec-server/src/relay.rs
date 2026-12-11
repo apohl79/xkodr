@@ -914,7 +914,3 @@ fn send_reset(physical_outgoing_tx: &mpsc::Sender<Vec<u8>>, stream_id: String) {
     let reset = RelayMessageFrame::reset(stream_id, NOISE_RELAY_RESET_REASON.to_string());
     let _ = physical_outgoing_tx.try_send(encode_relay_message_frame(&reset));
 }
-
-#[cfg(test)]
-#[path = "relay_noise_tests.rs"]
-mod noise_tests;

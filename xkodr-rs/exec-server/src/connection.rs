@@ -34,9 +34,6 @@ pub(crate) const CHANNEL_CAPACITY: usize = 128;
 // WebSocket transports so stdio has the same per-message bound.
 const MAX_STDIO_JSONRPC_MESSAGE_LEN: usize = 64 * 1024 * 1024;
 const STDIO_TERMINATION_GRACE_PERIOD: Duration = Duration::from_secs(2);
-#[cfg(test)]
-pub(crate) const WEBSOCKET_KEEPALIVE_INTERVAL: Duration = Duration::from_millis(25);
-#[cfg(not(test))]
 pub(crate) const WEBSOCKET_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]

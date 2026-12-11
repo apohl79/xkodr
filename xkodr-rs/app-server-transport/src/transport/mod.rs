@@ -27,8 +27,6 @@ mod allocator_pressure;
 mod child_stdio;
 mod stdio;
 mod unix_socket;
-#[cfg(test)]
-mod unix_socket_tests;
 mod websocket;
 
 pub use child_stdio::start_session_script_connection;

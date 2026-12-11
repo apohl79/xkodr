@@ -56,11 +56,6 @@ struct TomlEnvironmentProvider {
 }
 
 impl TomlEnvironmentProvider {
-    #[cfg(test)]
-    fn new(config: EnvironmentsToml) -> Result<Self, ExecServerError> {
-        Self::new_with_config_dir(config, /*config_dir*/ None)
-    }
-
     fn new_with_config_dir(
         config: EnvironmentsToml,
         config_dir: Option<&Path>,

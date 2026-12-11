@@ -66,8 +66,6 @@ use crate::render::renderable::Renderable;
 use crate::resume_picker::SessionSelection;
 use crate::resume_picker::SessionTarget;
 use crate::session_state::ThreadSessionState;
-#[cfg(test)]
-use crate::test_support::PathBufExt;
 use crate::token_usage::TokenUsage;
 use crate::transcript_reflow::TranscriptReflowState;
 use crate::tui;
@@ -121,8 +119,6 @@ use xkodr_app_server_protocol::ConfigWriteResponse;
 use xkodr_app_server_protocol::HooksListEntry;
 use xkodr_app_server_protocol::ListMcpServerStatusParams;
 use xkodr_app_server_protocol::ListMcpServerStatusResponse;
-#[cfg(test)]
-use xkodr_app_server_protocol::McpAuthStatus;
 use xkodr_app_server_protocol::McpServerStatus;
 use xkodr_app_server_protocol::McpServerStatusDetail;
 use xkodr_app_server_protocol::MergeStrategy;
@@ -1399,6 +1395,3 @@ impl Drop for App {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

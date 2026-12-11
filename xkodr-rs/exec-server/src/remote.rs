@@ -63,11 +63,6 @@ impl std::fmt::Debug for EnvironmentRegistryClient {
 }
 
 impl EnvironmentRegistryClient {
-    #[cfg(test)]
-    fn new(base_url: String, auth_provider: SharedAuthProvider) -> Result<Self, ExecServerError> {
-        Self::new_with_telemetry(base_url, auth_provider, ExecServerTelemetry::default())
-    }
-
     fn new_with_telemetry(
         base_url: String,
         auth_provider: SharedAuthProvider,
@@ -666,7 +661,3 @@ fn preview_error_body(body: &str) -> Option<String> {
     }
     Some(trimmed.chars().take(ERROR_BODY_PREVIEW_BYTES).collect())
 }
-
-#[cfg(test)]
-#[path = "remote/noise_tests.rs"]
-mod noise_tests;

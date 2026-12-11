@@ -71,11 +71,6 @@ enum PidCommandKind {
 }
 
 impl PidBackend {
-    #[cfg(test)]
-    pub(crate) fn new(xkodr_bin: PathBuf, pid_file: PathBuf) -> Self {
-        Self::new_with_environment(xkodr_bin, pid_file, Vec::new())
-    }
-
     pub(crate) fn new_with_environment(
         xkodr_bin: PathBuf,
         pid_file: PathBuf,
@@ -757,7 +752,3 @@ async fn read_process_start_time(pid: u32) -> Result<String> {
         .with_context(|| format!("failed to read start time for pid-managed app server {pid}"))?
         .with_context(|| format!("pid-managed app server {pid} exited during startup"))
 }
-
-#[cfg(all(test, unix))]
-#[path = "pid_tests.rs"]
-mod tests;

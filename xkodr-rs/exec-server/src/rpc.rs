@@ -501,11 +501,6 @@ impl RpcClient {
         };
         serde_json::from_value(response).map_err(RpcCallError::Json)
     }
-
-    #[cfg(test)]
-    pub(crate) async fn pending_request_count(&self) -> usize {
-        self.pending.lock().await.len()
-    }
 }
 
 impl Drop for RpcClient {
