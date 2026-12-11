@@ -1335,11 +1335,10 @@
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
         && event.key.toLowerCase() === "a") {
       event.preventDefault();
-      const range = document.createRange();
-      range.selectNodeContents(input);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      const selection = editorSelection();
+      const cursor = selection ? Math.min(...selection) : editorText().length;
+      const lineStart = editorText().lastIndexOf("\n", cursor - 1) + 1;
+      renderEditor(editorText(), [lineStart, lineStart]);
     } else if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
         && event.key.toLowerCase() === "c"
         && (!window.getSelection()?.rangeCount || window.getSelection().isCollapsed)) {
