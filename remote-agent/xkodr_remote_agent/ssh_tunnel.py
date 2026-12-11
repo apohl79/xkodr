@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+from concurrent.futures import CancelledError as FutureCancelledError
 from concurrent.futures import TimeoutError as FutureTimeoutError
 import ipaddress
 from pathlib import Path
@@ -10,6 +11,8 @@ import shlex
 import threading
 
 import asyncssh
+
+from .errors import BrokerError
 
 
 _DESTINATION = re.compile(r"(?P<user>[A-Za-z0-9._-]{1,128})@(?P<host>[^@\s]{1,253})\Z")
@@ -244,6 +247,7 @@ class SshTunnelManager:
         self._lock = threading.RLock()
         self._loop = None
         self._thread = None
+        self._opening = {}
         self._tunnels = {}
 
     def open(self, config):
@@ -253,11 +257,13 @@ class SshTunnelManager:
         with self._lock:
             loop = self._ensure_loop()
             future = self._submit(loop, self._open(key, normalized))
-            try:
-                return future.result(timeout=_MAX_OPEN_SECONDS)
-            except FutureTimeoutError:
-                future.cancel()
-                raise
+        try:
+            return future.result(timeout=_MAX_OPEN_SECONDS)
+        except FutureTimeoutError:
+            future.cancel()
+            raise
+        except FutureCancelledError as error:
+            raise BrokerError.unavailable("SSH tunnel connection was cancelled") from error
 
     def close(self, config):
         """Close the forward identified by ``config`` if it is open."""
@@ -316,11 +322,21 @@ class SshTunnelManager:
         return asyncio.run_coroutine_threadsafe(coroutine, loop)
 
     async def _open(self, key, config):
+        if key in self._opening:
+            raise BrokerError.unavailable("SSH tunnel connection is already in progress")
         existing = self._tunnels.get(key)
         if existing is not None and not existing["connection"].is_closed():
             return existing["localPort"]
+        self._opening[key] = asyncio.current_task()
+        try:
+            return await self._connect(key, config)
+        finally:
+            self._opening.pop(key)
+
+    async def _connect(self, key, config):
+        existing = self._tunnels.get(key)
         if existing is not None:
-            await self._close(key)
+            await self._close_tunnel(key)
 
         connection_config = {
             "config": [],
@@ -365,6 +381,13 @@ class SshTunnelManager:
         return local_port
 
     async def _close(self, key):
+        opening = self._opening.get(key)
+        if opening is not None:
+            opening.cancel()
+            await asyncio.gather(opening, return_exceptions=True)
+        await self._close_tunnel(key)
+
+    async def _close_tunnel(self, key):
         tunnel = self._tunnels.pop(key, None)
         if tunnel is None:
             return
@@ -373,7 +396,7 @@ class SshTunnelManager:
         await tunnel["connection"].wait_closed()
 
     async def _close_all(self):
-        for key in list(self._tunnels):
+        for key in self._opening.keys() | self._tunnels.keys():
             await self._close(key)
 
 
