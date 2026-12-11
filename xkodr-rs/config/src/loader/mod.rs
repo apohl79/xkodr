@@ -95,8 +95,8 @@ async fn first_layer_config_error_from_entries(layers: &[ConfigLayerEntry]) -> O
 /// - user      `${XKODR_HOME}/config.toml`
 /// - profile   `${XKODR_HOME}/<name>.config.toml`, when selected
 /// - cwd       `${PWD}/config.toml` (loaded but disabled when the directory is untrusted)
-/// - tree      parent directories up to root looking for `./.xedoc/config.toml` (loaded but disabled when untrusted)
-/// - repo      `$(git rev-parse --show-toplevel)/.xedoc/config.toml` (loaded but disabled when untrusted)
+/// - tree      parent directories up to root looking for `./.xkodr/config.toml` (loaded but disabled when untrusted)
+/// - repo      `$(git rev-parse --show-toplevel)/.xkodr/config.toml` (loaded but disabled when untrusted)
 /// - runtime   e.g., --config flags, model selector in UI
 ///
 /// (*) Only available on macOS via managed device profiles.
@@ -896,7 +896,7 @@ impl ProjectTrustContext {
         }
 
         let relative_dir = dir.as_path().strip_prefix(checkout_root.as_path()).ok()?;
-        Some(repo_root.join(relative_dir).join(".xedoc"))
+        Some(repo_root.join(relative_dir).join(".xkodr"))
     }
 }
 
@@ -1205,7 +1205,7 @@ async fn load_project_layers(
     let mut layers = Vec::new();
     let mut startup_warnings = Vec::new();
     for dir in dirs {
-        let dot_xkodr_abs = dir.join(".xedoc");
+        let dot_xkodr_abs = dir.join(".xkodr");
         let dot_xkodr_uri = PathUri::from_abs_path(&dot_xkodr_abs);
         if !fs
             .get_metadata(&dot_xkodr_uri, /*sandbox*/ None)

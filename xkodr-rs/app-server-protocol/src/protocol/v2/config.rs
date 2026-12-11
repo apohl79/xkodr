@@ -70,7 +70,7 @@ pub enum ConfigLayerSource {
         profile: Option<String>,
     },
 
-    /// Path to a .xedoc/ folder within a project. There could be multiple of
+    /// Path to a .xkodr/ folder within a project. There could be multiple of
     /// these between `cwd` and the project/repo root.
     #[serde(rename_all = "camelCase")]
     #[ts(rename_all = "camelCase")]
