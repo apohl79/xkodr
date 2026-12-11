@@ -605,6 +605,35 @@ restart_app_server_through_launch_agent() {
     "$(id -u)" "$LAUNCH_AGENT_LABEL" >&2
 }
 
+# The bridge connector runs as its own service from the managed binary, so an
+# upgrade leaves it on the old version until it is restarted.
+restart_bridge_connectors() {
+  [ "$EXPERIMENTAL" = false ] || return 0
+  case "$(uname -s)" in
+    Darwin)
+      for plist in "$HOME"/Library/LaunchAgents/com.xkodr.bridge-connector-*.plist; do
+        [ -f "$plist" ] || continue
+        label="$(basename "$plist" .plist)"
+        step "Restarting bridge connector $label"
+        launchctl kickstart -k "gui/$(id -u)/$label" >/dev/null 2>&1 ||
+          printf 'WARNING: Could not restart the bridge connector. Run: launchctl kickstart -k gui/%s/%s\n' \
+            "$(id -u)" "$label" >&2
+      done
+      ;;
+    Linux)
+      command -v systemctl >/dev/null 2>&1 || return 0
+      for unit in "$HOME"/.config/systemd/user/com.xkodr.bridge-connector-*.service; do
+        [ -f "$unit" ] || continue
+        label="$(basename "$unit")"
+        step "Restarting bridge connector $label"
+        systemctl --user restart "$label" ||
+          printf 'WARNING: Could not restart the bridge connector. Run: systemctl --user restart %s\n' \
+            "$label" >&2
+      done
+      ;;
+  esac
+}
+
 configure_first_run_host_gui() {
   [ "$EXPERIMENTAL" = false ] || return 0
 
@@ -2139,6 +2168,7 @@ fi
 gui_progress 70
 configure_host_push
 restart_app_server_through_launch_agent
+restart_bridge_connectors
 
 gui_progress 85
 # Deploy statusline script
