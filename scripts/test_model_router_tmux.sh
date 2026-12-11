@@ -313,7 +313,7 @@ expected_classes = ["simple"] * 5 + ["smart"] * 5 + ["intelligent"] * 5
 expected_models = (
     ["gpt-6-luna"] * 5
     + ["gpt-6.1-terra"] * 5
-    + ["gpt-6.1-sol"] * 5
+    + ["gpt-6.2-sol"] * 5
 )
 expected_efforts = ["low", "medium", "high", "xhigh", "max"] * 3
 ladder = policy["ranking"]["ladder"]

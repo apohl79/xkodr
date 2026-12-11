@@ -28,8 +28,8 @@ async fn model_switch_after_manual_compact_counts_images_not_base64_text() {
     skip_if_no_network!();
 
     let server = MockServer::start().await;
-    let previous_model = "gpt-6-astra";
-    let next_model = "gpt-6.1-sol";
+    let previous_model = "gpt-6.2-astra";
+    let next_model = "gpt-6.2-sol";
     let model_catalog = bundled_models_response().expect("bundled models");
     let request_log = mount_sse_sequence(
         &server,

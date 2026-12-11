@@ -33,7 +33,7 @@ def main():
                     "model": model,
                     "reasoningEfforts": ["low", "medium", "high", "xhigh", "max"],
                 }
-                for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol")
+                for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol")
             ],
         }
 
@@ -249,7 +249,7 @@ def main():
                 "model": model,
                 "reasoningEfforts": ["low", "medium", "high", "xhigh", "max"],
             }
-            for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.1-sol")
+            for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol")
         ]
         context["eligibleRoutes"].extend(
             {
@@ -261,7 +261,7 @@ def main():
                 "claude-haiku-5-5",
                 "claude-sonnet-5-5",
                 "claude-opus-5-5",
-                "claude-fable-5-1",
+                "claude-fable-5-2",
             )
         )
         context["modelAvailability"] = {

@@ -54,7 +54,7 @@ fn resolve_model(model: &str) -> String {
         .or_else(|| trimmed.strip_suffix("[1M]"))
         .unwrap_or(trimmed);
     match without_long_context {
-        "fable" => "claude-fable-5-1",
+        "fable" => "claude-fable-5-2",
         "opus" | "opus-5.5" | "claude-opus-5.5" => "claude-opus-5-5",
         "sonnet" | "sonnet-5.5" | "claude-sonnet-5.5" => "claude-sonnet-5-5",
         "haiku" | "haiku-5.5" | "claude-haiku-5.5" => "claude-haiku-5-5",

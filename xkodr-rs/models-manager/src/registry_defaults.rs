@@ -55,18 +55,14 @@ pub(crate) fn legacy_defaults() -> io::Result<ModelRegistry> {
         "anthropic".to_string(),
         provider_defaults(
             "Anthropic",
-            "claude-fable-5-1",
+            "claude-fable-5-2",
             "claude-haiku-5-5",
             &[
                 "claude-fable-5-2",
                 "claude-mythos-5-2",
                 "claude-mythos-5-1",
                 "claude-mythos-5",
-                "claude-fable-5",
-                "claude-opus-5",
-                "claude-sonnet-5",
                 "claude-opus-5-5",
-                "claude-fable-5-1",
                 "claude-sonnet-5-5",
                 "claude-haiku-5-5",
             ],
@@ -129,7 +125,7 @@ fn openai_defaults() -> io::Result<ProviderModelConfig> {
         .collect();
     Ok(ProviderModelConfig {
         display_name: "OpenAI".to_string(),
-        default_model: "gpt-6.1-sol".to_string(),
+        default_model: "gpt-6.2-sol".to_string(),
         fast_model: "gpt-6-luna".to_string(),
         default_reasoning_effort: ReasoningEffort::Medium,
         template: provider_template("OpenAI", /*supports_max*/ true),
@@ -151,6 +147,10 @@ fn provider_defaults(
         .map(|(index, model_id)| {
             let mut info = configured_model_info(display_name, model_id, supports_max);
             info.priority = i32::try_from(index + 1).unwrap_or(i32::MAX);
+            if model_id.starts_with("claude-mythos-") {
+                // Limited availability: only organizations verified by Anthropic can use these.
+                info.visibility = ModelVisibility::None;
+            }
             let prices = prices.get(*model_id).cloned();
             (info.slug.clone(), ManagedModel { info, prices })
         })
@@ -263,11 +263,7 @@ fn anthropic_prices() -> BTreeMap<String, ModelTokenPrices> {
         ("claude-mythos-5-2", anthropic_price(8.0, 0.2, 40.0)),
         ("claude-mythos-5-1", anthropic_price(10.0, 0.25, 50.0)),
         ("claude-mythos-5", anthropic_price(10.0, 1.0, 50.0)),
-        ("claude-fable-5", anthropic_price(10.0, 1.0, 50.0)),
-        ("claude-opus-5", anthropic_price(5.0, 0.5, 25.0)),
-        ("claude-sonnet-5", anthropic_price(2.0, 0.2, 10.0)),
         ("claude-opus-5-5", anthropic_price(4.0, 0.2, 20.0)),
-        ("claude-fable-5-1", anthropic_price(10.0, 0.25, 50.0)),
         ("claude-sonnet-5-5", anthropic_price(2.0, 0.1, 10.0)),
         ("claude-haiku-5-5", anthropic_price(0.1, 0.01, 0.5)),
     ]
@@ -318,22 +314,10 @@ fn openai_prices() -> BTreeMap<String, ModelTokenPrices> {
             prices.long_context_cache_write_input = Some(20.0);
             prices
         }),
-        ("gpt-6.1-sol", {
-            let mut prices = tiered_price(2.0, Some(0.1), 10.0, 4.0, Some(0.2), 15.0);
-            prices.cache_write_input = Some(2.5);
-            prices.long_context_cache_write_input = Some(5.0);
-            prices
-        }),
         ("gpt-6.1-terra", {
             let mut prices = tiered_price(1.0, Some(0.05), 5.0, 2.0, Some(0.1), 7.5);
             prices.cache_write_input = Some(1.25);
             prices.long_context_cache_write_input = Some(2.5);
-            prices
-        }),
-        ("gpt-6-astra", {
-            let mut prices = tiered_price(10.0, Some(1.0), 50.0, 20.0, Some(2.0), 75.0);
-            prices.cache_write_input = Some(12.5);
-            prices.long_context_cache_write_input = Some(25.0);
             prices
         }),
         ("gpt-6-luna", {

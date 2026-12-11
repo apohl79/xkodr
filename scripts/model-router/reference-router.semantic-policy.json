@@ -10784,35 +10784,35 @@
       },
       {
         "class": "intelligent",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "openai",
         "rank": 11,
         "reasoning_effort": "low"
       },
       {
         "class": "intelligent",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "openai",
         "rank": 12,
         "reasoning_effort": "medium"
       },
       {
         "class": "intelligent",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "openai",
         "rank": 13,
         "reasoning_effort": "high"
       },
       {
         "class": "intelligent",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "openai",
         "rank": 14,
         "reasoning_effort": "xhigh"
       },
       {
         "class": "intelligent",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "provider": "openai",
         "rank": 15,
         "reasoning_effort": "max"
