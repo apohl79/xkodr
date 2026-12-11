@@ -32,6 +32,11 @@ struct HostWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> MobileWebView {
         let configuration = WKWebViewConfiguration()
         if let store = HostDevicePairing.dataStore(for: url) { configuration.websiteDataStore = store }
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "document.documentElement.classList.add('ios-device');",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        ))
         if UIDevice.current.userInterfaceIdiom == .phone {
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "document.documentElement.classList.add('ios-phone');",

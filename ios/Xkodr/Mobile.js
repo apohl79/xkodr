@@ -118,9 +118,13 @@
     const send = document.getElementById("send");
     const input = document.getElementById("input");
     if (input) {
-      if (document.documentElement.classList.contains("ios-phone")) {
+      if (document.documentElement.classList.contains("ios-device")) {
+        let composing = false;
+        input.addEventListener("compositionstart", () => { composing = true; });
+        input.addEventListener("compositionend", () => { composing = false; });
         input.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+          if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey
+              || composing || event.isComposing || document.querySelector(".activity-popup")) return;
           event.preventDefault();
           event.stopImmediatePropagation();
           input.dispatchEvent(new KeyboardEvent("keydown", {
