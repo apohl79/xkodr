@@ -131,8 +131,8 @@ def launchd_plist(label, python, runner, config, cwd, entries, catch_up, logs):
 def systemd_calendar(entries):
     values = []
     for hour, minute, weekday in entries:
-        day = "*" if weekday is None else WEEKDAYS[weekday][:3]
-        values.append(f"{day} *-*-* {hour:02}:{minute:02}:00")
+        day = "" if weekday is None else f"{WEEKDAYS[weekday][:3]} "
+        values.append(f"{day}*-*-* {hour:02}:{minute:02}:00")
     return "\n".join(f"OnCalendar={value}" for value in values)
 
 
@@ -209,7 +209,7 @@ def render(platform, label, python, runner, config, cwd, entries, catch_up, logs
         unit = (
             "[Unit]\nDescription=Scheduled Xkodr session task\n\n"
             "[Service]\nType=oneshot\n"
-            f"WorkingDirectory={systemd_argument(cwd)}\n"
+            f"WorkingDirectory={str(cwd).replace('%', '%%')}\n"
             f"ExecStart={systemd_argument(python)} {systemd_argument(runner)} "
             f"{systemd_argument(config)}\n"
         )
@@ -364,6 +364,10 @@ def install(args):
             scheduler_files.append(service)
             timer.write_text(timer_text)
             scheduler_files.append(timer)
+            subprocess.run(
+                ["systemd-analyze", "--user", "verify", str(service), str(timer)],
+                check=True,
+            )
             subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
             registration_attempted = True
             subprocess.run(
