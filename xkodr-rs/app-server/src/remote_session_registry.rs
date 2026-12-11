@@ -205,7 +205,7 @@ impl RemoteSessionRegistry {
             entry.summary.status = params.status;
             if let Some(activity_summary) = params.activity_summary {
                 entry.summary.activity_summary = Some(activity_summary);
-            } else if is_terminal_status(params.status) {
+            } else if params.status != RemoteSessionStatus::Running {
                 entry.summary.activity_summary = None;
             }
             if let Some(remote_turn_id) = params.remote_turn_id {
@@ -537,7 +537,10 @@ fn apply_broker_result(
     let accepts_activity = broker_status
         .map(|status| {
             let accepted = apply_status(entry, status, new_turn);
-            if accepted && is_terminal_status(status) && object.get("activitySummary").is_none() {
+            if accepted
+                && status != RemoteSessionStatus::Running
+                && object.get("activitySummary").is_none()
+            {
                 entry.summary.activity_summary = None;
             }
             accepted
@@ -579,7 +582,7 @@ fn apply_broker_result(
                 .map(|status| {
                     let accepted = apply_status(entry, status, new_event_turn);
                     if accepted
-                        && is_terminal_status(status)
+                        && status != RemoteSessionStatus::Running
                         && event.get("activitySummary").is_none()
                     {
                         entry.summary.activity_summary = None;
