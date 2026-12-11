@@ -89,12 +89,18 @@ impl RemoteSessionRegistry {
         }
         let mut state = self.state.lock().await;
         let identity = (root_thread_id, host_id.clone(), remote_thread_id.clone());
-        if let Some(remote_session_id) = state.remote_session_ids_by_identity.get(&identity) {
-            return state
+        if let Some(remote_session_id) =
+            state.remote_session_ids_by_identity.get(&identity).cloned()
+        {
+            let entry = state
                 .entries_by_id
-                .get(remote_session_id)
-                .map(|entry| entry.summary.clone())
+                .get_mut(&remote_session_id)
                 .ok_or_else(|| "remote session registry is inconsistent".to_string());
+            let entry = entry?;
+            if entry.summary.host_name.is_none() {
+                entry.summary.host_name = host_name;
+            }
+            return Ok(entry.summary.clone());
         }
         let remote_session_id = Uuid::now_v7().to_string();
         let summary = RemoteSessionSummary {
