@@ -118,14 +118,12 @@ enum SSHKeyProvisioner {
             + "ssh-ed25519 \(wire.base64EncodedString()) xkodr-tunnel"
         let command = "umask 077 && mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && "
             + "(grep -qxF '\(line)' ~/.ssh/authorized_keys || printf '%s\\n' '\(line)' >> ~/.ssh/authorized_keys)"
-        let channel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
-            .connectTimeout(.seconds(30))
-            .connect(host: settings.host, port: settings.port).get()
-        let client = try await SSHClient.connect(
-            on: channel,
-            authenticationMethod: .passwordBased(username: settings.username, password: password),
+        let username = settings.username
+        let client = try await SSHClient.connect(to: SSHClientSettings(
+            host: settings.host, port: settings.port,
+            authenticationMethod: { .passwordBased(username: username, password: password) },
             hostKeyValidator: .trustedKeys([trusted])
-        )
+        ))
         do {
             _ = try await client.executeCommand(command)
         } catch {
@@ -243,20 +241,12 @@ final class SSHLocalForward {
         ), let trustedKey = try? NIOSSHPublicKey(openSSHPublicKey: credentials.hostKey)
         else { throw pairingError("Use an OpenSSH Ed25519 key and a matching ed25519 known_hosts entry.") }
 
-        let clientChannel = try await ClientBootstrap(group: MultiThreadedEventLoopGroup.singleton)
-            .channelOption(ChannelOptions.socketOption(.so_keepalive), value: 1)
-            .channelOption(ChannelOptions.tcpOption(NIOBSDSocket.Option(rawValue: TCP_KEEPALIVE)),
-                           value: Int32(self.settings.keepaliveInterval))
-            .channelOption(ChannelOptions.tcpOption(NIOBSDSocket.Option(rawValue: TCP_KEEPINTVL)),
-                           value: Int32(self.settings.keepaliveInterval))
-            .channelOption(ChannelOptions.tcpOption(NIOBSDSocket.Option(rawValue: TCP_KEEPCNT)),
-                           value: Int32(self.settings.keepaliveCountMax))
-            .connectTimeout(.seconds(30))
-            .connect(host: self.settings.host, port: self.settings.port).get()
-        let client = try await SSHClient.connect(
-            on: clientChannel, authenticationMethod: .ed25519(username: self.settings.username, privateKey: key),
+        let username = self.settings.username
+        let client = try await SSHClient.connect(to: SSHClientSettings(
+            host: self.settings.host, port: self.settings.port,
+            authenticationMethod: { .ed25519(username: username, privateKey: key) },
             hostKeyValidator: .trustedKeys([trustedKey])
-        )
+        ))
         self.client = client
         let forwardSettings = self.settings
         let forwardOrigin = self.origin

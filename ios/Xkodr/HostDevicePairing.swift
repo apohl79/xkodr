@@ -163,6 +163,11 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
     @MainActor
     static func websiteProxy(for url: URL) async throws -> ProxyConfiguration? {
         guard let record = try stored(for: url), record.route == .ssh else { return nil }
+        return try await sshProxy(for: record, url: url)
+    }
+
+    @MainActor
+    private static func sshProxy(for record: PairedHost, url: URL) async throws -> ProxyConfiguration {
         let forward = try await SSHForwardManager.shared.forward(for: record)
         guard let host = url.host else { throw pairingError("The SSH tunnel is unavailable.") }
         var proxy = try forward.proxyConfiguration(for: host)
@@ -392,10 +397,8 @@ final class HostDevicePairing: NSObject, URLSessionTaskDelegate {
         _ configuration: URLSessionConfiguration, record: PairedHost, url: URL
     ) async throws {
         guard record.route == .ssh else { return }
-        guard let proxy = try await websiteProxy(for: url) else {
-            throw pairingError("The SSH tunnel is unavailable.")
-        }
-        configuration.proxyConfigurations = [proxy]
+        // The record is not saved yet while pairing, so build the proxy from it directly.
+        configuration.proxyConfigurations = [try await sshProxy(for: record, url: url)]
     }
 
     private static func identity(for record: PairedHost) throws -> SecIdentity {
