@@ -59,7 +59,10 @@ _SEARCH_FIELDS = {"query", "cursor", "limit"}
 _REMOTE_LIST_FIELDS = _LIST_FIELDS | {"hostId"}
 _REMOTE_SEARCH_FIELDS = _SEARCH_FIELDS | {"hostId"}
 _SESSION_OPERATION_FIELDS: dict[str, tuple[set[str], set[str]]] = {
-    "session/start": ({"hostId", "workspaceId", "relativePath"}, {"workspaceId"}),
+    "session/start": (
+        {"hostId", "workspaceId", "relativePath", "model", "effort"},
+        {"workspaceId"},
+    ),
     "session/resume": ({"hostId", "threadId"}, {"threadId"}),
     "session/attach": ({"hostId", "threadId"}, {"threadId"}),
     "session/read": (

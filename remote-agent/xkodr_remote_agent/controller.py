@@ -223,8 +223,16 @@ class _ControllerConnection:
             params["limit"] = limit
         return self._request("thread/search", params)
 
-    def _start_session(self, cwd: str) -> dict[str, Any]:
-        return self._request("thread/start", {"cwd": cwd})
+    def _start_session(
+        self, cwd: str, *, model: str | None = None, effort: str | None = None
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"cwd": cwd}
+        if model is not None:
+            params["model"] = model
+            params["modelWasExplicitlySelected"] = True
+        if effort is not None:
+            params["config"] = {"model_reasoning_effort": effort}
+        return self._request("thread/start", params)
 
     def _resume_session(self, thread_id: str) -> dict[str, Any]:
         return self._request("thread/resume", {"threadId": thread_id})

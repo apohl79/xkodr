@@ -288,7 +288,13 @@ class PeerSessionOperations:
         stored = self._create(peer_host_id, "session/start", workspace_id)
         try:
             ensure_authorized()
-            thread = _thread(self._controller._start_session(str(cwd)))
+            thread = _thread(
+                self._controller._start_session(
+                    str(cwd),
+                    model=params.get("model"),
+                    effort=params.get("effort"),
+                )
+            )
             thread_id = _thread_id(thread)
             if (
                 self._workspace_id(thread) != workspace_id

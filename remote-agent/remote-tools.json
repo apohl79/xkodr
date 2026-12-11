@@ -340,6 +340,15 @@
             "type": "string",
             "description": "Optional directory relative to workspaceId. Use an empty string for the workspace root; do not use an absolute path or '..'.",
             "maxLength": 4096
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "effort": {
+            "type": "string",
+            "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "ultra"]
           }
         },
         "required": [

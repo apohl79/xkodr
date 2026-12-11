@@ -17,6 +17,7 @@ from .models import (
     OperationRecord,
     OperationState,
 )
+from .peer_session_contract import validate_session_params
 from .workspaces import WorkspaceRegistry
 
 
@@ -218,10 +219,16 @@ class SessionOperations:
         )
 
     def start(self, request: Mapping[str, Any]) -> OperationHandle:
-        cwd = self._workspaces.resolve_request(request)
+        params = validate_session_params("session/start", request)
+        cwd = self._workspaces.resolve_request(
+            {
+                "workspaceId": params["workspaceId"],
+                "relativePath": params.get("relativePath", ""),
+            }
+        )
         return self._run(
             "session/start",
-            lambda record: self._start(record, cwd),
+            lambda record: self._start(record, cwd, params),
         )
 
     def has_active_work(self) -> bool:
@@ -426,8 +433,12 @@ class SessionOperations:
             with self._lock:
                 self._in_flight -= 1
 
-    def _start(self, record: OperationRecord, cwd: Path) -> None:
-        response = self._controller._start_session(str(cwd))
+    def _start(
+        self, record: OperationRecord, cwd: Path, request: Mapping[str, Any]
+    ) -> None:
+        response = self._controller._start_session(
+            str(cwd), model=request.get("model"), effort=request.get("effort")
+        )
         thread = _thread(response)
         thread_id = _thread_id(thread)
         if not self._workspaces.contains(_cwd(thread)):

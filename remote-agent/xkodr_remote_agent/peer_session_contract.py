@@ -43,7 +43,10 @@ ITEM_LABELS: dict[str, str] = {
 MAX_RELAY_READ_LIMIT = MAX_RELAY_EVENTS
 _MAX_TIMEOUT_PRECISION = 3
 _SESSION_FIELDS: dict[str, tuple[set[str], set[str]]] = {
-    "session/start": ({"workspaceId", "relativePath"}, {"workspaceId"}),
+    "session/start": (
+        {"workspaceId", "relativePath", "model", "effort"},
+        {"workspaceId"},
+    ),
     "session/resume": ({"threadId"}, {"threadId"}),
     "session/attach": ({"threadId"}, {"threadId"}),
     "session/read": ({"threadId", "cursor", "limit"}, {"threadId"}),
@@ -81,6 +84,17 @@ def validate_session_params(operation: str, params: Mapping[str, Any]) -> dict[s
         identifier(value["workspaceId"])
         relative_path = value.get("relativePath")
         if relative_path is not None and not isinstance(relative_path, str):
+            raise BrokerError.invalid_request()
+        model = value.get("model")
+        if model is not None and (
+            not isinstance(model, str) or not model or len(model) > 128
+        ):
+            raise BrokerError.invalid_request()
+        effort = value.get("effort")
+        if effort is not None and (
+            not isinstance(effort, str)
+            or effort not in {"none", "minimal", "low", "medium", "high", "xhigh", "ultra"}
+        ):
             raise BrokerError.invalid_request()
     elif operation in {
         "session/resume",
