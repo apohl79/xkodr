@@ -386,6 +386,27 @@ use xkodr_thread_store::ThreadStoreError;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_pty::DEFAULT_OUTPUT_BYTES_CAP;
 
+const DEEPGRAM_PROVIDER_ID_PREFIX: &str = "xkodr_deepgram_voice";
+const DEEPGRAM_CREDENTIAL_DISPLAY_NAME: &str = "Deepgram Speech API";
+
+fn deepgram_credential_provider_id(
+    config: &Config,
+    provider_ids: impl IntoIterator<Item = String>,
+) -> String {
+    let mut existing_provider_ids: HashSet<String> =
+        config.model_providers.keys().cloned().collect();
+    existing_provider_ids.insert(config.model_provider_id.clone());
+    existing_provider_ids.extend(provider_ids);
+
+    let mut candidate = DEEPGRAM_PROVIDER_ID_PREFIX.to_string();
+    let mut suffix = 1;
+    while existing_provider_ids.contains(&candidate) {
+        candidate = format!("{DEEPGRAM_PROVIDER_ID_PREFIX}_{suffix}");
+        suffix += 1;
+    }
+    candidate
+}
+
 mod account_processor;
 mod bedrock_auth;
 mod catalog_processor;

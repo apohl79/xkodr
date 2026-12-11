@@ -6,6 +6,7 @@
   const providerButtons = {
     auto: document.getElementById("voice-provider-auto"),
     live: document.getElementById("voice-provider-live"),
+    deepgram: document.getElementById("voice-provider-deepgram"),
     local: document.getElementById("voice-provider-local"),
   };
   const languageButtons = {
@@ -37,10 +38,12 @@
     unavailableReason: "Voice availability could not be checked.",
     liveAvailable: false,
     liveUnavailableReason: "Voice availability could not be checked.",
+    deepgramAvailable: false,
+    deepgramUnavailableReason: "Voice availability could not be checked.",
   };
   let selectedProvider = "auto";
   let selectedLanguage = "auto";
-  const selectedVoices = { local: "", live: "" };
+  const selectedVoices = { local: "", live: "", deepgram: "" };
   for (const provider of Object.keys(selectedVoices)) {
     try { selectedVoices[provider] = localStorage.getItem(`xkodr-voice-${provider}-voice`) || ""; } catch {}
   }
@@ -99,13 +102,15 @@
   }
 
   function providerAvailable(provider) {
-    return provider === "live" ? voiceCapabilities.liveAvailable : voiceCapabilities.available;
+    if (provider === "live") return voiceCapabilities.liveAvailable;
+    if (provider === "deepgram") return voiceCapabilities.deepgramAvailable;
+    return voiceCapabilities.available;
   }
 
   function unavailableReason(provider) {
-    return provider === "live"
-      ? voiceCapabilities.liveUnavailableReason
-      : voiceCapabilities.unavailableReason;
+    if (provider === "live") return voiceCapabilities.liveUnavailableReason;
+    if (provider === "deepgram") return voiceCapabilities.deepgramUnavailableReason;
+    return voiceCapabilities.unavailableReason;
   }
 
   function updateProviderMenu() {
@@ -115,15 +120,17 @@
     }
     for (const [provider, providerButton] of Object.entries(providerButtons)) {
       providerButton.setAttribute("aria-checked", selectedProvider === provider ? "true" : "false");
-      providerButton.disabled = Boolean(activeSession);
+      providerButton.disabled = Boolean(activeSession)
+        || (provider === "deepgram" && !voiceCapabilities.deepgramAvailable);
     }
     const automaticProvider = activeSession?.provider || resolvedProvider();
     const voices = (voiceCapabilities.voices || []).filter((voice) =>
       voice.provider === automaticProvider
-      && (voice.provider !== "live" || voiceCapabilities.liveAvailable));
-    voiceSelection.replaceChildren(new Option(!providerAvailable(automaticProvider)
-      ? "No voices available" : automaticProvider === "live"
-        ? "Default (Marin)" : "Automatic (speech language)", ""));
+      && providerAvailable(voice.provider));
+    const defaultVoiceLabel = !providerAvailable(automaticProvider)
+      ? "No voices available"
+      : automaticProvider === "live" ? "Default (Marin)" : "Automatic (speech language)";
+    voiceSelection.replaceChildren(new Option(defaultVoiceLabel, ""));
     for (const voice of voices) voiceSelection.add(new Option(voice.name, voice.id));
     voiceSelection.value = voices.some((voice) => voice.id === selectedVoices[automaticProvider])
       ? selectedVoices[automaticProvider] : "";
@@ -138,13 +145,21 @@
     } else if (providerAvailable(selectedProvider)) {
       setStatus(selectedProvider === "live"
         ? "GPT-Live uses its own turn detection and delegates each turn to Xkodr."
-        : "Local speech uses host STT/TTS and Smart Turn; Xkodr handles reasoning.");
+        : selectedProvider === "deepgram"
+          ? "Deepgram handles STT/TTS on the connected host after each utterance; local Smart Turn detects turn boundaries."
+          : "Local speech uses host STT/TTS and Smart Turn; Xkodr handles reasoning.");
     } else {
       setStatus(unavailableReason(selectedProvider) || "This voice provider is unavailable.");
     }
-    backendNote.textContent = voiceCapabilities.liveAvailable
-      ? "GPT-Live uses the host API key; Local speech models run on the host."
-      : `${voiceCapabilities.liveUnavailableReason || "GPT-Live is unavailable."} Local speech models run on the host.`;
+    backendNote.textContent = [
+      voiceCapabilities.deepgramAvailable
+        ? "Deepgram uses its stored key from /model-manager or DEEPGRAM_API_KEY on the connected host."
+        : voiceCapabilities.deepgramUnavailableReason,
+      voiceCapabilities.liveAvailable
+        ? "GPT-Live uses the host API key."
+        : voiceCapabilities.liveUnavailableReason,
+      "Local speech models run on the host.",
+    ].filter(Boolean).join(" ");
   }
 
   function canStartVoice() {
@@ -249,6 +264,8 @@
         unavailableReason: "Voice availability could not be checked.",
         liveAvailable: false,
         liveUnavailableReason: "Voice availability could not be checked.",
+        deepgramAvailable: false,
+        deepgramUnavailableReason: "Voice availability could not be checked.",
       };
     }
     updateProviderMenu();
@@ -412,7 +429,12 @@
       split: splitSynthesisText,
       synthesize: async (text) => {
         const result = await post("/api/session/voice/synthesize",
-          { text, locale, voice: session.voice || null }, session.responseAbort.signal);
+          {
+            text,
+            locale,
+            voice: session.voice || null,
+            provider: session.provider,
+          }, session.responseAbort.signal);
         return result.audioBase64;
       },
       play: (audio) => playAudio(session, audio),
@@ -433,7 +455,7 @@
 
   async function transcribeSnapshot(session, audioBase64) {
     const result = await post("/api/session/voice/transcribe", {
-      audioBase64, locale: session.language,
+      audioBase64, locale: session.language, provider: session.provider,
     });
     if (canWork(session)) {
       session.detectedLanguage = ["en", "de"].includes(result.language) ? result.language : null;
@@ -443,7 +465,8 @@
   }
 
   function analyzeAudio(session) {
-    if (!session.transcriptionInFlight
+    if (session.provider !== "deepgram"
+        && !session.transcriptionInFlight
         && session.recordingMs - session.lastTranscriptionMs >= 1000) {
       session.lastTranscriptionMs = session.recordingMs;
       session.transcriptionInFlight = transcribeSnapshot(session, wavBase64(session.samples))
@@ -478,7 +501,9 @@
     let submittedText = null;
     try {
       if (!samples.length) return;
-      setStatus("Transcribing locally on the host…");
+      setStatus(session.provider === "deepgram"
+        ? "Transcribing with Deepgram after you finish speaking…"
+        : "Transcribing locally on the host…");
       await session.transcriptionInFlight;
       if (!canWork(session)) return;
       const text = await transcribeSnapshot(session, wavBase64(samples));
@@ -927,7 +952,7 @@
         button.disabled = false;
         button.setAttribute("aria-pressed", "false");
         setStatus(`GPT-Live unavailable; switching to local speech. ${message}`);
-        await startLocalVoice(microphone);
+        await startLocalVoice("local", microphone);
       } else if (isActive(session)) {
         finishVoice(session, `GPT-Live failed: ${message}`);
       } else {
@@ -936,7 +961,7 @@
     }
   }
 
-  async function startLocalVoice(initialStream = null) {
+  async function startLocalVoice(provider = "local", initialStream = null) {
     if (!window.XkodrVoiceComposer?.read()) {
       stopMicrophone(initialStream);
       setStatus("Connect to the session before starting voice.");
@@ -948,8 +973,8 @@
       return;
     }
     const session = {
-      provider: "local",
-      voice: selectedVoices.local,
+      provider,
+      voice: selectedVoices[provider],
       language: selectedLanguage,
       detectedLanguage: null,
       audioContext: null,
@@ -1019,7 +1044,7 @@
       return;
     }
     if (provider === "live") await startLiveVoice(selectedProvider === "auto");
-    else await startLocalVoice();
+    else await startLocalVoice(provider);
   }
 
   button.addEventListener("click", () => {

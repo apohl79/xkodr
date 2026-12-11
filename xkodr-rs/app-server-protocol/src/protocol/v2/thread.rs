@@ -869,6 +869,8 @@ pub struct ThreadVoiceStatusResponse {
     pub unavailable_reason: Option<String>,
     pub live_available: bool,
     pub live_unavailable_reason: Option<String>,
+    pub deepgram_available: bool,
+    pub deepgram_unavailable_reason: Option<String>,
     pub voices: Vec<ThreadVoice>,
 }
 
@@ -887,6 +889,7 @@ pub struct ThreadVoice {
 pub enum ThreadVoiceProvider {
     Local,
     Live,
+    Deepgram,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
@@ -914,6 +917,9 @@ pub struct ThreadVoiceTranscribeParams {
     pub audio_base64: String,
     /// Use "auto" or an empty string to detect the spoken language.
     pub locale: String,
+    /// Omit to use local speech recognition.
+    #[ts(optional = nullable)]
+    pub provider: Option<ThreadVoiceProvider>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
@@ -951,9 +957,12 @@ pub struct ThreadVoiceSynthesizeParams {
     pub thread_id: String,
     pub text: String,
     pub locale: String,
-    /// Omit to choose the local voice from locale.
+    /// Omit to choose the voice from the provider and locale.
     #[ts(optional = nullable)]
     pub voice: Option<String>,
+    /// Omit to use local speech synthesis.
+    #[ts(optional = nullable)]
+    pub provider: Option<ThreadVoiceProvider>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]

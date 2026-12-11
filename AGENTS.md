@@ -87,7 +87,7 @@ In the xkodr-rs folder where the rust code lives:
   - Avoid adding new standalone methods to `xkodr-rs/tui/src/chatwidget.rs` unless the change is
     trivial; prefer new modules/files and keep `chatwidget.rs` focused on orchestration.
 - When running Rust commands (e.g. `just fix` or `bazel test`) be patient with the command and never try to kill them using the PID. Rust lock can make the execution slow, this is expected.
-- Use scoped Bazel targets for Rust build, check, test, and lint validation instead of `cargo check`, `cargo build`, or `cargo test`. This reuses remote execution and cache for faster release builds while avoiding local `xkodr-rs/target` artifacts.
+- Never run local builds. Use scoped Bazel targets with BuildBuddy remote build execution for Rust build, check, test, and lint validation; explicitly pass `--config=buildbuddy-generic-rbe` (or an approved BuildBuddy RBE config) because plain Bazel commands and most `just` recipes do not enable RBE. Do not use Cargo build/check/test commands. If RBE is unavailable, stop and report the blocker instead of falling back to local execution. This avoids local `xkodr-rs/target` artifacts.
 
 Run `just fmt` (in the `xkodr-rs` directory) automatically after you have finished making code changes anywhere in this repository; do not ask for approval to run it.
 

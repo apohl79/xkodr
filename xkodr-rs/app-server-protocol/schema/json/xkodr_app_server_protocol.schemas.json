@@ -23819,7 +23819,8 @@
       "ThreadVoiceProvider": {
         "enum": [
           "local",
-          "live"
+          "live",
+          "deepgram"
         ],
         "type": "string"
       },
@@ -23841,6 +23842,15 @@
         "properties": {
           "available": {
             "type": "boolean"
+          },
+          "deepgramAvailable": {
+            "type": "boolean"
+          },
+          "deepgramUnavailableReason": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "liveAvailable": {
             "type": "boolean"
@@ -23866,6 +23876,7 @@
         },
         "required": [
           "available",
+          "deepgramAvailable",
           "liveAvailable",
           "voices"
         ],
@@ -23878,6 +23889,17 @@
           "locale": {
             "type": "string"
           },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/ThreadVoiceProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to use local speech synthesis."
+          },
           "text": {
             "type": "string"
           },
@@ -23885,7 +23907,7 @@
             "type": "string"
           },
           "voice": {
-            "description": "Omit to choose the local voice from locale.",
+            "description": "Omit to choose the voice from the provider and locale.",
             "type": [
               "string",
               "null"
@@ -23922,6 +23944,17 @@
           "locale": {
             "description": "Use \"auto\" or an empty string to detect the spoken language.",
             "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/v2/ThreadVoiceProvider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to use local speech recognition."
           },
           "threadId": {
             "type": "string"

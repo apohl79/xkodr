@@ -66,9 +66,10 @@
       <div class="voice-menu-heading">Voice provider</div>
       <button id="voice-provider-auto" type="button" role="menuitemradio" aria-checked="true">Automatic (GPT-Live when available)</button>
       <button id="voice-provider-live" type="button" role="menuitemradio" aria-checked="false">GPT-Live</button>
+      <button id="voice-provider-deepgram" type="button" role="menuitemradio" aria-checked="false">Deepgram STT/TTS</button>
       <button id="voice-provider-local" type="button" role="menuitemradio" aria-checked="false">Local STT/TTS</button>
       <div role="group" aria-label="Local speech language">
-        <div class="voice-menu-heading">Local speech language</div>
+        <div class="voice-menu-heading">Speech language</div>
         <button id="voice-language-auto" type="button" role="menuitemradio" aria-checked="true">Auto (detect from speech)</button>
         <button id="voice-language-en" type="button" role="menuitemradio" aria-checked="false">English</button>
         <button id="voice-language-de" type="button" role="menuitemradio" aria-checked="false">Deutsch</button>
@@ -83,7 +84,7 @@
         <select id="voice-selection" aria-label="Speech voice"></select>
       </label>
       <div id="voice-status" class="voice-menu-note" role="status" aria-live="polite"></div>
-      <div id="voice-backend-note" class="voice-menu-note">GPT-Live needs a host OpenAI API key. Local speech models run on the host.</div>
+      <div id="voice-backend-note" class="voice-menu-note">Deepgram needs a key stored in /model-manager or DEEPGRAM_API_KEY on the connected host. GPT-Live needs a host OpenAI API key; local speech models run on the host.</div>
     </div>
     <button id="quote-selection" type="button" hidden>❞ Quote</button>
     <div id="notice" role="alert" hidden></div>

@@ -36,6 +36,8 @@ impl fmt::Debug for ProviderCredentialStore {
 struct ProviderCredentials {
     schema_version: u32,
     api_keys: BTreeMap<String, String>,
+    #[serde(default)]
+    deepgram_voice_api_key: Option<String>,
 }
 
 impl ProviderCredentialStore {
@@ -70,6 +72,46 @@ impl ProviderCredentialStore {
 
     pub fn has_api_key(&self, provider_id: &str) -> std::io::Result<bool> {
         self.api_key(provider_id).map(|api_key| api_key.is_some())
+    }
+
+    pub fn deepgram_voice_api_key(&self) -> std::io::Result<Option<String>> {
+        Ok(self.load()?.deepgram_voice_api_key)
+    }
+
+    pub fn has_deepgram_voice_api_key(&self) -> std::io::Result<bool> {
+        self.deepgram_voice_api_key()
+            .map(|api_key| api_key.is_some())
+    }
+
+    pub fn set_deepgram_voice_api_key(&self, api_key: &str) -> std::io::Result<()> {
+        let api_key = api_key.trim();
+        if api_key.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Deepgram API key must not be empty",
+            ));
+        }
+        let _guard = CREDENTIAL_WRITE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut credentials = self.load_from_storage()?;
+        credentials.deepgram_voice_api_key = Some(api_key.to_string());
+        self.save(&credentials)?;
+        self.cache_credentials(credentials);
+        Ok(())
+    }
+
+    pub fn delete_deepgram_voice_api_key(&self) -> std::io::Result<bool> {
+        let _guard = CREDENTIAL_WRITE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut credentials = self.load_from_storage()?;
+        let deleted = credentials.deepgram_voice_api_key.take().is_some();
+        if deleted {
+            self.save(&credentials)?;
+        }
+        self.cache_credentials(credentials);
+        Ok(deleted)
     }
 
     pub fn set_api_key(&self, provider_id: &str, api_key: &str) -> std::io::Result<()> {
@@ -132,6 +174,7 @@ impl ProviderCredentialStore {
             let credentials = ProviderCredentials {
                 schema_version: PROVIDER_CREDENTIALS_SCHEMA_VERSION,
                 api_keys: BTreeMap::new(),
+                deepgram_voice_api_key: None,
             };
             return Ok(credentials);
         };

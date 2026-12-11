@@ -113,6 +113,7 @@ impl ModelManagerRequestProcessor {
                     .insert(model_id, ManagedModel { info, prices: None });
             }
         }
+        let deepgram_provider_id = self.deepgram_credential_provider_id();
         let mut providers = Vec::with_capacity(registry.providers.len());
         for (provider_id, provider) in registry.providers {
             let api_key_configured = self.provider_has_api_key(&provider_id)?;
@@ -179,6 +180,20 @@ impl ModelManagerRequestProcessor {
                 models,
             });
         }
+        providers.push(ManagedProviderSettings {
+            id: deepgram_provider_id.clone(),
+            display_name: super::DEEPGRAM_CREDENTIAL_DISPLAY_NAME.to_string(),
+            default_model: String::new(),
+            fast_model: String::new(),
+            default_reasoning_effort: ReasoningEffort::None,
+            api_key_configured: self
+                .credentials
+                .has_deepgram_voice_api_key()
+                .map_err(credential_error)?,
+            oauth_supported: false,
+            oauth_configured: false,
+            models: Vec::new(),
+        });
         Ok(ModelManagerReadResponse { providers })
     }
 
@@ -314,8 +329,13 @@ impl ModelManagerRequestProcessor {
         &self,
         params: ModelProviderApiKeySetParams,
     ) -> Result<ModelProviderApiKeySetResponse, JSONRPCErrorError> {
+        let deepgram_provider = params.provider_id == self.deepgram_credential_provider_id();
         self.require_external_provider(&params.provider_id)?;
-        if params.provider_id == ANTHROPIC_PROVIDER_ID {
+        if deepgram_provider {
+            self.credentials
+                .set_deepgram_voice_api_key(&params.api_key)
+                .map_err(credential_error)?;
+        } else if params.provider_id == ANTHROPIC_PROVIDER_ID {
             let _operation_guard = self.anthropic_oauth_operation_lock.lock().await;
             cancel_active_anthropic_oauth_login(&self.anthropic_oauth_login_state).await;
             replace_anthropic_oauth_with_api_key(
@@ -337,11 +357,17 @@ impl ModelManagerRequestProcessor {
         &self,
         params: ModelProviderApiKeyDeleteParams,
     ) -> Result<ModelProviderApiKeyDeleteResponse, JSONRPCErrorError> {
+        let deepgram_provider = params.provider_id == self.deepgram_credential_provider_id();
         self.require_external_provider(&params.provider_id)?;
-        let deleted = self
-            .credentials
-            .delete_api_key(&params.provider_id)
-            .map_err(credential_error)?;
+        let deleted = if deepgram_provider {
+            self.credentials
+                .delete_deepgram_voice_api_key()
+                .map_err(credential_error)?
+        } else {
+            self.credentials
+                .delete_api_key(&params.provider_id)
+                .map_err(credential_error)?
+        };
         Ok(ModelProviderApiKeyDeleteResponse { deleted })
     }
 
@@ -471,12 +497,21 @@ impl ModelManagerRequestProcessor {
                 "use account/login/start or account/logout for OpenAI credentials",
             ));
         }
-        if self.registry.snapshot().provider(provider_id).is_none() {
+        if provider_id == self.deepgram_credential_provider_id() {
+            return Ok(());
+        }
+        let registry = self.registry.snapshot();
+        if registry.provider(provider_id).is_none() {
             return Err(invalid_params(format!(
                 "unknown model provider `{provider_id}`"
             )));
         }
         Ok(())
+    }
+
+    fn deepgram_credential_provider_id(&self) -> String {
+        let registry = self.registry.snapshot();
+        super::deepgram_credential_provider_id(&self.config, registry.providers.keys().cloned())
     }
 }
 

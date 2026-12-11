@@ -17,6 +17,7 @@ use crate::app_event::ModelManagerUiAction;
 use crate::render::renderable::Renderable;
 
 const MODEL_MANAGER_LOADING_VIEW_ID: &str = "model-manager-loading";
+const DEEPGRAM_CREDENTIAL_DISPLAY_NAME: &str = "Deepgram Speech API";
 
 impl ChatWidget {
     pub fn open_model_manager_api_key_setting(&mut self) {
@@ -66,18 +67,27 @@ impl ChatWidget {
             .into_iter()
             .map(|provider| {
                 let action_provider = provider.clone();
-                SelectionItem {
-                    name: provider.display_name.clone(),
-                    description: Some(format!(
+                let credential_only = provider.display_name == DEEPGRAM_CREDENTIAL_DISPLAY_NAME
+                    && provider.models.is_empty();
+                let description = if credential_only {
+                    format!("speech API · auth: {}", provider_auth_status(&provider))
+                } else {
+                    format!(
                         "smart: {} · fast: {} · auth: {}",
                         provider.default_model,
                         provider.fast_model,
                         provider_auth_status(&provider)
-                    )),
+                    )
+                };
+                SelectionItem {
+                    name: provider.display_name.clone(),
+                    description: Some(description),
                     actions: vec![Box::new(move |tx| {
-                        tx.send(AppEvent::ModelManagerUi(
-                            ModelManagerUiAction::OpenProvider(action_provider.clone()),
-                        ));
+                        tx.send(AppEvent::ModelManagerUi(if credential_only {
+                            ModelManagerUiAction::OpenAuthentication(action_provider.clone())
+                        } else {
+                            ModelManagerUiAction::OpenProvider(action_provider.clone())
+                        }));
                     })],
                     dismiss_on_select: false,
                     ..Default::default()

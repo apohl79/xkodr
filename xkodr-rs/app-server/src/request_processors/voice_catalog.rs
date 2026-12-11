@@ -41,7 +41,14 @@ const LIVE_VOICES: &[(&str, &str)] = &[
     ("noeul", "Noeul · 한국어"),
 ];
 
-pub(super) fn voices(live_available: bool) -> Vec<ThreadVoice> {
+const DEEPGRAM_VOICES: &[(&str, &str, &str)] = &[
+    ("aura-2-thalia-en", "Thalia · English", "en"),
+    ("aura-2-apollo-en", "Apollo · English", "en"),
+    ("aura-2-viktoria-de", "Viktoria · Deutsch", "de"),
+    ("aura-2-julius-de", "Julius · Deutsch", "de"),
+];
+
+pub(super) fn voices(live_available: bool, deepgram_available: bool) -> Vec<ThreadVoice> {
     let mut voices: Vec<_> = LOCAL_VOICES
         .iter()
         .map(|(id, name, _)| ThreadVoice {
@@ -55,6 +62,13 @@ pub(super) fn voices(live_available: bool) -> Vec<ThreadVoice> {
             id: (*id).to_string(),
             name: (*name).to_string(),
             provider: ThreadVoiceProvider::Live,
+        }));
+    }
+    if deepgram_available {
+        voices.extend(DEEPGRAM_VOICES.iter().map(|(id, name, _)| ThreadVoice {
+            id: (*id).to_string(),
+            name: (*name).to_string(),
+            provider: ThreadVoiceProvider::Deepgram,
         }));
     }
     voices
@@ -74,4 +88,27 @@ pub(super) fn local_voice_locale(voice: &str) -> Result<&'static str, JSONRPCErr
         .iter()
         .find_map(|(id, _, locale)| (*id == voice).then_some(*locale))
         .ok_or_else(|| invalid_request("unknown local voice"))
+}
+
+pub(super) fn deepgram_voice(
+    voice: Option<&str>,
+    locale: &str,
+) -> Result<&'static str, JSONRPCErrorError> {
+    let default = if locale == "de" {
+        "aura-2-viktoria-de"
+    } else {
+        "aura-2-thalia-en"
+    };
+    let voice = voice.unwrap_or(default);
+    DEEPGRAM_VOICES
+        .iter()
+        .find_map(|(id, _, _)| (*id == voice).then_some(*id))
+        .ok_or_else(|| invalid_request("unknown Deepgram voice"))
+}
+
+pub(super) fn deepgram_voice_locale(voice: &str) -> Result<&'static str, JSONRPCErrorError> {
+    DEEPGRAM_VOICES
+        .iter()
+        .find_map(|(id, _, locale)| (*id == voice).then_some(*locale))
+        .ok_or_else(|| invalid_request("unknown Deepgram voice"))
 }

@@ -22,6 +22,7 @@ use xkodr_app_server_protocol::ThreadVoiceEndOfUtteranceParams;
 use xkodr_app_server_protocol::ThreadVoiceEndOfUtteranceResponse;
 use xkodr_app_server_protocol::ThreadVoiceLiveSessionParams;
 use xkodr_app_server_protocol::ThreadVoiceLiveSessionResponse;
+use xkodr_app_server_protocol::ThreadVoiceProvider;
 use xkodr_app_server_protocol::ThreadVoiceStatusParams;
 use xkodr_app_server_protocol::ThreadVoiceStatusResponse;
 use xkodr_app_server_protocol::ThreadVoiceSynthesizeParams;
@@ -30,12 +31,16 @@ use xkodr_app_server_protocol::ThreadVoiceTranscribeParams;
 use xkodr_app_server_protocol::ThreadVoiceTranscribeResponse;
 use xkodr_http_client::ClientRouteClass;
 use xkodr_install_context::InstallContext;
+use xkodr_login::ProviderCredentialStore;
 use xkodr_login::XkodrAuth;
 
 const MAX_INPUT_AUDIO_BYTES: usize = 1_000_000;
 const MAX_TTS_TEXT_BYTES: usize = 1200;
+const MAX_TTS_AUDIO_BYTES: usize = 2_800_000;
 const MAX_LIVE_SDP_BYTES: usize = 24 * 1024;
 const LIVE_SESSIONS_ENDPOINT: &str = "https://api.openai.com/v1/live/sessions";
+const DEEPGRAM_LISTEN_ENDPOINT: &str = "https://api.deepgram.com/v1/listen";
+const DEEPGRAM_SPEAK_ENDPOINT: &str = "https://api.deepgram.com/v1/speak";
 const MAX_WORKER_REQUEST_BYTES: usize = 1_500_000;
 const MAX_WORKER_RESPONSE_BYTES: usize = 4_000_000;
 const VOICE_WORKER_OPERATION_TIMEOUT: Duration = Duration::from_secs(240);
@@ -44,6 +49,7 @@ const VOICE_WORKER_LOCK_POLL_INTERVAL: Duration = Duration::from_millis(25);
 #[derive(Clone)]
 pub(crate) struct VoiceRequestProcessor {
     auth_manager: Arc<AuthManager>,
+    provider_credentials: ProviderCredentialStore,
     thread_manager: Arc<ThreadManager>,
     config: Arc<Config>,
     runtime: Result<VoiceRuntime, String>,
@@ -70,6 +76,7 @@ impl VoiceRequestProcessor {
         config: Arc<Config>,
     ) -> Self {
         Self {
+            provider_credentials: auth_manager.provider_credentials(),
             auth_manager,
             thread_manager,
             config,
@@ -100,6 +107,13 @@ impl VoiceRequestProcessor {
                     )
                 })
         };
+        let deepgram_key = self.deepgram_api_key();
+        let deepgram_unavailable_reason = match deepgram_key {
+            Ok(Some(_)) => unavailable_reason.clone(),
+            Ok(None) => Some("Configure a Deepgram API key in /model-manager on the connected host, or set DEEPGRAM_API_KEY.".to_string()),
+            Err(_) => Some("Deepgram is unavailable because its API key could not be read from the host credential store.".to_string()),
+        };
+        let deepgram_available = deepgram_unavailable_reason.is_none();
         Ok(ThreadVoiceStatusResponse {
             available: unavailable_reason.is_none(),
             unavailable_reason,
@@ -107,7 +121,9 @@ impl VoiceRequestProcessor {
             live_unavailable_reason: (!live_available).then(|| {
                 "GPT-Live requires an OpenAI API key configured on the host; OAuth alone is not supported.".to_string()
             }),
-            voices: voice_catalog::voices(live_available),
+            deepgram_available,
+            deepgram_unavailable_reason,
+            voices: voice_catalog::voices(live_available, deepgram_available),
         })
     }
 
@@ -202,6 +218,23 @@ impl VoiceRequestProcessor {
         if audio.is_empty() || audio.len() > MAX_INPUT_AUDIO_BYTES {
             return Err(invalid_request("voice recording size is invalid"));
         }
+        if matches!(
+            params.provider.as_ref(),
+            Some(ThreadVoiceProvider::Deepgram)
+        ) {
+            self.require_voice_available(&params.thread_id).await?;
+            let locale = if params.locale.eq_ignore_ascii_case("auto") {
+                "auto"
+            } else {
+                normalize_locale(&params.locale)
+            };
+            return self.deepgram_transcribe(&audio, locale).await;
+        }
+        if matches!(params.provider.as_ref(), Some(ThreadVoiceProvider::Live)) {
+            return Err(invalid_request(
+                "GPT-Live does not use transcription requests",
+            ));
+        }
         let response = self
             .worker_request(serde_json::json!({
                 "action": "transcribe",
@@ -267,14 +300,33 @@ impl VoiceRequestProcessor {
         params: ThreadVoiceSynthesizeParams,
     ) -> Result<ThreadVoiceSynthesizeResponse, JSONRPCErrorError> {
         self.require_voice_available(&params.thread_id).await?;
-        let locale = match params.voice.as_deref() {
-            Some(voice) => voice_catalog::local_voice_locale(voice)?,
-            None => normalize_locale(&params.locale),
+        let is_deepgram = matches!(
+            params.provider.as_ref(),
+            Some(ThreadVoiceProvider::Deepgram)
+        );
+        let locale = match params.provider.as_ref() {
+            Some(ThreadVoiceProvider::Deepgram) => match params.voice.as_deref() {
+                Some(voice) => voice_catalog::deepgram_voice_locale(voice)?,
+                None => normalize_locale(&params.locale),
+            },
+            Some(ThreadVoiceProvider::Live) => {
+                return Err(invalid_request("GPT-Live does not use synthesis requests"));
+            }
+            Some(ThreadVoiceProvider::Local) | None => match params.voice.as_deref() {
+                Some(voice) => voice_catalog::local_voice_locale(voice)?,
+                None => normalize_locale(&params.locale),
+            },
         };
         if params.text.trim().is_empty() || params.text.len() > MAX_TTS_TEXT_BYTES {
             return Err(invalid_request(
                 "speech text must contain 1–1200 UTF-8 bytes",
             ));
+        }
+        if is_deepgram {
+            self.require_voice_available(&params.thread_id).await?;
+            return self
+                .deepgram_synthesize(&params.text, &locale, params.voice.as_deref())
+                .await;
         }
         let response = self
             .worker_request(serde_json::json!({
@@ -290,6 +342,114 @@ impl VoiceRequestProcessor {
             .ok_or_else(|| internal_error("local speech synthesis returned no audio"))?;
         Ok(ThreadVoiceSynthesizeResponse {
             audio_base64: audio_base64.to_string(),
+        })
+    }
+
+    async fn deepgram_transcribe(
+        &self,
+        audio: &[u8],
+        locale: &str,
+    ) -> Result<ThreadVoiceTranscribeResponse, JSONRPCErrorError> {
+        let api_key = self.deepgram_api_key()?.ok_or_else(|| {
+            invalid_request(
+                "Configure a Deepgram API key in /model-manager on the connected host, or set DEEPGRAM_API_KEY.",
+            )
+        })?;
+        let endpoint = if locale.eq_ignore_ascii_case("auto") {
+            format!(
+                "{DEEPGRAM_LISTEN_ENDPOINT}?model=nova-3-general&smart_format=true&detect_language=true"
+            )
+        } else {
+            format!("{DEEPGRAM_LISTEN_ENDPOINT}?model=nova-3&smart_format=true&language={locale}")
+        };
+        let client = self
+            .config
+            .http_client_factory()
+            .build_client_without_request_logging(&endpoint, ClientRouteClass::Api)
+            .map_err(|_| internal_error("could not prepare the Deepgram connection"))?;
+        let response = client
+            .post(&endpoint)
+            .header("Authorization", format!("Token {api_key}"))
+            .header("Content-Type", "audio/wav")
+            .timeout(Duration::from_secs(30))
+            .body(audio.to_vec())
+            .send()
+            .await
+            .map_err(|_| internal_error("Deepgram transcription request failed"))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(internal_error(format!(
+                "Deepgram transcription request failed with HTTP {status}"
+            )));
+        }
+        let body = response
+            .bytes()
+            .await
+            .map_err(|_| internal_error("Deepgram returned an invalid transcription response"))?;
+        if body.len() > MAX_INPUT_AUDIO_BYTES {
+            return Err(internal_error(
+                "Deepgram transcription response is too large",
+            ));
+        }
+        let response: JsonValue = serde_json::from_slice(&body)
+            .map_err(|_| internal_error("Deepgram returned an invalid transcription response"))?;
+        let channel = response.pointer("/results/channels/0");
+        let text = channel
+            .and_then(|channel| channel.pointer("/alternatives/0/transcript"))
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| internal_error("Deepgram returned no transcription"))?;
+        Ok(ThreadVoiceTranscribeResponse {
+            text: text.to_string(),
+            language: channel
+                .and_then(|channel| channel.get("detected_language"))
+                .and_then(JsonValue::as_str)
+                .map(str::to_string),
+        })
+    }
+
+    async fn deepgram_synthesize(
+        &self,
+        text: &str,
+        locale: &str,
+        voice: Option<&str>,
+    ) -> Result<ThreadVoiceSynthesizeResponse, JSONRPCErrorError> {
+        let api_key = self.deepgram_api_key()?.ok_or_else(|| {
+            invalid_request(
+                "Configure a Deepgram API key in /model-manager on the connected host, or set DEEPGRAM_API_KEY.",
+            )
+        })?;
+        let model = voice_catalog::deepgram_voice(voice, locale)?;
+        let endpoint =
+            format!("{DEEPGRAM_SPEAK_ENDPOINT}?model={model}&container=wav&sample_rate=24000");
+        let client = self
+            .config
+            .http_client_factory()
+            .build_client_without_request_logging(&endpoint, ClientRouteClass::Api)
+            .map_err(|_| internal_error("could not prepare the Deepgram connection"))?;
+        let response = client
+            .post(&endpoint)
+            .header("Authorization", format!("Token {api_key}"))
+            .header("Content-Type", "application/json")
+            .timeout(Duration::from_secs(60))
+            .json(&serde_json::json!({ "text": text }))
+            .send()
+            .await
+            .map_err(|_| internal_error("Deepgram synthesis request failed"))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(internal_error(format!(
+                "Deepgram synthesis request failed with HTTP {status}"
+            )));
+        }
+        let audio = response
+            .bytes()
+            .await
+            .map_err(|_| internal_error("Deepgram returned invalid audio"))?;
+        if audio.is_empty() || audio.len() > MAX_TTS_AUDIO_BYTES {
+            return Err(internal_error("Deepgram audio response size is invalid"));
+        }
+        Ok(ThreadVoiceSynthesizeResponse {
+            audio_base64: STANDARD.encode(audio),
         })
     }
 
@@ -393,6 +553,20 @@ impl VoiceRequestProcessor {
             return Err(internal_error(message.to_string()));
         }
         Ok(response)
+    }
+}
+
+impl VoiceRequestProcessor {
+    fn deepgram_api_key(&self) -> Result<Option<String>, JSONRPCErrorError> {
+        let stored_key = self
+            .provider_credentials
+            .deepgram_voice_api_key()
+            .map_err(|error| internal_error(format!("failed to read Deepgram API key: {error}")))?;
+        Ok(stored_key.filter(|key| !key.trim().is_empty()).or_else(|| {
+            std::env::var("DEEPGRAM_API_KEY")
+                .ok()
+                .filter(|key| !key.trim().is_empty())
+        }))
     }
 }
 

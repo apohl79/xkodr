@@ -1,5 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "ThreadVoiceProvider": {
+      "enum": [
+        "local",
+        "live",
+        "deepgram"
+      ],
+      "type": "string"
+    }
+  },
   "properties": {
     "audioBase64": {
       "type": "string"
@@ -7,6 +17,17 @@
     "locale": {
       "description": "Use \"auto\" or an empty string to detect the spoken language.",
       "type": "string"
+    },
+    "provider": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ThreadVoiceProvider"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Omit to use local speech recognition."
     },
     "threadId": {
       "type": "string"

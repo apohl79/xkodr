@@ -23,7 +23,8 @@
     "ThreadVoiceProvider": {
       "enum": [
         "local",
-        "live"
+        "live",
+        "deepgram"
       ],
       "type": "string"
     }
@@ -31,6 +32,15 @@
   "properties": {
     "available": {
       "type": "boolean"
+    },
+    "deepgramAvailable": {
+      "type": "boolean"
+    },
+    "deepgramUnavailableReason": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "liveAvailable": {
       "type": "boolean"
@@ -56,6 +66,7 @@
   },
   "required": [
     "available",
+    "deepgramAvailable",
     "liveAvailable",
     "voices"
   ],
