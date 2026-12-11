@@ -49,14 +49,14 @@ final class DesktopNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func receive(_ event: [String: Any], host: URL, username: String?) {
+    func receive(_ event: [String: Any], host: URL, hostname: String, username: String?) {
         guard let kind = event["kind"] as? String, ["inputNeeded", "turnFinished"].contains(kind),
               let username, event["username"] as? String == username,
               let route = SessionRoute(info: event.merging(["host": host.absoluteString]) { _, new in new })
         else { return }
         let content = UNMutableNotificationContent()
         content.title = kind == "inputNeeded" ? "Xkodr needs your input" : "Xkodr turn finished"
-        content.subtitle = DiscoveredHost.displayName(for: host.host ?? "Xkodr")
+        content.subtitle = DiscoveredHost.displayName(for: hostname)
         content.body = String(route.projectName.prefix(120))
         content.sound = .default
         content.userInfo = route.info

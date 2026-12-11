@@ -64,14 +64,21 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         window.setFrameAutosaveName("Hosts")
         window.isMovableByWindowBackground = true
         window.contentView = NSHostingView(rootView: HostSelector { [weak self] host in
-            self?.openHost(host.url)
+            self?.openHost(host.url, hostname: host.hostname)
         }.preferredColorScheme(.dark))
         selector = window
         window.makeKeyAndOrderFront(nil)
     }
 
-    func openHost(_ url: URL, route: SessionRoute? = nil, restoring: Bool = false) {
+    func openHost(_ url: URL, route: SessionRoute? = nil, restoring: Bool = false, hostname: String? = nil) {
         guard let url = DiscoveredHost.validatedURL(url.absoluteString)?.appendingPathComponent("") else { return }
+        if let hostname {
+            var hostnames = defaults.dictionary(forKey: "connectedHostnames") as? [String: String] ?? [:]
+            hostnames[url.absoluteString] = hostname
+            defaults.set(hostnames, forKey: "connectedHostnames")
+        }
+        let hostname = hostname
+            ?? (defaults.dictionary(forKey: "connectedHostnames") as? [String: String])?[url.absoluteString]
         let isLocalHost = HostSelector.readLocalHost()?.url.appendingPathComponent("") == url
         let key = isLocalHost ? "local" : url.absoluteString
         if let connection = connections[key], let store = HostDevicePairing.dataStore(for: url),
@@ -79,11 +86,12 @@ final class DesktopAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             connection.window?.close()
         }
         if let connection = connections[key] {
+            if let hostname { connection.hostname = hostname }
             connection.window?.makeKeyAndOrderFront(nil)
             if let route { connection.navigate(to: route) }
             return
         }
-        let connection = HostConnection(url: url)
+        let connection = HostConnection(url: url, hostname: hostname)
         let window = makeWindow(title: DiscoveredHost.displayName(for: url.host ?? "Xkodr"), size: NSSize(width: 1200, height: 800))
         if let port = url.port { window.title += ":\(port)" }
         window.minSize = NSSize(width: 720, height: 480)

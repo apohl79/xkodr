@@ -148,7 +148,7 @@ private struct HostScreen: View {
 
     var body: some View {
         HostWebView(
-            url: host.url, reload: reload, error: $error, route: route,
+            url: host.url, hostname: host.displayName, reload: reload, error: $error, route: route,
             onRouteHandled: onRouteHandled, disconnect: disconnect
         )
             .task { await MobileNotifications.shared.requestPermission() }

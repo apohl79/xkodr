@@ -5,6 +5,7 @@ import WebKit
 @MainActor
 final class HostConnection: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     private(set) var url: URL
+    var hostname: String
     let isLocalHost: Bool
     let webView: HostWebView
     var window: NSWindow?
@@ -22,8 +23,9 @@ final class HostConnection: NSObject, ObservableObject, WKNavigationDelegate, WK
     private var localMonitor: Task<Void, Never>?
     private var retryLocalConnection = false
 
-    init(url: URL) {
+    init(url: URL, hostname: String? = nil) {
         self.url = url
+        self.hostname = hostname ?? url.host ?? "Xkodr"
         let defaults = UserDefaults.standard
         isLocalHost = HostSelector.readLocalHost()?.url.appendingPathComponent("") == url
         viewStateKey = "hostView:\(isLocalHost ? "local" : url.absoluteString)"
@@ -162,7 +164,7 @@ final class HostConnection: NSObject, ObservableObject, WKNavigationDelegate, WK
         case "website":
             receiveWebsiteCommand(event)
         default:
-            DesktopNotifications.shared.receive(event, host: url, username: username)
+            DesktopNotifications.shared.receive(event, host: url, hostname: hostname, username: username)
         }
     }
 

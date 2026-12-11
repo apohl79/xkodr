@@ -57,7 +57,7 @@ final class MobileNotifications: NSObject, ObservableObject, UNUserNotificationC
         await PushSubscription.shared.permissionChanged()
     }
 
-    func receive(_ body: Any, host: URL) {
+    func receive(_ body: Any, host: URL, hostname: String) {
         guard !PushSubscription.shared.usesRemotePush, PushSubscription.shared.isSelected(host),
               let event = body as? [String: Any],
               let kind = event["kind"] as? String,
@@ -70,7 +70,7 @@ final class MobileNotifications: NSObject, ObservableObject, UNUserNotificationC
         let content = UNMutableNotificationContent()
         content.title = kind == "inputNeeded" ? "Xkodr needs your input" : "Xkodr turn finished"
         content.body = String(project.prefix(120))
-        content.subtitle = DiscoveredHost.displayName(for: host.host ?? "Xkodr")
+        content.subtitle = hostname
         content.sound = .default
         content.userInfo = PushSubscription.shared.notificationInfo.merging([
             "username": username,
