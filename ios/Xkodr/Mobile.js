@@ -59,6 +59,10 @@
         flex-shrink: 0; min-height: 44px; font-size: 11px; box-shadow: none;
       }
       .ios-phone #input { min-height: 44px; }
+      .session-tab .close-tab {
+        align-self: stretch; margin: -3px -7px -3px 0; padding: 0 9px;
+        font-size: 22px; line-height: 22px; min-width: 32px;
+      }
     `);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, scrollingStyle];
     const quote = document.getElementById("quote-selection");
