@@ -382,11 +382,11 @@ window.XkodrPluginPanels = class {
     return entry;
   }
 
-  // Fallback panels have no session tab to close them; reclaim the ones nobody used or showed.
+  // Fallback panels have no session tab to close them; reclaim the ones whose session is not open and that were unused for 12 hours.
   sweepFallback() {
-    const idleMs = 30 * 60_000;
+    const idleMs = 12 * 60 * 60_000;
     for (const entry of [...this.entries.values()]) {
-      if (entry.fallback && entry.key !== this.key && Date.now() - entry.usedAt > idleMs) {
+      if (entry.fallback && JSON.parse(entry.key)[0] === "fallback" && Date.now() - entry.usedAt > idleMs) {
         this.closeWebsite(entry.panelId, entry.key);
       }
     }
