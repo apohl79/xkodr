@@ -1,15 +1,20 @@
 (() => {
   const send = (body) => window.webkit.messageHandlers.xkodrNotifications.postMessage(body);
+  let hostReady = false;
   const ready = () => {
     const host = document.getElementById("host-view");
     send({
       kind: "pushReady",
-      ready: Boolean(host && !host.hidden && document.visibilityState === "visible"),
+      ready: Boolean(hostReady && host && !host.hidden && document.visibilityState === "visible"),
     });
   };
   const host = document.getElementById("host-view");
   if (host) new MutationObserver(ready).observe(host, { attributes: true, attributeFilter: ["hidden"] });
   document.addEventListener("visibilitychange", ready);
+  window.addEventListener("xkodr-host-ready", () => {
+    hostReady = true;
+    ready();
+  });
   const access = document.getElementById("access-view") || document.getElementById("login-view");
   if (access) {
     const hosts = document.createElement("button");
