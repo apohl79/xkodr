@@ -395,6 +395,8 @@ class HostHandler(BaseHTTPRequestHandler):
                 "style-src-attr 'unsafe-inline'"
                 if session_frame
                 else "default-src 'self'; script-src 'self'; style-src 'self'; "
+                # Remote website panels stream screenshots as data: URLs.
+                "img-src 'self' data:; "
                 "frame-src 'self' slack:; "
                 "style-src-elem 'self' 'unsafe-inline'; "
                 # xterm's DOM renderer applies 24-bit colors as inline style attributes.
