@@ -70,7 +70,7 @@ class HostBrowser:
                 account = self.panels.auth.account(target["cookie"])
         if not candidates and (provider_id := self._provider(account)) is not None:
             if action == "list":
-                return {"result": self._provider_list(thread_id, [provider_id])}
+                return {"result": self._provider_list(thread_id, self._all_providers())}
             return self._provider_command(account, thread_id, action, arguments, timeout, provider_id)
         session = self._session(account, thread_id)
         with self.panels.lock:
@@ -85,9 +85,12 @@ class HostBrowser:
         if action == "list":
             providers = self._all_providers()
             if providers:
-                result["result"] = (result["result"] or []) + self._provider_list(
-                    thread_id, providers
-                )
+                listed = result["result"] or []
+                known = {panel.get("panelId") for panel in listed}
+                result["result"] = listed + [
+                    panel for panel in self._provider_list(thread_id, providers)
+                    if panel["panelId"] not in known
+                ]
         return result
 
     def remote(self, account, workspace_id, project_name, thread_id, body):
