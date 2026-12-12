@@ -25,7 +25,7 @@
     const top = viewport?.offsetTop || 0;
     const width = viewport?.width || innerWidth;
     const height = viewport?.height || innerHeight;
-    const bounds = activeButton.getBoundingClientRect();
+    const bounds = document.getElementById("tools").getBoundingClientRect();
     menu.style.maxHeight = `${Math.max(0, Math.min(height / 2, bounds.top - top - 16))}px`;
     menu.style.left = `${Math.max(left + 8, Math.min(bounds.left, left + width - menu.offsetWidth - 8))}px`;
     menu.style.top = `${Math.max(top + 8, bounds.top - menu.offsetHeight - 8)}px`;
@@ -116,7 +116,13 @@
         button.type = "button";
         button.title = declaration.title;
         button.setAttribute("aria-label", declaration.title);
-        button.textContent = `${declaration.icon || "⚙"} ${declaration.title}`;
+        const icon = document.createElement("span");
+        icon.className = "tool-icon";
+        icon.textContent = declaration.icon || "⚙";
+        const label = document.createElement("span");
+        label.className = "tool-label";
+        label.textContent = declaration.title;
+        button.append(icon, label);
         if (declaration.mode === "menu") {
           button.setAttribute("aria-haspopup", "menu");
           button.setAttribute("aria-expanded", "false");
