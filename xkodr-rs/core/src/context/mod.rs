@@ -17,7 +17,6 @@ pub use xkodr_core_context::InternalContextSource;
 pub use xkodr_core_context::InternalModelContextFragment;
 pub use xkodr_core_context::InvalidInternalContextSource;
 pub(crate) use xkodr_core_context::MultiAgentModeInstructions;
-pub(crate) use xkodr_core_context::NetworkContext;
 pub use xkodr_core_context::PermissionsInstructions;
 pub(crate) use xkodr_core_context::SkillInstructions;
 pub(crate) use xkodr_core_context::SubagentNotification;

@@ -31,7 +31,6 @@ pub use available_skills_instructions::AvailableSkillsInstructions;
 pub use contextual_user_message::is_contextual_user_fragment;
 pub use contextual_user_message::parse_visible_hook_prompt_message;
 pub use environment_context::FileSystemContext;
-pub use environment_context::NetworkContext;
 pub use environments_instructions::EnvironmentsInstructions;
 pub use hook_additional_context::HookAdditionalContext;
 pub use inter_agent_completion_message::InterAgentCompletionMessage;

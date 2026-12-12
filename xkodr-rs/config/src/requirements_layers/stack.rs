@@ -196,7 +196,6 @@ fn populate_merged_regular_fields_with_sources(
         apps,
         rules: _,
         enforce_residency,
-        network,
         permissions,
         models,
     } = requirements;
@@ -218,7 +217,6 @@ fn populate_merged_regular_fields_with_sources(
     set_sourced!(marketplaces, &["marketplaces"]);
     set_sourced!(apps, &["apps"]);
     set_sourced!(enforce_residency, &["enforce_residency"]);
-    set_sourced!(network, &["experimental_network"]);
     set_sourced!(permissions, &["permissions"]);
     set_sourced!(models, &["models"]);
 }

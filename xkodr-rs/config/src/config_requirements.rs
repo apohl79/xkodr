@@ -156,8 +156,6 @@ pub struct ConfigRequirements {
     pub marketplaces: Option<Sourced<MarketplaceRequirementsToml>>,
     pub exec_policy: Option<Sourced<RequirementsExecPolicy>>,
     pub enforce_residency: ConstrainedWithSource<Option<ResidencyRequirement>>,
-    /// Managed network constraints derived from requirements.
-    pub network: Option<Sourced<NetworkConstraints>>,
     /// Managed filesystem constraints derived from requirements.
     pub filesystem: Option<Sourced<FilesystemConstraints>>,
 }
@@ -190,7 +188,6 @@ impl Default for ConfigRequirements {
                 Constrained::allow_any(/*initial_value*/ None),
                 /*source*/ None,
             ),
-            network: None,
             filesystem: None,
         }
     }
@@ -245,261 +242,6 @@ pub enum MarketplaceAllowedSourceKind {
 impl PluginRequirementsToml {
     pub fn is_empty(&self) -> bool {
         self.mcp_servers.as_ref().is_none_or(BTreeMap::is_empty)
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-pub struct NetworkDomainPermissionsToml {
-    #[serde(flatten)]
-    pub entries: BTreeMap<String, NetworkDomainPermissionToml>,
-}
-
-impl NetworkDomainPermissionsToml {
-    pub fn allowed_domains(&self) -> Option<Vec<String>> {
-        let allowed_domains: Vec<String> = self
-            .entries
-            .iter()
-            .filter(|(_, permission)| matches!(permission, NetworkDomainPermissionToml::Allow))
-            .map(|(pattern, _)| pattern.clone())
-            .collect();
-        (!allowed_domains.is_empty()).then_some(allowed_domains)
-    }
-
-    pub fn denied_domains(&self) -> Option<Vec<String>> {
-        let denied_domains: Vec<String> = self
-            .entries
-            .iter()
-            .filter(|(_, permission)| matches!(permission, NetworkDomainPermissionToml::Deny))
-            .map(|(pattern, _)| pattern.clone())
-            .collect();
-        (!denied_domains.is_empty()).then_some(denied_domains)
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "lowercase")]
-pub enum NetworkDomainPermissionToml {
-    Allow,
-    Deny,
-}
-
-impl std::fmt::Display for NetworkDomainPermissionToml {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let permission = match self {
-            Self::Allow => "allow",
-            Self::Deny => "deny",
-        };
-        f.write_str(permission)
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
-pub struct NetworkUnixSocketPermissionsToml {
-    #[serde(flatten)]
-    pub entries: BTreeMap<String, NetworkUnixSocketPermissionToml>,
-}
-
-impl NetworkUnixSocketPermissionsToml {
-    pub fn allow_unix_sockets(&self) -> Vec<String> {
-        self.entries
-            .iter()
-            .filter(|(_, permission)| matches!(permission, NetworkUnixSocketPermissionToml::Allow))
-            .map(|(path, _)| path.clone())
-            .collect()
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "lowercase")]
-pub enum NetworkUnixSocketPermissionToml {
-    Allow,
-    Deny,
-}
-
-impl std::fmt::Display for NetworkUnixSocketPermissionToml {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let permission = match self {
-            Self::Allow => "allow",
-            Self::Deny => "deny",
-        };
-        f.write_str(permission)
-    }
-}
-
-#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
-pub struct NetworkRequirementsToml {
-    pub enabled: Option<bool>,
-    pub http_port: Option<u16>,
-    pub socks_port: Option<u16>,
-    pub allow_upstream_proxy: Option<bool>,
-    pub dangerously_allow_non_loopback_proxy: Option<bool>,
-    pub dangerously_allow_all_unix_sockets: Option<bool>,
-    pub domains: Option<NetworkDomainPermissionsToml>,
-    /// When true, only managed `allowed_domains` are respected while managed
-    /// network enforcement is active. User allowlist entries are ignored.
-    pub managed_allowed_domains_only: Option<bool>,
-    pub unix_sockets: Option<NetworkUnixSocketPermissionsToml>,
-    pub allow_local_binding: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct RawNetworkRequirementsToml {
-    enabled: Option<bool>,
-    http_port: Option<u16>,
-    socks_port: Option<u16>,
-    allow_upstream_proxy: Option<bool>,
-    dangerously_allow_non_loopback_proxy: Option<bool>,
-    dangerously_allow_all_unix_sockets: Option<bool>,
-    domains: Option<NetworkDomainPermissionsToml>,
-    #[serde(default)]
-    allowed_domains: Option<Vec<String>>,
-    /// When true, only managed `allowed_domains` are respected while managed
-    /// network enforcement is active. User allowlist entries are ignored.
-    managed_allowed_domains_only: Option<bool>,
-    #[serde(default)]
-    denied_domains: Option<Vec<String>>,
-    unix_sockets: Option<NetworkUnixSocketPermissionsToml>,
-    #[serde(default)]
-    allow_unix_sockets: Option<Vec<String>>,
-    allow_local_binding: Option<bool>,
-}
-
-impl<'de> Deserialize<'de> for NetworkRequirementsToml {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let raw = RawNetworkRequirementsToml::deserialize(deserializer)?;
-        let RawNetworkRequirementsToml {
-            enabled,
-            http_port,
-            socks_port,
-            allow_upstream_proxy,
-            dangerously_allow_non_loopback_proxy,
-            dangerously_allow_all_unix_sockets,
-            domains,
-            allowed_domains,
-            managed_allowed_domains_only,
-            denied_domains,
-            unix_sockets,
-            allow_unix_sockets,
-            allow_local_binding,
-        } = raw;
-
-        if domains.is_some() && (allowed_domains.is_some() || denied_domains.is_some()) {
-            return Err(D::Error::custom(
-                "`experimental_network.domains` cannot be combined with legacy `allowed_domains` or `denied_domains`",
-            ));
-        }
-
-        if unix_sockets.is_some() && allow_unix_sockets.is_some() {
-            return Err(D::Error::custom(
-                "`experimental_network.unix_sockets` cannot be combined with legacy `allow_unix_sockets`",
-            ));
-        }
-
-        Ok(Self {
-            enabled,
-            http_port,
-            socks_port,
-            allow_upstream_proxy,
-            dangerously_allow_non_loopback_proxy,
-            dangerously_allow_all_unix_sockets,
-            domains: domains
-                .or_else(|| legacy_domain_permissions_from_lists(allowed_domains, denied_domains)),
-            managed_allowed_domains_only,
-            unix_sockets: unix_sockets
-                .or_else(|| legacy_unix_socket_permissions_from_list(allow_unix_sockets)),
-            allow_local_binding,
-        })
-    }
-}
-
-/// Legacy list normalization is intentionally lossy: explicit empty legacy
-/// lists are treated as unset when converted to the canonical network
-/// permission shape.
-fn legacy_domain_permissions_from_lists(
-    allowed_domains: Option<Vec<String>>,
-    denied_domains: Option<Vec<String>>,
-) -> Option<NetworkDomainPermissionsToml> {
-    let mut entries = BTreeMap::new();
-
-    for pattern in allowed_domains.unwrap_or_default() {
-        entries.insert(pattern, NetworkDomainPermissionToml::Allow);
-    }
-
-    for pattern in denied_domains.unwrap_or_default() {
-        entries.insert(pattern, NetworkDomainPermissionToml::Deny);
-    }
-
-    (!entries.is_empty()).then_some(NetworkDomainPermissionsToml { entries })
-}
-
-fn legacy_unix_socket_permissions_from_list(
-    allow_unix_sockets: Option<Vec<String>>,
-) -> Option<NetworkUnixSocketPermissionsToml> {
-    let entries = allow_unix_sockets
-        .unwrap_or_default()
-        .into_iter()
-        .map(|path| (path, NetworkUnixSocketPermissionToml::Allow))
-        .collect::<BTreeMap<_, _>>();
-
-    (!entries.is_empty()).then_some(NetworkUnixSocketPermissionsToml { entries })
-}
-
-/// Normalized network constraints derived from requirements TOML.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct NetworkConstraints {
-    pub enabled: Option<bool>,
-    pub http_port: Option<u16>,
-    pub socks_port: Option<u16>,
-    pub allow_upstream_proxy: Option<bool>,
-    pub dangerously_allow_non_loopback_proxy: Option<bool>,
-    pub dangerously_allow_all_unix_sockets: Option<bool>,
-    pub domains: Option<NetworkDomainPermissionsToml>,
-    /// When true, only managed `allowed_domains` are respected while managed
-    /// network enforcement is active. User allowlist entries are ignored.
-    pub managed_allowed_domains_only: Option<bool>,
-    pub unix_sockets: Option<NetworkUnixSocketPermissionsToml>,
-    pub allow_local_binding: Option<bool>,
-}
-
-impl<'de> Deserialize<'de> for NetworkConstraints {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let requirements = NetworkRequirementsToml::deserialize(deserializer)?;
-        Ok(requirements.into())
-    }
-}
-
-impl From<NetworkRequirementsToml> for NetworkConstraints {
-    fn from(value: NetworkRequirementsToml) -> Self {
-        let NetworkRequirementsToml {
-            enabled,
-            http_port,
-            socks_port,
-            allow_upstream_proxy,
-            dangerously_allow_non_loopback_proxy,
-            dangerously_allow_all_unix_sockets,
-            domains,
-            managed_allowed_domains_only,
-            unix_sockets,
-            allow_local_binding,
-        } = value;
-        Self {
-            enabled,
-            http_port,
-            socks_port,
-            allow_upstream_proxy,
-            dangerously_allow_non_loopback_proxy,
-            dangerously_allow_all_unix_sockets,
-            domains,
-            managed_allowed_domains_only,
-            unix_sockets,
-            allow_local_binding,
-        }
     }
 }
 
@@ -835,8 +577,6 @@ pub struct ConfigRequirementsToml {
     pub apps: Option<AppsRequirementsToml>,
     pub rules: Option<RequirementsExecPolicyToml>,
     pub enforce_residency: Option<ResidencyRequirement>,
-    #[serde(rename = "experimental_network")]
-    pub network: Option<NetworkRequirementsToml>,
     pub permissions: Option<PermissionsRequirementsToml>,
     pub models: Option<ModelsRequirementsToml>,
 }
@@ -913,7 +653,6 @@ pub struct ConfigRequirementsWithSources {
     pub apps: Option<Sourced<AppsRequirementsToml>>,
     pub rules: Option<Sourced<RequirementsExecPolicyToml>>,
     pub enforce_residency: Option<Sourced<ResidencyRequirement>>,
-    pub network: Option<Sourced<NetworkRequirementsToml>>,
     pub permissions: Option<Sourced<PermissionsRequirementsToml>>,
     pub models: Option<Sourced<ModelsRequirementsToml>>,
 }
@@ -954,7 +693,6 @@ impl ConfigRequirementsWithSources {
             apps: _,
             rules: _,
             enforce_residency: _,
-            network: _,
             permissions: _,
             models: _,
         } = &other;
@@ -980,7 +718,6 @@ impl ConfigRequirementsWithSources {
                 marketplaces,
                 rules,
                 enforce_residency,
-                network,
                 permissions,
                 models,
             }
@@ -1013,7 +750,6 @@ impl ConfigRequirementsWithSources {
             apps,
             rules,
             enforce_residency,
-            network,
             permissions,
             models,
         } = self;
@@ -1035,7 +771,6 @@ impl ConfigRequirementsWithSources {
             apps: apps.map(|sourced| sourced.value),
             rules: rules.map(|sourced| sourced.value),
             enforce_residency: enforce_residency.map(|sourced| sourced.value),
-            network: network.map(|sourced| sourced.value),
             permissions: permissions.map(|sourced| sourced.value),
             models: models.map(|sourced| sourced.value),
         }
@@ -1141,7 +876,6 @@ impl ConfigRequirementsToml {
                 .is_none_or(AppsRequirementsToml::is_empty)
             && self.rules.is_none()
             && self.enforce_residency.is_none()
-            && self.network.is_none()
             && self.permissions.is_none()
             && self
                 .models
@@ -1194,7 +928,6 @@ impl TryFrom<ConfigRequirementsWithSources> for ConfigRequirements {
             apps: _apps,
             rules,
             enforce_residency,
-            network,
             permissions,
             models: _,
         } = toml;
@@ -1399,10 +1132,6 @@ impl TryFrom<ConfigRequirementsWithSources> for ConfigRequirements {
                 /*source*/ None,
             ),
         };
-        let network = network.map(|sourced_network| {
-            let Sourced { value, source } = sourced_network;
-            Sourced::new(NetworkConstraints::from(value), source)
-        });
         let filesystem = permissions.map(|sourced_permissions| {
             let Sourced { value, source } = sourced_permissions;
             Sourced::new(FilesystemConstraints::from(value), source)
@@ -1421,7 +1150,6 @@ impl TryFrom<ConfigRequirementsWithSources> for ConfigRequirements {
             marketplaces,
             exec_policy,
             enforce_residency,
-            network,
             filesystem,
         })
     }

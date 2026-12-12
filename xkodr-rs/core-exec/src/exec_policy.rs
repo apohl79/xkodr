@@ -18,12 +18,10 @@ use xkodr_execpolicy::Decision;
 use xkodr_execpolicy::Error as ExecPolicyRuleError;
 use xkodr_execpolicy::Evaluation;
 use xkodr_execpolicy::MatchOptions;
-use xkodr_execpolicy::NetworkRuleProtocol;
 use xkodr_execpolicy::Policy;
 use xkodr_execpolicy::PolicyParser;
 use xkodr_execpolicy::RuleMatch;
 use xkodr_execpolicy::blocking_append_allow_prefix_rule;
-use xkodr_execpolicy::blocking_append_network_rule;
 use xkodr_protocol::approvals::ExecPolicyAmendment;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::permissions::FileSystemSandboxKind;
@@ -475,52 +473,6 @@ impl ExecPolicyManager {
 
         let mut updated_policy = current_policy.as_ref().clone();
         updated_policy.add_prefix_rule(&amendment.command, Decision::Allow)?;
-        self.policy.store(Arc::new(updated_policy));
-        Ok(())
-    }
-
-    pub async fn append_network_rule_and_update(
-        &self,
-        xkodr_home: &Path,
-        host: &str,
-        protocol: NetworkRuleProtocol,
-        decision: Decision,
-        justification: Option<String>,
-    ) -> Result<(), ExecPolicyUpdateError> {
-        let _update_guard =
-            self.update_lock
-                .acquire()
-                .await
-                .map_err(|_| ExecPolicyUpdateError::AddRule {
-                    source: ExecPolicyRuleError::InvalidRule(
-                        "exec policy update semaphore closed".to_string(),
-                    ),
-                })?;
-        let policy_path = default_policy_path(xkodr_home);
-        let host = host.to_string();
-        spawn_blocking({
-            let policy_path = policy_path.clone();
-            let host = host.clone();
-            let justification = justification.clone();
-            move || {
-                blocking_append_network_rule(
-                    &policy_path,
-                    &host,
-                    protocol,
-                    decision,
-                    justification.as_deref(),
-                )
-            }
-        })
-        .await
-        .map_err(|source| ExecPolicyUpdateError::JoinBlockingTask { source })?
-        .map_err(|source| ExecPolicyUpdateError::AppendRule {
-            path: policy_path,
-            source,
-        })?;
-
-        let mut updated_policy = self.current().as_ref().clone();
-        updated_policy.add_network_rule(&host, protocol, decision, justification)?;
         self.policy.store(Arc::new(updated_policy));
         Ok(())
     }

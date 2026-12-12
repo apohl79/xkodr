@@ -2,7 +2,6 @@ use super::session::Session;
 use super::step_context::StepContext;
 use crate::context::ApprovalPromptContext;
 use crate::context::FileSystemContext;
-use crate::context::NetworkContext;
 use crate::context::world_state::AgentsMdState;
 use crate::context::world_state::CollaborationModeState;
 use crate::context::world_state::EnvironmentState;
@@ -84,27 +83,11 @@ impl Session {
                 .primary()
                 .map(xkodr_core_environment::TurnEnvironment::workspace_roots)
                 .unwrap_or_default();
-            let requirements = turn_context.config.config_layer_stack.requirements();
-            let network = requirements.network.as_ref().map(|network| {
-                NetworkContext::new(
-                    network
-                        .domains
-                        .as_ref()
-                        .and_then(xkodr_config::NetworkDomainPermissionsToml::allowed_domains)
-                        .unwrap_or_default(),
-                    network
-                        .domains
-                        .as_ref()
-                        .and_then(xkodr_config::NetworkDomainPermissionsToml::denied_domains)
-                        .unwrap_or_default(),
-                )
-            });
             world_state.add_section(
                 EnvironmentsState {
                     environments: environment_contexts,
                     current_date: turn_context.current_date.clone(),
                     timezone: turn_context.timezone.clone(),
-                    network,
                     filesystem: Some(FileSystemContext::from_permission_profile(
                         turn_context.config.permissions.permission_profile(),
                         workspace_roots,

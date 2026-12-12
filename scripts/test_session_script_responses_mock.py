@@ -15,7 +15,6 @@ PROMPT_MARKER = "SESSION_SCRIPT_E2E_PROMPT"
 STEER_MARKER = "SESSION_SCRIPT_E2E_STEER"
 PRIMARY_INPUT_CALL_ID = "session-script-input-primary"
 FALLBACK_INPUT_CALL_ID = "session-script-input-fallback"
-PERMISSIONS_CALL_ID = "session-script-permissions"
 PATCH_CALL_ID = "session-script-patch"
 COMMAND_CALL_ID = "session-script-command"
 
@@ -77,18 +76,6 @@ def request_user_input_response(
     }
     return function_call(
         f"response-{call_id}", call_id, "request_user_input", arguments
-    )
-
-
-def permissions_response() -> list[dict[str, object]]:
-    return function_call(
-        "response-session-script-permissions",
-        PERMISSIONS_CALL_ID,
-        "request_permissions",
-        {
-            "reason": "Exercise the permissions observation path.",
-            "permissions": {"file_system": {"write": ["."]}},
-        },
     )
 
 
@@ -194,8 +181,6 @@ def response_for_request(request: dict[str, Any]) -> list[dict[str, object]]:
         )
     if FALLBACK_INPUT_CALL_ID not in outputs:
         return request_user_input_response(FALLBACK_INPUT_CALL_ID, "fallback_path", 100)
-    if PERMISSIONS_CALL_ID not in outputs:
-        return permissions_response()
     if PATCH_CALL_ID not in outputs:
         return patch_response()
     if COMMAND_CALL_ID not in outputs:

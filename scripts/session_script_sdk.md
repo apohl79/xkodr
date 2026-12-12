@@ -62,7 +62,6 @@ subscriptions = [
   "prompts.extensionInteraction",
   "prompts.commandExecutionApproval",
   "prompts.fileChangeApproval",
-  "prompts.permissionsApproval",
   "prompts.mcpElicitation",
 ]
 response_timeout_ms = 10000
@@ -249,7 +248,6 @@ prompt kind must also be allowed by the host configuration or plugin grant.
 | `prompts: ["extensionInteraction"]` | Prompt lifecycle events for extension and model-router interaction surfaces. |
 | `prompts: ["commandExecutionApproval"]` | Prompt lifecycle events for command-execution approval. |
 | `prompts: ["fileChangeApproval"]` | Prompt lifecycle events for file-change approval. |
-| `prompts: ["permissionsApproval"]` | Prompt lifecycle events for permissions approval. |
 | `prompts: ["mcpElicitation"]` | Prompt lifecycle events for MCP elicitation. |
 
 Every registered script also receives `turn/started` for its thread. The
@@ -382,8 +380,8 @@ elapses, Xkodr resumes its normal prompt handling without the script’s answer.
 ### Answer approvals and extension interactions
 
 `prompt.approval.respond` grants an exclusive, time-bounded lease for
-`extensionInteraction`, `commandExecutionApproval`, `fileChangeApproval`, and
-`permissionsApproval` prompts. The response must be the exact JSON response
+`extensionInteraction`, `commandExecutionApproval`, and `fileChangeApproval`
+prompts. The response must be the exact JSON response
 for the prompt’s `request.method`; the host validates it with the same
 deserializers as a local client. If the script disconnects or its lease expires,
 Xkodr presents the normal local approval UI.

@@ -212,36 +212,3 @@ pub fn push_xml_escaped_text(rendered: &mut String, value: &str) {
         }
     }
 }
-
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct NetworkContext {
-    allowed_domains: Vec<String>,
-    denied_domains: Vec<String>,
-}
-
-impl NetworkContext {
-    pub fn new(allowed_domains: Vec<String>, denied_domains: Vec<String>) -> Self {
-        Self {
-            allowed_domains,
-            denied_domains,
-        }
-    }
-
-    pub(super) fn render(&self) -> String {
-        let mut rendered = "<network enabled=\"true\">".to_string();
-        Self::push_rendered_domain_element(&mut rendered, "allowed", &self.allowed_domains);
-        Self::push_rendered_domain_element(&mut rendered, "denied", &self.denied_domains);
-        rendered.push_str("</network>");
-        rendered
-    }
-
-    fn push_rendered_domain_element(rendered_network: &mut String, name: &str, domains: &[String]) {
-        if domains.is_empty() {
-            return;
-        }
-
-        rendered_network.push_str(&format!("<{name}>"));
-        rendered_network.push_str(&domains.join(","));
-        rendered_network.push_str(&format!("</{name}>"));
-    }
-}

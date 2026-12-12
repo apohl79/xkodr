@@ -2816,7 +2816,6 @@ impl Config {
             allow_managed_hooks_only: _,
             allow_appshots: _,
             computer_use: _,
-            network: _,
             feature_requirements,
             managed_hooks: _,
             mcp_servers,

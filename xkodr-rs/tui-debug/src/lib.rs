@@ -11,9 +11,6 @@ use xkodr_config::ConfigLayerSource;
 use xkodr_config::ConfigLayerStack;
 use xkodr_config::ConfigLayerStackOrdering;
 use xkodr_config::ManagedHooksRequirementsToml;
-use xkodr_config::NetworkConstraints;
-use xkodr_config::NetworkDomainPermissionToml;
-use xkodr_config::NetworkUnixSocketPermissionToml;
 use xkodr_config::RequirementSource;
 use xkodr_config::ResidencyRequirement;
 use xkodr_config::SandboxModeRequirement;
@@ -250,14 +247,6 @@ fn render_debug_config_lines(
         ));
     }
 
-    if let Some(network) = requirements.network.as_ref() {
-        requirement_lines.push(requirement_line(
-            "experimental_network",
-            format_network_constraints(&network.value),
-            Some(&network.source),
-        ));
-    }
-
     if let Some(filesystem) = requirements.filesystem.as_ref() {
         let deny_read = join_or_empty(
             filesystem
@@ -434,97 +423,5 @@ fn format_sandbox_mode_requirement(mode: SandboxModeRequirement) -> String {
 fn format_residency_requirement(requirement: ResidencyRequirement) -> String {
     match requirement {
         ResidencyRequirement::Us => "us".to_string(),
-    }
-}
-
-fn format_network_constraints(network: &NetworkConstraints) -> String {
-    let mut parts = Vec::new();
-
-    let NetworkConstraints {
-        enabled,
-        http_port,
-        socks_port,
-        allow_upstream_proxy,
-        dangerously_allow_non_loopback_proxy,
-        dangerously_allow_all_unix_sockets,
-        domains,
-        managed_allowed_domains_only,
-        unix_sockets,
-        allow_local_binding,
-    } = network;
-
-    if let Some(enabled) = enabled {
-        parts.push(format!("enabled={enabled}"));
-    }
-    if let Some(http_port) = http_port {
-        parts.push(format!("http_port={http_port}"));
-    }
-    if let Some(socks_port) = socks_port {
-        parts.push(format!("socks_port={socks_port}"));
-    }
-    if let Some(allow_upstream_proxy) = allow_upstream_proxy {
-        parts.push(format!("allow_upstream_proxy={allow_upstream_proxy}"));
-    }
-    if let Some(dangerously_allow_non_loopback_proxy) = dangerously_allow_non_loopback_proxy {
-        parts.push(format!(
-            "dangerously_allow_non_loopback_proxy={dangerously_allow_non_loopback_proxy}"
-        ));
-    }
-    if let Some(dangerously_allow_all_unix_sockets) = dangerously_allow_all_unix_sockets {
-        parts.push(format!(
-            "dangerously_allow_all_unix_sockets={dangerously_allow_all_unix_sockets}"
-        ));
-    }
-    if let Some(domains) = domains {
-        parts.push(format!(
-            "domains={}",
-            format_network_permission_entries(&domains.entries, format_network_domain_permission)
-        ));
-    }
-    if let Some(managed_allowed_domains_only) = managed_allowed_domains_only {
-        parts.push(format!(
-            "managed_allowed_domains_only={managed_allowed_domains_only}"
-        ));
-    }
-    if let Some(unix_sockets) = unix_sockets {
-        parts.push(format!(
-            "unix_sockets={}",
-            format_network_permission_entries(
-                &unix_sockets.entries,
-                format_network_unix_socket_permission,
-            )
-        ));
-    }
-    if let Some(allow_local_binding) = allow_local_binding {
-        parts.push(format!("allow_local_binding={allow_local_binding}"));
-    }
-
-    join_or_empty(parts)
-}
-
-fn format_network_permission_entries<T: Copy>(
-    entries: &std::collections::BTreeMap<String, T>,
-    format_value: impl Fn(T) -> &'static str,
-) -> String {
-    let parts = entries
-        .iter()
-        .map(|(key, value)| format!("{key}={}", format_value(*value)))
-        .collect::<Vec<_>>();
-    format!("{{{}}}", parts.join(", "))
-}
-
-fn format_network_domain_permission(permission: NetworkDomainPermissionToml) -> &'static str {
-    match permission {
-        NetworkDomainPermissionToml::Allow => "allow",
-        NetworkDomainPermissionToml::Deny => "deny",
-    }
-}
-
-fn format_network_unix_socket_permission(
-    permission: NetworkUnixSocketPermissionToml,
-) -> &'static str {
-    match permission {
-        NetworkUnixSocketPermissionToml::Allow => "allow",
-        NetworkUnixSocketPermissionToml::Deny => "deny",
     }
 }

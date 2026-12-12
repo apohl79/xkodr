@@ -35,9 +35,6 @@ use xkodr_app_server_protocol::ModelRouterSettingsOpenResponse;
 use xkodr_app_server_protocol::ModelRouterSettingsRespondParams;
 use xkodr_app_server_protocol::ModelRouterSettingsRespondResponse;
 use xkodr_app_server_protocol::ModelsRequirements;
-use xkodr_app_server_protocol::NetworkDomainPermission;
-use xkodr_app_server_protocol::NetworkRequirements;
-use xkodr_app_server_protocol::NetworkUnixSocketPermission;
 use xkodr_app_server_protocol::NewThreadModelDefaults;
 use xkodr_app_server_protocol::SandboxMode;
 use xkodr_app_server_protocol::TokenUsageOptimizerBreakdown;
@@ -792,7 +789,6 @@ fn map_requirements_toml_to_api(requirements: ConfigRequirementsToml) -> ConfigR
         enforce_residency: requirements
             .enforce_residency
             .map(map_residency_requirement_to_api),
-        network: requirements.network.map(map_network_requirements_to_api),
         models: requirements.models.map(|models| ModelsRequirements {
             new_thread: models.new_thread.map(|new_thread| NewThreadModelDefaults {
                 model: new_thread.model,
@@ -904,74 +900,6 @@ fn map_residency_requirement_to_api(
 ) -> xkodr_app_server_protocol::ResidencyRequirement {
     match residency {
         CoreResidencyRequirement::Us => xkodr_app_server_protocol::ResidencyRequirement::Us,
-    }
-}
-
-fn map_network_requirements_to_api(
-    network: xkodr_config::NetworkRequirementsToml,
-) -> NetworkRequirements {
-    let allowed_domains = network
-        .domains
-        .as_ref()
-        .and_then(xkodr_config::NetworkDomainPermissionsToml::allowed_domains);
-    let denied_domains = network
-        .domains
-        .as_ref()
-        .and_then(xkodr_config::NetworkDomainPermissionsToml::denied_domains);
-    let allow_unix_sockets = network
-        .unix_sockets
-        .as_ref()
-        .map(xkodr_config::NetworkUnixSocketPermissionsToml::allow_unix_sockets)
-        .filter(|entries| !entries.is_empty());
-
-    NetworkRequirements {
-        enabled: network.enabled,
-        http_port: network.http_port,
-        socks_port: network.socks_port,
-        allow_upstream_proxy: network.allow_upstream_proxy,
-        dangerously_allow_non_loopback_proxy: network.dangerously_allow_non_loopback_proxy,
-        dangerously_allow_all_unix_sockets: network.dangerously_allow_all_unix_sockets,
-        domains: network.domains.map(|domains| {
-            domains
-                .entries
-                .into_iter()
-                .map(|(pattern, permission)| {
-                    (pattern, map_network_domain_permission_to_api(permission))
-                })
-                .collect()
-        }),
-        managed_allowed_domains_only: network.managed_allowed_domains_only,
-        allowed_domains,
-        denied_domains,
-        unix_sockets: network.unix_sockets.map(|unix_sockets| {
-            unix_sockets
-                .entries
-                .into_iter()
-                .map(|(path, permission)| {
-                    (path, map_network_unix_socket_permission_to_api(permission))
-                })
-                .collect()
-        }),
-        allow_unix_sockets,
-        allow_local_binding: network.allow_local_binding,
-    }
-}
-
-fn map_network_domain_permission_to_api(
-    permission: xkodr_config::NetworkDomainPermissionToml,
-) -> NetworkDomainPermission {
-    match permission {
-        xkodr_config::NetworkDomainPermissionToml::Allow => NetworkDomainPermission::Allow,
-        xkodr_config::NetworkDomainPermissionToml::Deny => NetworkDomainPermission::Deny,
-    }
-}
-
-fn map_network_unix_socket_permission_to_api(
-    permission: xkodr_config::NetworkUnixSocketPermissionToml,
-) -> NetworkUnixSocketPermission {
-    match permission {
-        xkodr_config::NetworkUnixSocketPermissionToml::Allow => NetworkUnixSocketPermission::Allow,
-        xkodr_config::NetworkUnixSocketPermissionToml::Deny => NetworkUnixSocketPermission::Deny,
     }
 }
 

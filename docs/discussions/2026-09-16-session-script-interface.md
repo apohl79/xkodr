@@ -625,7 +625,6 @@ Initial prompt kinds are:
 - `extensionInteraction`
 - `commandExecutionApproval`
 - `fileChangeApproval`
-- `permissionsApproval`
 - `mcpElicitation`
 
 The first version supports response ownership only for `requestUserInput`.

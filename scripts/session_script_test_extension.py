@@ -190,8 +190,6 @@ class Client:
             result = {"decision": "decline"}
         elif method == "item/fileChange/requestApproval":
             result = {"decision": "decline"}
-        elif method == "item/permissions/requestApproval":
-            result = {"permissions": {}, "scope": "turn"}
         elif method == "mcpServer/elicitation/request":
             result = {"action": "decline", "content": None, "_meta": None}
         else:
@@ -385,7 +383,6 @@ def register(client: Client, args: argparse.Namespace, thread_id: str) -> None:
         "extensionInteraction",
         "commandExecutionApproval",
         "fileChangeApproval",
-        "permissionsApproval",
         "mcpElicitation",
     ]
     result = client.rpc.register(

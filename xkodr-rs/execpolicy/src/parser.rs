@@ -26,8 +26,6 @@ use crate::error::TextPosition;
 use crate::error::TextRange;
 use crate::executable_name::executable_lookup_key;
 use crate::executable_name::executable_path_lookup_key;
-use crate::rule::NetworkRule;
-use crate::rule::NetworkRuleProtocol;
 use crate::rule::PatternToken;
 use crate::rule::PrefixPattern;
 use crate::rule::PrefixRule;
@@ -86,7 +84,6 @@ impl PolicyParser {
 #[derive(Debug, ProvidesStaticType)]
 struct PolicyBuilder {
     rules_by_program: MultiMap<String, RuleRef>,
-    network_rules: Vec<NetworkRule>,
     host_executables_by_name: HashMap<String, Arc<[AbsolutePathBuf]>>,
     pending_example_validations: Vec<PendingExampleValidation>,
 }
@@ -95,7 +92,6 @@ impl PolicyBuilder {
     fn new() -> Self {
         Self {
             rules_by_program: MultiMap::new(),
-            network_rules: Vec::new(),
             host_executables_by_name: HashMap::new(),
             pending_example_validations: Vec::new(),
         }
@@ -104,10 +100,6 @@ impl PolicyBuilder {
     fn add_rule(&mut self, rule: RuleRef) {
         self.rules_by_program
             .insert(rule.program().to_string(), rule);
-    }
-
-    fn add_network_rule(&mut self, rule: NetworkRule) {
-        self.network_rules.push(rule);
     }
 
     fn add_host_executable(&mut self, name: String, paths: Vec<AbsolutePathBuf>) {
@@ -139,7 +131,6 @@ impl PolicyBuilder {
 
             let policy = crate::policy::Policy::from_parts(
                 rules_by_program,
-                Vec::new(),
                 self.host_executables_by_name.clone(),
             );
             validate_not_match_examples(&policy, &validation.rules, &validation.not_matches)
@@ -152,11 +143,7 @@ impl PolicyBuilder {
     }
 
     fn build(self) -> crate::policy::Policy {
-        crate::policy::Policy::from_parts(
-            self.rules_by_program,
-            self.network_rules,
-            self.host_executables_by_name,
-        )
+        crate::policy::Policy::from_parts(self.rules_by_program, self.host_executables_by_name)
     }
 }
 
@@ -248,13 +235,6 @@ fn validate_host_executable_name(name: &str) -> Result<()> {
     }
 
     Ok(())
-}
-
-fn parse_network_rule_decision(raw: &str) -> Result<Decision> {
-    match raw {
-        "deny" => Ok(Decision::Forbidden),
-        other => Decision::parse(other),
-    }
 }
 
 fn error_location_from_file_span(span: FileSpan) -> ErrorLocation {
@@ -404,33 +384,6 @@ fn policy_builtins(builder: &mut GlobalsBuilder) {
 
         builder.add_pending_example_validation(rules.clone(), matches, not_matches, location);
         rules.into_iter().for_each(|rule| builder.add_rule(rule));
-        Ok(NoneType)
-    }
-
-    fn network_rule<'v>(
-        host: &'v str,
-        protocol: &'v str,
-        decision: &'v str,
-        justification: Option<&'v str>,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        let protocol = NetworkRuleProtocol::parse(protocol)?;
-        let decision = parse_network_rule_decision(decision)?;
-        let justification = match justification {
-            Some(raw) if raw.trim().is_empty() => {
-                return Err(Error::InvalidRule("justification cannot be empty".to_string()).into());
-            }
-            Some(raw) => Some(raw.to_string()),
-            None => None,
-        };
-
-        let mut builder = policy_builder(eval);
-        builder.add_network_rule(NetworkRule {
-            host: crate::rule::normalize_network_rule_host(host)?,
-            protocol,
-            decision,
-            justification,
-        });
         Ok(NoneType)
     }
 

@@ -10,7 +10,6 @@ mod sandbox_migration;
 
 pub use amend::AmendError;
 pub use amend::blocking_append_allow_prefix_rule;
-pub use amend::blocking_append_network_rule;
 pub use decision::Decision;
 pub use error::Error;
 pub use error::ErrorLocation;
@@ -22,7 +21,6 @@ pub use parser::PolicyParser;
 pub use policy::Evaluation;
 pub use policy::MatchOptions;
 pub use policy::Policy;
-pub use rule::NetworkRuleProtocol;
 pub use rule::PatternToken;
 pub use rule::PrefixPattern;
 pub use rule::PrefixRule;

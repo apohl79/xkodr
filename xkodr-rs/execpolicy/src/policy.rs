@@ -2,14 +2,11 @@ use crate::decision::Decision;
 use crate::error::Error;
 use crate::error::Result;
 use crate::executable_name::executable_path_lookup_key;
-use crate::rule::NetworkRule;
-use crate::rule::NetworkRuleProtocol;
 use crate::rule::PatternToken;
 use crate::rule::PrefixPattern;
 use crate::rule::PrefixRule;
 use crate::rule::RuleMatch;
 use crate::rule::RuleRef;
-use crate::rule::normalize_network_rule_host;
 use multimap::MultiMap;
 use serde::Deserialize;
 use serde::Serialize;
@@ -27,23 +24,20 @@ pub struct MatchOptions {
 #[derive(Clone, Debug)]
 pub struct Policy {
     rules_by_program: MultiMap<String, RuleRef>,
-    network_rules: Vec<NetworkRule>,
     host_executables_by_name: HashMap<String, Arc<[AbsolutePathBuf]>>,
 }
 
 impl Policy {
     pub fn new(rules_by_program: MultiMap<String, RuleRef>) -> Self {
-        Self::from_parts(rules_by_program, Vec::new(), HashMap::new())
+        Self::from_parts(rules_by_program, HashMap::new())
     }
 
     pub fn from_parts(
         rules_by_program: MultiMap<String, RuleRef>,
-        network_rules: Vec<NetworkRule>,
         host_executables_by_name: HashMap<String, Arc<[AbsolutePathBuf]>>,
     ) -> Self {
         Self {
             rules_by_program,
-            network_rules,
             host_executables_by_name,
         }
     }
@@ -54,10 +48,6 @@ impl Policy {
 
     pub fn rules(&self) -> &MultiMap<String, RuleRef> {
         &self.rules_by_program
-    }
-
-    pub fn network_rules(&self) -> &[NetworkRule] {
-        &self.network_rules
     }
 
     pub fn host_executables(&self) -> &HashMap<String, Arc<[AbsolutePathBuf]>> {
@@ -110,30 +100,6 @@ impl Policy {
         Ok(())
     }
 
-    pub fn add_network_rule(
-        &mut self,
-        host: &str,
-        protocol: NetworkRuleProtocol,
-        decision: Decision,
-        justification: Option<String>,
-    ) -> Result<()> {
-        let host = normalize_network_rule_host(host)?;
-        if let Some(raw) = justification.as_deref()
-            && raw.trim().is_empty()
-        {
-            return Err(Error::InvalidRule(
-                "justification cannot be empty".to_string(),
-            ));
-        }
-        self.network_rules.push(NetworkRule {
-            host,
-            protocol,
-            decision,
-            justification,
-        });
-        Ok(())
-    }
-
     pub fn set_host_executable_paths(&mut self, name: String, paths: Vec<AbsolutePathBuf>) {
         self.host_executables_by_name.insert(name, paths.into());
     }
@@ -146,9 +112,6 @@ impl Policy {
             }
         }
 
-        let mut combined_network_rules = self.network_rules.clone();
-        combined_network_rules.extend(overlay.network_rules.iter().cloned());
-
         let mut host_executables_by_name = self.host_executables_by_name.clone();
         host_executables_by_name.extend(
             overlay
@@ -157,32 +120,7 @@ impl Policy {
                 .map(|(name, paths)| (name.clone(), paths.clone())),
         );
 
-        Policy::from_parts(
-            combined_rules,
-            combined_network_rules,
-            host_executables_by_name,
-        )
-    }
-
-    pub fn compiled_network_domains(&self) -> (Vec<String>, Vec<String>) {
-        let mut allowed = Vec::new();
-        let mut denied = Vec::new();
-
-        for rule in &self.network_rules {
-            match rule.decision {
-                Decision::Allow => {
-                    denied.retain(|entry| entry != &rule.host);
-                    upsert_domain(&mut allowed, &rule.host);
-                }
-                Decision::Forbidden => {
-                    allowed.retain(|entry| entry != &rule.host);
-                    upsert_domain(&mut denied, &rule.host);
-                }
-                Decision::Prompt => {}
-            }
-        }
-
-        (allowed, denied)
+        Policy::from_parts(combined_rules, host_executables_by_name)
     }
 
     pub fn check<F>(&self, cmd: &[String], heuristics_fallback: &F) -> Evaluation
@@ -332,11 +270,6 @@ impl Policy {
             .map(|rule_match| rule_match.with_resolved_program(&program))
             .collect()
     }
-}
-
-fn upsert_domain(entries: &mut Vec<String>, host: &str) {
-    entries.retain(|entry| entry != host);
-    entries.push(host.to_string());
 }
 
 fn render_pattern_token(token: &PatternToken) -> String {

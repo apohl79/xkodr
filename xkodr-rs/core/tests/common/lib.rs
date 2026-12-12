@@ -13,7 +13,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use xkodr_config::CloudConfigBundleLoader;
 use xkodr_config::LoaderOverrides;
-use xkodr_config::test_support::CloudConfigBundleFixture;
 use xkodr_core::XkodrThread;
 use xkodr_core::config::Config;
 use xkodr_core::config::ConfigBuilder;
@@ -213,16 +212,6 @@ pub async fn load_default_config_for_test_with_cloud_config_bundle(
         .build()
         .await
         .expect("defaults for test should always succeed")
-}
-
-pub fn managed_network_requirements_loader() -> CloudConfigBundleLoader {
-    CloudConfigBundleFixture::loader_with_enterprise_requirement(
-        r#"
-[experimental_network]
-enabled = true
-allow_local_binding = true
-"#,
-    )
 }
 
 #[cfg(target_os = "linux")]

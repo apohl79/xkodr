@@ -2,7 +2,6 @@ use super::PreviousSectionState;
 use super::WorldStateSection;
 use crate::ContextualUserFragment;
 use crate::environment_context::FileSystemContext;
-use crate::environment_context::NetworkContext;
 use crate::environment_context::push_xml_escaped_text;
 use serde::Deserialize;
 use serde::Serialize;
@@ -19,7 +18,6 @@ pub struct EnvironmentsState {
     pub environments: BTreeMap<String, EnvironmentState>,
     pub current_date: Option<String>,
     pub timezone: Option<String>,
-    pub network: Option<NetworkContext>,
     pub filesystem: Option<FileSystemContext>,
     pub subagents: Option<String>,
 }
@@ -47,7 +45,6 @@ impl EnvironmentsState {
             legacy_single: is_legacy_single(&self.environments),
             current_date: self.current_date.clone(),
             timezone: self.timezone.clone(),
-            network: self.network.clone(),
             filesystem: self.filesystem.clone(),
             subagents: self
                 .subagents
@@ -79,7 +76,6 @@ impl WorldStateSection for EnvironmentsState {
                 .collect(),
             current_date: self.current_date.clone(),
             timezone: self.timezone.clone(),
-            network: self.network.as_ref().map(NetworkContext::render),
             filesystem: self.filesystem.as_ref().map(FileSystemContext::render),
             subagents: self
                 .subagents
@@ -100,7 +96,6 @@ impl WorldStateSection for EnvironmentsState {
         };
         let turn_context_values_changed = current.current_date != previous.current_date
             || current.timezone != previous.timezone
-            || current.network != previous.network
             || current.filesystem != previous.filesystem
             || current.subagents != previous.subagents;
         let mut updates = self
@@ -132,7 +127,6 @@ impl WorldStateSection for EnvironmentsState {
                 legacy_single,
                 current_date: self.current_date.clone(),
                 timezone: self.timezone.clone(),
-                network: self.network.clone(),
                 filesystem: self.filesystem.clone(),
                 subagents: self.subagents.as_deref().map(|subagents| {
                     truncate_to_token_budget(subagents, MAX_SUBAGENTS_CONTEXT_TOKENS)
@@ -165,7 +159,6 @@ struct RenderedEnvironments {
     legacy_single: bool,
     current_date: Option<String>,
     timezone: Option<String>,
-    network: Option<NetworkContext>,
     filesystem: Option<FileSystemContext>,
     subagents: Option<String>,
 }
@@ -221,11 +214,6 @@ impl ContextualUserFragment for RenderedEnvironments {
         }
         push_optional_element(&mut rendered, "current_date", self.current_date.as_deref());
         push_optional_element(&mut rendered, "timezone", self.timezone.as_deref());
-        if let Some(network) = &self.network {
-            rendered.push_str("  ");
-            rendered.push_str(&network.render());
-            rendered.push('\n');
-        }
         if let Some(filesystem) = &self.filesystem {
             rendered.push_str("  ");
             rendered.push_str(&filesystem.render());
@@ -319,7 +307,6 @@ pub struct EnvironmentsSnapshot {
     environments: BTreeMap<String, EnvironmentSnapshot>,
     current_date: Option<String>,
     timezone: Option<String>,
-    network: Option<String>,
     filesystem: Option<String>,
     subagents: Option<String>,
 }

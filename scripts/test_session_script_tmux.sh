@@ -54,6 +54,7 @@ then
   }
   python_bin="$(uv run --frozen --project "$script_dir" python -c 'import sys; print(sys.executable)')"
 fi
+python_bin="$(command -v "$python_bin")"
 readonly python_bin
 readonly app_server_port="$("$python_bin" - <<'PY'
 import socket
@@ -298,7 +299,6 @@ openai_base_url = "http://127.0.0.1:$port/v1"
 
 [features]
 model_router = true
-request_permissions_tool = true
 plugins = true
 
 [plugins."session-script-e2e@local-test"]
@@ -319,13 +319,13 @@ interaction_timeout_ms = 10000
 id = "session-script-responder"
 command = ["$python_bin", "$extension", "--log", "$responder_log", "child", "--role", "responder", "--start-file", "$start_file", "--primary-thread-file", "$primary_thread_file"]
 capabilities = ["userInput.send", "prompt.requestUserInput.respond"]
-subscriptions = ["modelResponseDeltas", "modelResponseCompleted", "userMessages", "turnCompleted", "sessionUpdates", "prompts.requestUserInput", "prompts.extensionInteraction", "prompts.commandExecutionApproval", "prompts.fileChangeApproval", "prompts.permissionsApproval", "prompts.mcpElicitation"]
+subscriptions = ["modelResponseDeltas", "modelResponseCompleted", "userMessages", "turnCompleted", "sessionUpdates", "prompts.requestUserInput", "prompts.extensionInteraction", "prompts.commandExecutionApproval", "prompts.fileChangeApproval", "prompts.mcpElicitation"]
 response_timeout_ms = 500
 
 [[session_scripts]]
 id = "session-script-observer"
 command = ["$python_bin", "$extension", "--log", "$observer_log", "child", "--role", "observer", "--primary-thread-file", "$primary_thread_file"]
-subscriptions = ["modelResponseDeltas", "modelResponseCompleted", "userMessages", "turnCompleted", "sessionUpdates", "prompts.requestUserInput", "prompts.extensionInteraction", "prompts.commandExecutionApproval", "prompts.fileChangeApproval", "prompts.permissionsApproval", "prompts.mcpElicitation"]
+subscriptions = ["modelResponseDeltas", "modelResponseCompleted", "userMessages", "turnCompleted", "sessionUpdates", "prompts.requestUserInput", "prompts.extensionInteraction", "prompts.commandExecutionApproval", "prompts.fileChangeApproval", "prompts.mcpElicitation"]
 EOF
 }
 
@@ -359,13 +359,12 @@ runtime_home = pathlib.Path(sys.argv[8]).resolve()
 grants = json.loads(pathlib.Path(sys.argv[9]).read_text(encoding="utf-8"))
 extension_id = sys.argv[10]
 
-assert len(requests) == 6, requests
+assert len(requests) == 5, requests
 assert requests[0]["hasPromptMarker"], requests
 assert any(request["hasSteerMarker"] for request in requests), requests
 expected_outputs = {
     "session-script-input-primary",
     "session-script-input-fallback",
-    "session-script-permissions",
     "session-script-patch",
     "session-script-command",
 }
@@ -391,7 +390,6 @@ handled_requests = {
 assert handled_requests == {
     "item/extensionInteraction/request",
     "item/tool/requestUserInput",
-    "item/permissions/requestApproval",
     "item/fileChange/requestApproval",
     "item/commandExecution/requestApproval",
     "mcpServer/elicitation/request",
@@ -466,7 +464,6 @@ expected_prompt_methods = {
     "extensionInteraction": "item/extensionInteraction/request",
     "commandExecutionApproval": "item/commandExecution/requestApproval",
     "fileChangeApproval": "item/fileChange/requestApproval",
-    "permissionsApproval": "item/permissions/requestApproval",
     "mcpElicitation": "mcpServer/elicitation/request",
 }
 for name, stream, responder_expected in (
@@ -512,7 +509,7 @@ for name, stream, responder_expected in (
     ), stream
     assert sum(entry["event"] == "secondaryHostSkipped" for entry in stream) == 1, stream
     opened = [entry for entry in stream if entry["event"] == "promptOpened"]
-    assert len(opened) >= 7, opened
+    assert len(opened) >= 6, opened
     kinds = [entry["kind"] for entry in opened]
     assert kinds.count("requestUserInput") == 2, kinds
     assert set(kinds) == set(expected_prompt_methods), kinds
@@ -520,7 +517,6 @@ for name, stream, responder_expected in (
     assert kinds.count("extensionInteraction") >= 1, kinds
     assert kinds.count("commandExecutionApproval") == 1, kinds
     assert kinds.count("fileChangeApproval") == 1, kinds
-    assert kinds.count("permissionsApproval") == 1, kinds
     for entry in opened:
         assert entry["requestMethod"] == expected_prompt_methods[entry["kind"]], entry
         expected_response_rights = responder_expected and entry["kind"] == "requestUserInput"
