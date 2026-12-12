@@ -588,13 +588,17 @@ class HostConnection {
       case "screenshot":
         void waitForBackgroundFrame(panel.view)
           .then(() => contents.capturePage(undefined, { stayHidden: true, stayAwake: true })).then((image) => {
-          const png = image.toPNG();
-          if (!png.length) throw new Error("Could not capture website screenshot.");
-          if (png.length > 4 * 1024 * 1024) throw new Error("Website screenshot exceeds 4 MiB.");
+          const jpeg = event.input?.format === "jpeg";
+          const bytes = jpeg ? image.toJPEG(70) : image.toPNG();
+          if (!bytes.length) throw new Error("Could not capture website screenshot.");
+          if (bytes.length > 4 * 1024 * 1024) throw new Error("Website screenshot exceeds 4 MiB.");
           if (this.websites.get(id) !== panel || contents.isDestroyed()) {
             throw new Error("Website panel was closed.");
           }
-          reply({ base64: png.toString("base64"), mimeType: "image/png" });
+          const { width, height } = panel.view.getBounds();
+          reply({
+            base64: bytes.toString("base64"), mimeType: jpeg ? "image/jpeg" : "image/png", width, height,
+          });
         }).catch((error) => reply(null, error));
         break;
       default: {

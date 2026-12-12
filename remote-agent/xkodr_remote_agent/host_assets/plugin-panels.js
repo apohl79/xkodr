@@ -14,6 +14,7 @@ window.XkodrPluginPanels = class {
     this.refreshing = new Set();
     this.opening = new Map();
     this.browserPanels = new Map();
+    this.providerId = crypto.randomUUID();
     this.container = document.getElementById("plugin-panels");
     this.tabs = document.getElementById("plugin-panel-tabs");
     this.backgroundTabs = document.getElementById("plugin-panel-background-tabs");
@@ -128,6 +129,12 @@ window.XkodrPluginPanels = class {
       }
     });
     setInterval(() => this.refresh(), 2000);
+    setInterval(() => this.sweepFallback(), 60_000);
+    setInterval(() => {
+      for (const entry of this.entries.values()) {
+        if (entry.remote && entry.key === this.key && !document.hidden) void entry.remote.frame();
+      }
+    }, 800);
   }
 
   createFindBar() {
@@ -249,6 +256,7 @@ window.XkodrPluginPanels = class {
     const key = this.contextKey(this.context());
     if (key === this.key) return;
     this.key = key;
+    this.adoptFallback(key);
     this.actions = [];
     this.composerButtons = [];
     this.render();
@@ -331,7 +339,7 @@ window.XkodrPluginPanels = class {
       }
       let changed = false;
       for (const [id, entry] of this.entries) {
-        if (entry.key === key && !entry.website && !ids.has(id)) {
+        if (entry.key === key && !entry.website && !entry.remote && !ids.has(id)) {
           entry.frame.remove();
           this.entries.delete(id);
           changed = true;
@@ -340,6 +348,7 @@ window.XkodrPluginPanels = class {
       for (const panel of panels) {
         if (!this.browserPanels.has(panel.panelId)) changed = this.add(panel, key) || changed;
       }
+      changed = (await this.refreshRemote(current, key)) || changed;
       if (changed) this.render();
       this.publish(current);
     } catch {
@@ -347,6 +356,104 @@ window.XkodrPluginPanels = class {
     } finally {
       this.refreshing.delete(key);
     }
+  }
+
+  fallbackKey(threadId, contexts) {
+    const open = contexts.find((context) => context.threadId === threadId);
+    return open ? this.contextKey(open) : JSON.stringify(["fallback", "", "", threadId]);
+  }
+
+  fallbackWebsites(threadId) {
+    return [...this.entries.values()].filter((entry) => entry.fallback
+      && JSON.parse(entry.key)[3] === threadId);
+  }
+
+  listFallbackWebsites(threadId) {
+    return this.fallbackWebsites(threadId).map((entry) => this.listWebsites(entry.key)
+      .find((item) => item.panelId === entry.panelId));
+  }
+
+  getFallbackWebsite(panelId, threadId) {
+    const entry = this.entries.get(panelId);
+    if (!entry?.fallback || JSON.parse(entry.key)[3] !== threadId) {
+      throw new Error("Website panel is closed or missing.");
+    }
+    entry.usedAt = Date.now();
+    return entry;
+  }
+
+  // Fallback panels have no session tab to close them; reclaim the ones whose session is not open and that were unused for 12 hours.
+  sweepFallback() {
+    const idleMs = 12 * 60 * 60_000;
+    for (const entry of [...this.entries.values()]) {
+      if (entry.fallback && JSON.parse(entry.key)[0] === "fallback" && Date.now() - entry.usedAt > idleMs) {
+        this.closeWebsite(entry.panelId, entry.key);
+      }
+    }
+  }
+
+  adoptFallback(key) {
+    if (!key) return;
+    const threadId = JSON.parse(key)[3];
+    for (const entry of this.fallbackWebsites(threadId)) {
+      if (entry.key === key) continue;
+      entry.key = key;
+      if (entry.presentation !== "background") this.selected.set(key, entry.panelId);
+    }
+  }
+
+  async remoteCommand(current, command, args) {
+    const key = this.contextKey(current);
+    const reply = await this.api("browser/remote", {
+      ...this.params(current), command, arguments: args,
+    });
+    if (key !== this.contextKey(this.context())) throw new Error("Session changed.");
+    return reply.result;
+  }
+
+  // Panels another desktop renders for this session become remote viewers here.
+  async refreshRemote(current, key) {
+    let listed;
+    try {
+      listed = await this.remoteCommand(current, "list", {});
+    } catch {
+      listed = [];
+    }
+    if (key !== this.contextKey(this.context())) return false;
+    const panels = (Array.isArray(listed) ? listed : []).filter((panel) => panel.remote === true
+      && panel.providerId !== this.providerId && typeof panel.panelId === "string");
+    const ids = new Set(panels.map((panel) => panel.panelId));
+    let changed = false;
+    for (const [id, entry] of this.entries) {
+      if (entry.remote && entry.key === key && !ids.has(id)) {
+        entry.remote.stop();
+        entry.frame.remove();
+        this.entries.delete(id);
+        changed = true;
+      }
+    }
+    for (const panel of panels) {
+      let entry = this.entries.get(panel.panelId);
+      if (!entry) {
+        const remote = new window.XkodrRemotePanel(panel, (command, args) => (
+          this.remoteCommand(this.context() || current, command, args)));
+        entry = {
+          panelId: panel.panelId, key, frame: remote.element, remote, presentation: "foreground",
+          url: panel.url, title: "",
+        };
+        remote.element.hidden = true;
+        this.entries.set(panel.panelId, entry);
+        this.frames.append(remote.element);
+        this.selected.set(key, panel.panelId);
+        changed = true;
+      }
+      const title = `Remote · ${panel.title || panel.url || "page"}`;
+      if (entry.title !== title) changed = true;
+      entry.title = title;
+      entry.url = panel.url;
+      entry.remote.update(panel);
+    }
+    return changed;
   }
 
   add(panel, key) {
@@ -435,7 +542,7 @@ window.XkodrPluginPanels = class {
     frame.append(toolbar, error, viewport);
     this.entries.set(panelId, {
       panelId, title: blank ? "New tab" : parsed.hostname, url: parsed.href, key, frame, website: true,
-      presentation: options.presentation || "foreground",
+      presentation: options.presentation || "foreground", fallback: options.fallback === true, usedAt: Date.now(),
       address, back, forward, error, viewport,
     });
     this.frames.append(frame);
@@ -523,6 +630,7 @@ window.XkodrPluginPanels = class {
       const tab = document.createElement("div");
       tab.className = "session-tab plugin-panel-tab";
       tab.classList.toggle("background-panel", entry.presentation === "background");
+      tab.classList.toggle("remote-panel-tab", !!entry.remote);
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(entry.panelId === selected));
       tab.tabIndex = 0;
@@ -555,7 +663,10 @@ window.XkodrPluginPanels = class {
           if (this.contextKey(current) !== entry.key) return;
           close.disabled = true;
           try {
-            if (entry.website) this.websiteCommand("close", { id: entry.panelId });
+            if (entry.remote) {
+              await this.remoteCommand(current, "close", { panelId: entry.panelId });
+              entry.remote.stop();
+            } else if (entry.website) this.websiteCommand("close", { id: entry.panelId });
             else await this.api("plugin/close", { ...this.params(current), panelId: entry.panelId });
             entry.frame.remove();
             this.entries.delete(entry.panelId);
@@ -573,6 +684,7 @@ window.XkodrPluginPanels = class {
       browser.className = "plugin-panel-open";
       browser.textContent = "↗";
       browser.setAttribute("aria-label", `Open ${entry.title || "plugin panel"} in browser`);
+      browser.hidden = !!entry.remote;
       browser.addEventListener("click", (event) => {
         event.stopPropagation();
         if (entry.website) {
@@ -677,6 +789,11 @@ window.XkodrPluginPanels = class {
     }
     for (const [id, entry] of this.entries) {
       if (JSON.parse(entry.key)[3] !== threadId) continue;
+      if (entry.fallback) {
+        entry.key = JSON.stringify(["fallback", "", "", threadId]);
+        continue;
+      }
+      if (entry.remote) entry.remote.stop();
       if (entry.website) this.websiteCommand("close", { id });
       entry.frame.remove();
       this.entries.delete(id);
@@ -686,6 +803,7 @@ window.XkodrPluginPanels = class {
   }
 
   clear() {
+    for (const entry of this.entries.values()) entry.remote?.stop();
     this.websiteCommand("clear");
     this.entries.clear();
     this.selected.clear();

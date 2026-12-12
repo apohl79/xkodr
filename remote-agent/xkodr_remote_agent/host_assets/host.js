@@ -66,6 +66,7 @@
     };
   }, run);
   new window.XkodrBrowserAutomation(api, pluginPanels, {
+    signedIn: () => !!state,
     contexts: () => !state ? [] : [...openedSessions.values()].map((session) => ({
       ...session, generation: accountGeneration,
     })),
