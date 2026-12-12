@@ -368,6 +368,22 @@ pub struct FeaturesToml {
     pub token_budget: Option<FeatureToml<TokenBudgetConfigToml>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_usage_optimizer: Option<FeatureToml<TokenUsageOptimizerConfigToml>>,
+    /// Removed features that older configs may still declare as tables or booleans.
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    network_proxy: Option<toml::Value>,
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    code_mode: Option<toml::Value>,
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    rollout_budget: Option<toml::Value>,
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    current_time_reminder: Option<toml::Value>,
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    apps_mcp_path_override: Option<toml::Value>,
     /// Boolean feature toggles keyed by canonical or legacy feature name.
     #[serde(flatten)]
     entries: BTreeMap<String, bool>,
@@ -405,6 +421,7 @@ impl FeaturesToml {
             token_budget,
             token_usage_optimizer,
             entries,
+            ..
         } = self;
         for key in legacy::legacy_feature_keys() {
             entries.remove(key);

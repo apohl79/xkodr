@@ -17,9 +17,11 @@ const SETTINGS_COMMANDS: &[SlashCommand] = &[
 
 impl ChatWidget {
     pub(super) fn open_settings_menu(&mut self) {
+        let plugins_enabled = self.config.features.enabled(Feature::Plugins);
         let mut items = SETTINGS_COMMANDS
             .iter()
             .copied()
+            .filter(|command| plugins_enabled || *command != SlashCommand::Plugins)
             .map(|command| SelectionItem {
                 name: command.command().to_string(),
                 description: Some(command.description().to_string()),
@@ -104,7 +106,9 @@ impl ChatWidget {
         let Ok(command) = command.parse::<SlashCommand>() else {
             return;
         };
-        if SETTINGS_COMMANDS.contains(&command) {
+        let plugins_blocked =
+            command == SlashCommand::Plugins && !self.config.features.enabled(Feature::Plugins);
+        if SETTINGS_COMMANDS.contains(&command) && !plugins_blocked {
             self.dispatch_command(command);
         }
     }

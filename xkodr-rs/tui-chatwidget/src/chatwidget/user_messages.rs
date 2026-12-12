@@ -19,7 +19,6 @@ use xkodr_app_server_protocol::UserInput;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::CollaborationModeMask;
 use xkodr_protocol::models::local_image_label_text;
-use xkodr_protocol::user_input::ByteRange;
 use xkodr_protocol::user_input::TextElement;
 pub use xkodr_tui_input::UserMessage;
 use xkodr_utils_plugins::mention_syntax::PLUGIN_TEXT_MENTION_SIGIL;
@@ -563,35 +562,8 @@ impl ChatWidget {
         local_images: Vec<PathBuf>,
         remote_image_urls: Vec<String>,
     ) -> UserMessageDisplay {
-        let (message, prompt_request_offset) = if let Some((before_request, request)) =
-            message.rsplit_once("## My request for Xkodr:")
-        {
-            let request_start = before_request.len() + "## My request for Xkodr:".len();
-            let leading_trimmed_len = request.len() - request.trim_start().len();
-            (request.trim(), request_start + leading_trimmed_len)
-        } else {
-            (message.as_str(), 0)
-        };
-        let prompt_request_end = prompt_request_offset + message.len();
-        // Strip IDE-context prefixes from existing rollouts and keep elements inside the visible
-        // request with byte ranges shifted to match.
-        let text_elements = text_elements
-            .into_iter()
-            .filter_map(|element| {
-                let range = element.byte_range;
-                if range.start < prompt_request_offset || range.end > prompt_request_end {
-                    return None;
-                }
-
-                Some(element.map_range(|range| ByteRange {
-                    start: range.start - prompt_request_offset,
-                    end: range.end - prompt_request_offset,
-                }))
-            })
-            .collect();
-
         UserMessageDisplay {
-            message: message.to_string(),
+            message,
             remote_image_urls,
             local_images,
             text_elements,
