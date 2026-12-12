@@ -1371,6 +1371,8 @@ class HostWorkspaces:
             "unavailableReason": response.get("unavailableReason"),
             "liveAvailable": response.get("liveAvailable") is True,
             "liveUnavailableReason": response.get("liveUnavailableReason"),
+            "deepgramAvailable": response.get("deepgramAvailable") is True,
+            "deepgramUnavailableReason": response.get("deepgramUnavailableReason"),
             "voices": response.get("voices", []),
         }
 
@@ -1394,7 +1396,9 @@ class HostWorkspaces:
             raise BrokerError.unavailable("GPT-Live returned an invalid SDP answer")
         return {"sdp": answer}
 
-    def transcribe_voice(self, thread_id: str, audio_base64: Any, locale: Any) -> dict:
+    def transcribe_voice(
+        self, thread_id: str, audio_base64: Any, locale: Any, provider: Any = None
+    ) -> dict:
         if (
             not isinstance(audio_base64, str)
             or not audio_base64
@@ -1403,12 +1407,15 @@ class HostWorkspaces:
             raise BrokerError.invalid_request("Voice recording is empty or too large")
         if not isinstance(locale, str) or len(locale) > 35:
             raise BrokerError.invalid_request("Voice locale is invalid")
+        if provider not in (None, "local", "deepgram"):
+            raise BrokerError.invalid_request("Voice transcription provider is invalid")
         return self._voice_request(
             "thread/voice/transcribe",
             {
                 "threadId": thread_id,
                 "audioBase64": audio_base64,
                 "locale": locale,
+                "provider": provider,
             },
         )
 
@@ -1431,7 +1438,12 @@ class HostWorkspaces:
         )
 
     def synthesize_voice(
-        self, thread_id: str, text: Any, locale: Any, voice: Any = None
+        self,
+        thread_id: str,
+        text: Any,
+        locale: Any,
+        voice: Any = None,
+        provider: Any = None,
     ) -> dict:
         if (
             not isinstance(text, str)
@@ -1443,9 +1455,17 @@ class HostWorkspaces:
             )
         if not isinstance(locale, str) or len(locale) > 35:
             raise BrokerError.invalid_request("Voice locale is invalid")
+        if provider not in (None, "local", "deepgram"):
+            raise BrokerError.invalid_request("Voice synthesis provider is invalid")
         response = self._voice_request(
             "thread/voice/synthesize",
-            {"threadId": thread_id, "text": text, "locale": locale, "voice": voice},
+            {
+                "threadId": thread_id,
+                "text": text,
+                "locale": locale,
+                "voice": voice,
+                "provider": provider,
+            },
         )
         audio_base64 = response.get("audioBase64")
         if (
