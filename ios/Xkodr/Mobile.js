@@ -43,7 +43,7 @@
       .history-image figcaption, .image-viewer figcaption,
       .question-meta, #question h2, .question-description, .question-notes-label,
       .question-actions button, .attachment figcaption, .attachment-filename,
-      #menu button, .menu-empty, #plugin-composer-menu, #link-target-preview,
+      #menu button, #tools-menu button, .menu-empty, #plugin-composer-menu, #link-target-preview,
       #link-target-preview.link-actions,
       #activity, #activity .task-heading, #activity .task-row,
       #activity .agent-heading, #activity .agent-row, #activity .task-overflow,
@@ -58,38 +58,9 @@
         position: static !important; inset: auto !important;
         flex-shrink: 0; min-height: 44px; font-size: 11px; box-shadow: none;
       }
-      #voice, #send, #mobile-interrupt {
-        box-sizing: border-box; width: 44px; height: 44px; min-width: 44px;
-        min-height: 44px; flex: none;
-      }
       .ios-phone #input { min-height: 44px; }
-      .ios-phone #attach, .ios-phone #voice, .ios-phone #send {
-        width: 44px; height: 44px; min-height: 44px; font-size: 22px;
-      }
-      .ios-phone #settings { gap: 2px; }
-      .ios-phone #settings button {
-        box-sizing: border-box; width: 38px; min-width: 38px; max-width: 38px;
-        height: 44px; min-height: 44px; padding: 4px; justify-content: center;
-        font-size: 0;
-      }
-      .ios-phone #router .router-mode, .ios-phone #routerTable .router-table {
-        display: none;
-      }
-      .ios-phone #settings .router-icon { width: 18px; height: 18px; }
-      .ios-phone #model::before, .ios-phone #effort::before {
-        font-size: 19px; line-height: 1;
-      }
-      .ios-phone #model::before { content: "◉"; }
-      .ios-phone #effort::before { content: "↗"; }
     `);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, scrollingStyle];
-    if (document.documentElement.classList.contains("ios-phone")) {
-      document.getElementById("model")?.setAttribute("aria-label", "Change model");
-      document.getElementById("model")?.setAttribute("title", "Change model");
-      document.getElementById("effort")?.setAttribute("aria-label", "Change reasoning effort");
-      document.getElementById("effort")?.setAttribute("title", "Change reasoning effort");
-      document.getElementById("router")?.setAttribute("aria-label", "Change router mode");
-    }
     const quote = document.getElementById("quote-selection");
     const attach = document.querySelector(".entry-footer #attach");
     if (quote && attach) attach.after(quote);
@@ -179,25 +150,6 @@
       input.addEventListener("touchcancel", () => { swipe = null; });
     }
     if (send && input) {
-      const interrupt = document.createElement("button");
-      interrupt.id = "mobile-interrupt";
-      interrupt.type = "button";
-      interrupt.textContent = "■";
-      interrupt.setAttribute("aria-label", "Interrupt turn");
-      interrupt.title = "Interrupt turn";
-      interrupt.hidden = true;
-      interrupt.style.cssText = "flex:none;width:44px;height:44px;"
-        + "font-size:22px;background:#c0392b;color:#fff";
-      interrupt.addEventListener("pointerdown", (event) => event.preventDefault());
-      interrupt.addEventListener("click", () => {
-        input.dispatchEvent(new KeyboardEvent("keydown", {
-          key: "Escape", bubbles: true, cancelable: true,
-        }));
-      });
-      window.addEventListener("xkodr-session-activity", (event) => {
-        interrupt.hidden = !event.detail.turnActive;
-      });
-      send.before(interrupt);
       const menu = document.createElement("div");
       menu.id = "mobile-send-menu";
       menu.popover = "manual";
@@ -308,6 +260,10 @@
         event.stopImmediatePropagation();
       }, true);
     }
+    // A long press opens the iOS system menu unless the contextmenu event is canceled.
+    document.addEventListener("contextmenu", (event) => {
+      if (event.target.closest("#tools, #tools-menu")) event.preventDefault();
+    });
     hostView = document.getElementById("host-view");
     toggle = document.getElementById("sidebar-toggle");
     sidebar = document.getElementById("sidebar");

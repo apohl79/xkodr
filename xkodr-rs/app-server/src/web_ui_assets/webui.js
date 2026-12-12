@@ -104,6 +104,8 @@
   const input = document.getElementById("input");
   const connection = document.getElementById("connection");
   const attach = document.getElementById("attach");
+  const tools = document.getElementById("tools");
+  const toolsMenu = document.getElementById("tools-menu");
   const images = document.getElementById("images");
   const notice = document.getElementById("notice");
   const earlier = document.getElementById("earlier");
@@ -338,6 +340,9 @@
     input.contentEditable = String(ready);
     attach.disabled = !ready;
     document.getElementById("send").disabled = !ready;
+    tools.disabled = !ready;
+    document.getElementById("stop").disabled = !ready;
+    if (!ready) closeToolsMenu();
     composer.setAttribute("aria-disabled", String(!ready));
     question.setEnabled(ready);
     if (!ready) quoteSelection.hidden = true;
@@ -506,7 +511,7 @@
     const width = viewport?.width || innerWidth;
     const height = viewport?.height || innerHeight;
     menu.style.maxHeight = `${Math.max(0, Math.min(height / 2, height - 24))}px`;
-    const bounds = document.getElementById(menuKind).getBoundingClientRect();
+    const bounds = tools.getBoundingClientRect();
     menu.style.left = `${Math.max(left + 12, Math.min(bounds.right - menu.offsetWidth, left + width - menu.offsetWidth - 12))}px`;
     menu.style.top = `${Math.max(top + 12, Math.min(bounds.top - menu.offsetHeight - 8, top + height - menu.offsetHeight - 12))}px`;
   }
@@ -686,7 +691,7 @@
         button.querySelector(kind === "router" ? ".router-mode" : ".router-table").textContent =
           value || (kind === "routerTable" ? "table" : kind);
       } else {
-        button.textContent = value || kind;
+        button.querySelector(".tool-value").textContent = value || kind;
       }
       button.disabled = !ready;
       if (kind === "routerTable") {
@@ -824,6 +829,7 @@
       imageViewerRequestId = null;
     }
     setFaviconTurnActive(!!frame.turnActive);
+    document.getElementById("stop").hidden = !frame.turnActive;
     const hostActivity = {
       type: "xkodr-session-activity",
       turnActive: !!frame.turnActive,
@@ -1444,8 +1450,49 @@
     event.preventDefault();
     send({ type: "paste", text });
   });
+  function closeToolsMenu() {
+    toolsMenu.hidden = true;
+    tools.setAttribute("aria-expanded", "false");
+  }
+  function positionToolsMenu() {
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0;
+    const top = viewport?.offsetTop || 0;
+    const width = viewport?.width || innerWidth;
+    const height = viewport?.height || innerHeight;
+    const bounds = tools.getBoundingClientRect();
+    toolsMenu.style.maxHeight = `${Math.max(0, height - 16)}px`;
+    toolsMenu.style.left = `${Math.max(left + 8, Math.min(bounds.right - toolsMenu.offsetWidth, left + width - toolsMenu.offsetWidth - 8))}px`;
+    toolsMenu.style.top = `${Math.max(top + 8, Math.min(bounds.top - toolsMenu.offsetHeight - 8, top + height - toolsMenu.offsetHeight - 8))}px`;
+  }
+  tools.addEventListener("click", () => {
+    if (!toolsMenu.hidden) { closeToolsMenu(); return; }
+    closeMenu();
+    toolsMenu.hidden = false;
+    tools.setAttribute("aria-expanded", "true");
+    positionToolsMenu();
+    toolsMenu.querySelector("button:not([hidden])")?.focus({ preventScroll: true });
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!toolsMenu.hidden && !toolsMenu.contains(event.target) && !tools.contains(event.target)) closeToolsMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !toolsMenu.hidden) {
+      closeToolsMenu();
+      tools.focus({ preventScroll: true });
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener("resize", () => { if (!toolsMenu.hidden) positionToolsMenu(); });
+  window.visualViewport?.addEventListener("resize", () => { if (!toolsMenu.hidden) positionToolsMenu(); });
+  document.getElementById("plugin-tools").addEventListener("click", (event) => {
+    if (event.target.closest("button")) closeToolsMenu();
+  });
+  document.getElementById("stop").addEventListener("click", () => send({ type: "key", key: "Escape" }));
   for (const kind of ["router", "routerTable", "model", "effort"]) {
     document.getElementById(kind).addEventListener("click", () => {
+      closeToolsMenu();
       openMenu(kind);
       if (kind === "routerTable") send({ type: "routingTable" });
     });
