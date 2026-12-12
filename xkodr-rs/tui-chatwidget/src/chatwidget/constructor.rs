@@ -27,7 +27,6 @@ impl ChatWidget {
             initial_plan_type,
             model,
             startup_tooltip_override,
-            status_line_invalid_items_warned,
             terminal_title_invalid_items_warned,
             session_telemetry,
         } = common;
@@ -156,7 +155,6 @@ impl ChatWidget {
             mcp_startup_allow_terminal_only_next_round: false,
             mcp_startup_pending_next_round: HashMap::new(),
             mcp_startup_pending_next_round_saw_starting: false,
-            ide_context: IdeContextState::default(),
             plugins_cache: PluginsCacheState::default(),
             plugins_fetch_state: PluginListFetchState::default(),
             plugins_active_tab_id: None,
@@ -190,14 +188,11 @@ impl ChatWidget {
             pending_notification: None,
             quit_shortcut_expires_at: None,
             quit_shortcut_key: None,
-            turn_runtime_metrics: RuntimeMetricsSummary::default(),
             last_rendered_width: std::cell::Cell::new(None),
             current_rollout_path: None,
             current_cwd,
             workspace_command_runner,
             instruction_source_paths: Vec::new(),
-            session_network_proxy: None,
-            status_line_invalid_items_warned,
             terminal_title_invalid_items_warned,
             status_line_command_output: None,
             status_line_command_last_payload: None,
@@ -214,10 +209,6 @@ impl ChatWidget {
             status_line_branch_cwd: None,
             status_line_branch_pending: false,
             status_line_branch_lookup_complete: false,
-            status_line_git_summary: None,
-            status_line_git_summary_cwd: None,
-            status_line_git_summary_pending: false,
-            status_line_git_summary_lookup_complete: false,
             current_goal_status_indicator: None,
             current_goal_status: None,
             external_editor_state: ExternalEditorState::Closed,
@@ -230,15 +221,11 @@ impl ChatWidget {
         }
         widget
             .bottom_pane
-            .set_vim_enabled(widget.config.tui_vim_mode_default);
-        widget
-            .bottom_pane
             .set_status_line_enabled(widget.status_line_is_configured());
         widget
             .bottom_pane
             .set_collaboration_modes_enabled(/*enabled*/ true);
         widget.sync_service_tier_commands();
-        widget.sync_personality_command_enabled();
         widget.sync_plugins_command_enabled();
         widget.sync_goal_command_enabled();
         widget.sync_mentions_v2_enabled();

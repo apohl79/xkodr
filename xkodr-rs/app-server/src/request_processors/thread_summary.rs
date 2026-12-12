@@ -55,7 +55,6 @@ pub(crate) fn thread_settings_from_config_snapshot(
         summary: config_snapshot.reasoning_summary,
         collaboration_mode: config_snapshot.collaboration_mode.clone(),
         multi_agent_mode: MultiAgentMode::ExplicitRequestOnly,
-        personality: config_snapshot.personality,
     }
 }
 
@@ -72,7 +71,6 @@ pub(crate) fn thread_settings_from_core_snapshot(
         cwd,
         reasoning_effort,
         reasoning_summary,
-        personality,
         collaboration_mode,
     } = snapshot;
     let sandbox_policy = xkodr_sandboxing::compatibility_sandbox_policy_for_permission_profile(
@@ -94,7 +92,6 @@ pub(crate) fn thread_settings_from_core_snapshot(
         summary: reasoning_summary,
         collaboration_mode,
         multi_agent_mode: MultiAgentMode::ExplicitRequestOnly,
-        personality,
     }
 }
 

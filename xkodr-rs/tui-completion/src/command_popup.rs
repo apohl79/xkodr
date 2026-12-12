@@ -47,7 +47,6 @@ pub struct CommandPopupFlags {
     pub plugins_command_enabled: bool,
     pub service_tier_commands_enabled: bool,
     pub goal_command_enabled: bool,
-    pub personality_command_enabled: bool,
     pub side_conversation_active: bool,
 }
 
@@ -58,7 +57,6 @@ impl From<CommandPopupFlags> for BuiltinCommandFlags {
             plugins_command_enabled: value.plugins_command_enabled,
             service_tier_commands_enabled: value.service_tier_commands_enabled,
             goal_command_enabled: value.goal_command_enabled,
-            personality_command_enabled: value.personality_command_enabled,
             side_conversation_active: value.side_conversation_active,
         }
     }

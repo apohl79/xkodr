@@ -8,8 +8,6 @@ use crate::SkillsService;
 use crate::agent::AgentControl;
 use crate::agents_md_manager::AgentsMdManager;
 use crate::client::ModelClient;
-use crate::config::NetworkProxyAuditMetadata;
-use crate::config::StartedNetworkProxy;
 use crate::current_time::TimeProvider;
 use crate::elicitation::ElicitationService;
 use crate::environment_selection::ThreadEnvironments;
@@ -17,13 +15,11 @@ use crate::exec_policy::ExecPolicyManager;
 use crate::mcp::McpManager;
 use crate::session::McpRuntimeSnapshot;
 use crate::tools::handlers::ToolSearchHandlerCache;
-use crate::tools::network_approval::NetworkApprovalService;
 use crate::tools::sandboxing::ApprovalStore;
 use crate::unified_exec::UnifiedExecProcessManager;
 use anyhow::Result;
 use arc_swap::ArcSwap;
 use arc_swap::ArcSwapOption;
-use std::path::PathBuf;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 use xkodr_core_plugins::PluginsManager;
@@ -112,10 +108,6 @@ pub(crate) struct SessionServices {
     pub(crate) mcp_startup_cancellation_token: Mutex<CancellationToken>,
     pub(crate) unified_exec_manager: UnifiedExecProcessManager,
     pub(crate) elicitations: ElicitationService,
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub(crate) shell_zsh_path: Option<PathBuf>,
-    #[cfg_attr(not(unix), allow(dead_code))]
-    pub(crate) main_execve_wrapper_exe: Option<PathBuf>,
     pub(crate) hooks: ArcSwap<Hooks>,
     pub(crate) user_shell: Arc<crate::shell::Shell>,
     pub(crate) show_raw_agent_reasoning: bool,
@@ -137,10 +129,6 @@ pub(crate) struct SessionServices {
     pub(crate) selected_capability_roots: Vec<SelectedCapabilityRoot>,
     pub(crate) mcp_thread_init: ExtensionDataInit,
     pub(crate) agent_control: AgentControl,
-    pub(crate) network_proxy: ArcSwapOption<StartedNetworkProxy>,
-    pub(crate) network_proxy_audit_metadata: NetworkProxyAuditMetadata,
-    pub(crate) managed_network_requirements_configured: bool,
-    pub(crate) network_approval: Arc<NetworkApprovalService>,
     pub(crate) state_db: Option<StateDbHandle>,
     pub(crate) live_thread: Option<LiveThread>,
     pub(crate) thread_store: Arc<dyn ThreadStore>,

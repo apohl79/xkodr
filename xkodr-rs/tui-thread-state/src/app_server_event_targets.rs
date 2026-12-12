@@ -21,9 +21,6 @@ pub fn server_request_thread_id(request: &ServerRequest) -> Option<ThreadId> {
         ServerRequest::ExtensionInteractionRequest { params, .. } => {
             ThreadId::from_string(&params.thread_id).ok()
         }
-        ServerRequest::PermissionsRequestApproval { params, .. } => {
-            ThreadId::from_string(&params.thread_id).ok()
-        }
         ServerRequest::DynamicToolCall { params, .. } => {
             ThreadId::from_string(&params.thread_id).ok()
         }
@@ -116,9 +113,6 @@ pub fn server_notification_thread_target(
             Some(notification.thread_id.as_str())
         }
         ServerNotification::FileChangeOutputDelta(notification) => {
-            Some(notification.thread_id.as_str())
-        }
-        ServerNotification::FileChangePatchUpdated(notification) => {
             Some(notification.thread_id.as_str())
         }
         ServerNotification::ServerRequestResolved(notification) => {

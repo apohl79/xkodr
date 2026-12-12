@@ -14,7 +14,6 @@ use xkodr_config::LoaderOverrides;
 use xkodr_core::config::Config;
 use xkodr_core::config::ConfigBuilder;
 use xkodr_core::config::ConfigOverrides;
-use xkodr_core::config::NetworkProxyAuditMetadata;
 use xkodr_core::exec_env::create_env;
 #[cfg(target_os = "macos")]
 use xkodr_core::spawn::CODEX_SANDBOX_ENV_VAR;
@@ -23,14 +22,11 @@ use xkodr_protocol::config_types::SandboxMode;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::models::SandboxEnforcement;
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
-use xkodr_sandboxing::landlock::allow_network_for_proxy;
 use xkodr_sandboxing::landlock::create_linux_sandbox_command_args_for_permission_profile;
 #[cfg(target_os = "macos")]
 use xkodr_sandboxing::seatbelt::CreateSeatbeltCommandArgsParams;
 #[cfg(target_os = "macos")]
 use xkodr_sandboxing::seatbelt::create_seatbelt_command_args;
-use xkodr_sandboxing::with_managed_mitm_ca_readable_root;
-use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_cli::CliConfigOverrides;
 
 use crate::LandlockCommand;
@@ -52,7 +48,6 @@ pub async fn run_command_under_seatbelt(
         config_profile: _,
         cwd,
         include_managed_config,
-        allow_unix_sockets,
         log_denials,
         config_overrides,
         command,
@@ -74,7 +69,6 @@ pub async fn run_command_under_seatbelt(
         xkodr_linux_sandbox_exe,
         SandboxType::Seatbelt,
         log_denials,
-        &allow_unix_sockets,
     )
     .await
 }
@@ -119,7 +113,6 @@ pub async fn run_command_under_landlock(
         xkodr_linux_sandbox_exe,
         SandboxType::Landlock,
         /*log_denials*/ false,
-        &[],
     )
     .await
 }
@@ -165,8 +158,6 @@ async fn run_command_under_sandbox(
     xkodr_linux_sandbox_exe: Option<PathBuf>,
     sandbox_type: SandboxType,
     log_denials: bool,
-    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
-    allow_unix_sockets: &[AbsolutePathBuf],
 ) -> anyhow::Result<()> {
     let sandbox_state = config_options
         .sandbox_state
@@ -249,10 +240,6 @@ async fn run_command_under_sandbox(
         };
         permission_profile = PermissionProfile::from_runtime_permissions(&file_system, network);
     }
-    let use_legacy_landlock = sandbox_state.as_ref().map_or_else(
-        || config.features.use_legacy_landlock(),
-        |state| state.use_legacy_landlock,
-    );
 
     match permission_profile.enforcement() {
         SandboxEnforcement::Managed => {}
@@ -279,38 +266,7 @@ async fn run_command_under_sandbox(
     #[cfg(not(target_os = "macos"))]
     let _ = log_denials;
 
-    let managed_network_requirements_enabled = config.managed_network_requirements_enabled();
-
-    // This proxy should only live for the lifetime of the child process.
-    let network_proxy = match config.permissions.network.as_ref() {
-        Some(spec) => Some(
-            spec.start_proxy(
-                &permission_profile,
-                /*policy_decider*/ None,
-                /*blocked_request_observer*/ None,
-                managed_network_requirements_enabled,
-                NetworkProxyAuditMetadata::default(),
-            )
-            .await
-            .map_err(|err| anyhow::anyhow!("failed to start managed network proxy: {err}"))?,
-        ),
-        None => None,
-    };
-    let network = network_proxy
-        .as_ref()
-        .map(xkodr_core::config::StartedNetworkProxy::proxy);
-    // Proxy containment depends on whether a proxy is active, not whether its
-    // policy came from managed requirements.
-    let enforce_managed_network = network.is_some();
-    let managed_mitm_ca_trust_bundle_path = match network.as_ref() {
-        Some(network) => network.managed_mitm_ca_trust_bundle_path(),
-        None => None,
-    };
-    let runtime_permission_profile = with_managed_mitm_ca_readable_root(
-        permission_profile,
-        managed_mitm_ca_trust_bundle_path.as_ref(),
-        sandbox_policy_cwd.as_path(),
-    );
+    let runtime_permission_profile = permission_profile;
 
     let mut child = match sandbox_type {
         #[cfg(target_os = "macos")]
@@ -322,13 +278,7 @@ async fn run_command_under_sandbox(
                 file_system_sandbox_policy: &file_system_sandbox_policy,
                 network_sandbox_policy,
                 sandbox_policy_cwd: sandbox_policy_cwd.as_path(),
-                enforce_managed_network,
-                managed_network: None,
-                environment_id: None,
-                network: network.as_ref(),
-                extra_allow_unix_sockets: allow_unix_sockets,
-            })
-            .map_err(|err| anyhow::anyhow!(err))?;
+            });
             spawn_debug_sandbox_child(
                 PathBuf::from("/usr/bin/sandbox-exec"),
                 args,
@@ -338,9 +288,6 @@ async fn run_command_under_sandbox(
                 env,
                 |env_map| {
                     env_map.insert(CODEX_SANDBOX_ENV_VAR.to_string(), "seatbelt".to_string());
-                    if let Some(network) = network.as_ref() {
-                        network.apply_to_env(env_map);
-                    }
                 },
             )
             .await?
@@ -356,8 +303,6 @@ async fn run_command_under_sandbox(
                 cwd.as_path(),
                 &runtime_permission_profile,
                 sandbox_policy_cwd.as_path(),
-                use_legacy_landlock,
-                allow_network_for_proxy(enforce_managed_network),
             );
             spawn_debug_sandbox_child(
                 xkodr_linux_sandbox_exe,
@@ -366,11 +311,7 @@ async fn run_command_under_sandbox(
                 cwd.to_path_buf(),
                 network_sandbox_policy,
                 env,
-                |env_map| {
-                    if let Some(network) = network.as_ref() {
-                        network.apply_to_env(env_map);
-                    }
-                },
+                |_| {},
             )
             .await?
         }

@@ -1511,11 +1511,10 @@ async fn run_ratatui_app(
         _ => config,
     };
 
-    // Configure syntax highlighting theme from the final config — onboarding
-    // and resume/fork can both reload config with a different tui_theme, so
-    // this must happen after the last possible reload.
+    // Keep syntax highlighting on Xkodr's adaptive default; legacy `tui.theme`
+    // values remain loadable but no longer override the default.
     if let Some(w) = crate::render::highlight::set_theme_override(
-        config.tui_theme.clone(),
+        None,
         find_xkodr_home().ok().map(AbsolutePathBuf::into_path_buf),
     ) {
         config.startup_warnings.push(w);

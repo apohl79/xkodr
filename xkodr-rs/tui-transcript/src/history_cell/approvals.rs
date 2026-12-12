@@ -29,9 +29,6 @@ pub enum ReviewDecision {
         proposed_execpolicy_amendment: ExecPolicyAmendment,
     },
     ApprovedForSession,
-    NetworkPolicyAmendment {
-        network_policy_amendment: NetworkPolicyAmendment,
-    },
     Denied,
     TimedOut,
     Abort,
@@ -40,7 +37,6 @@ pub enum ReviewDecision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApprovalDecisionSubject {
     Command(Vec<String>),
-    NetworkAccess { target: String },
 }
 
 pub fn new_approval_decision_cell(
@@ -48,7 +44,6 @@ pub fn new_approval_decision_cell(
     decision: ReviewDecision,
 ) -> Box<dyn HistoryCell> {
     use ReviewDecision::*;
-    use xkodr_protocol::approvals::NetworkPolicyRuleAction;
 
     let (symbol, summary): (Span<'static>, Vec<Span<'static>>) = match decision {
         Approved => match subject {
@@ -71,16 +66,6 @@ pub fn new_approval_decision_cell(
                 };
                 ("✔ ".cl_green(), summary)
             }
-            ApprovalDecisionSubject::NetworkAccess { target } => (
-                "✔ ".cl_green(),
-                vec![
-                    "You ".into(),
-                    "approved".bold(),
-                    " xkodr network access to ".into(),
-                    Span::from(target).dim(),
-                    " this time".bold(),
-                ],
-            ),
         },
         ApprovedExecpolicyAmendment {
             proposed_execpolicy_amendment,
@@ -116,46 +101,7 @@ pub fn new_approval_decision_cell(
                 };
                 ("✔ ".cl_green(), summary)
             }
-            ApprovalDecisionSubject::NetworkAccess { target } => (
-                "✔ ".cl_green(),
-                vec![
-                    "You ".into(),
-                    "approved".bold(),
-                    " xkodr network access to ".into(),
-                    Span::from(target).dim(),
-                    " every time this session".bold(),
-                ],
-            ),
         },
-        NetworkPolicyAmendment {
-            network_policy_amendment,
-        } => {
-            let target = match subject {
-                ApprovalDecisionSubject::NetworkAccess { target } => target,
-                ApprovalDecisionSubject::Command(_) => network_policy_amendment.host,
-            };
-            match network_policy_amendment.action {
-                NetworkPolicyRuleAction::Allow => (
-                    "✔ ".cl_green(),
-                    vec![
-                        "You ".into(),
-                        "persisted".bold(),
-                        " Xkodr network access to ".into(),
-                        Span::from(target).dim(),
-                    ],
-                ),
-                NetworkPolicyRuleAction::Deny => (
-                    "✗ ".cl_red(),
-                    vec![
-                        "You ".into(),
-                        "denied".bold(),
-                        " xkodr network access to ".into(),
-                        Span::from(target).dim(),
-                        " and saved that rule".into(),
-                    ],
-                ),
-            }
-        }
         Denied => match subject {
             ApprovalDecisionSubject::Command(command) => {
                 let summary = if let Some(snippet) = non_empty_exec_snippet(&command) {
@@ -174,15 +120,6 @@ pub fn new_approval_decision_cell(
                 };
                 ("✗ ".cl_red(), summary)
             }
-            ApprovalDecisionSubject::NetworkAccess { target } => (
-                "✗ ".cl_red(),
-                vec![
-                    "You ".into(),
-                    "did not approve".bold(),
-                    " xkodr network access to ".into(),
-                    Span::from(target).dim(),
-                ],
-            ),
         },
         TimedOut => match subject {
             ApprovalDecisionSubject::Command(command) => {
@@ -202,15 +139,6 @@ pub fn new_approval_decision_cell(
                 };
                 ("✗ ".cl_red(), summary)
             }
-            ApprovalDecisionSubject::NetworkAccess { target } => (
-                "✗ ".cl_red(),
-                vec![
-                    "Review ".into(),
-                    "timed out".bold(),
-                    " before xkodr could access ".into(),
-                    Span::from(target).dim(),
-                ],
-            ),
         },
         Abort => match subject {
             ApprovalDecisionSubject::Command(command) => {
@@ -226,15 +154,6 @@ pub fn new_approval_decision_cell(
                 };
                 ("✗ ".cl_red(), summary)
             }
-            ApprovalDecisionSubject::NetworkAccess { target } => (
-                "✗ ".cl_red(),
-                vec![
-                    "You ".into(),
-                    "canceled".bold(),
-                    " the request for xkodr network access to ".into(),
-                    Span::from(target).dim(),
-                ],
-            ),
         },
     };
 

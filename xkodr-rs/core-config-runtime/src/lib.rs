@@ -5,7 +5,6 @@
 #[doc(hidden)]
 pub mod managed_features;
 #[doc(hidden)]
-pub mod network_proxy_spec;
 #[doc(hidden)]
 pub mod otel;
 #[doc(hidden)]

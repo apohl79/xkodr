@@ -10,12 +10,8 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 use serde::Serialize;
-use xkodr_app_server_protocol::AdditionalPermissionProfile;
 use xkodr_app_server_protocol::CommandExecutionApprovalDecision;
 use xkodr_app_server_protocol::ExecPolicyAmendment;
-use xkodr_app_server_protocol::NetworkApprovalContext;
-use xkodr_app_server_protocol::NetworkPolicyAmendment;
-use xkodr_app_server_protocol::NetworkPolicyRuleAction;
 use xkodr_tui_render::diff_model::FileChange;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
@@ -33,14 +29,8 @@ pub struct ExecApprovalRequestEvent {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposed_execpolicy_amendment: Option<ExecPolicyAmendment>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub proposed_network_policy_amendments: Option<Vec<NetworkPolicyAmendment>>,
     #[serde(default)]
     pub available_decisions: Option<Vec<CommandExecutionApprovalDecision>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub network_approval_context: Option<NetworkApprovalContext>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
 }
 
 impl ExecApprovalRequestEvent {
@@ -53,48 +43,13 @@ impl ExecApprovalRequestEvent {
     pub fn effective_available_decisions(&self) -> Vec<CommandExecutionApprovalDecision> {
         match &self.available_decisions {
             Some(decisions) => decisions.clone(),
-            None => Self::default_available_decisions(
-                self.network_approval_context.as_ref(),
-                self.proposed_execpolicy_amendment.as_ref(),
-                self.proposed_network_policy_amendments.as_deref(),
-                self.additional_permissions.as_ref(),
-            ),
+            None => Self::default_available_decisions(self.proposed_execpolicy_amendment.as_ref()),
         }
     }
 
     pub fn default_available_decisions(
-        network_approval_context: Option<&NetworkApprovalContext>,
         proposed_execpolicy_amendment: Option<&ExecPolicyAmendment>,
-        proposed_network_policy_amendments: Option<&[NetworkPolicyAmendment]>,
-        additional_permissions: Option<&AdditionalPermissionProfile>,
     ) -> Vec<CommandExecutionApprovalDecision> {
-        if network_approval_context.is_some() {
-            let mut decisions = vec![
-                CommandExecutionApprovalDecision::Accept,
-                CommandExecutionApprovalDecision::AcceptForSession,
-            ];
-            if let Some(amendment) = proposed_network_policy_amendments.and_then(|amendments| {
-                amendments
-                    .iter()
-                    .find(|amendment| amendment.action == NetworkPolicyRuleAction::Allow)
-            }) {
-                decisions.push(
-                    CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-                        network_policy_amendment: amendment.clone(),
-                    },
-                );
-            }
-            decisions.push(CommandExecutionApprovalDecision::Cancel);
-            return decisions;
-        }
-
-        if additional_permissions.is_some() {
-            return vec![
-                CommandExecutionApprovalDecision::Accept,
-                CommandExecutionApprovalDecision::Cancel,
-            ];
-        }
-
         let mut decisions = vec![CommandExecutionApprovalDecision::Accept];
         if let Some(prefix) = proposed_execpolicy_amendment {
             decisions.push(

@@ -13,7 +13,6 @@ use crate::context::world_state::PluginsInstructionsState;
 use crate::context::world_state::WorldState;
 use std::collections::BTreeMap;
 use xkodr_extension_api::WorldStateContributionInput;
-use xkodr_features::Feature;
 
 impl Session {
     #[tracing::instrument(name = "world_state.build", level = "info", skip_all)]
@@ -55,14 +54,6 @@ impl Session {
                 exec_policy.as_ref(),
                 #[allow(deprecated)]
                 &turn_context.cwd,
-                turn_context
-                    .config
-                    .features
-                    .enabled(Feature::ExecPermissionApprovals),
-                turn_context
-                    .config
-                    .features
-                    .enabled(Feature::RequestPermissionsTool),
             ));
         }
         if turn_context.config.include_collaboration_mode_instructions
@@ -72,7 +63,7 @@ impl Session {
             world_state.add_section(collaboration_mode);
         }
         if turn_context.config.include_environment_context {
-            let mut environment_contexts = step_context
+            let environment_contexts = step_context
                 .environments
                 .turn_environments()
                 .map(|environment| {
@@ -88,13 +79,6 @@ impl Session {
                     )
                 })
                 .collect::<BTreeMap<_, _>>();
-            for environment in step_context.environments.starting() {
-                environment_contexts
-                    .entry(environment.selection.environment_id.clone())
-                    .or_insert_with(|| {
-                        EnvironmentState::starting(environment.selection.cwd.clone())
-                    });
-            }
             let workspace_roots = step_context
                 .environments
                 .primary()
@@ -130,13 +114,7 @@ impl Session {
                 .with_subagents(environment_subagents),
             );
         }
-        world_state.add_section(EnvironmentsInstructionsState::new(
-            turn_context.config.include_environment_context
-                && turn_context
-                    .config
-                    .features
-                    .enabled(Feature::DeferredExecutor),
-        ));
+        world_state.add_section(EnvironmentsInstructionsState::new(false));
         world_state.add_section(PluginsInstructionsState::new(
             step_context.mcp.plugins_available(),
         ));
@@ -153,9 +131,6 @@ impl Session {
                     turn_id: turn_context.sub_id.as_str(),
                     environments: &environments,
                     ready_selected_capability_roots: &ready_selected_capability_roots,
-                    executor_capability_discovery: step_context
-                        .executor_capability_discovery
-                        .as_deref(),
                     session_store: &self.services.session_extension_data,
                     thread_store: &self.services.thread_extension_data,
                     turn_store: turn_context.extension_data.as_ref(),

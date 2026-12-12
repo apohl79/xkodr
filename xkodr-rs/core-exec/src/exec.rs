@@ -21,7 +21,6 @@ use crate::sandboxing::SandboxPermissions;
 use crate::spawn::SpawnChildRequest;
 use crate::spawn::StdioPolicy;
 use crate::spawn::spawn_child_async;
-use xkodr_network_proxy::NetworkProxy;
 use xkodr_protocol::error::Result;
 use xkodr_protocol::error::SandboxErr;
 use xkodr_protocol::error::XkodrErr;
@@ -93,8 +92,6 @@ pub struct ExecParams {
     pub expiration: ExecExpiration,
     pub capture_policy: ExecCapturePolicy,
     pub env: HashMap<String, String>,
-    pub network: Option<NetworkProxy>,
-    pub network_environment_id: Option<String>,
     pub sandbox_permissions: SandboxPermissions,
     pub justification: Option<String>,
     pub arg0: Option<String>,
@@ -113,24 +110,12 @@ pub enum ExecCapturePolicy {
 fn select_process_exec_tool_sandbox_type(
     file_system_sandbox_policy: &FileSystemSandboxPolicy,
     network_sandbox_policy: NetworkSandboxPolicy,
-    enforce_managed_network: bool,
 ) -> SandboxType {
     SandboxManager::new().select_initial(
         file_system_sandbox_policy,
         network_sandbox_policy,
         SandboxablePreference::Auto,
-        enforce_managed_network,
     )
-}
-
-fn network_proxy_environment_error(
-    network_environment_id: Option<&str>,
-    err: impl std::fmt::Display,
-) -> XkodrErr {
-    let environment_id = network_environment_id.unwrap_or("default");
-    XkodrErr::Io(io::Error::other(format!(
-        "failed to prepare network proxy for environment `{environment_id}`: {err}"
-    )))
 }
 
 /// Mechanism to terminate an exec invocation before it finishes naturally.
@@ -292,7 +277,6 @@ pub async fn process_exec_tool_call(
     permission_profile: &PermissionProfile,
     sandbox_cwd: &AbsolutePathBuf,
     xkodr_linux_sandbox_exe: &Option<PathBuf>,
-    use_legacy_landlock: bool,
     stdout_stream: Option<StdoutStream>,
 ) -> Result<ExecToolCallOutput> {
     let exec_req = build_exec_request(
@@ -300,7 +284,6 @@ pub async fn process_exec_tool_call(
         permission_profile,
         sandbox_cwd,
         xkodr_linux_sandbox_exe,
-        use_legacy_landlock,
     )?;
 
     // Route through the sandboxing module for a single, unified execution path.
@@ -314,16 +297,13 @@ pub fn build_exec_request(
     permission_profile: &PermissionProfile,
     sandbox_cwd: &AbsolutePathBuf,
     xkodr_linux_sandbox_exe: &Option<PathBuf>,
-    use_legacy_landlock: bool,
 ) -> Result<ExecRequest> {
     let ExecParams {
         command,
         cwd,
-        mut env,
+        env,
         expiration,
         capture_policy,
-        network,
-        network_environment_id,
 
         // TODO: Should arg0 be set on the ExecRequest that is returned?
         arg0: _,
@@ -332,23 +312,12 @@ pub fn build_exec_request(
         sandbox_permissions: _,
     } = params;
 
-    let enforce_managed_network = network.is_some();
     let (file_system_sandbox_policy, network_sandbox_policy) =
         permission_profile.to_runtime_permissions();
-    let sandbox_type = select_process_exec_tool_sandbox_type(
-        &file_system_sandbox_policy,
-        network_sandbox_policy,
-        enforce_managed_network,
-    );
+    let sandbox_type =
+        select_process_exec_tool_sandbox_type(&file_system_sandbox_policy, network_sandbox_policy);
     tracing::debug!("Sandbox type: {sandbox_type:?}");
 
-    if let Some(network) = network.as_ref() {
-        network
-            .apply_to_env_for_optional_environment(&mut env, network_environment_id.as_deref())
-            .map_err(|err| {
-                network_proxy_environment_error(network_environment_id.as_deref(), err)
-            })?;
-    }
     let (program, args) = command.split_first().ok_or_else(|| {
         XkodrErr::Io(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -364,8 +333,6 @@ pub fn build_exec_request(
         args: args.to_vec(),
         cwd,
         env,
-        managed_network: None,
-        additional_permissions: None,
     };
     let options = ExecOptions {
         expiration,
@@ -376,12 +343,8 @@ pub fn build_exec_request(
             command,
             permissions: permission_profile,
             sandbox: sandbox_type,
-            enforce_managed_network,
-            environment_id: network_environment_id.as_deref(),
-            network: network.as_ref(),
             sandbox_policy_cwd: &sandbox_policy_cwd_uri,
             xkodr_linux_sandbox_exe: xkodr_linux_sandbox_exe.as_deref(),
-            use_legacy_landlock,
         })
         .map(|request| ExecRequest::from_sandbox_exec_request(request, options))
         .map_err(XkodrErr::from)
@@ -397,7 +360,6 @@ pub async fn execute_exec_request(
         cwd,
         env,
         exec_server_env_config: _,
-        network,
         expiration,
         capture_policy,
         sandbox,
@@ -405,12 +367,8 @@ pub async fn execute_exec_request(
         file_system_sandbox_policy: _,
         sandbox_policy_cwd: _,
         network_sandbox_policy,
-        network_environment_id,
         arg0,
         exec_server_sandbox: _,
-        exec_server_enforce_managed_network: _,
-        exec_server_managed_network: _,
-        exec_server_network_proxy: _,
     } = exec_request;
 
     // TODO(anp): Keep PathUri through the local process launch boundary.
@@ -423,8 +381,6 @@ pub async fn execute_exec_request(
         expiration,
         capture_policy,
         env,
-        network: network.clone(),
-        network_environment_id,
         sandbox_permissions: SandboxPermissions::UseDefault,
         justification: None,
         arg0,
@@ -483,7 +439,6 @@ fn finalize_exec_result(
             if is_likely_sandbox_denied(sandbox_type, &exec_output) {
                 return Err(XkodrErr::Sandbox(SandboxErr::Denied {
                     output: Box::new(exec_output),
-                    network_policy_decision: None,
                 }));
             }
 
@@ -580,9 +535,7 @@ async fn exec(
     let ExecParams {
         command,
         cwd,
-        mut env,
-        network,
-        network_environment_id,
+        env,
         arg0,
         expiration,
         capture_policy,
@@ -590,13 +543,6 @@ async fn exec(
         sandbox_permissions: _,
         justification: _,
     } = params;
-    if let Some(network) = network.as_ref() {
-        network
-            .apply_to_env_for_optional_environment(&mut env, network_environment_id.as_deref())
-            .map_err(|err| {
-                network_proxy_environment_error(network_environment_id.as_deref(), err)
-            })?;
-    }
 
     let (program, args) = command.split_first().ok_or_else(|| {
         XkodrErr::Io(io::Error::new(
@@ -611,10 +557,6 @@ async fn exec(
         arg0: arg0_ref,
         cwd,
         network_sandbox_policy,
-        // The environment already has attempt-scoped proxy settings from
-        // apply_to_env_for_attempt above. Passing network here would reapply
-        // non-attempt proxy vars and drop attempt correlation metadata.
-        network: None,
         stdio_policy: StdioPolicy::RedirectForShellTool,
         env,
     })

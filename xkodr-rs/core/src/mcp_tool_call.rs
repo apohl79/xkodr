@@ -386,7 +386,6 @@ async fn augment_mcp_tool_request_meta_with_sandbox_state(
         permission_profile,
         xkodr_linux_sandbox_exe: step_context.mcp.config().xkodr_linux_sandbox_exe.clone(),
         sandbox_cwd,
-        use_legacy_landlock: step_context.mcp.config().use_legacy_landlock,
     })?;
 
     match meta.as_mut() {

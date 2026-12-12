@@ -21,7 +21,6 @@ xkodr-api = { workspace = true }
 xkodr-http-client = { workspace = true }
 xkodr-exec-server-protocol = { workspace = true }
 xkodr-file-system = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-otel = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-sandboxing = { workspace = true }

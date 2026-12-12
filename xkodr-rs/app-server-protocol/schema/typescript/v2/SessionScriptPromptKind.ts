@@ -5,4 +5,4 @@
 /**
  * A prompt class that a session script may observe.
  */
-export type SessionScriptPromptKind = "requestUserInput" | "extensionInteraction" | "commandExecutionApproval" | "fileChangeApproval" | "permissionsApproval" | "mcpElicitation";
+export type SessionScriptPromptKind = "requestUserInput" | "extensionInteraction" | "commandExecutionApproval" | "fileChangeApproval" | "mcpElicitation";

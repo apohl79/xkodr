@@ -60,7 +60,7 @@ Non-goals (for now)
 | Token estimate | `xkodr_utils_string::approx_token_count` | Bytes / 4 heuristic. |
 | Model prices | `ModelTokenPrices` via `xkodr-rs/core-config/src/config/mod.rs` | Input / cached input / output per 1M tokens. |
 | Spill oversized text to disk | `xkodr-rs/hooks/src/output_spill.rs` | Hook outputs only; pattern to reuse. |
-| Runtime feature toggles | `xkodr-rs/features/src/lib.rs` `Feature`, `Features::set_enabled` | e.g. `Feature::Personality`. |
+| Runtime feature toggles | `xkodr-rs/features/src/lib.rs` `Feature`, `Features::set_enabled` | |
 | Slash commands | `xkodr-rs/tui-completion/src/slash_command.rs`, dispatch in `xkodr-rs/tui-chatwidget/src/chatwidget/slash_dispatch.rs` | |
 | Persistent state DB | `xkodr-rs/state` (SQLite, migrations) | Home for metrics rows. |
 | Metrics export | `xkodr-rs/otel/src/metrics/client.rs` `counter`/`histogram` | |
@@ -178,8 +178,7 @@ The header is bounded, stable in shape, and tells the model exactly how to recov
   ```
 
 - Feature flag `Feature::TokenUsageOptimizer` mirrors `enabled`, so the existing
-  `Features::set_enabled` + config-write path used by `/personality` handles runtime
-  toggling and persistence.
+  `Features::set_enabled` + config-write path handles runtime toggling and persistence.
 - Slash command `/token-usage-optimizer`:
   - no args → status panel (enabled, level, session savings, lifetime savings)
   - `on` / `off` → toggle (persisted, effective for the next tool call; already recorded
@@ -304,7 +303,7 @@ before any content is changed.
 - `[token_usage_optimizer]` config, `Feature::TokenUsageOptimizer`, schema update
   (`just write-config-schema`).
 - `/token-usage-optimizer` with `on|off|level|status` (no stats yet); persistence via the
-  `/personality` pattern.
+  existing feature config-write path.
 - App-server `tokenUsageOptimizer/read|write` (v2) + schema fixtures.
 - Tests: config round-trip, slash command dispatch, TUI snapshot of the status panel.
 - Exit: toggling works end to end; behaviour byte-identical to today.

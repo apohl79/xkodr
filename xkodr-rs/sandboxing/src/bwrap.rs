@@ -48,11 +48,7 @@ pub fn system_bwrap_warning(permission_profile: &PermissionProfile) -> Option<St
 
 fn should_warn_about_system_bwrap(permission_profile: &PermissionProfile) -> bool {
     let (file_system_policy, network_policy) = permission_profile.to_runtime_permissions();
-    should_require_platform_sandbox(
-        &file_system_policy,
-        network_policy,
-        /*has_managed_network_requirements*/ false,
-    )
+    should_require_platform_sandbox(&file_system_policy, network_policy)
 }
 
 fn system_bwrap_warning_for_path(system_bwrap_path: Option<&Path>) -> Option<String> {

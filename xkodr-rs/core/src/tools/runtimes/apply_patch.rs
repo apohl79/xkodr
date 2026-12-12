@@ -26,13 +26,11 @@ use xkodr_protocol::error::SandboxErr;
 use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::exec_output::StreamOutput;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::protocol::AskForApproval;
 use xkodr_protocol::protocol::FileChange;
 use xkodr_protocol::protocol::ReviewDecision;
 use xkodr_sandboxing::SandboxType;
 use xkodr_sandboxing::SandboxablePreference;
-use xkodr_sandboxing::policy_transforms::effective_permission_profile;
 use xkodr_utils_path_uri::PathUri;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, serde::Serialize)]
@@ -48,8 +46,6 @@ pub struct ApplyPatchRequest {
     pub file_paths: Vec<PathUri>,
     pub changes: std::collections::HashMap<PathBuf, FileChange>,
     pub exec_approval_requirement: ExecApprovalRequirement,
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
-    pub permissions_preapproved: bool,
 }
 
 #[derive(Default)]
@@ -73,20 +69,17 @@ impl ApplyPatchRuntime {
     }
 
     fn file_system_sandbox_context_for_attempt(
-        req: &ApplyPatchRequest,
+        _req: &ApplyPatchRequest,
         attempt: &SandboxAttempt<'_>,
     ) -> Option<FileSystemSandboxContext> {
         if attempt.sandbox == SandboxType::None {
             return None;
         }
 
-        let permissions =
-            effective_permission_profile(attempt.permissions, req.additional_permissions.as_ref());
         Some(FileSystemSandboxContext {
-            permissions: permissions.into(),
+            permissions: attempt.permissions.clone().into(),
             cwd: Some(attempt.sandbox_cwd.clone()),
             workspace_roots: attempt.workspace_roots.to_vec(),
-            use_legacy_landlock: attempt.use_legacy_landlock,
         })
     }
 }
@@ -126,9 +119,6 @@ impl Approvable<ApplyPatchRequest> for ApplyPatchRuntime {
         let approval_keys = self.approval_keys(req);
         let changes = req.changes.clone();
         Box::pin(async move {
-            if req.permissions_preapproved && retry_reason.is_none() {
-                return ReviewDecision::Approved;
-            }
             if let Some(reason) = retry_reason {
                 return session
                     .request_patch_approval(
@@ -237,7 +227,6 @@ impl ToolRuntime<ApplyPatchRequest, ApplyPatchRuntimeOutput> for ApplyPatchRunti
         if failed && is_likely_sandbox_denied(attempt.sandbox, &output) {
             return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                 output: Box::new(output),
-                network_policy_decision: None,
             })));
         }
         Ok(ApplyPatchRuntimeOutput {

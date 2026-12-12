@@ -353,10 +353,7 @@ impl ToolRegistry {
         let base_tool_result_tags = [
             (
                 "sandbox",
-                permission_profile_sandbox_tag(
-                    &invocation.turn.permission_profile,
-                    invocation.turn.network.is_some(),
-                ),
+                permission_profile_sandbox_tag(&invocation.turn.permission_profile),
             ),
             (
                 "sandbox_policy",

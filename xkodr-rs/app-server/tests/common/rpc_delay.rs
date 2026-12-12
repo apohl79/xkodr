@@ -151,7 +151,3 @@ struct DelayedChunk {
     deliver_at: Instant,
     bytes: Vec<u8>,
 }
-
-#[cfg(test)]
-#[path = "rpc_delay_tests.rs"]
-mod tests;

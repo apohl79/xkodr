@@ -1265,36 +1265,3 @@ pub fn test_xkodr() -> TestXkodrBuilder {
         history_mode: None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use pretty_assertions::assert_eq;
-    use serde_json::json;
-
-    #[test]
-    fn custom_tool_call_output_text_returns_output_text() {
-        let bodies = vec![json!({
-            "input": [{
-                "type": "custom_tool_call_output",
-                "call_id": "call-1",
-                "output": "hello"
-            }]
-        })];
-
-        assert_eq!(custom_tool_call_output_text(&bodies, "call-1"), "hello");
-    }
-
-    #[test]
-    #[should_panic(expected = "custom_tool_call_output call-2 missing output")]
-    fn custom_tool_call_output_text_panics_when_output_is_missing() {
-        let bodies = vec![json!({
-            "input": [{
-                "type": "custom_tool_call_output",
-                "call_id": "call-2"
-            }]
-        })];
-
-        let _ = custom_tool_call_output_text(&bodies, "call-2");
-    }
-}

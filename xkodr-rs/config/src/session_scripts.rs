@@ -61,8 +61,6 @@ pub enum SessionScriptSubscriptionToml {
     PromptCommandExecutionApproval,
     #[serde(rename = "prompts.fileChangeApproval")]
     PromptFileChangeApproval,
-    #[serde(rename = "prompts.permissionsApproval")]
-    PromptPermissionsApproval,
     #[serde(rename = "prompts.mcpElicitation")]
     PromptMcpElicitation,
 }

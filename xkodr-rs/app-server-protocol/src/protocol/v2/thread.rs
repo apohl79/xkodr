@@ -23,7 +23,6 @@ pub use xkodr_protocol::capabilities::CapabilityRootLocation;
 pub use xkodr_protocol::capabilities::SelectedCapabilityRoot;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::MultiAgentMode;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 pub use xkodr_protocol::dynamic_tools::DynamicToolFunctionSpec;
 pub use xkodr_protocol::dynamic_tools::DynamicToolNamespaceSpec;
@@ -101,8 +100,6 @@ pub struct ThreadStartParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
-    #[ts(optional = nullable)]
-    pub personality: Option<Personality>,
     /// @deprecated Ignored. Use Ultra reasoning effort for proactive multi-agent behavior.
     #[experimental("thread/start.multiAgentMode")]
     #[ts(optional = nullable)]
@@ -265,9 +262,6 @@ pub struct ThreadSettingsUpdateParams {
     #[experimental("thread/settings/update.multiAgentMode")]
     #[ts(optional = nullable)]
     pub multi_agent_mode: Option<MultiAgentMode>,
-    /// Override the personality for subsequent turns.
-    #[ts(optional = nullable)]
-    pub personality: Option<Personality>,
 
     /// Override the model provider for subsequent turns.
     /// Switching providers changes the API endpoint and auth mechanism
@@ -299,7 +293,6 @@ pub struct ThreadSettings {
     #[experimental("thread/settings.multiAgentMode")]
     #[serde(default)]
     pub multi_agent_mode: MultiAgentMode,
-    pub personality: Option<Personality>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
@@ -386,8 +379,6 @@ pub struct ThreadResumeParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
-    #[ts(optional = nullable)]
-    pub personality: Option<Personality>,
     /// When true, return only thread metadata and live-resume state without
     /// populating `thread.turns`. This is useful when the client plans to call
     /// `thread/turns/list` immediately after resuming.

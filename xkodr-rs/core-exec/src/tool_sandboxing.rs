@@ -4,9 +4,7 @@ use crate::approval::ExecApprovalRequirement;
 use crate::sandboxing::ExecOptions;
 use crate::sandboxing::ExecRequest;
 use crate::sandboxing::SandboxPermissions;
-use tokio_util::sync::CancellationToken;
 use xkodr_file_system::FileSystemSandboxContext;
-use xkodr_network_proxy::NetworkProxy;
 use xkodr_protocol::error::XkodrErr;
 use xkodr_protocol::permissions::FileSystemSandboxKind;
 use xkodr_protocol::permissions::FileSystemSandboxPolicy;
@@ -16,7 +14,6 @@ use xkodr_sandboxing::SandboxManager;
 use xkodr_sandboxing::SandboxTransformRequest;
 use xkodr_sandboxing::SandboxType;
 use xkodr_sandboxing::SandboxablePreference;
-use xkodr_sandboxing::policy_transforms::effective_permission_profile;
 use xkodr_utils_path_uri::PathUri;
 
 /// Resolves the default approval policy for executable tool calls.
@@ -118,19 +115,6 @@ pub fn sandbox_permissions_preserving_denied_reads(
     }
 }
 
-/// Suppresses managed network proxying for escalated execution.
-#[doc(hidden)]
-pub fn managed_network_for_sandbox_permissions(
-    network: Option<&NetworkProxy>,
-    sandbox_permissions: SandboxPermissions,
-) -> Option<&NetworkProxy> {
-    if sandbox_permissions.requires_escalated_permissions() {
-        None
-    } else {
-        network
-    }
-}
-
 /// Declares how a tool runtime interacts with the sandbox.
 #[doc(hidden)]
 pub trait Sandboxable {
@@ -164,8 +148,6 @@ pub struct SandboxAttempt<'a> {
     pub permissions: &'a xkodr_protocol::models::PermissionProfile,
     /// Canonical permissions before this host materializes workspace roots.
     pub exec_server_permissions: &'a xkodr_protocol::models::PermissionProfile,
-    /// Whether the managed-network policy must be enforced.
-    pub enforce_managed_network: bool,
     /// Sandbox transformer for the active execution environment.
     pub manager: &'a SandboxManager,
     /// Current sandbox working directory.
@@ -174,48 +156,26 @@ pub struct SandboxAttempt<'a> {
     pub workspace_roots: &'a [PathUri],
     /// Optional Linux sandbox executable.
     pub xkodr_linux_sandbox_exe: Option<&'a std::path::PathBuf>,
-    /// Whether legacy Landlock behavior is enabled.
-    pub use_legacy_landlock: bool,
-    /// Cancellation token for managed-network denials.
-    pub network_denial_cancellation_token: Option<CancellationToken>,
-    /// Managed network proxy configured for this sandbox attempt.
-    pub network_proxy: Option<&'a NetworkProxy>,
 }
 
 impl<'a> SandboxAttempt<'a> {
-    /// Selects the attempt-specific proxy or the supplied fallback.
-    #[doc(hidden)]
-    pub fn network_proxy<'b>(
-        &'b self,
-        fallback: Option<&'b NetworkProxy>,
-    ) -> Option<&'b NetworkProxy> {
-        fallback.map(|fallback| self.network_proxy.unwrap_or(fallback))
-    }
-
     /// Builds a local execution request from a sandbox command.
     #[doc(hidden)]
     pub fn env_for(
         &self,
         command: SandboxCommand,
         options: ExecOptions,
-        network: Option<&NetworkProxy>,
-        environment_id: Option<&str>,
     ) -> Result<ExecRequest, XkodrErr> {
-        let network = self.network_proxy(network);
         let request = self
             .manager
             .transform(SandboxTransformRequest {
                 command,
                 permissions: self.permissions,
                 sandbox: self.sandbox,
-                enforce_managed_network: self.enforce_managed_network,
-                environment_id,
-                network,
                 sandbox_policy_cwd: self.sandbox_cwd,
                 xkodr_linux_sandbox_exe: self
                     .xkodr_linux_sandbox_exe
                     .map(std::path::PathBuf::as_path),
-                use_legacy_landlock: self.use_legacy_landlock,
             })
             .map_err(XkodrErr::from)?;
         Ok(ExecRequest::from_sandbox_exec_request(request, options))
@@ -228,35 +188,24 @@ impl<'a> SandboxAttempt<'a> {
         command: SandboxCommand,
         options: ExecOptions,
     ) -> Result<ExecRequest, XkodrErr> {
-        let managed_network = command.managed_network.clone();
-        let exec_server_permissions = effective_permission_profile(
-            self.exec_server_permissions,
-            command.additional_permissions.as_ref(),
-        );
+        let exec_server_permissions = self.exec_server_permissions.clone();
         let request = self
             .manager
             .transform(SandboxTransformRequest {
                 command,
                 permissions: self.permissions,
                 sandbox: SandboxType::None,
-                enforce_managed_network: self.enforce_managed_network,
-                environment_id: None,
-                network: None,
                 sandbox_policy_cwd: self.sandbox_cwd,
                 xkodr_linux_sandbox_exe: None,
-                use_legacy_landlock: self.use_legacy_landlock,
             })
             .map_err(XkodrErr::from)?;
         let mut exec_request = ExecRequest::from_sandbox_exec_request(request, options);
-        exec_request.exec_server_managed_network = managed_network;
         if self.sandbox_requested {
             exec_request.exec_server_sandbox = Some(FileSystemSandboxContext {
                 permissions: exec_server_permissions.into(),
                 cwd: Some(exec_request.sandbox_policy_cwd.clone()),
                 workspace_roots: self.workspace_roots.to_vec(),
-                use_legacy_landlock: self.use_legacy_landlock,
             });
-            exec_request.exec_server_enforce_managed_network = self.enforce_managed_network;
         }
         Ok(exec_request)
     }

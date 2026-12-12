@@ -55,6 +55,11 @@ pub(super) async fn update_thread_metadata(
     }
 
     let requires_rollout_compat = requires_rollout_compatibility_update(&patch);
+    let _writer_lock = if requires_rollout_compat {
+        Some(store.acquire_writer_lock(thread_id)?)
+    } else {
+        None
+    };
     let has_explicit_metadata = patch.name.is_some() || requires_rollout_compat;
     let history_mode = if has_explicit_metadata {
         Some(

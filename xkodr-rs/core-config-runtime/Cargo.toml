@@ -17,7 +17,6 @@ workspace = true
 xkodr-config = { workspace = true }
 xkodr-execpolicy = { workspace = true }
 xkodr-features = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-otel = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-utils-absolute-path = { workspace = true }

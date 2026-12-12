@@ -53,7 +53,6 @@ pub(crate) mod mcp;
 mod mcp_skill_dependencies;
 mod mcp_tool_approval_templates;
 mod mcp_tool_exposure;
-mod network_policy_decision;
 pub use mcp::McpManager;
 mod original_image_detail;
 pub use xkodr_mcp::SandboxState;
@@ -98,7 +97,6 @@ pub(crate) use skills::skills_load_input_from_config;
 mod stream_events_utils;
 pub mod test_support;
 mod unified_exec;
-pub use xkodr_core_client::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
 pub use xkodr_protocol::config_types::ModelProviderAuthInfo;
 mod event_mapping;
 pub use xkodr_prompts as review_prompts;
@@ -125,7 +123,6 @@ pub use agents_md::DEFAULT_AGENTS_MD_FILENAME;
 pub use agents_md::LOCAL_AGENTS_MD_FILENAME;
 pub use agents_md::LoadedAgentsMd;
 mod rollout;
-mod rollout_budget;
 pub(crate) mod safety;
 mod session_rollout_init_error;
 pub mod shell {
@@ -183,7 +180,6 @@ pub mod util {
     pub use xkodr_core_utils::normalize_thread_name;
 }
 
-pub use current_time::SleepFuture;
 pub use current_time::TimeFuture;
 pub use current_time::TimeProvider;
 pub use event_mapping::parse_turn_item;

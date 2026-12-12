@@ -46,9 +46,6 @@ pub struct RuntimeKeymap {
     pub chat: ChatKeymap,
     pub composer: ComposerKeymap,
     pub editor: EditorKeymap,
-    pub vim_normal: VimNormalKeymap,
-    pub vim_operator: VimOperatorKeymap,
-    pub vim_text_object: VimTextObjectKeymap,
     pub pager: PagerKeymap,
     pub list: ListKeymap,
     pub approval: ApprovalKeymap,
@@ -64,8 +61,6 @@ pub struct AppKeymap {
     pub copy: Vec<KeyBinding>,
     /// Clear the terminal UI.
     pub clear_terminal: Vec<KeyBinding>,
-    /// Toggle Vim mode for the composer input.
-    pub toggle_vim_mode: Vec<KeyBinding>,
     /// Toggle Fast mode.
     pub toggle_fast_mode: Vec<KeyBinding>,
     /// Toggle raw scrollback mode for copy-friendly transcript selection.
@@ -132,81 +127,6 @@ pub struct EditorKeymap {
     pub kill_whole_line: Vec<KeyBinding>,
     pub kill_line_end: Vec<KeyBinding>,
     pub yank: Vec<KeyBinding>,
-}
-
-/// Vim normal-mode keybindings for modal editing in the composer textarea.
-///
-/// Normal mode is the resting state when Vim is enabled. Pressing a movement
-/// or editing key here either moves the cursor, triggers an operator-pending
-/// state (via `start_delete_operator` / `start_yank_operator`), or transitions
-/// to insert mode. Default bindings include both `shift(letter)` and
-/// `plain(UPPERCASE)` variants for uppercase commands like `A`, `I`, `O` to
-/// handle cross-terminal shift-reporting inconsistencies.
-#[derive(Clone, Debug, Default)]
-pub struct VimNormalKeymap {
-    pub enter_insert: Vec<KeyBinding>,
-    pub append_after_cursor: Vec<KeyBinding>,
-    pub append_line_end: Vec<KeyBinding>,
-    pub insert_line_start: Vec<KeyBinding>,
-    pub open_line_below: Vec<KeyBinding>,
-    pub open_line_above: Vec<KeyBinding>,
-    pub move_left: Vec<KeyBinding>,
-    pub move_right: Vec<KeyBinding>,
-    pub move_up: Vec<KeyBinding>,
-    pub move_down: Vec<KeyBinding>,
-    pub move_word_forward: Vec<KeyBinding>,
-    pub move_word_backward: Vec<KeyBinding>,
-    pub move_word_end: Vec<KeyBinding>,
-    pub move_line_start: Vec<KeyBinding>,
-    pub move_line_end: Vec<KeyBinding>,
-    pub delete_char: Vec<KeyBinding>,
-    pub substitute_char: Vec<KeyBinding>,
-    pub delete_to_line_end: Vec<KeyBinding>,
-    pub change_to_line_end: Vec<KeyBinding>,
-    pub yank_line: Vec<KeyBinding>,
-    pub paste_after: Vec<KeyBinding>,
-    pub start_delete_operator: Vec<KeyBinding>,
-    pub start_yank_operator: Vec<KeyBinding>,
-    pub start_change_operator: Vec<KeyBinding>,
-    pub cancel_operator: Vec<KeyBinding>,
-}
-
-/// Vim operator-pending keybindings active after `d` or `y` in normal mode.
-///
-/// When an operator (`start_delete_operator` or `start_yank_operator`) is
-/// pressed, the next keypress is matched against this context to determine the
-/// motion range. Repeating the operator key (`dd`, `yy`) acts on the whole
-/// line. `Esc` cancels the pending operator and returns to normal mode.
-#[derive(Clone, Debug, Default)]
-pub struct VimOperatorKeymap {
-    pub delete_line: Vec<KeyBinding>,
-    pub yank_line: Vec<KeyBinding>,
-    pub motion_left: Vec<KeyBinding>,
-    pub motion_right: Vec<KeyBinding>,
-    pub motion_up: Vec<KeyBinding>,
-    pub motion_down: Vec<KeyBinding>,
-    pub motion_word_forward: Vec<KeyBinding>,
-    pub motion_word_backward: Vec<KeyBinding>,
-    pub motion_word_end: Vec<KeyBinding>,
-    pub motion_line_start: Vec<KeyBinding>,
-    pub motion_line_end: Vec<KeyBinding>,
-    pub select_inner_text_object: Vec<KeyBinding>,
-    pub select_around_text_object: Vec<KeyBinding>,
-    pub cancel: Vec<KeyBinding>,
-}
-
-/// Vim text-object keybindings active after an operator plus inner/around prefix.
-#[derive(Clone, Debug, Default)]
-pub struct VimTextObjectKeymap {
-    pub word: Vec<KeyBinding>,
-    pub big_word: Vec<KeyBinding>,
-    pub parentheses: Vec<KeyBinding>,
-    pub brackets: Vec<KeyBinding>,
-    pub braces: Vec<KeyBinding>,
-    pub double_quote: Vec<KeyBinding>,
-    pub single_quote: Vec<KeyBinding>,
-    pub backtick: Vec<KeyBinding>,
-    pub cancel: Vec<KeyBinding>,
 }
 
 /// Pager/overlay keybindings for transcript and static help views.
@@ -407,11 +327,6 @@ impl RuntimeKeymap {
                 &defaults.app.clear_terminal,
                 "tui.keymap.global.clear_terminal",
             )?,
-            toggle_vim_mode: resolve_bindings(
-                keymap.global.toggle_vim_mode.as_ref(),
-                &defaults.app.toggle_vim_mode,
-                "tui.keymap.global.toggle_vim_mode",
-            )?,
             toggle_fast_mode: resolve_bindings(
                 keymap.global.toggle_fast_mode.as_ref(),
                 &defaults.app.toggle_fast_mode,
@@ -480,265 +395,6 @@ impl RuntimeKeymap {
             yank: resolve_local!(keymap, defaults, editor, yank),
         };
 
-        let mut vim_normal = VimNormalKeymap {
-            enter_insert: resolve_local!(keymap, defaults, vim_normal, enter_insert),
-            append_after_cursor: resolve_local!(keymap, defaults, vim_normal, append_after_cursor),
-            append_line_end: resolve_local!(keymap, defaults, vim_normal, append_line_end),
-            insert_line_start: resolve_local!(keymap, defaults, vim_normal, insert_line_start),
-            open_line_below: resolve_local!(keymap, defaults, vim_normal, open_line_below),
-            open_line_above: resolve_local!(keymap, defaults, vim_normal, open_line_above),
-            move_left: resolve_local!(keymap, defaults, vim_normal, move_left),
-            move_right: resolve_local!(keymap, defaults, vim_normal, move_right),
-            move_up: resolve_local!(keymap, defaults, vim_normal, move_up),
-            move_down: resolve_local!(keymap, defaults, vim_normal, move_down),
-            move_word_forward: resolve_local!(keymap, defaults, vim_normal, move_word_forward),
-            move_word_backward: resolve_local!(keymap, defaults, vim_normal, move_word_backward),
-            move_word_end: resolve_local!(keymap, defaults, vim_normal, move_word_end),
-            move_line_start: resolve_local!(keymap, defaults, vim_normal, move_line_start),
-            move_line_end: resolve_local!(keymap, defaults, vim_normal, move_line_end),
-            delete_char: resolve_local!(keymap, defaults, vim_normal, delete_char),
-            substitute_char: resolve_local!(keymap, defaults, vim_normal, substitute_char),
-            delete_to_line_end: resolve_local!(keymap, defaults, vim_normal, delete_to_line_end),
-            change_to_line_end: resolve_local!(keymap, defaults, vim_normal, change_to_line_end),
-            yank_line: resolve_local!(keymap, defaults, vim_normal, yank_line),
-            paste_after: resolve_local!(keymap, defaults, vim_normal, paste_after),
-            start_delete_operator: resolve_local!(
-                keymap,
-                defaults,
-                vim_normal,
-                start_delete_operator
-            ),
-            start_yank_operator: resolve_local!(keymap, defaults, vim_normal, start_yank_operator),
-            start_change_operator: resolve_local!(
-                keymap,
-                defaults,
-                vim_normal,
-                start_change_operator
-            ),
-            cancel_operator: resolve_local!(keymap, defaults, vim_normal, cancel_operator),
-        };
-
-        let configured_vim_normal_bindings_to_preserve = configured_bindings_to_preserve([
-            (
-                keymap.vim_normal.enter_insert.as_ref(),
-                vim_normal.enter_insert.as_slice(),
-            ),
-            (
-                keymap.vim_normal.append_after_cursor.as_ref(),
-                vim_normal.append_after_cursor.as_slice(),
-            ),
-            (
-                keymap.vim_normal.append_line_end.as_ref(),
-                vim_normal.append_line_end.as_slice(),
-            ),
-            (
-                keymap.vim_normal.insert_line_start.as_ref(),
-                vim_normal.insert_line_start.as_slice(),
-            ),
-            (
-                keymap.vim_normal.open_line_below.as_ref(),
-                vim_normal.open_line_below.as_slice(),
-            ),
-            (
-                keymap.vim_normal.open_line_above.as_ref(),
-                vim_normal.open_line_above.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_left.as_ref(),
-                vim_normal.move_left.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_right.as_ref(),
-                vim_normal.move_right.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_up.as_ref(),
-                vim_normal.move_up.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_down.as_ref(),
-                vim_normal.move_down.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_word_forward.as_ref(),
-                vim_normal.move_word_forward.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_word_backward.as_ref(),
-                vim_normal.move_word_backward.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_word_end.as_ref(),
-                vim_normal.move_word_end.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_line_start.as_ref(),
-                vim_normal.move_line_start.as_slice(),
-            ),
-            (
-                keymap.vim_normal.move_line_end.as_ref(),
-                vim_normal.move_line_end.as_slice(),
-            ),
-            (
-                keymap.vim_normal.delete_char.as_ref(),
-                vim_normal.delete_char.as_slice(),
-            ),
-            (
-                keymap.vim_normal.change_to_line_end.as_ref(),
-                vim_normal.change_to_line_end.as_slice(),
-            ),
-            (
-                keymap.vim_normal.delete_to_line_end.as_ref(),
-                vim_normal.delete_to_line_end.as_slice(),
-            ),
-            (
-                keymap.vim_normal.yank_line.as_ref(),
-                vim_normal.yank_line.as_slice(),
-            ),
-            (
-                keymap.vim_normal.paste_after.as_ref(),
-                vim_normal.paste_after.as_slice(),
-            ),
-            (
-                keymap.vim_normal.start_delete_operator.as_ref(),
-                vim_normal.start_delete_operator.as_slice(),
-            ),
-            (
-                keymap.vim_normal.start_yank_operator.as_ref(),
-                vim_normal.start_yank_operator.as_slice(),
-            ),
-            (
-                keymap.vim_normal.start_change_operator.as_ref(),
-                vim_normal.start_change_operator.as_slice(),
-            ),
-            (
-                keymap.vim_normal.cancel_operator.as_ref(),
-                vim_normal.cancel_operator.as_slice(),
-            ),
-        ]);
-
-        if keymap.vim_normal.start_change_operator.is_none() {
-            vim_normal
-                .start_change_operator
-                .retain(|binding| !configured_vim_normal_bindings_to_preserve.contains(binding));
-        }
-        if keymap.vim_normal.substitute_char.is_none() {
-            vim_normal
-                .substitute_char
-                .retain(|binding| !configured_vim_normal_bindings_to_preserve.contains(binding));
-        }
-
-        let mut vim_operator = VimOperatorKeymap {
-            delete_line: resolve_local!(keymap, defaults, vim_operator, delete_line),
-            yank_line: resolve_local!(keymap, defaults, vim_operator, yank_line),
-            motion_left: resolve_local!(keymap, defaults, vim_operator, motion_left),
-            motion_right: resolve_local!(keymap, defaults, vim_operator, motion_right),
-            motion_up: resolve_local!(keymap, defaults, vim_operator, motion_up),
-            motion_down: resolve_local!(keymap, defaults, vim_operator, motion_down),
-            motion_word_forward: resolve_local!(
-                keymap,
-                defaults,
-                vim_operator,
-                motion_word_forward
-            ),
-            motion_word_backward: resolve_local!(
-                keymap,
-                defaults,
-                vim_operator,
-                motion_word_backward
-            ),
-            motion_word_end: resolve_local!(keymap, defaults, vim_operator, motion_word_end),
-            motion_line_start: resolve_local!(keymap, defaults, vim_operator, motion_line_start),
-            motion_line_end: resolve_local!(keymap, defaults, vim_operator, motion_line_end),
-            select_inner_text_object: resolve_local!(
-                keymap,
-                defaults,
-                vim_operator,
-                select_inner_text_object
-            ),
-            select_around_text_object: resolve_local!(
-                keymap,
-                defaults,
-                vim_operator,
-                select_around_text_object
-            ),
-            cancel: resolve_local!(keymap, defaults, vim_operator, cancel),
-        };
-
-        let configured_vim_operator_bindings_to_preserve = configured_bindings_to_preserve([
-            (
-                keymap.vim_operator.delete_line.as_ref(),
-                vim_operator.delete_line.as_slice(),
-            ),
-            (
-                keymap.vim_operator.yank_line.as_ref(),
-                vim_operator.yank_line.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_left.as_ref(),
-                vim_operator.motion_left.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_right.as_ref(),
-                vim_operator.motion_right.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_up.as_ref(),
-                vim_operator.motion_up.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_down.as_ref(),
-                vim_operator.motion_down.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_word_forward.as_ref(),
-                vim_operator.motion_word_forward.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_word_backward.as_ref(),
-                vim_operator.motion_word_backward.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_word_end.as_ref(),
-                vim_operator.motion_word_end.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_line_start.as_ref(),
-                vim_operator.motion_line_start.as_slice(),
-            ),
-            (
-                keymap.vim_operator.motion_line_end.as_ref(),
-                vim_operator.motion_line_end.as_slice(),
-            ),
-            (
-                keymap.vim_operator.cancel.as_ref(),
-                vim_operator.cancel.as_slice(),
-            ),
-        ]);
-
-        if keymap.vim_operator.select_inner_text_object.is_none() {
-            vim_operator
-                .select_inner_text_object
-                .retain(|binding| !configured_vim_operator_bindings_to_preserve.contains(binding));
-        }
-        if keymap.vim_operator.select_around_text_object.is_none() {
-            vim_operator
-                .select_around_text_object
-                .retain(|binding| !configured_vim_operator_bindings_to_preserve.contains(binding));
-        }
-
-        let vim_text_object = VimTextObjectKeymap {
-            word: resolve_local!(keymap, defaults, vim_text_object, word),
-            big_word: resolve_local!(keymap, defaults, vim_text_object, big_word),
-            parentheses: resolve_local!(keymap, defaults, vim_text_object, parentheses),
-            brackets: resolve_local!(keymap, defaults, vim_text_object, brackets),
-            braces: resolve_local!(keymap, defaults, vim_text_object, braces),
-            double_quote: resolve_local!(keymap, defaults, vim_text_object, double_quote),
-            single_quote: resolve_local!(keymap, defaults, vim_text_object, single_quote),
-            backtick: resolve_local!(keymap, defaults, vim_text_object, backtick),
-            cancel: resolve_local!(keymap, defaults, vim_text_object, cancel),
-        };
-
         // Reasoning arrow aliases are fallback defaults: existing explicit
         // bindings on the same input path keep the keys, while explicit
         // reasoning bindings remain authoritative.
@@ -796,10 +452,6 @@ impl RuntimeKeymap {
             (
                 keymap.global.clear_terminal.as_ref(),
                 app.clear_terminal.as_slice(),
-            ),
-            (
-                keymap.global.toggle_vim_mode.as_ref(),
-                app.toggle_vim_mode.as_slice(),
             ),
             (
                 keymap.global.toggle_fast_mode.as_ref(),
@@ -889,9 +541,6 @@ impl RuntimeKeymap {
             chat,
             composer,
             editor,
-            vim_normal,
-            vim_operator,
-            vim_text_object,
             pager,
             list,
             approval,
@@ -913,7 +562,6 @@ impl RuntimeKeymap {
                 open_external_editor: default_bindings![ctrl(KeyCode::Char('g'))],
                 copy: default_bindings![ctrl(KeyCode::Char('o'))],
                 clear_terminal: default_bindings![ctrl(KeyCode::Char('l'))],
-                toggle_vim_mode: default_bindings![],
                 toggle_fast_mode: default_bindings![],
                 toggle_raw_output: default_bindings![alt(KeyCode::Char('r'))],
             },
@@ -1000,97 +648,6 @@ impl RuntimeKeymap {
                 kill_line_end: default_bindings![ctrl(KeyCode::Char('k'))],
                 yank: default_bindings![ctrl(KeyCode::Char('y'))],
             },
-            vim_normal: VimNormalKeymap {
-                enter_insert: default_bindings![plain(KeyCode::Char('i')), plain(KeyCode::Insert)],
-                append_after_cursor: default_bindings![plain(KeyCode::Char('a'))],
-                append_line_end: default_bindings![
-                    shift(KeyCode::Char('a')),
-                    plain(KeyCode::Char('A'))
-                ],
-                insert_line_start: default_bindings![
-                    shift(KeyCode::Char('i')),
-                    plain(KeyCode::Char('I'))
-                ],
-                open_line_below: default_bindings![plain(KeyCode::Char('o'))],
-                open_line_above: default_bindings![
-                    shift(KeyCode::Char('o')),
-                    plain(KeyCode::Char('O'))
-                ],
-                move_left: default_bindings![plain(KeyCode::Char('h')), plain(KeyCode::Left)],
-                move_right: default_bindings![plain(KeyCode::Char('l')), plain(KeyCode::Right)],
-                move_up: default_bindings![plain(KeyCode::Char('k')), plain(KeyCode::Up)],
-                move_down: default_bindings![plain(KeyCode::Char('j')), plain(KeyCode::Down)],
-                move_word_forward: default_bindings![plain(KeyCode::Char('w'))],
-                move_word_backward: default_bindings![plain(KeyCode::Char('b'))],
-                move_word_end: default_bindings![plain(KeyCode::Char('e'))],
-                move_line_start: default_bindings![plain(KeyCode::Char('0'))],
-                move_line_end: default_bindings![
-                    plain(KeyCode::Char('$')),
-                    shift(KeyCode::Char('$'))
-                ],
-                delete_char: default_bindings![plain(KeyCode::Char('x'))],
-                substitute_char: default_bindings![plain(KeyCode::Char('s'))],
-                delete_to_line_end: default_bindings![
-                    shift(KeyCode::Char('d')),
-                    plain(KeyCode::Char('D'))
-                ],
-                change_to_line_end: default_bindings![
-                    shift(KeyCode::Char('c')),
-                    plain(KeyCode::Char('C'))
-                ],
-                yank_line: default_bindings![shift(KeyCode::Char('y')), plain(KeyCode::Char('Y'))],
-                paste_after: default_bindings![plain(KeyCode::Char('p'))],
-                start_delete_operator: default_bindings![plain(KeyCode::Char('d'))],
-                start_yank_operator: default_bindings![plain(KeyCode::Char('y'))],
-                start_change_operator: default_bindings![plain(KeyCode::Char('c'))],
-                cancel_operator: default_bindings![plain(KeyCode::Esc)],
-            },
-            vim_operator: VimOperatorKeymap {
-                delete_line: default_bindings![plain(KeyCode::Char('d'))],
-                yank_line: default_bindings![plain(KeyCode::Char('y'))],
-                motion_left: default_bindings![plain(KeyCode::Char('h'))],
-                motion_right: default_bindings![plain(KeyCode::Char('l'))],
-                motion_up: default_bindings![plain(KeyCode::Char('k'))],
-                motion_down: default_bindings![plain(KeyCode::Char('j'))],
-                motion_word_forward: default_bindings![plain(KeyCode::Char('w'))],
-                motion_word_backward: default_bindings![plain(KeyCode::Char('b'))],
-                motion_word_end: default_bindings![plain(KeyCode::Char('e'))],
-                motion_line_start: default_bindings![plain(KeyCode::Char('0'))],
-                motion_line_end: default_bindings![
-                    plain(KeyCode::Char('$')),
-                    shift(KeyCode::Char('$'))
-                ],
-                select_inner_text_object: default_bindings![plain(KeyCode::Char('i'))],
-                select_around_text_object: default_bindings![plain(KeyCode::Char('a'))],
-                cancel: default_bindings![plain(KeyCode::Esc)],
-            },
-            vim_text_object: VimTextObjectKeymap {
-                word: default_bindings![plain(KeyCode::Char('w'))],
-                big_word: default_bindings![shift(KeyCode::Char('w')), plain(KeyCode::Char('W'))],
-                parentheses: default_bindings![
-                    plain(KeyCode::Char('(')),
-                    shift(KeyCode::Char('(')),
-                    plain(KeyCode::Char(')')),
-                    shift(KeyCode::Char(')')),
-                    plain(KeyCode::Char('b'))
-                ],
-                brackets: default_bindings![plain(KeyCode::Char('[')), plain(KeyCode::Char(']'))],
-                braces: default_bindings![
-                    plain(KeyCode::Char('{')),
-                    shift(KeyCode::Char('{')),
-                    plain(KeyCode::Char('}')),
-                    shift(KeyCode::Char('}')),
-                    shift(KeyCode::Char('b')),
-                    plain(KeyCode::Char('B'))
-                ],
-                double_quote: default_bindings![
-                    plain(KeyCode::Char('"')),
-                    shift(KeyCode::Char('"'))
-                ],
-                single_quote: default_bindings![plain(KeyCode::Char('\''))],
-                backtick: default_bindings![plain(KeyCode::Char('`'))],
-                cancel: default_bindings![plain(KeyCode::Esc)],
-            },
             pager: PagerKeymap {
                 scroll_up: default_bindings![plain(KeyCode::Up), plain(KeyCode::Char('k'))],
                 scroll_down: default_bindings![plain(KeyCode::Down), plain(KeyCode::Char('j'))],
@@ -1172,7 +729,6 @@ impl RuntimeKeymap {
                 ),
                 ("copy", self.app.copy.as_slice()),
                 ("clear_terminal", self.app.clear_terminal.as_slice()),
-                ("toggle_vim_mode", self.app.toggle_vim_mode.as_slice()),
                 ("toggle_fast_mode", self.app.toggle_fast_mode.as_slice()),
                 ("toggle_raw_output", self.app.toggle_raw_output.as_slice()),
                 ("chat.interrupt_turn", self.chat.interrupt_turn.as_slice()),
@@ -1215,7 +771,6 @@ impl RuntimeKeymap {
                 ),
                 ("copy", self.app.copy.as_slice()),
                 ("clear_terminal", self.app.clear_terminal.as_slice()),
-                ("toggle_vim_mode", self.app.toggle_vim_mode.as_slice()),
                 ("toggle_fast_mode", self.app.toggle_fast_mode.as_slice()),
                 ("toggle_raw_output", self.app.toggle_raw_output.as_slice()),
                 ("chat.interrupt_turn", self.chat.interrupt_turn.as_slice()),
@@ -1264,7 +819,6 @@ impl RuntimeKeymap {
                 ),
                 ("copy", self.app.copy.as_slice()),
                 ("clear_terminal", self.app.clear_terminal.as_slice()),
-                ("toggle_vim_mode", self.app.toggle_vim_mode.as_slice()),
                 ("toggle_fast_mode", self.app.toggle_fast_mode.as_slice()),
                 ("toggle_raw_output", self.app.toggle_raw_output.as_slice()),
             ],
@@ -1338,7 +892,6 @@ impl RuntimeKeymap {
                     self.chat.increase_reasoning_effort.as_slice(),
                 ),
                 ("composer.submit", self.composer.submit.as_slice()),
-                ("toggle_vim_mode", self.app.toggle_vim_mode.as_slice()),
                 ("toggle_fast_mode", self.app.toggle_fast_mode.as_slice()),
                 ("toggle_raw_output", self.app.toggle_raw_output.as_slice()),
                 (
@@ -1428,138 +981,6 @@ impl RuntimeKeymap {
                 ("kill_whole_line", self.editor.kill_whole_line.as_slice()),
                 ("kill_line_end", self.editor.kill_line_end.as_slice()),
                 ("yank", self.editor.yank.as_slice()),
-            ],
-        )?;
-
-        validate_unique(
-            "vim_normal",
-            [
-                ("enter_insert", self.vim_normal.enter_insert.as_slice()),
-                (
-                    "append_after_cursor",
-                    self.vim_normal.append_after_cursor.as_slice(),
-                ),
-                (
-                    "append_line_end",
-                    self.vim_normal.append_line_end.as_slice(),
-                ),
-                (
-                    "insert_line_start",
-                    self.vim_normal.insert_line_start.as_slice(),
-                ),
-                (
-                    "open_line_below",
-                    self.vim_normal.open_line_below.as_slice(),
-                ),
-                (
-                    "open_line_above",
-                    self.vim_normal.open_line_above.as_slice(),
-                ),
-                ("move_left", self.vim_normal.move_left.as_slice()),
-                ("move_right", self.vim_normal.move_right.as_slice()),
-                ("move_up", self.vim_normal.move_up.as_slice()),
-                ("move_down", self.vim_normal.move_down.as_slice()),
-                (
-                    "move_word_forward",
-                    self.vim_normal.move_word_forward.as_slice(),
-                ),
-                (
-                    "move_word_backward",
-                    self.vim_normal.move_word_backward.as_slice(),
-                ),
-                ("move_word_end", self.vim_normal.move_word_end.as_slice()),
-                (
-                    "move_line_start",
-                    self.vim_normal.move_line_start.as_slice(),
-                ),
-                ("move_line_end", self.vim_normal.move_line_end.as_slice()),
-                ("delete_char", self.vim_normal.delete_char.as_slice()),
-                (
-                    "substitute_char",
-                    self.vim_normal.substitute_char.as_slice(),
-                ),
-                (
-                    "delete_to_line_end",
-                    self.vim_normal.delete_to_line_end.as_slice(),
-                ),
-                (
-                    "change_to_line_end",
-                    self.vim_normal.change_to_line_end.as_slice(),
-                ),
-                ("yank_line", self.vim_normal.yank_line.as_slice()),
-                ("paste_after", self.vim_normal.paste_after.as_slice()),
-                (
-                    "start_delete_operator",
-                    self.vim_normal.start_delete_operator.as_slice(),
-                ),
-                (
-                    "start_yank_operator",
-                    self.vim_normal.start_yank_operator.as_slice(),
-                ),
-                (
-                    "start_change_operator",
-                    self.vim_normal.start_change_operator.as_slice(),
-                ),
-                (
-                    "cancel_operator",
-                    self.vim_normal.cancel_operator.as_slice(),
-                ),
-            ],
-        )?;
-
-        validate_unique(
-            "vim_operator",
-            [
-                ("delete_line", self.vim_operator.delete_line.as_slice()),
-                ("yank_line", self.vim_operator.yank_line.as_slice()),
-                ("motion_left", self.vim_operator.motion_left.as_slice()),
-                ("motion_right", self.vim_operator.motion_right.as_slice()),
-                ("motion_up", self.vim_operator.motion_up.as_slice()),
-                ("motion_down", self.vim_operator.motion_down.as_slice()),
-                (
-                    "motion_word_forward",
-                    self.vim_operator.motion_word_forward.as_slice(),
-                ),
-                (
-                    "motion_word_backward",
-                    self.vim_operator.motion_word_backward.as_slice(),
-                ),
-                (
-                    "motion_word_end",
-                    self.vim_operator.motion_word_end.as_slice(),
-                ),
-                (
-                    "motion_line_start",
-                    self.vim_operator.motion_line_start.as_slice(),
-                ),
-                (
-                    "motion_line_end",
-                    self.vim_operator.motion_line_end.as_slice(),
-                ),
-                (
-                    "select_inner_text_object",
-                    self.vim_operator.select_inner_text_object.as_slice(),
-                ),
-                (
-                    "select_around_text_object",
-                    self.vim_operator.select_around_text_object.as_slice(),
-                ),
-                ("cancel", self.vim_operator.cancel.as_slice()),
-            ],
-        )?;
-
-        validate_unique(
-            "vim_text_object",
-            [
-                ("word", self.vim_text_object.word.as_slice()),
-                ("big_word", self.vim_text_object.big_word.as_slice()),
-                ("parentheses", self.vim_text_object.parentheses.as_slice()),
-                ("brackets", self.vim_text_object.brackets.as_slice()),
-                ("braces", self.vim_text_object.braces.as_slice()),
-                ("double_quote", self.vim_text_object.double_quote.as_slice()),
-                ("single_quote", self.vim_text_object.single_quote.as_slice()),
-                ("backtick", self.vim_text_object.backtick.as_slice()),
-                ("cancel", self.vim_text_object.cancel.as_slice()),
             ],
         )?;
 
@@ -1898,9 +1319,6 @@ fn configured_main_surface_alias_is_used(keymap: &TuiKeymap, alias: &str) -> boo
         || configured_context_alias_is_used(&keymap.chat, alias)
         || configured_context_alias_is_used(&keymap.composer, alias)
         || configured_context_alias_is_used(&keymap.editor, alias)
-        || configured_context_alias_is_used(&keymap.vim_normal, alias)
-        || configured_context_alias_is_used(&keymap.vim_operator, alias)
-        || configured_context_alias_is_used(&keymap.vim_text_object, alias)
 }
 
 fn configured_context_alias_is_used(context: &impl Serialize, alias: &str) -> bool {

@@ -3,12 +3,10 @@ use xkodr_config::config_toml::ConfigLockfileToml;
 use xkodr_config::config_toml::ConfigToml;
 use xkodr_config::config_toml::OrchestratorFeatureToml;
 use xkodr_config::config_toml::OrchestratorToml;
-use xkodr_features::CurrentTimeReminderConfigToml;
 use xkodr_features::Feature;
 use xkodr_features::FeatureToml;
 use xkodr_features::FeaturesToml;
 use xkodr_features::MultiAgentV2ConfigToml;
-use xkodr_features::RolloutBudgetConfigToml;
 use xkodr_features::TokenBudgetConfigToml;
 use xkodr_protocol::ThreadId;
 
@@ -116,7 +114,6 @@ fn save_session_resolved_fields(sc: &SessionConfiguration, lock_config: &mut Con
     lock_config.instructions = Some(sc.base_instructions.clone());
     lock_config.developer_instructions = sc.developer_instructions.clone();
     lock_config.compact_prompt = sc.compact_prompt.clone();
-    lock_config.personality = sc.personality;
     lock_config.approval_policy = Some(sc.approval_policy.value());
 }
 
@@ -155,18 +152,6 @@ fn save_config_resolved_fields(
             resolved_config_to_toml(token_budget, "features.token_budget")?;
         token_budget.enabled = Some(config.features.enabled(Feature::TokenBudget));
         features.token_budget = Some(FeatureToml::Config(token_budget));
-    }
-    if let Some(rollout_budget) = config.rollout_budget.as_ref() {
-        let mut rollout_budget: RolloutBudgetConfigToml =
-            resolved_config_to_toml(rollout_budget, "features.rollout_budget")?;
-        rollout_budget.enabled = Some(config.features.enabled(Feature::RolloutBudget));
-        features.rollout_budget = Some(FeatureToml::Config(rollout_budget));
-    }
-    if let Some(current_time_reminder) = config.current_time_reminder.as_ref() {
-        let mut current_time_reminder: CurrentTimeReminderConfigToml =
-            resolved_config_to_toml(current_time_reminder, "features.current_time_reminder")?;
-        current_time_reminder.enabled = Some(config.features.enabled(Feature::CurrentTimeReminder));
-        features.current_time_reminder = Some(FeatureToml::Config(current_time_reminder));
     }
     let agents = lock_config.agents.get_or_insert_with(Default::default);
     agents.enabled = Some(config.agents_enabled);

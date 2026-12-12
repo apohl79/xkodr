@@ -48,8 +48,6 @@ use crate::app_event::HistoryLookupResponse;
 use crate::app_server_approval_conversions::file_update_changes_to_display;
 use crate::approval_events::ApplyPatchApprovalRequestEvent;
 use crate::approval_events::ExecApprovalRequestEvent;
-use crate::bottom_pane::StatusLineItem;
-use crate::bottom_pane::StatusLineSetupView;
 use crate::bottom_pane::StatusSurfacePreviewData;
 use crate::bottom_pane::StatusSurfacePreviewItem;
 use crate::bottom_pane::TerminalTitleItem;
@@ -64,7 +62,6 @@ use crate::mention_codec::encode_history_mentions;
 use crate::model_catalog::ModelCatalog;
 use crate::multi_agents;
 use crate::multi_agents::AgentMetadata;
-use crate::session_state::SessionNetworkProxyRuntime;
 use crate::session_state::ThreadSessionState;
 use crate::status::RateLimitWindowDisplay;
 use crate::status::StatusAccountDisplay;
@@ -136,13 +133,11 @@ use xkodr_config::ConfigLayerStackOrdering;
 use xkodr_config::Constrained;
 use xkodr_config::ConstraintResult;
 use xkodr_config::types::Notifications;
-use xkodr_features::FEATURES;
 use xkodr_features::Feature;
 use xkodr_git_utils::current_branch_name;
 use xkodr_git_utils::get_git_repo_root;
 use xkodr_git_utils::local_git_branches;
 use xkodr_git_utils::recent_commits;
-use xkodr_otel::RuntimeMetricsSummary;
 use xkodr_otel::SessionTelemetry;
 use xkodr_plugin::PluginCapabilitySummary;
 use xkodr_protocol::ThreadId;
@@ -150,7 +145,6 @@ use xkodr_protocol::account::PlanType;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::CollaborationModeMask;
 use xkodr_protocol::config_types::ModeKind;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::Settings;
 use xkodr_protocol::items::AgentMessageContent;
 use xkodr_protocol::items::AgentMessageItem;
@@ -158,7 +152,6 @@ use xkodr_protocol::models::MessagePhase;
 use xkodr_protocol::plan_tool::PlanItemArg as UpdatePlanItemArg;
 use xkodr_protocol::plan_tool::StepStatus as UpdatePlanItemStatus;
 use xkodr_protocol::protocol::TokenOptimizerSessionStats;
-use xkodr_protocol::request_permissions::RequestPermissionsEvent;
 use xkodr_protocol::user_input::ByteRange;
 use xkodr_protocol::user_input::TextElement;
 use xkodr_terminal_detection::Multiplexer;
@@ -247,8 +240,6 @@ use crate::bottom_pane::CancellationEvent;
 use crate::bottom_pane::CollaborationModeIndicator;
 use crate::bottom_pane::DOUBLE_PRESS_QUIT_SHORTCUT_ENABLED;
 use crate::bottom_pane::ExecApprovalRequest;
-use crate::bottom_pane::ExperimentalFeatureItem;
-use crate::bottom_pane::ExperimentalFeaturesView;
 use crate::bottom_pane::GoalStatusIndicator;
 use crate::bottom_pane::HistoryEntry;
 use crate::bottom_pane::InputResult;
@@ -256,7 +247,6 @@ use crate::bottom_pane::LocalImageAttachment;
 use crate::bottom_pane::McpElicitationApprovalRequest;
 use crate::bottom_pane::McpServerElicitationFormRequest;
 use crate::bottom_pane::MentionBinding;
-use crate::bottom_pane::PermissionsApprovalRequest;
 use crate::bottom_pane::QUIT_SHORTCUT_TIMEOUT;
 use crate::bottom_pane::QueuedInputAction;
 use crate::bottom_pane::SelectionAction;
@@ -312,8 +302,6 @@ use self::exec_state::is_unified_exec_source;
 mod goal_status;
 use self::goal_status::GoalStatusState;
 mod goal_menu;
-mod ide_context;
-use self::ide_context::IdeContextState;
 mod input_queue;
 use self::input_queue::InputQueueState;
 mod input_flow;
@@ -368,7 +356,7 @@ mod safety_buffering;
 mod service_tiers;
 mod session_extensions;
 mod settings;
-mod settings_popups;
+mod settings_menu;
 mod side;
 use self::safety_buffering::SafetyBufferingState;
 mod status_state;
@@ -418,7 +406,6 @@ use self::user_messages::user_message_for_restore;
 use self::user_messages::user_message_preview_text;
 mod warnings;
 use self::warnings::WarningDisplayState;
-pub use crate::branch_summary::StatusLineGitSummary;
 use crate::streaming::chunking::AdaptiveChunkingPolicy;
 use crate::streaming::commit_tick::CommitTickScope;
 use crate::streaming::commit_tick::run_commit_tick;
@@ -445,7 +432,6 @@ const USER_SHELL_COMMAND_HELP_TITLE: &str = "Prefix a command with ! to run it l
 const USER_SHELL_COMMAND_HELP_HINT: &str = "Example: !ls";
 const ASK_FOR_APPROVAL_LABEL: &str = "Ask for approval";
 const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
-const DEFAULT_STATUS_LINE_ITEMS: [&str; 2] = ["model-with-reasoning", "current-dir"];
 
 /// Common initialization parameters shared by all `ChatWidget` constructors.
 pub struct ChatWidgetInit {
@@ -468,8 +454,6 @@ pub struct ChatWidgetInit {
     pub initial_plan_type: Option<PlanType>,
     pub model: Option<String>,
     pub startup_tooltip_override: Option<String>,
-    // Shared latch so we only warn once about invalid status-line item IDs.
-    pub status_line_invalid_items_warned: Arc<AtomicBool>,
     // Shared latch so we only warn once about invalid terminal-title item IDs.
     pub terminal_title_invalid_items_warned: Arc<AtomicBool>,
     pub session_telemetry: SessionTelemetry,
@@ -579,7 +563,6 @@ pub struct ChatWidget {
     mcp_startup_pending_next_round: HashMap<String, McpStartupStatus>,
     /// Tracks whether the buffered next round has seen any `Starting` update yet.
     mcp_startup_pending_next_round_saw_starting: bool,
-    ide_context: IdeContextState,
     plugins_cache: PluginsCacheState,
     plugins_fetch_state: PluginListFetchState,
     plugins_active_tab_id: Option<String>,
@@ -641,8 +624,6 @@ pub struct ChatWidget {
     /// We require the second press to match this key so `Ctrl+C` followed by
     /// `Ctrl+D` (or vice versa) doesn't quit accidentally.
     quit_shortcut_key: Option<KeyBinding>,
-    // Runtime metrics accumulated across delta snapshots for the active turn.
-    turn_runtime_metrics: RuntimeMetricsSummary,
     last_rendered_width: std::cell::Cell<Option<usize>>,
     // Current session rollout path (if known)
     current_rollout_path: Option<PathBuf>,
@@ -652,10 +633,6 @@ pub struct ChatWidget {
     workspace_command_runner: Option<WorkspaceCommandRunner>,
     // Instruction source files loaded for the current session, supplied by app-server.
     instruction_source_paths: Vec<PathUri>,
-    // Runtime network proxy bind addresses from SessionConfigured.
-    session_network_proxy: Option<SessionNetworkProxyRuntime>,
-    // Shared latch so we only warn once about invalid status-line item IDs.
-    status_line_invalid_items_warned: Arc<AtomicBool>,
     // Shared latch so we only warn once about invalid terminal-title item IDs.
     terminal_title_invalid_items_warned: Arc<AtomicBool>,
     // Cached output for the external status-line command, if configured.
@@ -689,14 +666,6 @@ pub struct ChatWidget {
     status_line_branch_pending: bool,
     // True once we've attempted a branch lookup for the current CWD.
     status_line_branch_lookup_complete: bool,
-    // Cached PR and branch-change summary for the active status-line cwd.
-    status_line_git_summary: Option<StatusLineGitSummary>,
-    // CWD used to resolve the cached Git summary; change resets summary state.
-    status_line_git_summary_cwd: Option<PathBuf>,
-    // True while an async Git summary lookup is in flight.
-    status_line_git_summary_pending: bool,
-    // True once we've attempted a Git summary lookup for the current CWD.
-    status_line_git_summary_lookup_complete: bool,
     // Current thread-goal status shown in the status line when plan mode is inactive.
     current_goal_status_indicator: Option<GoalStatusIndicator>,
     current_goal_status: Option<GoalStatusState>,
@@ -796,13 +765,10 @@ fn exec_approval_request_from_params(
             .unwrap_or_default(),
         cwd,
         reason: params.reason,
-        network_approval_context: params.network_approval_context,
-        additional_permissions: params.additional_permissions,
         turn_id: params.turn_id,
         approval_id: params.approval_id,
         environment_id: params.environment_id,
         proposed_execpolicy_amendment: params.proposed_execpolicy_amendment,
-        proposed_network_policy_amendments: params.proposed_network_policy_amendments,
         available_decisions: params.available_decisions,
     }
 }
@@ -817,20 +783,6 @@ fn patch_approval_request_from_params(
         reason: params.reason,
         grant_root: params.grant_root,
     }
-}
-
-fn request_permissions_from_params(
-    params: xkodr_app_server_protocol::PermissionsRequestApprovalParams,
-) -> std::io::Result<RequestPermissionsEvent> {
-    Ok(RequestPermissionsEvent {
-        turn_id: params.turn_id,
-        call_id: params.item_id,
-        environment_id: params.environment_id,
-        started_at_ms: params.started_at_ms,
-        reason: params.reason,
-        permissions: params.permissions.try_into()?,
-        cwd: Some(params.cwd),
-    })
 }
 
 fn token_usage_info_from_app_server(token_usage: ThreadTokenUsage) -> TokenUsageInfo {
@@ -1224,10 +1176,7 @@ impl ChatWidget {
     }
 
     pub fn add_debug_config_output(&mut self) {
-        self.add_to_history(crate::debug_config::new_debug_config_output(
-            &self.config,
-            self.session_network_proxy.as_ref(),
-        ));
+        self.add_to_history(crate::debug_config::new_debug_config_output(&self.config));
     }
 
     pub fn add_ps_output(&mut self) {
@@ -1519,16 +1468,6 @@ impl ChatWidget {
         self.bottom_pane.is_task_running()
     }
 
-    pub fn toggle_vim_mode_and_notify(&mut self) {
-        let enabled = self.bottom_pane.toggle_vim_enabled();
-        let message = if enabled {
-            "Vim mode enabled."
-        } else {
-            "Vim mode disabled."
-        };
-        self.add_info_message(message.to_string(), /*hint*/ None);
-    }
-
     /// True when the UI is in the regular composer state with no running task,
     /// no modal overlay (e.g. approvals or status indicator), and no composer popups.
     /// In this state Esc-Esc backtracking is enabled.
@@ -1538,11 +1477,6 @@ impl ChatWidget {
 
     pub fn should_interrupt_running_task(&self, key_event: KeyEvent) -> bool {
         self.bottom_pane.should_interrupt_running_task(key_event)
-    }
-
-    pub fn should_handle_vim_insert_escape(&self, key_event: KeyEvent) -> bool {
-        self.bottom_pane
-            .composer_should_handle_vim_insert_escape(key_event)
     }
 
     pub fn insert_str(&mut self, text: &str) {
@@ -1786,15 +1720,6 @@ impl ChatWidget {
     pub fn clear_token_usage(&mut self) {
         self.token_info = None;
     }
-}
-
-fn has_websocket_timing_metrics(summary: RuntimeMetricsSummary) -> bool {
-    summary.responses_api_overhead_ms > 0
-        || summary.responses_api_inference_time_ms > 0
-        || summary.responses_api_engine_iapi_ttft_ms > 0
-        || summary.responses_api_engine_service_ttft_ms > 0
-        || summary.responses_api_engine_iapi_tbt_ms > 0.0
-        || summary.responses_api_engine_service_tbt_ms > 0.0
 }
 
 const PLACEHOLDERS: [&str; 8] = [

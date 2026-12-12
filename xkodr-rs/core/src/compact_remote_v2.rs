@@ -232,9 +232,6 @@ async fn run_remote_compact_task_inner_impl(
         token_usage,
         owned_client_session: _owned_client_session,
     } = attempt;
-    if let Some(token_usage) = token_usage.as_ref() {
-        sess.record_rollout_budget_usage(&token_usage)?;
-    }
     sess.record_auxiliary_token_usage(
         compaction_turn_context.as_ref(),
         Some(response_id.as_str()),

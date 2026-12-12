@@ -509,12 +509,7 @@ pub fn effective_permission_profile(
 pub fn should_require_platform_sandbox(
     file_system_policy: &FileSystemSandboxPolicy,
     network_policy: NetworkSandboxPolicy,
-    has_managed_network_requirements: bool,
 ) -> bool {
-    if has_managed_network_requirements {
-        return true;
-    }
-
     if !network_policy.is_enabled() {
         return !matches!(
             file_system_policy.kind,

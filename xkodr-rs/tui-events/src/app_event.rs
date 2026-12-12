@@ -43,12 +43,10 @@ use crate::payloads::AppServerStartedThread;
 use crate::payloads::ApprovalRequest;
 use crate::payloads::GoalDraft;
 use crate::payloads::HookTrustUpdate;
-use crate::payloads::StatusLineGitSummary;
 use xkodr_app_server_protocol::AskForApproval;
 use xkodr_features::Feature;
 use xkodr_plugin::PluginCapabilitySummary;
 use xkodr_protocol::config_types::CollaborationModeMask;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::models::ActivePermissionProfile;
 use xkodr_protocol::openai_models::ReasoningEffort;
 use xkodr_tui_input::UserMessage;
@@ -259,6 +257,9 @@ pub enum AppEvent {
 
     /// Open the resume picker inside the running TUI session.
     OpenResumePicker,
+
+    /// Run one settings action selected from the `/settings` menu.
+    RunSettingsCommand(String),
 
     /// Resume a thread by UUID or thread name inside the running TUI session.
     ResumeSessionByIdOrName(String),
@@ -682,9 +683,6 @@ pub enum AppEvent {
         effort: Option<ReasoningEffort>,
     },
 
-    /// Update the current personality in the running app and widget.
-    UpdatePersonality(Personality),
-
     /// Finish a settings selection after its preceding update events have been applied.
     SettingsSelectionClosed,
     /// Run after any nested settings events emitted while handling the close event.
@@ -694,11 +692,6 @@ pub enum AppEvent {
     PersistModelSelection {
         model: String,
         effort: Option<ReasoningEffort>,
-    },
-
-    /// Persist the selected personality to the appropriate config.
-    PersistPersonalitySelection {
-        personality: Personality,
     },
 
     /// Persist the selected service tier to the appropriate config.
@@ -930,24 +923,11 @@ pub enum AppEvent {
         cwd: PathBuf,
         branch: Option<String>,
     },
-    /// Async update of Git summary fields for status line rendering.
-    StatusLineGitSummaryUpdated {
-        cwd: PathBuf,
-        summary: StatusLineGitSummary,
-    },
     /// Async output from the external status-line command.
     StatusLineCommandUpdated {
         request_id: u64,
         line: Option<Line<'static>>,
     },
-    /// Apply a user-confirmed status-line item ordering/selection.
-    StatusLineSetup {
-        item_ids: Vec<String>,
-        use_theme_colors: bool,
-        command: Option<xkodr_config::types::StatusLineCommand>,
-    },
-    /// Dismiss the status-line setup UI without changing config.
-    StatusLineSetupCancelled,
 
     /// Persist a provider spend-budget selection.
     ProviderBudgetUpdate {

@@ -11,7 +11,6 @@ use xkodr_config::Sourced;
 use xkodr_config::config_toml::ConfigToml;
 use xkodr_features::Feature;
 use xkodr_features::FeatureConfigSource;
-use xkodr_features::FeatureOverrides;
 use xkodr_features::Features;
 use xkodr_features::canonical_feature_for_key;
 use xkodr_features::feature_for_key;
@@ -306,7 +305,6 @@ pub fn validate_feature_requirements_in_config_toml(
             experimental_use_unified_exec_tool: cfg.experimental_use_unified_exec_tool,
         },
         FeatureConfigSource::default(),
-        FeatureOverrides::default(),
     );
     ManagedFeatures::from_configured(configured_features, feature_requirements.cloned()).map(|_| ())
 }

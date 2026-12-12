@@ -268,7 +268,6 @@ use crate::history_cell::sanitize_user_text;
 use crate::key_hint::KeyBindingListExt;
 use crate::keymap::EditorKeymap;
 use crate::keymap::RuntimeKeymap;
-use crate::keymap::VimNormalKeymap;
 use crate::keymap::primary_binding;
 use crate::onboarding::mark_underlined_hyperlink;
 use crate::render::Insets;
@@ -435,12 +434,9 @@ fn parent_owned_command_is_allowed(command: SlashCommand, args: &str) -> bool {
                 | SlashCommand::Btw
                 | SlashCommand::Agent
                 | SlashCommand::MultiAgents
-                | SlashCommand::Vim
                 | SlashCommand::Keymap
-                | SlashCommand::Experimental
                 | SlashCommand::Quit
                 | SlashCommand::Exit
-                | SlashCommand::Logout
                 | SlashCommand::Copy
                 | SlashCommand::Raw
                 | SlashCommand::ToolRendering
@@ -449,11 +445,8 @@ fn parent_owned_command_is_allowed(command: SlashCommand, args: &str) -> bool {
                 | SlashCommand::Skills
                 | SlashCommand::Hooks
                 | SlashCommand::Status
-                | SlashCommand::Ide
                 | SlashCommand::DebugConfig
                 | SlashCommand::Title
-                | SlashCommand::Statusline
-                | SlashCommand::Theme
                 | SlashCommand::Ps
                 | SlashCommand::Stop
                 | SlashCommand::Mcp
@@ -540,7 +533,6 @@ pub struct ChatComposer {
     session_extension_commands: Vec<SessionExtensionCommand>,
     mentions_v2_enabled: bool,
     goal_command_enabled: bool,
-    personality_command_enabled: bool,
     side_conversation_active: bool,
     history_search: Option<HistorySearchSession>,
     submit_keys: Vec<KeyBinding>,
@@ -549,7 +541,6 @@ pub struct ChatComposer {
     history_search_previous_keys: Vec<KeyBinding>,
     history_search_next_keys: Vec<KeyBinding>,
     editor_keymap: EditorKeymap,
-    vim_normal_keymap: VimNormalKeymap,
 }
 
 /// A resolved legacy `$` target plus any catalog built while disambiguating shell syntax.
@@ -612,7 +603,6 @@ impl ChatComposer {
             plugins_command_enabled: self.plugins_command_enabled,
             service_tier_commands_enabled: self.service_tier_commands_enabled,
             goal_command_enabled: self.goal_command_enabled,
-            personality_command_enabled: self.personality_command_enabled,
             side_conversation_active: self.side_conversation_active,
         }
     }
@@ -649,7 +639,6 @@ impl ChatComposer {
         let use_shift_enter_hint = enhanced_keys_supported;
         let default_keymap = RuntimeKeymap::defaults();
         let default_editor_keymap = default_keymap.editor.clone();
-        let default_vim_normal_keymap = default_keymap.vim_normal.clone();
 
         let mut this = Self {
             draft: DraftState::new(),
@@ -669,7 +658,6 @@ impl ChatComposer {
                 context_window_used_tokens: None,
                 collaboration_mode_indicator: None,
                 goal_status_indicator: None,
-                ide_context_active: false,
                 status_line_value: None,
                 status_line_hyperlink_url: None,
                 status_line_enabled: false,
@@ -713,7 +701,6 @@ impl ChatComposer {
             session_extension_commands: Vec::new(),
             mentions_v2_enabled: false,
             goal_command_enabled: false,
-            personality_command_enabled: false,
             side_conversation_active: false,
             history_search: None,
             submit_keys: vec![key_hint::plain(KeyCode::Enter)],
@@ -725,7 +712,6 @@ impl ChatComposer {
             history_search_previous_keys: default_keymap.composer.history_search_previous.clone(),
             history_search_next_keys: default_keymap.composer.history_search_next.clone(),
             editor_keymap: default_editor_keymap,
-            vim_normal_keymap: default_vim_normal_keymap,
         };
         // Apply configuration via the setter to keep side-effects centralized.
         this.set_disable_paste_burst(disable_paste_burst);
@@ -865,7 +851,6 @@ impl ChatComposer {
         self.history_search_previous_keys = keymap.composer.history_search_previous.clone();
         self.history_search_next_keys = keymap.composer.history_search_next.clone();
         self.editor_keymap = keymap.editor.clone();
-        self.vim_normal_keymap = keymap.vim_normal.clone();
         self.draft.textarea.set_keymap_bindings(keymap);
         self.footer.external_editor_key = primary_binding(&keymap.app.open_external_editor);
         self.footer.show_transcript_key = primary_binding(&keymap.app.open_transcript);
@@ -891,10 +876,6 @@ impl ChatComposer {
         self.footer.goal_status_indicator = indicator;
     }
 
-    pub fn set_ide_context_active(&mut self, active: bool) {
-        self.footer.ide_context_active = active;
-    }
-
     pub fn set_session_name(&mut self, session_name: Option<String>) -> bool {
         let session_name = session_name.and_then(|name| {
             let trimmed = name.trim();
@@ -905,10 +886,6 @@ impl ChatComposer {
         }
         self.session_name = session_name;
         true
-    }
-
-    pub fn set_personality_command_enabled(&mut self, enabled: bool) {
-        self.personality_command_enabled = enabled;
     }
 
     pub fn set_side_conversation_active(&mut self, active: bool) {
@@ -1355,75 +1332,13 @@ impl ChatComposer {
         self.sync_popups();
     }
 
-    /// Enable or disable Vim editing for the composer textarea.
-    ///
-    /// The composer clears any in-flight paste-burst state when the mode
-    /// changes because Vim normal mode treats rapid character sequences as
-    /// commands, not as candidate literal paste text. It also resets transient
-    /// footer mode so the visible hints match the new editing surface.
-    pub fn set_vim_enabled(&mut self, enabled: bool) {
-        self.draft.textarea.set_vim_enabled(enabled);
-        self.draft.paste_burst.clear_after_explicit_paste();
-        self.footer.mode = reset_mode_after_activity(self.footer.mode);
-    }
-
-    /// Toggle Vim editing and return the new enabled state.
-    ///
-    /// This is the app-level command target for the configurable Vim toggle
-    /// keybinding; callers should use the returned value for status messages
-    /// instead of rereading state after additional composer mutations.
-    pub fn toggle_vim_enabled(&mut self) -> bool {
-        let enabled = !self.draft.textarea.is_vim_enabled();
-        self.set_vim_enabled(enabled);
-        enabled
-    }
-
-    /// Return whether Vim editing is enabled for tests that assert mode transitions.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn is_vim_enabled(&self) -> bool {
-        self.draft.textarea.is_vim_enabled()
-    }
-
-    pub fn vim_mode_label(&self) -> Option<&'static str> {
-        self.draft.textarea.vim_mode_label()
-    }
-
-    /// Return whether Escape should be routed to the textarea before popups.
-    ///
-    /// Vim insert mode owns Escape as a transition back to normal mode. The app
-    /// event layer asks this before running generic Escape behavior so the same
-    /// key does not both leave insert mode and dismiss unrelated UI.
-    pub fn should_handle_vim_insert_escape(&self, key_event: KeyEvent) -> bool {
-        self.draft
-            .textarea
-            .should_handle_vim_insert_escape(key_event)
-    }
-
-    fn vim_mode_indicator_span(&self) -> Option<Span<'static>> {
-        self.draft
-            .textarea
-            .vim_mode_label()
-            .map(|label| match label {
-                "Normal" => "Vim: Normal".cl_magenta(),
-                "Insert" => "Vim: Insert".cl_green(),
-                _ => unreachable!(),
-            })
-    }
-
     fn mode_indicator_line(&self, show_cycle_hint: bool) -> Option<Line<'static>> {
         let mut spans: Vec<Span<'static>> = Vec::new();
-        if let Some(vim_mode) = self.vim_mode_indicator_span() {
-            spans.push(vim_mode);
-        }
         if let Some(indicators) = status_line_right_indicator_line(
             self.footer.collaboration_mode_indicator,
             self.footer.goal_status_indicator.as_ref(),
-            self.footer.ide_context_active,
             show_cycle_hint,
         ) {
-            if !spans.is_empty() {
-                spans.push(" | ".dim());
-            }
             spans.extend(indicators.spans);
         }
         if spans.is_empty() {
@@ -1437,7 +1352,6 @@ impl ChatComposer {
         let indicator_line = status_line_right_indicator_line(
             /*collaboration_mode_indicator*/ None,
             self.footer.goal_status_indicator.as_ref(),
-            self.footer.ide_context_active,
             /*show_cycle_hint*/ false,
         );
         if let Some(line) = with_active_agent_context_line(
@@ -1447,15 +1361,10 @@ impl ChatComposer {
             return line;
         }
 
-        let mut line = context_window_line(
+        context_window_line(
             self.footer.context_window_percent,
             self.footer.context_window_used_tokens,
-        );
-        if let Some(vim_mode) = self.vim_mode_indicator_span() {
-            line.spans.push(" | ".dim());
-            line.spans.push(vim_mode);
-        }
-        line
+        )
     }
 
     pub fn current_text_with_pending(&self) -> String {
@@ -1599,11 +1508,6 @@ impl ChatComposer {
     fn history_navigation_cursor(&self) -> usize {
         if self.draft.is_bash_mode && self.draft.textarea.cursor() == 0 {
             0
-        } else if self.draft.textarea.is_vim_normal_mode()
-            && !self.draft.textarea.text().is_empty()
-            && self.draft.textarea.cursor() == self.draft.textarea.vim_normal_end_cursor()
-        {
-            self.current_text().len()
         } else {
             self.current_cursor()
         }
@@ -1693,12 +1597,9 @@ impl ChatComposer {
     }
 
     fn move_cursor_to_history_entry_end(&mut self) {
-        let cursor = if self.draft.textarea.is_vim_normal_mode() {
-            self.draft.textarea.vim_normal_end_cursor()
-        } else {
-            self.draft.textarea.text().len()
-        };
-        self.draft.textarea.set_cursor(cursor);
+        self.draft
+            .textarea
+            .set_cursor(self.draft.textarea.text().len());
         self.sync_popups();
     }
 
@@ -2016,7 +1917,6 @@ impl ChatComposer {
             ActivePopup::MentionV2(_) => self.handle_key_event_with_mentions_v2_popup(key_event),
             ActivePopup::None => self.handle_key_event_without_popup(key_event),
         };
-        self.reset_vim_mode_after_successful_dispatch(&result.0);
         // Update (or hide/show) popup after processing the key.
         self.sync_popups();
         result
@@ -3160,23 +3060,7 @@ impl ChatComposer {
     /// Common logic for handling message submission/queuing.
     /// Returns the appropriate InputResult based on `should_queue`.
     fn handle_submission(&mut self, should_queue: bool) -> (InputResult, bool) {
-        let result = self.handle_submission_with_time(should_queue, Instant::now());
-        self.reset_vim_mode_after_successful_dispatch(&result.0);
-        result
-    }
-
-    fn reset_vim_mode_after_successful_dispatch(&mut self, result: &InputResult) {
-        if matches!(
-            result,
-            InputResult::Submitted { .. }
-                | InputResult::Queued { .. }
-                | InputResult::Command(_)
-                | InputResult::ServiceTierCommand(_)
-                | InputResult::SessionExtensionCommand(_, _)
-                | InputResult::CommandWithArgs(_, _, _)
-        ) {
-            self.draft.textarea.enter_vim_normal_mode();
-        }
+        self.handle_submission_with_time(should_queue, Instant::now())
     }
 
     fn handle_submission_with_time(
@@ -3502,50 +3386,6 @@ impl ChatComposer {
                 return (InputResult::None, true);
             }
         }
-        if self.should_handle_vim_insert_escape(key_event) {
-            return self.handle_input_basic(key_event);
-        }
-        if self.draft.textarea.is_vim_normal_mode() && self.draft.textarea.is_vim_operator_pending()
-        {
-            return self.handle_input_basic(key_event);
-        }
-        if self.draft.textarea.is_vim_normal_mode()
-            && self.is_empty()
-            && matches!(
-                key_event,
-                KeyEvent {
-                    code: KeyCode::Char('/'),
-                    modifiers: KeyModifiers::NONE,
-                    kind: KeyEventKind::Press | KeyEventKind::Repeat,
-                    ..
-                }
-            )
-        {
-            self.footer.mode = reset_mode_after_activity(self.footer.mode);
-            self.draft.textarea.set_text_clearing_elements("/");
-            self.draft
-                .textarea
-                .set_cursor(self.draft.textarea.text().len());
-            self.draft.textarea.enter_vim_insert_mode();
-            return (InputResult::None, true);
-        }
-        if self.draft.textarea.is_vim_normal_mode()
-            && self.is_empty()
-            && matches!(
-                key_event,
-                KeyEvent {
-                    code: KeyCode::Char('!'),
-                    modifiers: KeyModifiers::NONE,
-                    kind: KeyEventKind::Press | KeyEventKind::Repeat,
-                    ..
-                }
-            )
-        {
-            self.footer.mode = reset_mode_after_activity(self.footer.mode);
-            self.draft.is_bash_mode = true;
-            self.draft.textarea.enter_vim_insert_mode();
-            return (InputResult::None, true);
-        }
         if key_event.code == KeyCode::Esc {
             if self.is_empty() {
                 let next_mode = esc_hint_mode(self.footer.mode, self.is_task_running);
@@ -3578,22 +3418,8 @@ impl ChatComposer {
             return (InputResult::None, false);
         }
 
-        let (history_up_pressed, history_down_pressed) = if self.draft.textarea.is_vim_normal_mode()
-        {
-            if self.draft.textarea.is_vim_operator_pending() {
-                (false, false)
-            } else {
-                (
-                    self.vim_normal_keymap.move_up.is_pressed(key_event),
-                    self.vim_normal_keymap.move_down.is_pressed(key_event),
-                )
-            }
-        } else {
-            (
-                self.editor_keymap.move_up.is_pressed(key_event),
-                self.editor_keymap.move_down.is_pressed(key_event),
-            )
-        };
+        let history_up_pressed = self.editor_keymap.move_up.is_pressed(key_event);
+        let history_down_pressed = self.editor_keymap.move_down.is_pressed(key_event);
         if history_up_pressed || history_down_pressed {
             if self
                 .history
@@ -3705,10 +3531,7 @@ impl ChatComposer {
         } = input
         {
             let has_ctrl_or_alt = has_ctrl_or_alt(modifiers);
-            if !has_ctrl_or_alt
-                && !self.draft.disable_paste_burst
-                && self.draft.textarea.allows_paste_burst()
-            {
+            if !has_ctrl_or_alt && !self.draft.disable_paste_burst {
                 // Non-ASCII characters (e.g., from IMEs) can arrive in quick bursts, so avoid
                 // holding the first char while still allowing burst detection for paste input.
                 if !ch.is_ascii() {
@@ -4531,11 +4354,7 @@ impl Renderable for ChatComposer {
     }
 
     fn cursor_style(&self, _area: Rect) -> crossterm::cursor::SetCursorStyle {
-        if self.draft.textarea.uses_vim_insert_cursor() {
-            crossterm::cursor::SetCursorStyle::SteadyBar
-        } else {
-            crossterm::cursor::SetCursorStyle::DefaultUserShape
-        }
+        crossterm::cursor::SetCursorStyle::DefaultUserShape
     }
 
     fn desired_height(&self, width: u16) -> u16 {

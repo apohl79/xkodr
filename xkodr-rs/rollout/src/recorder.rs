@@ -55,6 +55,7 @@ use super::session_index::find_thread_names_by_ids;
 use crate::config::RolloutConfigView;
 use crate::state_db;
 use crate::state_db::StateDbHandle;
+use crate::writer_lock::WriterLockGuard;
 use xkodr_git_utils::collect_git_info;
 use xkodr_git_utils::get_git_repo_root;
 use xkodr_protocol::protocol::GitInfo as ProtocolGitInfo;
@@ -785,6 +786,23 @@ impl RolloutRecorder {
         config: &impl RolloutConfigView,
         params: RolloutRecorderParams,
     ) -> std::io::Result<Self> {
+        Self::new_inner(config, params, None).await
+    }
+
+    /// Create a recorder whose background writer holds cross-process thread ownership.
+    pub async fn new_with_writer_lock(
+        config: &impl RolloutConfigView,
+        params: RolloutRecorderParams,
+        writer_lock: WriterLockGuard,
+    ) -> std::io::Result<Self> {
+        Self::new_inner(config, params, Some(writer_lock)).await
+    }
+
+    async fn new_inner(
+        config: &impl RolloutConfigView,
+        params: RolloutRecorderParams,
+        writer_lock: Option<WriterLockGuard>,
+    ) -> std::io::Result<Self> {
         // Clone the cwd for the spawned task to collect git info asynchronously.
         let cwd = config.cwd().to_path_buf();
         let state = match params {
@@ -885,6 +903,7 @@ impl RolloutRecorder {
         let writer_task_for_spawn = Arc::clone(&writer_task);
         let rollout_path_for_spawn = rollout_path.clone();
         let handle = tokio::task::spawn(async move {
+            let _writer_lock = writer_lock;
             let result = rollout_writer(state, rx).await;
             if let Err(err) = result {
                 // This is the terminal background-task failure path. Normal I/O failures stay inside
@@ -1093,6 +1112,17 @@ impl RolloutRecorder {
                 )));
             }
         };
+        let handle = {
+            let mut handle = self
+                .writer_task
+                .handle
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            handle.take()
+        };
+        if let Some(handle) = handle {
+            handle.await.map_err(IoError::other)?;
+        }
         Ok(())
     }
 }

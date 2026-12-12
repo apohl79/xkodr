@@ -1,7 +1,6 @@
 use super::input_queue::InputQueue;
 use super::*;
 use crate::agents_md_manager::AgentsMdManager;
-use crate::config::ConstraintError;
 use crate::environment_selection::ThreadEnvironments;
 use crate::environment_selection::TurnEnvironmentSnapshot;
 use crate::plugin_context::PluginContextCache;
@@ -12,7 +11,6 @@ use crate::state::SessionReductionSink;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use tokio::sync::Mutex;
-use tokio::sync::Semaphore;
 use xkodr_extension_api::ExtensionDataInit;
 use xkodr_extension_api::ExtensionRegistryBuilder;
 use xkodr_login::auth::AgentIdentityAuthPolicy;
@@ -41,7 +39,6 @@ pub(crate) struct Session {
     pub(super) state: Mutex<SessionState>,
     /// Serializes rebuild/apply cycles for the running proxy; each cycle
     /// rebuilds from the current SessionState while holding this lock.
-    pub(super) managed_network_proxy_refresh_lock: Semaphore,
     /// The set of enabled features should be invariant for the lifetime of the
     /// session.
     pub(super) features: ManagedFeatures,
@@ -112,9 +109,6 @@ pub(crate) struct SessionConfiguration {
 
     /// Developer instructions that supplement the base instructions.
     pub(super) developer_instructions: Option<String>,
-
-    /// Personality preference for the model.
-    pub(super) personality: Option<Personality>,
 
     /// Base instructions for the session.
     pub(super) base_instructions: String,
@@ -197,10 +191,6 @@ impl SessionConfiguration {
         &self.xkodr_home
     }
 
-    pub(super) fn permission_profile_state(&self) -> &PermissionProfileState {
-        &self.permission_profile_state
-    }
-
     pub(super) fn permission_profile(&self) -> PermissionProfile {
         self.permission_profile_state.permission_profile().clone()
     }
@@ -258,7 +248,6 @@ impl SessionConfiguration {
             ephemeral: self.original_config_do_not_use.ephemeral,
             reasoning_effort: self.collaboration_mode.reasoning_effort(),
             reasoning_summary: self.model_reasoning_summary,
-            personality: self.personality,
             collaboration_mode: self.collaboration_mode.clone(),
             session_source: self.session_source.clone(),
             history_mode: self.history_mode,
@@ -320,9 +309,6 @@ impl SessionConfiguration {
                 None => Some(SERVICE_TIER_DEFAULT_REQUEST_VALUE.to_string()),
             };
         }
-        if let Some(personality) = updates.personality {
-            next_configuration.personality = Some(personality);
-        }
         if let Some(model_provider_id) = updates.model_provider_id.clone()
             && next_configuration
                 .original_config_do_not_use
@@ -374,19 +360,6 @@ impl SessionConfiguration {
             {
                 let mut config = (*next_configuration.original_config_do_not_use).clone();
                 let permission_profile = next_configuration.permission_profile();
-                config.permissions.network = config
-                    .network_proxy_spec_for_active_permission_profile(
-                        &active_permission_profile,
-                        &permission_profile,
-                    )
-                    .map_err(|err| ConstraintError::InvalidValue {
-                        field_name: "default_permissions",
-                        candidate: active_permission_profile.id.clone(),
-                        allowed: format!(
-                            "configured permission profile with valid network policy ({err})"
-                        ),
-                        requirement_source: xkodr_config::RequirementSource::Unknown,
-                    })?;
                 config
                     .permissions
                     .set_permission_profile_from_session_snapshot(
@@ -497,7 +470,6 @@ pub(crate) struct SessionSettingsUpdate {
     pub(crate) reasoning_summary: Option<ReasoningSummaryConfig>,
     pub(crate) service_tier: Option<Option<String>>,
     pub(crate) final_output_json_schema: Option<Option<Value>>,
-    pub(crate) personality: Option<Personality>,
     pub(crate) app_server_client_name: Option<String>,
     pub(crate) app_server_client_version: Option<String>,
     /// Override the model provider id for subsequent turns.
@@ -548,14 +520,12 @@ impl Session {
             session_configuration.originator.clone(),
             config.model_verbosity,
             config.features.enabled(Feature::EnableRequestCompression),
-            config.features.enabled(Feature::RuntimeMetrics),
             Self::build_model_client_beta_features_header(config),
             /*item_ids_enabled*/
-            config.features.enabled(Feature::ItemIds)
-                || matches!(
-                    session_configuration.history_mode,
-                    ThreadHistoryMode::Paginated
-                ),
+            matches!(
+                session_configuration.history_mode,
+                ThreadHistoryMode::Paginated
+            ),
             /*concurrent_reasoning_summaries_enabled*/
             config
                 .features
@@ -654,12 +624,10 @@ impl Session {
             session_configuration.thread_source.as_ref(),
             Some(ThreadSource::Subagent)
         );
-        if (config.features.enabled(Feature::ItemIds)
-            || matches!(
-                session_configuration.history_mode,
-                ThreadHistoryMode::Paginated
-            ))
-            && let InitialHistory::Forked(items) = &mut initial_history
+        if matches!(
+            session_configuration.history_mode,
+            ThreadHistoryMode::Paginated
+        ) && let InitialHistory::Forked(items) = &mut initial_history
         {
             Self::assign_missing_rollout_response_item_ids(items);
         }
@@ -701,10 +669,7 @@ impl Session {
                 .effective_agent_max_threads(MultiAgentVersion::V2)
                 .unwrap_or(usize::MAX),
         );
-        let time_provider = crate::current_time::resolve_time_provider(
-            config.current_time_reminder.as_ref(),
-            external_time_provider,
-        )?;
+        let time_provider = crate::current_time::resolve_time_provider(external_time_provider);
         let selected_capability_roots =
             match thread_extension_init.get::<Vec<SelectedCapabilityRoot>>() {
                 Some(roots) => roots.as_ref().clone(),
@@ -842,7 +807,6 @@ impl Session {
                     thread_extension_data_for_mcp,
                     &mcp_originator,
                     /*ready_selected_capability_roots*/ &[],
-                    /*executor_capability_discovery*/ None,
                 )
                 .await;
             let mcp_config = &mcp_projection.config;
@@ -933,17 +897,6 @@ impl Session {
             if let Some(service_name) = session_configuration.metrics_service_name.as_deref() {
                 session_telemetry = session_telemetry.with_metrics_service_name(service_name);
             }
-            let network_proxy_audit_metadata = NetworkProxyAuditMetadata {
-                conversation_id: Some(thread_id.to_string()),
-                app_version: Some(env!("CARGO_PKG_VERSION").to_string()),
-                user_account_id: account_id,
-                auth_mode: auth_mode.map(|mode| mode.to_string()),
-                originator: Some(originator),
-                user_email: account_email,
-                terminal_type: Some(terminal_type),
-                model: Some(session_model.clone()),
-                slug: Some(session_model),
-            };
             config.features.emit_metrics(&session_telemetry);
             session_telemetry.counter(
                 THREAD_STARTED_METRIC,
@@ -973,24 +926,10 @@ impl Session {
                 mcp_servers.keys().map(String::as_str).collect(),
             );
 
-            let use_zsh_fork_shell = config.features.enabled(Feature::ShellZshFork);
             let default_shell = if let Some(user_shell_override) =
                 session_configuration.user_shell_override.clone()
             {
                 user_shell_override
-            } else if use_zsh_fork_shell {
-                let zsh_path = config.zsh_path.as_ref().ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "zsh fork feature enabled, but no packaged zsh fork is available for this install"
-                    )
-                })?;
-                let zsh_path = zsh_path.to_path_buf();
-                shell::get_shell(shell::ShellType::Zsh, Some(&zsh_path)).ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "zsh fork feature enabled, but packaged zsh fork `{}` is not usable",
-                        zsh_path.display()
-                    )
-                })?
             } else {
                 shell::default_user_shell()
             };
@@ -1009,7 +948,6 @@ impl Session {
                 default_shell.clone(),
                 shell_snapshot,
                 inherited_environments.unwrap_or_default(),
-                config.features.enabled(Feature::DeferredExecutor),
             ));
             turn_environments.update_selections(session_configuration.environment_selections());
             let resolved_environments = turn_environments.snapshot().await;
@@ -1066,64 +1004,6 @@ impl Session {
                     }
                 }
             }
-            let managed_network_requirements_configured = config
-                .config_layer_stack
-                .requirements_toml()
-                .network
-                .is_some();
-            let managed_network_requirements_enabled = config.managed_network_requirements_enabled();
-            let network_approval = Arc::new(NetworkApprovalService::default());
-            // The managed proxy can call back into core for allowlist-miss decisions.
-            let network_policy_decider_session = if managed_network_requirements_configured {
-                config
-                    .permissions
-                    .network
-                    .as_ref()
-                    .map(|_| Arc::new(RwLock::new(std::sync::Weak::<Session>::new())))
-            } else {
-                None
-            };
-            let blocked_request_observer = if managed_network_requirements_configured {
-                config
-                    .permissions
-                    .network
-                    .as_ref()
-                    .map(|_| build_blocked_request_observer(Arc::clone(&network_approval)))
-            } else {
-                None
-            };
-            let network_policy_decider =
-                network_policy_decider_session
-                    .as_ref()
-                    .map(|network_policy_decider_session| {
-                        build_network_policy_decider(
-                            Arc::clone(&network_approval),
-                            Arc::clone(network_policy_decider_session),
-                        )
-                    });
-            let (network_proxy, session_network_proxy) =
-                if let Some(spec) = config.permissions.network.as_ref() {
-                    let current_exec_policy = exec_policy.current();
-                    let (network_proxy, session_network_proxy) = Self::start_managed_network_proxy(
-                        spec,
-                        current_exec_policy.as_ref(),
-                        config.permissions.permission_profile(),
-                        network_policy_decider.as_ref().map(Arc::clone),
-                        blocked_request_observer.as_ref().map(Arc::clone),
-                        managed_network_requirements_configured,
-                        network_proxy_audit_metadata.clone(),
-                    )
-                    .instrument(info_span!(
-                        "session_init.network_proxy",
-                        otel.name = "session_init.network_proxy",
-                        session_init.managed_network_requirements_enabled =
-                            managed_network_requirements_enabled,
-                    ))
-                    .await?;
-                    (Some(network_proxy), Some(session_network_proxy))
-                } else {
-                    (None, None)
-                };
 
             let hooks = build_hooks_for_config(
                 &config,
@@ -1190,8 +1070,6 @@ impl Session {
                     config.background_terminal_max_timeout,
                 ),
                 elicitations: crate::elicitation::ElicitationService::new(),
-                shell_zsh_path: config.zsh_path.clone(),
-                main_execve_wrapper_exe: config.main_execve_wrapper_exe.clone(),
                 hooks: arc_swap::ArcSwap::from_pointee(hooks),
                 user_shell: Arc::new(default_shell),
                 show_raw_agent_reasoning: config.show_raw_agent_reasoning,
@@ -1214,10 +1092,6 @@ impl Session {
                     supports_openai_form_elicitation,
                 ),
                 agent_control,
-                network_proxy: arc_swap::ArcSwapOption::from(network_proxy.map(Arc::new)),
-                network_proxy_audit_metadata,
-                managed_network_requirements_configured,
-                network_approval: Arc::clone(&network_approval),
                 state_db: state_db_ctx.clone(),
                 live_thread: live_thread_init.as_ref().cloned(),
                 thread_store: Arc::clone(&thread_store),
@@ -1249,7 +1123,6 @@ impl Session {
                 tx_event: tx_event.clone(),
                 agent_status,
                 state: Mutex::new(state),
-                managed_network_proxy_refresh_lock: Semaphore::new(/*permits*/ 1),
                 features: config.features.clone(),
                 multi_agent_version,
                 pending_mcp_server_refresh_config: Mutex::new(None),
@@ -1265,10 +1138,6 @@ impl Session {
                 next_internal_sub_id: AtomicU64::new(0),
                 deferred_model_catalog,
             });
-            if let Some(network_policy_decider_session) = network_policy_decider_session {
-                let mut guard = network_policy_decider_session.write().await;
-                *guard = Arc::downgrade(&sess);
-            }
             // Dispatch the SessionConfiguredEvent first and then report any errors.
             // If resuming, include converted initial messages in the payload so UIs can render them immediately.
             let initial_messages = initial_history.get_event_msgs();
@@ -1290,13 +1159,6 @@ impl Session {
                     cwd: session_configuration.cwd().clone(),
                     reasoning_effort: session_configuration.collaboration_mode.reasoning_effort(),
                     initial_messages,
-                    network_proxy: session_network_proxy.filter(|_| {
-                        Self::managed_network_proxy_active_for_permission_profile(
-                            session_configuration
-                                .permission_profile_state()
-                                .permission_profile(),
-                        )
-                    }),
                     rollout_path,
                 }),
             })

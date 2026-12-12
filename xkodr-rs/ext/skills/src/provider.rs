@@ -6,7 +6,6 @@ mod executor;
 mod host;
 
 use xkodr_core_skills::HostSkillsSnapshot;
-use xkodr_exec_server::ExecutorCapabilityDiscoverySnapshot;
 use xkodr_mcp::McpResourceClient;
 use xkodr_protocol::capabilities::SelectedCapabilityRoot;
 
@@ -30,8 +29,6 @@ pub struct SkillListQuery {
     pub include_bundled_skills: bool,
     pub include_orchestrator_skills: bool,
     pub mcp_resources: Option<Arc<McpResourceClient>>,
-    /// Present only when the opt-in high-level executor discovery path is selected.
-    pub executor_capability_discovery: Option<ExecutorCapabilityDiscoverySnapshot>,
 }
 
 #[derive(Clone, Debug)]

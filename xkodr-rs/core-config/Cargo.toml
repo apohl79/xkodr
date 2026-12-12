@@ -30,7 +30,6 @@ xkodr-login = { workspace = true }
 xkodr-mcp = { workspace = true }
 xkodr-model-provider-info = { workspace = true }
 xkodr-models-manager = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-otel = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-rollout = { workspace = true }

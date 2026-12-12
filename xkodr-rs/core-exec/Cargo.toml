@@ -23,7 +23,6 @@ xkodr-exec-server = { workspace = true }
 xkodr-file-system = { workspace = true }
 xkodr-install-context = { workspace = true }
 xkodr-execpolicy = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-otel = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-sandboxing = { workspace = true }

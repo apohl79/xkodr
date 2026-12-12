@@ -2,7 +2,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use xkodr_protocol::openai_models::ModelInfo;
-use xkodr_protocol::openai_models::ModelInstructionsVariables;
 use xkodr_protocol::openai_models::ModelMessages;
 
 use crate::config::ModelsManagerConfig;
@@ -11,14 +10,9 @@ use crate::model_info::with_config_overrides;
 
 pub const BASE_INSTRUCTIONS: &str = include_str!("../prompts/base.md");
 const CLAUDE_INSTRUCTIONS: &str = include_str!("../prompts/family_claude.md");
-const FRIENDLY_PERSONALITY: &str = include_str!("../prompts/personality_friendly.md");
-const PRAGMATIC_PERSONALITY: &str = include_str!("../prompts/personality_pragmatic.md");
-const PERSONALITY_PLACEHOLDER: &str = "{{ personality }}";
 
 const _: () = assert!(BASE_INSTRUCTIONS.len() <= 4_096);
 const _: () = assert!(CLAUDE_INSTRUCTIONS.len() <= 3_072);
-const _: () = assert!(FRIENDLY_PERSONALITY.len() <= 512);
-const _: () = assert!(PRAGMATIC_PERSONALITY.len() <= 512);
 
 /// Resolves instructions from configuration, explicit overrides, catalog metadata, or Xkodr's built-in prompt.
 pub fn resolve_instructions(
@@ -44,16 +38,10 @@ pub fn resolve_instructions(
             catalog_model.filter(|catalog_model| !catalog_model.base_instructions.trim().is_empty())
     {
         apply_catalog_instructions(&mut model, catalog_model);
-        if !config.personality_enabled {
-            clear_instruction_messages(&mut model);
-        }
         return model;
     }
 
     apply_built_in_instructions(&mut model, provider_display_name);
-    if !config.personality_enabled {
-        clear_instruction_messages(&mut model);
-    }
     model
 }
 
@@ -98,16 +86,11 @@ fn apply_catalog_instructions(model: &mut ModelInfo, catalog_model: &ModelInfo) 
 
 fn apply_built_in_instructions(model: &mut ModelInfo, provider_display_name: Option<&str>) {
     let template = built_in_template(&model.slug, provider_display_name);
-    model.base_instructions = template.replace(PERSONALITY_PLACEHOLDER, "");
+    model.base_instructions = template;
     replace_instruction_messages(
         model,
         Some(&ModelMessages {
-            instructions_template: Some(template),
-            instructions_variables: Some(ModelInstructionsVariables {
-                personality_default: Some(String::new()),
-                personality_friendly: Some(FRIENDLY_PERSONALITY.to_string()),
-                personality_pragmatic: Some(PRAGMATIC_PERSONALITY.to_string()),
-            }),
+            instructions_template: None,
             approvals: None,
             permissions: None,
         }),
@@ -134,23 +117,12 @@ fn replace_instruction_messages(model: &mut ModelInfo, instructions: Option<&Mod
         .take()
         .map(|messages| (messages.approvals, messages.permissions))
         .unwrap_or((None, None));
-    let (instructions_template, instructions_variables) = instructions
-        .map(|messages| {
-            (
-                messages.instructions_template.clone(),
-                messages.instructions_variables.clone(),
-            )
-        })
-        .unwrap_or((None, None));
+    let instructions_template =
+        instructions.and_then(|messages| messages.instructions_template.clone());
 
-    if instructions_template.is_some()
-        || instructions_variables.is_some()
-        || approvals.is_some()
-        || permissions.is_some()
-    {
+    if instructions_template.is_some() || approvals.is_some() || permissions.is_some() {
         model.model_messages = Some(ModelMessages {
             instructions_template,
-            instructions_variables,
             approvals,
             permissions,
         });

@@ -563,13 +563,18 @@ impl ChatWidget {
         local_images: Vec<PathBuf>,
         remote_image_urls: Vec<String>,
     ) -> UserMessageDisplay {
-        let (message, prompt_request_offset) =
-            crate::ide_context::extract_prompt_request_with_offset(&message);
+        let (message, prompt_request_offset) = if let Some((before_request, request)) =
+            message.rsplit_once("## My request for Xkodr:")
+        {
+            let request_start = before_request.len() + "## My request for Xkodr:".len();
+            let leading_trimmed_len = request.len() - request.trim_start().len();
+            (request.trim(), request_start + leading_trimmed_len)
+        } else {
+            (message.as_str(), 0)
+        };
         let prompt_request_end = prompt_request_offset + message.len();
-        // Prompt context uses the same delimiter and stripping behavior as the desktop app and IDE
-        // extension. The raw user message goes to the agent, but every surface renders only the
-        // request after that delimiter, so keep elements inside the visible request and shift their
-        // byte ranges to match.
+        // Strip IDE-context prefixes from existing rollouts and keep elements inside the visible
+        // request with byte ranges shifted to match.
         let text_elements = text_elements
             .into_iter()
             .filter_map(|element| {

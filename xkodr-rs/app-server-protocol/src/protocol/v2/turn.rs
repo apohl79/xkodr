@@ -12,7 +12,6 @@ use ts_rs::TS;
 use xkodr_experimental_api_macros::ExperimentalApi;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::MultiAgentMode;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 use xkodr_protocol::models::ImageDetail;
 use xkodr_protocol::openai_models::ReasoningEffort;
@@ -138,9 +137,6 @@ pub struct TurnStartParams {
     /// Override the reasoning summary for this turn and subsequent turns.
     #[ts(optional = nullable)]
     pub summary: Option<ReasoningSummary>,
-    /// Override the personality for this turn and subsequent turns.
-    #[ts(optional = nullable)]
-    pub personality: Option<Personality>,
     /// Optional JSON Schema used to constrain the final assistant message for
     /// this turn.
     #[ts(optional = nullable)]

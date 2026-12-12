@@ -25,37 +25,12 @@ use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
 use xkodr_tui_render::city_lights::CityLightsStylize;
 use xkodr_tui_transcript::history_cell::PlainHistoryCell;
-use xkodr_tui_transcript::session_state::SessionNetworkProxyRuntime;
 
-pub fn new_debug_config_output(
-    config: &Config,
-    session_network_proxy: Option<&SessionNetworkProxyRuntime>,
-) -> PlainHistoryCell {
+pub fn new_debug_config_output(config: &Config) -> PlainHistoryCell {
     let mut lines = render_debug_config_lines(&config.config_layer_stack, |mode| {
         sandbox_mode_is_allowed_by_permissions(&config.permissions, mode)
     });
     lines.extend(render_agents_config_lines(config));
-
-    if let Some(proxy) = session_network_proxy {
-        lines.push("".into());
-        lines.push("Session runtime:".bold().into());
-        lines.push("  - network_proxy".into());
-        let SessionNetworkProxyRuntime {
-            http_addr,
-            socks_addr,
-        } = proxy;
-        let all_proxy = session_all_proxy_url(
-            http_addr,
-            socks_addr,
-            config
-                .permissions
-                .network
-                .as_ref()
-                .is_some_and(xkodr_core_config::config::NetworkProxySpec::socks_enabled),
-        );
-        lines.push(format!("    - HTTP_PROXY  = http://{http_addr}").into());
-        lines.push(format!("    - ALL_PROXY   = {all_proxy}").into());
-    }
 
     PlainHistoryCell::new(lines)
 }
@@ -115,14 +90,6 @@ fn sandbox_mode_is_allowed_by_permissions(
     permissions
         .can_set_permission_profile(&permission_profile)
         .is_ok()
-}
-
-fn session_all_proxy_url(http_addr: &str, socks_addr: &str, socks_enabled: bool) -> String {
-    if socks_enabled {
-        format!("socks5h://{socks_addr}")
-    } else {
-        format!("http://{http_addr}")
-    }
 }
 
 fn render_debug_config_lines(

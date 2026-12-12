@@ -49,7 +49,6 @@ impl RegistryModelsManager {
             .map(|provider| provider.display_name.as_str())
             .unwrap_or(self.provider_id.as_str());
         let config = ModelsManagerConfig {
-            personality_enabled: true,
             ..Default::default()
         };
         let mut seen = HashSet::new();

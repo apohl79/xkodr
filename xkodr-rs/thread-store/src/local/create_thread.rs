@@ -10,6 +10,7 @@ pub(super) async fn create_thread(
     store: &LocalThreadStore,
     params: CreateThreadParams,
 ) -> ThreadStoreResult<RolloutRecorder> {
+    let writer_lock = store.acquire_writer_lock(params.thread_id)?;
     let cwd = params
         .metadata
         .cwd
@@ -43,7 +44,7 @@ pub(super) async fn create_thread(
     if base_instructions.is_none() {
         recorder_params = recorder_params.with_deferred_base_instructions();
     }
-    RolloutRecorder::new(&config, recorder_params)
+    RolloutRecorder::new_with_writer_lock(&config, recorder_params, writer_lock)
         .await
         .map_err(|err| ThreadStoreError::Internal {
             message: format!("failed to initialize local thread recorder: {err}"),

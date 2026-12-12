@@ -1,5 +1,4 @@
 use xkodr_config::McpServerConfig;
-use xkodr_exec_server_protocol::ExecutorCapabilityDiscoverySnapshot;
 use xkodr_protocol::capabilities::SelectedCapabilityRoot;
 
 use crate::ExtensionData;
@@ -21,8 +20,6 @@ pub struct McpServerContributionContext<'a, C> {
     originator: Option<&'a str>,
     /// Selected roots resolved against ready environments for this exact step.
     ready_selected_capability_roots: Option<&'a [SelectedCapabilityRoot]>,
-    /// Executor-materialized capability files shared by all consumers in this exact step.
-    executor_capability_discovery: Option<&'a ExecutorCapabilityDiscoverySnapshot>,
 }
 
 impl<C> Clone for McpServerContributionContext<'_, C> {
@@ -42,7 +39,6 @@ impl<'a, C> McpServerContributionContext<'a, C> {
             thread_init: None,
             originator: None,
             ready_selected_capability_roots: None,
-            executor_capability_discovery: None,
         }
     }
 
@@ -53,7 +49,6 @@ impl<'a, C> McpServerContributionContext<'a, C> {
         thread_store: &'a ExtensionData,
         originator: &'a str,
         ready_selected_capability_roots: &'a [SelectedCapabilityRoot],
-        executor_capability_discovery: Option<&'a ExecutorCapabilityDiscoverySnapshot>,
     ) -> Self {
         Self {
             config,
@@ -61,7 +56,6 @@ impl<'a, C> McpServerContributionContext<'a, C> {
             thread_init: Some(thread_init),
             originator: Some(originator),
             ready_selected_capability_roots: Some(ready_selected_capability_roots),
-            executor_capability_discovery,
         }
     }
 
@@ -88,11 +82,6 @@ impl<'a, C> McpServerContributionContext<'a, C> {
     /// Returns selected roots resolved against the ready environments for this model step.
     pub fn ready_selected_capability_roots(&self) -> Option<&'a [SelectedCapabilityRoot]> {
         self.ready_selected_capability_roots
-    }
-
-    /// Returns the executor-materialized capability files for this model step, when enabled.
-    pub fn executor_capability_discovery(&self) -> Option<&'a ExecutorCapabilityDiscoverySnapshot> {
-        self.executor_capability_discovery
     }
 }
 

@@ -215,11 +215,7 @@ impl App {
         let thread_label = Some(self.thread_label(thread_id));
         Ok(match request {
             ServerRequest::CommandExecutionRequestApproval { params, .. } => {
-                let network_approval_context = params.network_approval_context.clone();
-                let additional_permissions = params.additional_permissions.clone();
                 let proposed_execpolicy_amendment = params.proposed_execpolicy_amendment.clone();
-                let proposed_network_policy_amendments =
-                    params.proposed_network_policy_amendments.clone();
                 let approval = ExecApprovalRequest {
                     thread_id,
                     thread_label,
@@ -235,15 +231,8 @@ impl App {
                         .unwrap_or_default(),
                     reason: params.reason.clone(),
                     available_decisions: params.available_decisions.clone().unwrap_or_else(|| {
-                        default_exec_approval_decisions(
-                            network_approval_context.as_ref(),
-                            proposed_execpolicy_amendment.as_ref(),
-                            proposed_network_policy_amendments.as_deref(),
-                            additional_permissions.as_ref(),
-                        )
+                        default_exec_approval_decisions(proposed_execpolicy_amendment.as_ref())
                     }),
-                    network_approval_context,
-                    additional_permissions,
                 };
                 Some(ThreadInteractiveRequest::Approval(ApprovalRequest::Exec(
                     approval,
@@ -307,26 +296,6 @@ impl App {
                         }
                     }
                 }
-            }
-            ServerRequest::PermissionsRequestApproval { params, .. } => {
-                // TODO(anp): Remove this native-path localization error path once core permission
-                // paths remain PathUri after crossing the app-server boundary.
-                let permissions = params.permissions.clone().try_into().map_err(|err| {
-                    std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        format!("failed to localize requested filesystem paths: {err}"),
-                    )
-                })?;
-                Some(ThreadInteractiveRequest::Approval(
-                    ApprovalRequest::Permissions(PermissionsApprovalRequest {
-                        thread_id,
-                        thread_label,
-                        call_id: params.item_id.clone(),
-                        environment_id: params.environment_id.clone(),
-                        reason: params.reason.clone(),
-                        permissions,
-                    }),
-                ))
             }
             ServerRequest::ExtensionInteractionRequest { params, .. } => {
                 Some(ThreadInteractiveRequest::ExtensionInteraction(Box::new(
@@ -666,7 +635,6 @@ impl App {
                 service_tier,
                 final_output_json_schema,
                 collaboration_mode,
-                personality,
             } => {
                 let mut should_start_turn = true;
                 let active_turn_id = self.active_turn_id_for_thread(thread_id).await;
@@ -777,7 +745,6 @@ impl App {
                             *summary,
                             service_tier.clone(),
                             collaboration_mode.clone(),
-                            *personality,
                             final_output_json_schema.clone(),
                         )
                         .await?;

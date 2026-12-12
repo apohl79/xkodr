@@ -167,8 +167,6 @@ pub enum AskForApproval {
         rules: bool,
         #[serde(default)]
         skill_approval: bool,
-        #[serde(default)]
-        request_permissions: bool,
         mcp_elicitations: bool,
     },
     Never,
@@ -183,13 +181,11 @@ impl AskForApproval {
                 sandbox_approval,
                 rules,
                 skill_approval,
-                request_permissions,
                 mcp_elicitations,
             } => CoreAskForApproval::Granular(CoreGranularApprovalConfig {
                 sandbox_approval,
                 rules,
                 skill_approval,
-                request_permissions,
                 mcp_elicitations,
             }),
             AskForApproval::Never => CoreAskForApproval::Never,
@@ -206,7 +202,6 @@ impl From<CoreAskForApproval> for AskForApproval {
                 sandbox_approval: granular_config.sandbox_approval,
                 rules: granular_config.rules,
                 skill_approval: granular_config.skill_approval,
-                request_permissions: granular_config.request_permissions,
                 mcp_elicitations: granular_config.mcp_elicitations,
             },
             CoreAskForApproval::Never => AskForApproval::Never,

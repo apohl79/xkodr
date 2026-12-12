@@ -67,10 +67,6 @@
                 "mcp_elicitations": {
                   "type": "boolean"
                 },
-                "request_permissions": {
-                  "default": false,
-                  "type": "boolean"
-                },
                 "rules": {
                   "type": "boolean"
                 },
@@ -443,14 +439,6 @@
           "type": "string"
         }
       ]
-    },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
-      ],
-      "type": "string"
     },
     "ProviderItemMetadata": {
       "description": "Provider data required to replay a response item.",
@@ -1617,16 +1605,6 @@
       "type": [
         "string",
         "null"
-      ]
-    },
-    "personality": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/Personality"
-        },
-        {
-          "type": "null"
-        }
       ]
     },
     "runtimeWorkspaceRoots": {

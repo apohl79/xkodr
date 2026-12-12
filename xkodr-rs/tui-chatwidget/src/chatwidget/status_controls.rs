@@ -1,8 +1,8 @@
-//! Status output and setup controls for `ChatWidget`.
+//! Status output and terminal-title setup controls for `ChatWidget`.
 //!
-//! Rendering details live in `status_surfaces`; this module owns the mutable
-//! widget entrypoints that apply status state, open setup views, and update the
-//! history-facing `/status` surface.
+//! Rendering details live in `status_surfaces`; this module owns mutable widget
+//! entrypoints that update status state, open the title setup view, and update
+//! the history-facing `/status` surface.
 
 use super::*;
 
@@ -132,41 +132,6 @@ impl ChatWidget {
         }
     }
 
-    /// Records that status-line setup was canceled.
-    ///
-    /// Cancellation is intentionally side-effect free for config state; the existing configuration
-    /// remains active and no persistence is attempted.
-    pub fn cancel_status_line_setup(&self) {
-        tracing::info!("Status line setup canceled by user");
-    }
-
-    /// Applies status-line item selection from the setup view to in-memory config.
-    ///
-    /// An empty selection persists as an explicit empty list.
-    pub fn setup_status_line(
-        &mut self,
-        items: Vec<StatusLineItem>,
-        use_theme_colors: bool,
-        command: Option<xkodr_config::types::StatusLineCommand>,
-    ) {
-        tracing::info!(
-            "status line setup confirmed with items: {items:#?}, use_theme_colors: {use_theme_colors}, custom_command: {}",
-            command.is_some()
-        );
-        let ids = items.iter().map(ToString::to_string).collect::<Vec<_>>();
-        self.config.tui_status_line = Some(ids);
-        self.config.tui_status_line_use_colors = use_theme_colors;
-        if self.config.tui_status_line_command != command {
-            self.status_line_command_output = None;
-            self.status_line_command_last_payload = None;
-            self.status_line_command_pending_payload = None;
-            self.status_line_command_pending_request_id = None;
-            self.status_line_command_refresh_requested = false;
-        }
-        self.config.tui_status_line_command = command;
-        self.refresh_status_line();
-    }
-
     /// Applies a temporary terminal-title selection while the setup UI is open.
     pub fn preview_terminal_title(&mut self, items: Vec<TerminalTitleItem>) {
         if self.terminal_title_setup_original_items.is_none() {
@@ -222,18 +187,6 @@ impl ChatWidget {
         self.refresh_status_surfaces();
     }
 
-    /// Stores async Git summary lookup results for the current status-line cwd.
-    pub fn set_status_line_git_summary(&mut self, cwd: PathBuf, summary: StatusLineGitSummary) {
-        if self.status_line_git_summary_cwd.as_ref() != Some(&cwd) {
-            self.status_line_git_summary_pending = false;
-            return;
-        }
-        self.status_line_git_summary = Some(summary);
-        self.status_line_git_summary_pending = false;
-        self.status_line_git_summary_lookup_complete = true;
-        self.refresh_status_surfaces();
-    }
-
     pub fn add_status_output(&mut self) {
         if self.config.features.enabled(Feature::TokenUsageOptimizer) {
             self.app_event_tx
@@ -285,21 +238,6 @@ impl ChatWidget {
             /*refreshing_rate_limits*/ false,
         );
         self.add_to_history(cell);
-    }
-
-    pub(super) fn open_status_line_setup(&mut self) {
-        let configured_status_line_items = self.configured_status_line_items();
-        let status_line_command = self.config.tui_status_line_command.clone();
-        let preview_data = self.status_surface_preview_data();
-        let view = StatusLineSetupView::new(
-            Some(configured_status_line_items.as_slice()),
-            self.config.tui_status_line_use_colors,
-            status_line_command.as_ref(),
-            preview_data,
-            self.app_event_tx.clone(),
-            self.bottom_pane.list_keymap(),
-        );
-        self.bottom_pane.show_view(Box::new(view));
     }
 
     pub(super) fn open_terminal_title_setup(&mut self) {

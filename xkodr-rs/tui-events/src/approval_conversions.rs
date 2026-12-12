@@ -7,23 +7,9 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use xkodr_app_server_protocol::AdditionalNetworkPermissions;
 use xkodr_app_server_protocol::FileUpdateChange;
-use xkodr_app_server_protocol::GrantedPermissionProfile;
 use xkodr_app_server_protocol::PatchChangeKind;
-use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 use xkodr_tui_render::diff_model::FileChange;
-
-pub fn granted_permission_profile_from_request(
-    value: CoreRequestPermissionProfile,
-) -> GrantedPermissionProfile {
-    GrantedPermissionProfile {
-        network: value.network.map(|network| AdditionalNetworkPermissions {
-            enabled: network.enabled,
-        }),
-        file_system: value.file_system.map(Into::into),
-    }
-}
 
 pub fn file_update_changes_to_display(
     changes: Vec<FileUpdateChange>,

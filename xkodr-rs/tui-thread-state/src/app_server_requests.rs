@@ -5,12 +5,9 @@ use xkodr_app_server_protocol::CommandExecutionRequestApprovalResponse;
 use xkodr_app_server_protocol::ExtensionInteractionRequestResponse;
 use xkodr_app_server_protocol::FileChangeRequestApprovalResponse;
 use xkodr_app_server_protocol::McpServerElicitationRequestResponse;
-use xkodr_app_server_protocol::PermissionsRequestApprovalResponse;
 use xkodr_app_server_protocol::RequestId as AppServerRequestId;
 use xkodr_app_server_protocol::ServerRequest;
-use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 use xkodr_tui_events::AppCommand;
-use xkodr_tui_events::approval_conversions::granted_permission_profile_from_request;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppServerRequestResolution {
@@ -30,7 +27,6 @@ pub use xkodr_tui_events::ResolvedAppServerRequest;
 pub struct PendingAppServerRequests {
     exec_approvals: HashMap<String, AppServerRequestId>,
     file_change_approvals: HashMap<String, AppServerRequestId>,
-    permissions_approvals: HashMap<String, AppServerRequestId>,
     user_inputs: HashMap<String, VecDeque<PendingUserInputRequest>>,
     extension_interactions: HashMap<String, AppServerRequestId>,
     mcp_requests: HashMap<McpRequestKey, AppServerRequestId>,
@@ -40,7 +36,6 @@ impl PendingAppServerRequests {
     pub fn clear(&mut self) {
         self.exec_approvals.clear();
         self.file_change_approvals.clear();
-        self.permissions_approvals.clear();
         self.user_inputs.clear();
         self.extension_interactions.clear();
         self.mcp_requests.clear();
@@ -61,23 +56,6 @@ impl PendingAppServerRequests {
             }
             ServerRequest::FileChangeRequestApproval { request_id, params } => {
                 self.file_change_approvals
-                    .insert(params.item_id.clone(), request_id.clone());
-                None
-            }
-            ServerRequest::PermissionsRequestApproval { request_id, params } => {
-                // TODO(anp): Remove this duplicate validation once core permission paths remain
-                // PathUri after crossing the app-server boundary. Native permission paths do not
-                // yet have an ingress validation step, so validate them here before recording the
-                // request as pending. Discovering an invalid path later in a UI delivery path
-                // would leave the app-server RPC waiting without a clean rejection path.
-                if let Err(err) = CoreRequestPermissionProfile::try_from(params.permissions.clone())
-                {
-                    return Some(UnsupportedAppServerRequest {
-                        request_id: request_id.clone(),
-                        message: format!("failed to localize requested filesystem paths: {err}"),
-                    });
-                }
-                self.permissions_approvals
                     .insert(params.item_id.clone(), request_id.clone());
                 None
             }
@@ -178,24 +156,6 @@ impl PendingAppServerRequests {
                     })
                 })
                 .transpose()?,
-            AppCommand::RequestPermissionsResponse { id, response } => self
-                .permissions_approvals
-                .remove(id)
-                .map(|request_id| {
-                    Ok::<AppServerRequestResolution, String>(AppServerRequestResolution {
-                        request_id,
-                        result: serde_json::to_value(PermissionsRequestApprovalResponse {
-                            permissions: granted_permission_profile_from_request(
-                                response.permissions.clone(),
-                            ),
-                            scope: response.scope.into(),
-                        })
-                        .map_err(|err| {
-                            format!("failed to serialize permissions approval response: {err}")
-                        })?,
-                    })
-                })
-                .transpose()?,
             AppCommand::UserInputAnswer { id, response } => self
                 .pop_user_input_request_for_turn(id)
                 .map(|pending| {
@@ -284,15 +244,6 @@ impl PendingAppServerRequests {
             return Some(ResolvedAppServerRequest::FileChangeApproval { id });
         }
 
-        if let Some(id) = self
-            .permissions_approvals
-            .iter()
-            .find_map(|(id, value)| (value == request_id).then(|| id.clone()))
-        {
-            self.permissions_approvals.remove(&id);
-            return Some(ResolvedAppServerRequest::PermissionsApproval { id });
-        }
-
         if let Some(pending) = self.remove_user_input_request(request_id) {
             return Some(ResolvedAppServerRequest::UserInput {
                 call_id: pending.item_id,
@@ -339,10 +290,6 @@ impl PendingAppServerRequests {
                 .any(|pending_request_id| pending_request_id == request_id),
             ServerRequest::ExtensionInteractionRequest { request_id, .. } => self
                 .extension_interactions
-                .values()
-                .any(|pending_request_id| pending_request_id == request_id),
-            ServerRequest::PermissionsRequestApproval { request_id, .. } => self
-                .permissions_approvals
                 .values()
                 .any(|pending_request_id| pending_request_id == request_id),
             ServerRequest::ToolRequestUserInput { request_id, .. } => {

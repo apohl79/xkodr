@@ -13,12 +13,10 @@ pub enum SlashCommand {
     // DO NOT ALPHA-SORT! Enum order is presentation order in the popup, so
     // more frequently used commands should be listed first.
     Model,
+    Settings,
     ModelManager,
-    Ide,
     Permissions,
     Keymap,
-    Vim,
-    Experimental,
     Skills,
     Hooks,
     Review,
@@ -46,12 +44,9 @@ pub enum SlashCommand {
     WebUi,
     DebugConfig,
     Title,
-    Statusline,
     ProviderBudget,
-    Theme,
     Mcp,
     Plugins,
-    Logout,
     Quit,
     Exit,
     Rollout,
@@ -59,7 +54,6 @@ pub enum SlashCommand {
     #[strum(to_string = "stop", serialize = "clean")]
     Stop,
     Clear,
-    Personality,
     ModelRouter,
     TokenUsageOptimizer,
     TestApproval,
@@ -93,19 +87,14 @@ impl SlashCommand {
             SlashCommand::WebUi => "open this session in the local web UI",
             SlashCommand::DebugConfig => "show config layers and requirement sources for debugging",
             SlashCommand::Title => "configure which items appear in the terminal title",
-            SlashCommand::Statusline => "configure which items appear in the status line",
             SlashCommand::ProviderBudget => "configure monthly or prepaid provider budgets",
-            SlashCommand::Theme => "choose a syntax highlighting theme",
             SlashCommand::Ps => "list background terminals",
             SlashCommand::Stop => "stop all background terminals",
             SlashCommand::Model => "choose what model and reasoning effort to use",
+            SlashCommand::Settings => "open settings",
             SlashCommand::ModelManager => {
                 "manage providers, credentials, model defaults, and limits"
             }
-            SlashCommand::Ide => {
-                "include current selection, open files, and other context from your IDE"
-            }
-            SlashCommand::Personality => "choose a communication style for Xkodr",
             SlashCommand::ModelRouter => "inspect routing or set its mode",
             SlashCommand::TokenUsageOptimizer => "toggle and configure token usage optimization",
             SlashCommand::Plan => "switch to Plan mode",
@@ -116,11 +105,8 @@ impl SlashCommand {
             }
             SlashCommand::Permissions => "choose what Xkodr is allowed to do",
             SlashCommand::Keymap => "remap TUI shortcuts",
-            SlashCommand::Vim => "toggle Vim mode for the composer",
-            SlashCommand::Experimental => "toggle experimental features",
             SlashCommand::Mcp => "list configured MCP tools; use /mcp verbose for details",
             SlashCommand::Plugins => "browse plugins",
-            SlashCommand::Logout => "log out of Xkodr",
             SlashCommand::Rollout => "print the rollout file path",
             SlashCommand::TestApproval => "test approval request",
         }
@@ -140,7 +126,6 @@ impl SlashCommand {
                 | SlashCommand::Rename
                 | SlashCommand::Plan
                 | SlashCommand::Goal
-                | SlashCommand::Ide
                 | SlashCommand::Keymap
                 | SlashCommand::Mcp
                 | SlashCommand::Raw
@@ -164,7 +149,6 @@ impl SlashCommand {
                 | SlashCommand::Mention
                 | SlashCommand::Status
                 | SlashCommand::WebUi
-                | SlashCommand::Ide
         )
     }
 
@@ -179,17 +163,13 @@ impl SlashCommand {
             | SlashCommand::Compact
             | SlashCommand::ModelManager
             | SlashCommand::Keymap
-            | SlashCommand::Vim
-            | SlashCommand::Experimental
             | SlashCommand::Review
             | SlashCommand::Plan
-            | SlashCommand::Clear
-            | SlashCommand::Logout => false,
+            | SlashCommand::Clear => false,
             SlashCommand::Diff
             | SlashCommand::WebUi
             | SlashCommand::Resume
             | SlashCommand::Model
-            | SlashCommand::Personality
             | SlashCommand::TokenUsageOptimizer
             | SlashCommand::ModelRouter
             | SlashCommand::Permissions
@@ -208,9 +188,8 @@ impl SlashCommand {
             | SlashCommand::Mcp
             | SlashCommand::Plugins
             | SlashCommand::Title
-            | SlashCommand::Statusline
             | SlashCommand::ProviderBudget
-            | SlashCommand::Ide
+            | SlashCommand::Settings
             | SlashCommand::Quit
             | SlashCommand::Exit
             | SlashCommand::Side
@@ -218,7 +197,6 @@ impl SlashCommand {
             SlashCommand::Rollout => true,
             SlashCommand::TestApproval => true,
             SlashCommand::Agent | SlashCommand::MultiAgents => true,
-            SlashCommand::Theme => false,
         }
     }
 
@@ -226,6 +204,19 @@ impl SlashCommand {
         match self {
             SlashCommand::Copy => !cfg!(target_os = "android"),
             SlashCommand::Rollout | SlashCommand::TestApproval => cfg!(debug_assertions),
+            SlashCommand::Settings => true,
+            SlashCommand::ModelManager
+            | SlashCommand::Permissions
+            | SlashCommand::Keymap
+            | SlashCommand::Skills
+            | SlashCommand::Hooks
+            | SlashCommand::ToolRendering
+            | SlashCommand::Title
+            | SlashCommand::ProviderBudget
+            | SlashCommand::Mcp
+            | SlashCommand::Plugins
+            | SlashCommand::ModelRouter
+            | SlashCommand::TokenUsageOptimizer => false,
             _ => true,
         }
     }

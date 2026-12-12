@@ -10,7 +10,6 @@ use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 use tokio::sync::Mutex;
-use xkodr_config::NetworkDomainPermissionsToml;
 use xkodr_core_config::config::Config;
 use xkodr_core_config::config::Constrained;
 use xkodr_core_environment::TurnEnvironment;
@@ -19,23 +18,19 @@ use xkodr_core_skills::HostSkillsSnapshot;
 use xkodr_core_turn_metadata::TurnMetadataState;
 use xkodr_core_turn_timing::TurnTimingState;
 use xkodr_extension_api::ExtensionData;
-use xkodr_features::Feature;
 use xkodr_file_system::FileSystemSandboxContext;
 use xkodr_login::AuthManager;
 use xkodr_model_provider::SharedModelProvider;
 use xkodr_model_provider::create_model_provider_for_configured_id;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_models_manager::manager::SharedModelsManager;
-use xkodr_network_proxy::NetworkProxy;
 use xkodr_otel::SessionTelemetry;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::ModeKind;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
 use xkodr_protocol::config_types::Settings;
 use xkodr_protocol::dynamic_tools::DynamicToolSpec;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::openai_models::ModelInfo;
 use xkodr_protocol::openai_models::ModelPreset;
@@ -50,11 +45,7 @@ use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::SubAgentSource;
 use xkodr_protocol::protocol::ThreadHistoryMode;
 use xkodr_protocol::protocol::TurnContextItem;
-use xkodr_protocol::protocol::TurnContextNetworkItem;
 use xkodr_sandboxing::compatibility_sandbox_policy_for_permission_profile;
-use xkodr_sandboxing::policy_transforms::effective_file_system_sandbox_policy;
-use xkodr_sandboxing::policy_transforms::effective_network_sandbox_policy;
-use xkodr_tools::UnifiedExecShellMode;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 /// Per-turn skills snapshot and implicit-invocation state.
@@ -128,18 +119,13 @@ pub struct TurnContext {
     pub collaboration_mode_developer_instructions: Option<String>,
     /// Workspace-internal multi-agent protocol version.
     pub multi_agent_version: MultiAgentVersion,
-    /// Workspace-internal personality selection.
-    pub personality: Option<Personality>,
     /// Workspace-internal approval policy.
     pub approval_policy: Constrained<AskForApproval>,
     /// Workspace-internal permission profile.
     pub permission_profile: PermissionProfile,
-    /// Workspace-internal network proxy.
-    pub network: Option<NetworkProxy>,
     /// Workspace-internal available-model catalog.
     pub available_models: Vec<ModelPreset>,
     /// Workspace-internal Unified Exec shell mode.
-    pub unified_exec_shell_mode: UnifiedExecShellMode,
     /// Workspace-internal final-output schema.
     pub final_output_json_schema: Option<Value>,
     /// Workspace-internal dynamic tools.
@@ -161,10 +147,9 @@ pub struct TurnContext {
 }
 
 impl TurnContext {
-    /// Whether model response items need stable identifiers.
+    /// Whether paginated history requires stable response item identifiers.
     pub fn item_ids_enabled(&self) -> bool {
-        self.config.features.enabled(Feature::ItemIds)
-            || matches!(self.history_mode, ThreadHistoryMode::Paginated)
+        matches!(self.history_mode, ThreadHistoryMode::Paginated)
     }
 
     /// Resolves the effective collaboration settings for this turn.
@@ -299,12 +284,9 @@ impl TurnContext {
                 .collaboration_mode_developer_instructions
                 .clone(),
             multi_agent_version: self.multi_agent_version,
-            personality: self.personality,
             approval_policy: self.approval_policy.clone(),
             permission_profile: self.permission_profile.clone(),
-            network: self.network.clone(),
             available_models,
-            unified_exec_shell_mode: self.unified_exec_shell_mode.clone(),
             final_output_json_schema: self.final_output_json_schema.clone(),
             dynamic_tools: self.dynamic_tools.clone(),
             turn_metadata_state: self.turn_metadata_state.clone(),
@@ -354,12 +336,9 @@ impl TurnContext {
                 .collaboration_mode_developer_instructions
                 .clone(),
             multi_agent_version: self.multi_agent_version,
-            personality: self.personality,
             approval_policy: self.approval_policy.clone(),
             permission_profile: self.permission_profile.clone(),
-            network: self.network.clone(),
             available_models: self.available_models.clone(),
-            unified_exec_shell_mode: self.unified_exec_shell_mode.clone(),
             final_output_json_schema: self.final_output_json_schema.clone(),
             dynamic_tools: self.dynamic_tools.clone(),
             turn_metadata_state: self.turn_metadata_state.clone(),
@@ -411,30 +390,13 @@ impl TurnContext {
     /// Builds filesystem sandbox input for a selected turn environment.
     pub fn file_system_sandbox_context(
         &self,
-        additional_permissions: Option<AdditionalPermissionProfile>,
         environment: &TurnEnvironment,
     ) -> FileSystemSandboxContext {
-        let permission_profile = self.config.permissions.permission_profile();
-        let (base_file_system_sandbox_policy, base_network_sandbox_policy) =
-            permission_profile.to_runtime_permissions();
-        let file_system_sandbox_policy = effective_file_system_sandbox_policy(
-            &base_file_system_sandbox_policy,
-            additional_permissions.as_ref(),
-        );
-        let network_sandbox_policy = effective_network_sandbox_policy(
-            base_network_sandbox_policy,
-            additional_permissions.as_ref(),
-        );
-        let permissions = PermissionProfile::from_runtime_permissions_with_enforcement(
-            permission_profile.enforcement(),
-            &file_system_sandbox_policy,
-            network_sandbox_policy,
-        );
+        let permissions = self.config.permissions.permission_profile();
         FileSystemSandboxContext {
-            permissions: permissions.into(),
+            permissions: permissions.clone().into(),
             cwd: Some(environment.cwd().clone()),
             workspace_roots: environment.workspace_roots().to_vec(),
-            use_legacy_landlock: self.config.features.use_legacy_landlock(),
         }
     }
 
@@ -464,39 +426,17 @@ impl TurnContext {
             approval_policy: self.approval_policy.value(),
             sandbox_policy: self.sandbox_policy(),
             permission_profile: Some(self.permission_profile()),
-            network: self.turn_context_network_item(),
+            network: None,
             file_system_sandbox_policy: self.non_legacy_file_system_sandbox_policy(),
             model: self.model_info.slug.clone(),
             model_provider_id: Some(self.config.model_provider_id.clone()),
             comp_hash: self.model_info.comp_hash.clone(),
-            personality: self.personality,
             collaboration_mode: Some(self.collaboration_mode()),
             multi_agent_version: Some(self.multi_agent_version),
             multi_agent_mode: effective_multi_agent_mode(self),
             effort: self.reasoning_effort.clone(),
             summary: ReasoningSummaryConfig::Auto,
         }
-    }
-
-    fn turn_context_network_item(&self) -> Option<TurnContextNetworkItem> {
-        let network = self
-            .config
-            .config_layer_stack
-            .requirements()
-            .network
-            .as_ref()?;
-        Some(TurnContextNetworkItem {
-            allowed_domains: network
-                .domains
-                .as_ref()
-                .and_then(NetworkDomainPermissionsToml::allowed_domains)
-                .unwrap_or_default(),
-            denied_domains: network
-                .domains
-                .as_ref()
-                .and_then(NetworkDomainPermissionsToml::denied_domains)
-                .unwrap_or_default(),
-        })
     }
 }
 

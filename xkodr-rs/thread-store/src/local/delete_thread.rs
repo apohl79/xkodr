@@ -26,6 +26,16 @@ pub(super) async fn delete_thread(
 ) -> ThreadStoreResult<()> {
     let thread_id = params.thread_id;
     let _live_writer_guard = store.live_writer_locks.lock(thread_id).await;
+    if let Some(entry) = store.live_recorders.lock().await.remove(&thread_id) {
+        entry
+            .recorder
+            .shutdown()
+            .await
+            .map_err(|err| ThreadStoreError::Internal {
+                message: format!("failed to stop local thread writer for {thread_id}: {err}"),
+            })?;
+    }
+    let _writer_lock = store.acquire_writer_lock(thread_id)?;
     let thread_id_str = thread_id.to_string();
     let state_db_ctx = store.state_db().await;
     let mut rollout_paths = Vec::new();
@@ -63,9 +73,6 @@ pub(super) async fn delete_thread(
             });
         }
     }
-    // Stop the live writer before removing files. The per-thread lock keeps new writes and
-    // replacements out while we find paths and clean up rollout files and history rows.
-    store.live_recorders.lock().await.remove(&thread_id);
     let found_rollout_path = !rollout_paths.is_empty();
     for rollout_path in rollout_paths {
         delete_rollout_file(store, rollout_path.as_path(), thread_id)?;

@@ -14,7 +14,6 @@ pub fn snapshot_has_pending_interactive_request(snapshot: &ThreadEventSnapshot) 
                 ServerRequest::CommandExecutionRequestApproval { .. }
                     | ServerRequest::FileChangeRequestApproval { .. }
                     | ServerRequest::McpServerElicitationRequest { .. }
-                    | ServerRequest::PermissionsRequestApproval { .. }
                     | ServerRequest::ToolRequestUserInput { .. }
             )
         )

@@ -8,7 +8,6 @@ use std::ops::Deref;
 use std::str::FromStr;
 use std::time::Duration;
 use strum_macros::Display;
-use strum_macros::EnumIter;
 use ts_rs::TS;
 use wildmatch::WildMatchPattern;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
@@ -205,29 +204,6 @@ impl Default for ShellEnvironmentPolicy {
             use_profile: false,
         }
     }
-}
-
-#[derive(
-    Debug,
-    Serialize,
-    Deserialize,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Display,
-    JsonSchema,
-    TS,
-    PartialOrd,
-    Ord,
-    EnumIter,
-)]
-#[serde(rename_all = "lowercase")]
-#[strum(serialize_all = "lowercase")]
-pub enum Personality {
-    None,
-    Friendly,
-    Pragmatic,
 }
 
 /// Controls the effective multi-agent delegation instructions for a turn. `custom` means the

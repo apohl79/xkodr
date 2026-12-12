@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use xkodr_skills::SkillDependencies;
 use xkodr_utils_path_uri::PathUri;
 
@@ -84,23 +83,6 @@ impl SkillResourceId {
             environment_path: Some(EnvironmentSkillResource {
                 environment_id: environment_id.into(),
                 path,
-                contents: None,
-            }),
-        }
-    }
-
-    pub fn environment_with_contents(
-        id: impl Into<String>,
-        environment_id: impl Into<String>,
-        path: PathUri,
-        contents: String,
-    ) -> Self {
-        Self {
-            id: id.into(),
-            environment_path: Some(EnvironmentSkillResource {
-                environment_id: environment_id.into(),
-                path,
-                contents: Some(contents.into()),
             }),
         }
     }
@@ -114,19 +96,12 @@ impl SkillResourceId {
             .as_ref()
             .map(|resource| (resource.environment_id.as_str(), &resource.path))
     }
-
-    pub(crate) fn environment_contents(&self) -> Option<&str> {
-        self.environment_path
-            .as_ref()
-            .and_then(|resource| resource.contents.as_deref())
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct EnvironmentSkillResource {
     environment_id: String,
     path: PathUri,
-    contents: Option<Arc<str>>,
 }
 
 /// Metadata shown in the always-visible skills catalog.

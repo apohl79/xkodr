@@ -151,7 +151,6 @@ struct ThreadSettingsBuildParams {
     effort: Option<ReasoningEffort>,
     summary: Option<ReasoningSummary>,
     collaboration_mode: Option<CollaborationMode>,
-    personality: Option<Personality>,
     model_provider: Option<String>,
 }
 
@@ -519,7 +518,6 @@ impl TurnRequestProcessor {
                     effort: params.effort,
                     summary: params.summary,
                     collaboration_mode: params.collaboration_mode,
-                    personality: params.personality,
                     model_provider: params.model_provider,
                 },
             )
@@ -646,7 +644,6 @@ impl TurnRequestProcessor {
             effort,
             summary,
             collaboration_mode,
-            personality,
             model_provider,
         } = params;
 
@@ -677,8 +674,7 @@ impl TurnRequestProcessor {
             || service_tier.is_some()
             || effort.is_some()
             || summary.is_some()
-            || collaboration_mode.is_some()
-            || personality.is_some();
+            || collaboration_mode.is_some();
 
         let approval_policy =
             approval_policy.map(xkodr_app_server_protocol::AskForApproval::to_core);
@@ -743,7 +739,6 @@ impl TurnRequestProcessor {
                     summary,
                     service_tier: service_tier.clone(),
                     collaboration_mode: collaboration_mode.clone(),
-                    personality,
                     model_provider_id: model_provider.clone(),
                 })
                 .await
@@ -765,7 +760,6 @@ impl TurnRequestProcessor {
             summary,
             service_tier,
             collaboration_mode,
-            personality,
             model_provider_id: model_provider,
         })
     }
@@ -804,7 +798,6 @@ impl TurnRequestProcessor {
                     effort: params.effort,
                     summary: params.summary,
                     collaboration_mode: params.collaboration_mode,
-                    personality: params.personality,
                     model_provider: params.model_provider.clone(),
                 },
             )

@@ -225,9 +225,11 @@ mod worker {
     use std::io::Write;
     use std::path::Path;
     use std::path::PathBuf;
+    use std::sync::Arc;
     use std::time::Duration;
     use std::time::Instant;
     use std::time::SystemTime;
+    use xkodr_protocol::ThreadId;
 
     use tracing::debug;
     use tracing::info;
@@ -237,6 +239,7 @@ mod worker {
 
     use crate::ARCHIVED_SESSIONS_SUBDIR;
     use crate::SESSIONS_SUBDIR;
+    use crate::WriterLockCoordinator;
 
     use super::RolloutFile;
     use super::metrics;
@@ -335,6 +338,7 @@ mod worker {
     }
 
     pub(super) async fn run(xkodr_home: PathBuf) -> io::Result<()> {
+        let writer_locks = Arc::new(WriterLockCoordinator::new(xkodr_home.as_path()));
         let marker = match CompressionRunMarker::try_claim(xkodr_home.as_path()) {
             Ok(Some(marker)) => marker,
             Ok(None) => {
@@ -363,7 +367,13 @@ mod worker {
                 if started_at.elapsed() >= WORKER_MAX_RUNTIME {
                     break;
                 }
-                compress_rollouts_in_root(root.as_path(), started_at, &mut stats).await?;
+                compress_rollouts_in_root(
+                    root.as_path(),
+                    started_at,
+                    &mut stats,
+                    Arc::clone(&writer_locks),
+                )
+                .await?;
             }
             Ok::<_, io::Error>(stats)
         }
@@ -404,6 +414,7 @@ mod worker {
         root: &Path,
         started_at: Instant,
         stats: &mut CompressionStats,
+        writer_locks: Arc<WriterLockCoordinator>,
     ) -> io::Result<()> {
         if !tokio::fs::try_exists(root).await.unwrap_or(false) {
             return Ok(());
@@ -460,15 +471,27 @@ mod worker {
                 if rollout_file.is_compressed() {
                     continue;
                 }
+                let Some((_, thread_uuid)) =
+                    crate::list::parse_timestamp_uuid_from_filename(rollout_file.plain_file_name())
+                else {
+                    continue;
+                };
+                let thread_id =
+                    ThreadId::from_string(&thread_uuid.to_string()).map_err(io::Error::other)?;
                 let path = rollout_file.into_path();
                 stats.scanned = stats.scanned.saturating_add(1);
                 metrics::file("scanned");
                 while jobs.len() >= MAX_CONCURRENT_COMPRESSION_JOBS {
                     collect_next_compression_job(&mut jobs, stats).await;
                 }
+                let writer_locks = Arc::clone(&writer_locks);
                 jobs.spawn_blocking(move || {
                     let started_at = Instant::now();
-                    let result = compress_rollout_if_cold_blocking(path.as_path());
+                    let result = compress_rollout_if_cold_blocking(
+                        path.as_path(),
+                        thread_id,
+                        writer_locks.as_ref(),
+                    );
                     let duration = started_at.elapsed();
                     (path, duration, result)
                 });
@@ -485,6 +508,7 @@ mod worker {
         Compressed,
         SkippedNotCold,
         SkippedChanged,
+        SkippedBusy,
         SkippedAlreadyCompressed,
     }
 
@@ -494,6 +518,7 @@ mod worker {
                 CompressionOutcome::Compressed => "compressed",
                 CompressionOutcome::SkippedNotCold => "skipped_not_cold",
                 CompressionOutcome::SkippedChanged => "skipped_changed",
+                CompressionOutcome::SkippedBusy => "skipped_busy",
                 CompressionOutcome::SkippedAlreadyCompressed => "skipped_already_compressed",
             }
         }
@@ -549,6 +574,7 @@ mod worker {
                     }
                     CompressionOutcome::SkippedNotCold
                     | CompressionOutcome::SkippedChanged
+                    | CompressionOutcome::SkippedBusy
                     | CompressionOutcome::SkippedAlreadyCompressed => {
                         stats.skipped = stats.skipped.saturating_add(1);
                     }
@@ -579,7 +605,11 @@ mod worker {
         }
     }
 
-    fn compress_rollout_if_cold_blocking(path: &Path) -> io::Result<CompressionMeasurement> {
+    fn compress_rollout_if_cold_blocking(
+        path: &Path,
+        thread_id: ThreadId,
+        writer_locks: &WriterLockCoordinator,
+    ) -> io::Result<CompressionMeasurement> {
         let before = match cold_file_state(path)? {
             ColdFileState::Cold(state) => state,
             ColdFileState::NotCold(state) => {
@@ -622,6 +652,20 @@ mod worker {
         set_file_metadata(temp_file.as_file(), before.modified, &before.permissions)?;
         temp_file.as_file().sync_all()?;
         let compressed_bytes = temp_file.as_file().metadata()?.len();
+        let Some(_publication_lock) = writer_locks.try_acquire_for_publication(thread_id)? else {
+            return Ok(CompressionMeasurement::new(
+                CompressionOutcome::SkippedBusy,
+                source_bytes,
+                /*compressed_bytes*/ None,
+            ));
+        };
+        if !same_file_state(path, &before)? {
+            return Ok(CompressionMeasurement::new(
+                CompressionOutcome::SkippedChanged,
+                source_bytes,
+                /*compressed_bytes*/ None,
+            ));
+        }
 
         match temp_file.persist_noclobber(compressed_path.as_path()) {
             Ok(_) => {}
@@ -633,14 +677,6 @@ mod worker {
                 ));
             }
             Err(err) => return Err(err.error),
-        }
-        if !same_file_state(path, &before)? {
-            let _ = std::fs::remove_file(compressed_path.as_path());
-            return Ok(CompressionMeasurement::new(
-                CompressionOutcome::SkippedChanged,
-                source_bytes,
-                /*compressed_bytes*/ None,
-            ));
         }
         std::fs::remove_file(path)?;
         Ok(CompressionMeasurement::new(

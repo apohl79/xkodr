@@ -5,7 +5,6 @@ pub(crate) mod handlers;
 pub(crate) mod hook_names;
 pub(crate) use xkodr_core_tool_specs::hosted_spec;
 pub(crate) mod lifecycle;
-pub(crate) mod network_approval;
 pub(crate) mod orchestrator;
 pub(crate) mod parallel;
 pub(crate) mod registry;
@@ -35,18 +34,6 @@ pub(crate) fn flat_tool_name(tool_name: &ToolName) -> Cow<'_, str> {
             Cow::Owned(name)
         }
         None => Cow::Borrowed(tool_name.name.as_str()),
-    }
-}
-
-pub(crate) fn tool_user_shell_type(
-    user_shell: &crate::shell::Shell,
-) -> xkodr_tools::ToolUserShellType {
-    match user_shell.shell_type {
-        crate::shell::ShellType::Zsh => xkodr_tools::ToolUserShellType::Zsh,
-        crate::shell::ShellType::Bash => xkodr_tools::ToolUserShellType::Bash,
-        crate::shell::ShellType::PowerShell => xkodr_tools::ToolUserShellType::PowerShell,
-        crate::shell::ShellType::Sh => xkodr_tools::ToolUserShellType::Sh,
-        crate::shell::ShellType::Cmd => xkodr_tools::ToolUserShellType::Cmd,
     }
 }
 

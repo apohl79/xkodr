@@ -46,14 +46,6 @@ impl ChatWidget {
         );
     }
 
-    pub(super) fn on_request_permissions(&mut self, ev: RequestPermissionsEvent) {
-        self.defer_or_handle(
-            ev,
-            InterruptManager::push_request_permissions,
-            Self::handle_request_permissions_now,
-        );
-    }
-
     pub fn handle_exec_approval_now(&mut self, ev: ExecApprovalRequestEvent) {
         self.flush_answer_stream_with_separator();
         let command = shlex::try_join(ev.command.iter().map(String::as_str))
@@ -69,8 +61,6 @@ impl ChatWidget {
             command: ev.command,
             reason: ev.reason,
             available_decisions,
-            network_approval_context: ev.network_approval_context,
-            additional_permissions: ev.additional_permissions,
         });
         self.bottom_pane
             .push_approval_request(request, &self.config.features);
@@ -189,21 +179,6 @@ impl ChatWidget {
         };
         self.notify(Notification::PlanModePrompt { title });
         self.bottom_pane.push_user_input_request(ev);
-        self.request_redraw();
-    }
-
-    pub fn handle_request_permissions_now(&mut self, ev: RequestPermissionsEvent) {
-        self.flush_answer_stream_with_separator();
-        let request = ApprovalRequest::Permissions(PermissionsApprovalRequest {
-            thread_id: self.thread_id.unwrap_or_default(),
-            thread_label: None,
-            call_id: ev.call_id,
-            environment_id: ev.environment_id,
-            reason: ev.reason,
-            permissions: ev.permissions,
-        });
-        self.bottom_pane
-            .push_approval_request(request, &self.config.features);
         self.request_redraw();
     }
 }

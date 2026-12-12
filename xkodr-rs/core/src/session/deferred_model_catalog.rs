@@ -71,15 +71,13 @@ impl Session {
                     if configuration.collaboration_mode != snapshot.collaboration_mode
                         || configuration.original_config_do_not_use.model_provider_id
                             != snapshot.original_config_do_not_use.model_provider_id
-                        || configuration.personality != snapshot.personality
                         || configuration.service_tier != snapshot.service_tier
                         || configuration.base_instructions != snapshot.base_instructions
                     {
                         continue;
                     }
                     if config.base_instructions.is_none() {
-                        configuration.base_instructions =
-                            model_info.get_model_instructions(configuration.personality);
+                        configuration.base_instructions = model_info.get_model_instructions();
                     }
                     let fast_mode = config.features.enabled(Feature::FastMode);
                     let warning = unsupported_service_tier_warning(

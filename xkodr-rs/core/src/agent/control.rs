@@ -9,9 +9,7 @@ use crate::agent_communication::AbPairTransportMetadata;
 use crate::agent_communication::AgentCommunicationContext;
 use crate::agent_communication::AgentCommunicationKind;
 use crate::config::Config;
-use crate::config::RolloutBudgetConfig;
 use crate::environment_selection::TurnEnvironmentSnapshot;
-use crate::rollout_budget::RolloutBudget;
 use crate::session::session::Session;
 use crate::session::turn::generate_sub_agent_activity_summary;
 use crate::session::turn::sub_agent_activity::RecentSubAgentActivity;
@@ -150,8 +148,6 @@ pub(crate) struct AgentControl {
     state: Arc<AgentRegistry>,
     v2_residency: Arc<V2Residency>,
     agent_execution_limiter: Arc<AgentExecutionLimiter>,
-    /// Session-scoped state shared by the root thread and every cloned sub-agent control handle.
-    rollout_budget: Arc<RolloutBudget>,
     /// Bounded raw activity retained for direct children until their parent summarizes it.
     sub_agent_activity: Arc<Mutex<SubAgentActivityRegistry>>,
     v2_agent_io_locks: Arc<Mutex<HashMap<ThreadId, Arc<tokio::sync::Mutex<()>>>>>,
@@ -162,18 +158,11 @@ pub(crate) struct AgentControl {
 
 impl AgentControl {
     /// Construct a new `AgentControl` that can spawn/message agents via the given manager state.
-    pub(crate) fn new(
-        manager: Weak<ThreadManagerState>,
-        rollout_budget: Option<RolloutBudgetConfig>,
-    ) -> Self {
-        let control = Self {
+    pub(crate) fn new(manager: Weak<ThreadManagerState>) -> Self {
+        Self {
             manager,
             ..Default::default()
-        };
-        if let Some(rollout_budget) = rollout_budget {
-            control.rollout_budget.configure(rollout_budget);
         }
-        control
     }
 
     pub(crate) fn with_session_id(mut self, session_id: SessionId, max_threads: usize) -> Self {
@@ -184,10 +173,6 @@ impl AgentControl {
 
     pub(crate) fn session_id(&self) -> SessionId {
         self.session_id
-    }
-
-    pub(crate) fn rollout_budget(&self) -> &RolloutBudget {
-        self.rollout_budget.as_ref()
     }
 
     /// Forward a sub-agent activity event to the target thread.

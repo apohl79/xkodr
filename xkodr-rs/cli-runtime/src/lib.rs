@@ -957,7 +957,6 @@ fn stage_str(stage: Stage) -> &'static str {
         Stage::Experimental { .. } => "experimental",
         Stage::Stable => "stable",
         Stage::Deprecated => "deprecated",
-        Stage::Removed => "removed",
     }
 }
 

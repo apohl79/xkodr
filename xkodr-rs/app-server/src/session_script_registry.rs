@@ -198,11 +198,6 @@ impl SessionScriptRegistry {
                                     .prompts
                                     .insert(SessionScriptPromptKind::FileChangeApproval);
                             }
-                            SessionScriptSubscriptionToml::PromptPermissionsApproval => {
-                                policy
-                                    .prompts
-                                    .insert(SessionScriptPromptKind::PermissionsApproval);
-                            }
                             SessionScriptSubscriptionToml::PromptMcpElicitation => {
                                 policy
                                     .prompts
@@ -1143,7 +1138,6 @@ fn extension_policy_from_requested_capabilities(
                     SessionScriptPromptKind::ExtensionInteraction,
                     SessionScriptPromptKind::CommandExecutionApproval,
                     SessionScriptPromptKind::FileChangeApproval,
-                    SessionScriptPromptKind::PermissionsApproval,
                 ]);
             }
             _ => {}
@@ -1278,7 +1272,6 @@ fn is_approval_prompt_kind(kind: SessionScriptPromptKind) -> bool {
         SessionScriptPromptKind::ExtensionInteraction
             | SessionScriptPromptKind::CommandExecutionApproval
             | SessionScriptPromptKind::FileChangeApproval
-            | SessionScriptPromptKind::PermissionsApproval
     )
 }
 

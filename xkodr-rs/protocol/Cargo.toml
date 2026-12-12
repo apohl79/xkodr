@@ -19,7 +19,6 @@ chrono = { workspace = true, features = ["serde"] }
 xkodr-async-utils = { workspace = true }
 xkodr-execpolicy = { workspace = true }
 xkodr-extension-items = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-utils-absolute-path = { workspace = true }
 xkodr-utils-image = { workspace = true }
 xkodr-utils-path-uri = { workspace = true }

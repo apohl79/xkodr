@@ -4,10 +4,7 @@ use xkodr_sandboxing::SandboxType;
 use xkodr_sandboxing::get_platform_sandbox;
 use xkodr_sandboxing::policy_transforms::should_require_platform_sandbox;
 
-pub fn permission_profile_sandbox_tag(
-    profile: &PermissionProfile,
-    enforce_managed_network: bool,
-) -> &'static str {
+pub fn permission_profile_sandbox_tag(profile: &PermissionProfile) -> &'static str {
     match profile {
         PermissionProfile::Disabled => return "none",
         PermissionProfile::External { .. } => return "external",
@@ -16,11 +13,7 @@ pub fn permission_profile_sandbox_tag(
             network,
         } => {
             let file_system_policy = file_system.to_sandbox_policy();
-            if !should_require_platform_sandbox(
-                &file_system_policy,
-                *network,
-                enforce_managed_network,
-            ) {
+            if !should_require_platform_sandbox(&file_system_policy, *network) {
                 return "none";
             }
         }

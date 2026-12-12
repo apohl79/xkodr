@@ -16,9 +16,6 @@ use crate::spawn::CODEX_SANDBOX_ENV_VAR;
 use crate::spawn::CODEX_SANDBOX_NETWORK_DISABLED_ENV_VAR;
 use std::collections::HashMap;
 use xkodr_file_system::FileSystemSandboxContext;
-use xkodr_network_proxy::ManagedNetworkSandboxContext;
-use xkodr_network_proxy::NetworkProxy;
-use xkodr_network_proxy::RemoteNetworkProxyLaunchConfig;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::models::PermissionProfile;
 pub use xkodr_protocol::models::SandboxPermissions;
@@ -47,8 +44,6 @@ pub struct ExecRequest {
     pub cwd: PathUri,
     pub env: HashMap<String, String>,
     pub exec_server_env_config: Option<ExecServerEnvConfig>,
-    pub network: Option<NetworkProxy>,
-    pub network_environment_id: Option<String>,
     pub expiration: ExecExpiration,
     pub capture_policy: ExecCapturePolicy,
     pub sandbox: SandboxType,
@@ -58,9 +53,6 @@ pub struct ExecRequest {
     pub network_sandbox_policy: NetworkSandboxPolicy,
     pub arg0: Option<String>,
     pub exec_server_sandbox: Option<FileSystemSandboxContext>,
-    pub exec_server_enforce_managed_network: bool,
-    pub exec_server_managed_network: Option<ManagedNetworkSandboxContext>,
-    pub exec_server_network_proxy: Option<RemoteNetworkProxyLaunchConfig>,
 }
 
 impl ExecRequest {
@@ -69,8 +61,6 @@ impl ExecRequest {
         command: Vec<String>,
         cwd: AbsolutePathBuf,
         env: HashMap<String, String>,
-        network: Option<NetworkProxy>,
-        network_environment_id: Option<String>,
         expiration: ExecExpiration,
         capture_policy: ExecCapturePolicy,
         sandbox: SandboxType,
@@ -86,8 +76,6 @@ impl ExecRequest {
             cwd,
             env,
             exec_server_env_config: None,
-            network,
-            network_environment_id,
             expiration,
             capture_policy,
             sandbox,
@@ -96,9 +84,6 @@ impl ExecRequest {
             network_sandbox_policy,
             arg0,
             exec_server_sandbox: None,
-            exec_server_enforce_managed_network: false,
-            exec_server_managed_network: None,
-            exec_server_network_proxy: None,
         }
     }
 
@@ -108,8 +93,6 @@ impl ExecRequest {
             cwd,
             sandbox_policy_cwd,
             mut env,
-            network,
-            network_environment_id,
             sandbox,
             permission_profile,
             file_system_sandbox_policy,
@@ -135,8 +118,6 @@ impl ExecRequest {
             cwd,
             env,
             exec_server_env_config: None,
-            network,
-            network_environment_id,
             expiration,
             capture_policy,
             sandbox,
@@ -146,9 +127,6 @@ impl ExecRequest {
             network_sandbox_policy,
             arg0,
             exec_server_sandbox: None,
-            exec_server_enforce_managed_network: false,
-            exec_server_managed_network: None,
-            exec_server_network_proxy: None,
         }
     }
 }

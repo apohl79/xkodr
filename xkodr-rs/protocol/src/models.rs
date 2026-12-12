@@ -40,9 +40,6 @@ pub enum SandboxPermissions {
     UseDefault,
     /// Request to run outside the sandbox.
     RequireEscalated,
-    /// Request to stay in the sandbox while widening permissions for this
-    /// command only.
-    WithAdditionalPermissions,
 }
 
 impl SandboxPermissions {
@@ -55,12 +52,6 @@ impl SandboxPermissions {
     /// beyond `UseDefault`.
     pub fn requests_sandbox_override(self) -> bool {
         !matches!(self, SandboxPermissions::UseDefault)
-    }
-
-    /// True if SandboxPermissions uses the sandboxed per-command permission
-    /// widening flow.
-    pub fn uses_additional_permissions(self) -> bool {
-        matches!(self, SandboxPermissions::WithAdditionalPermissions)
     }
 }
 
@@ -1861,9 +1852,6 @@ pub struct ShellCommandToolCallParams {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub prefix_rule: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub justification: Option<String>,
 }

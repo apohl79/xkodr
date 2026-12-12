@@ -6,7 +6,6 @@
 mod fs;
 mod model_catalog;
 mod permission_compat;
-mod terminal_visualization_instructions;
 
 use color_eyre::eyre::ContextCompat;
 use color_eyre::eyre::Result;
@@ -18,7 +17,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 use std::time::Instant;
-use terminal_visualization_instructions::with_terminal_visualization_instructions;
 use uuid::Uuid;
 use xkodr_app_server_client::AppServerClient;
 use xkodr_app_server_client::AppServerEvent;
@@ -1044,7 +1042,7 @@ impl AppServerSession {
                 // request variant. Treat those as a session-level capability
                 // downgrade so local TUI setting changes stay best-effort instead
                 // of showing an error every time the user changes model, effort,
-                // personality, or mode.
+                // mode.
                 self.thread_settings_update_supported = false;
                 Ok(())
             }
@@ -1119,7 +1117,6 @@ impl AppServerSession {
         summary: Option<xkodr_protocol::config_types::ReasoningSummary>,
         service_tier: Option<Option<String>>,
         collaboration_mode: Option<xkodr_protocol::config_types::CollaborationMode>,
-        personality: Option<xkodr_protocol::config_types::Personality>,
         output_schema: Option<serde_json::Value>,
     ) -> Result<TurnStartResponse> {
         let request_id = self.next_request_id();
@@ -1147,7 +1144,6 @@ impl AppServerSession {
                     service_tier,
                     effort,
                     summary,
-                    personality,
                     output_schema,
                     collaboration_mode,
                     multi_agent_mode: None,
@@ -1585,7 +1581,6 @@ fn model_preset_from_api_model(model: ApiModel) -> ModelPreset {
                 description: effort.description,
             })
             .collect(),
-        supports_personality: model.supports_personality,
         additional_speed_tiers: model.additional_speed_tiers,
         service_tiers: model
             .service_tiers
@@ -1638,12 +1633,6 @@ fn config_request_overrides_from_config(
         config
             .model_verbosity
             .map(|verbosity| verbosity.to_string()),
-    );
-    insert(
-        "personality",
-        config
-            .personality
-            .map(|personality| personality.to_string()),
     );
     insert(
         "web_search",
@@ -1765,9 +1754,6 @@ fn thread_start_params_from_config(
         session_start_source,
         thread_source: Some(ThreadSource::User),
         history_mode: Some(ThreadHistoryMode::Paginated),
-        developer_instructions: with_terminal_visualization_instructions(
-            config, /*control_instructions*/ None,
-        ),
         ..ThreadStartParams::default()
     }
 }
@@ -1816,9 +1802,6 @@ fn thread_resume_params_from_config(
         sandbox,
         permissions,
         config: config_overrides,
-        developer_instructions: with_terminal_visualization_instructions(
-            &config, /*control_instructions*/ None,
-        ),
         // Rebuild the terminal scrollback from the complete ordered transcript. Remote transports
         // replace this with a bounded page before sending the request.
         exclude_turns: false,
@@ -1856,10 +1839,7 @@ fn thread_fork_params_from_config(
         permissions,
         config: config_request_overrides_from_config(&config),
         base_instructions: config.base_instructions.clone(),
-        developer_instructions: with_terminal_visualization_instructions(
-            &config,
-            config.developer_instructions.clone(),
-        ),
+        developer_instructions: config.developer_instructions.clone(),
         ephemeral: config.ephemeral,
         thread_source: Some(ThreadSource::User),
         ..ThreadForkParams::default()
@@ -2104,12 +2084,10 @@ async fn thread_session_state_from_thread_response(
         instruction_source_paths,
         reasoning_effort,
         collaboration_mode: None,
-        personality: config.personality,
         message_history: Some(MessageHistoryMetadata {
             log_id,
             entry_count,
         }),
-        network_proxy: None,
         rollout_path,
     })
 }

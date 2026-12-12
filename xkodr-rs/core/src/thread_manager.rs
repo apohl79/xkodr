@@ -1266,11 +1266,11 @@ impl ThreadManager {
     }
 
     pub(crate) fn agent_control(&self) -> AgentControl {
-        AgentControl::new(Arc::downgrade(&self.state), /*rollout_budget*/ None)
+        AgentControl::new(Arc::downgrade(&self.state))
     }
 
-    fn agent_control_for_config(&self, config: &Config) -> AgentControl {
-        AgentControl::new(Arc::downgrade(&self.state), config.rollout_budget.clone())
+    fn agent_control_for_config(&self, _config: &Config) -> AgentControl {
+        AgentControl::new(Arc::downgrade(&self.state))
     }
 }
 

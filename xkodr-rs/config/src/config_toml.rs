@@ -42,7 +42,6 @@ use xkodr_model_provider_info::OLLAMA_OSS_PROVIDER_ID;
 use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 use xkodr_protocol::config_types::AutoCompactTokenLimitScope;
 use xkodr_protocol::config_types::ForcedLoginMethod;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 use xkodr_protocol::config_types::SandboxMode;
 use xkodr_protocol::config_types::TrustLevel;
@@ -365,9 +364,6 @@ pub struct ConfigToml {
     /// Optional path to a JSON model catalog (applied on startup only).
     /// Per-thread `config` overrides are accepted but do not reapply this (no-ops).
     pub model_catalog_json: Option<AbsolutePathBuf>,
-
-    /// Optionally specify a personality for the model
-    pub personality: Option<Personality>,
 
     /// Optional explicit service tier request id for new turns (for example
     /// `default`, `priority`, or `flex`; legacy `fast` also works).

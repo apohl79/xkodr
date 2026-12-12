@@ -12,7 +12,6 @@ use xkodr_protocol::capabilities::SelectedCapabilityRoot;
 
 use self::provider::ExecutorPluginMcpProvider;
 
-mod discovery;
 mod provider;
 
 /// Frozen MCP declarations for one selected package.
@@ -132,42 +131,12 @@ impl McpServerContributor<Config> for SelectedExecutorPluginMcpContributor {
             };
             let mut contributions = Vec::new();
 
-            if let Some(snapshot) = context.executor_capability_discovery() {
-                for (selection_order, root) in snapshot.roots().iter().enumerate() {
-                    let discovery = match &root.result {
-                        Ok(discovery) => discovery.as_ref(),
-                        Err(error) => {
-                            tracing::warn!(
-                                selected_root = root.selected_root.id,
-                                error,
-                                "exec-server capability discovery request failed"
-                            );
-                            continue;
-                        }
-                    };
-                    let Some(plugin) =
-                        discovery::metadata_from_discovery(&root.selected_root, discovery)
-                    else {
-                        continue;
-                    };
-                    contributions.extend(project_metadata(
-                        context.config(),
-                        selection_order,
-                        plugin,
-                    ));
-                }
-            } else {
-                let state = thread_store.get_or_init(SelectedExecutorPluginMcpState::default);
-                for (selection_order, selected_root) in selected_roots.iter().enumerate() {
-                    let Some(plugin) = self.metadata_for_root(&state, selected_root).await else {
-                        continue;
-                    };
-                    contributions.extend(project_metadata(
-                        context.config(),
-                        selection_order,
-                        plugin,
-                    ));
-                }
+            let state = thread_store.get_or_init(SelectedExecutorPluginMcpState::default);
+            for (selection_order, selected_root) in selected_roots.iter().enumerate() {
+                let Some(plugin) = self.metadata_for_root(&state, selected_root).await else {
+                    continue;
+                };
+                contributions.extend(project_metadata(context.config(), selection_order, plugin));
             }
 
             contributions

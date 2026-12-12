@@ -19,7 +19,6 @@ xkodr-features = { workspace = true }
 xkodr-file-system = { workspace = true }
 xkodr-git-utils = { workspace = true }
 xkodr-model-provider-info = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-utils-absolute-path = { workspace = true }
 xkodr-utils-path = { workspace = true }

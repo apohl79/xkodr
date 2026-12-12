@@ -3,17 +3,12 @@ use crate::bwrap::WSL1_BWRAP_WARNING;
 #[cfg(target_os = "linux")]
 use crate::bwrap::is_wsl1;
 use crate::landlock::XKODR_LINUX_SANDBOX_ARG0;
-use crate::landlock::allow_network_for_proxy;
 use crate::landlock::create_linux_sandbox_command_args_for_permission_profile;
-use crate::policy_transforms::effective_permission_profile;
 use crate::policy_transforms::should_require_platform_sandbox;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
 use std::path::Path;
-use xkodr_network_proxy::ManagedNetworkSandboxContext;
-use xkodr_network_proxy::NetworkProxy;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::permissions::FileSystemSandboxPolicy;
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
@@ -55,35 +50,12 @@ pub fn get_platform_sandbox() -> Option<SandboxType> {
     }
 }
 
-pub fn with_managed_mitm_ca_readable_root(
-    permission_profile: PermissionProfile,
-    managed_mitm_ca_trust_bundle_path: Option<&AbsolutePathBuf>,
-    sandbox_policy_cwd: &Path,
-) -> PermissionProfile {
-    let Some(managed_mitm_ca_trust_bundle_path) = managed_mitm_ca_trust_bundle_path else {
-        return permission_profile;
-    };
-    let (file_system_sandbox_policy, network_sandbox_policy) =
-        permission_profile.to_runtime_permissions();
-    let file_system_sandbox_policy = file_system_sandbox_policy.with_additional_readable_roots(
-        sandbox_policy_cwd,
-        std::slice::from_ref(managed_mitm_ca_trust_bundle_path),
-    );
-    PermissionProfile::from_runtime_permissions_with_enforcement(
-        permission_profile.enforcement(),
-        &file_system_sandbox_policy,
-        network_sandbox_policy,
-    )
-}
-
 #[derive(Debug)]
 pub struct SandboxCommand {
     pub program: OsString,
     pub args: Vec<String>,
     pub cwd: PathUri,
     pub env: HashMap<String, String>,
-    pub managed_network: Option<ManagedNetworkSandboxContext>,
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
 }
 
 /// A host-native launch request produced after [`SandboxManager::transform`] validates URI inputs.
@@ -96,8 +68,6 @@ pub struct SandboxExecRequest {
     pub cwd: PathUri,
     pub sandbox_policy_cwd: PathUri,
     pub env: HashMap<String, String>,
-    pub network: Option<NetworkProxy>,
-    pub network_environment_id: Option<String>,
     pub sandbox: SandboxType,
     pub permission_profile: PermissionProfile,
     pub file_system_sandbox_policy: FileSystemSandboxPolicy,
@@ -112,14 +82,8 @@ pub struct SandboxTransformRequest<'a> {
     pub command: SandboxCommand,
     pub permissions: &'a PermissionProfile,
     pub sandbox: SandboxType,
-    pub enforce_managed_network: bool,
-    pub environment_id: Option<&'a str>,
-    // TODO(viyatb): Evaluate switching this to Option<Arc<NetworkProxy>>
-    // to make shared ownership explicit across runtime/sandbox plumbing.
-    pub network: Option<&'a NetworkProxy>,
     pub sandbox_policy_cwd: &'a PathUri,
     pub xkodr_linux_sandbox_exe: Option<&'a Path>,
-    pub use_legacy_landlock: bool,
 }
 
 // TODO(anp): Revisit this preparation type once this module's PathUri migration is complete.
@@ -136,7 +100,6 @@ impl PendingSandboxedExecRequest {
         command_cwd: &PathUri,
         sandbox_policy_cwd: &PathUri,
         effective_permission_profile: PermissionProfile,
-        managed_mitm_ca_trust_bundle_path: Option<&AbsolutePathBuf>,
     ) -> Result<Self, SandboxTransformError> {
         // TODO(anp): Move PathUri conversion into the platform sandbox implementations.
         let native_command_cwd = command_cwd.to_abs_path().map_err(|source| {
@@ -151,11 +114,6 @@ impl PendingSandboxedExecRequest {
                 source,
             }
         })?;
-        let effective_permission_profile = with_managed_mitm_ca_readable_root(
-            effective_permission_profile,
-            managed_mitm_ca_trust_bundle_path,
-            native_sandbox_policy_cwd.as_path(),
-        );
         let (effective_file_system_policy, effective_network_policy) =
             effective_permission_profile.to_runtime_permissions();
         Ok(Self {
@@ -179,7 +137,6 @@ pub enum SandboxTransformError {
         source: io::Error,
     },
     MissingLinuxSandboxExecutable,
-    EnvironmentNetworkProxy(String),
     #[cfg(target_os = "linux")]
     Wsl1UnsupportedForBubblewrap,
     #[cfg(not(target_os = "macos"))]
@@ -202,9 +159,6 @@ impl std::fmt::Display for SandboxTransformError {
             Self::MissingLinuxSandboxExecutable => {
                 write!(f, "missing xkodr-linux-sandbox executable path")
             }
-            Self::EnvironmentNetworkProxy(err) => {
-                write!(f, "failed to prepare environment network proxy: {err}")
-            }
             #[cfg(target_os = "linux")]
             Self::Wsl1UnsupportedForBubblewrap => write!(f, "{WSL1_BWRAP_WARNING}"),
             #[cfg(not(target_os = "macos"))]
@@ -219,7 +173,6 @@ impl std::error::Error for SandboxTransformError {
             Self::InvalidCommandCwd { source, .. }
             | Self::InvalidSandboxPolicyCwd { source, .. } => Some(source),
             Self::MissingLinuxSandboxExecutable => None,
-            Self::EnvironmentNetworkProxy(_) => None,
             #[cfg(target_os = "linux")]
             Self::Wsl1UnsupportedForBubblewrap => None,
             #[cfg(not(target_os = "macos"))]
@@ -241,14 +194,8 @@ impl SandboxManager {
         file_system_policy: &FileSystemSandboxPolicy,
         network_policy: NetworkSandboxPolicy,
         pref: SandboxablePreference,
-        has_managed_network_requirements: bool,
     ) -> SandboxType {
-        if self.should_sandbox(
-            file_system_policy,
-            network_policy,
-            pref,
-            has_managed_network_requirements,
-        ) {
+        if self.should_sandbox(file_system_policy, network_policy, pref) {
             get_platform_sandbox().unwrap_or(SandboxType::None)
         } else {
             SandboxType::None
@@ -262,16 +209,13 @@ impl SandboxManager {
         file_system_policy: &FileSystemSandboxPolicy,
         network_policy: NetworkSandboxPolicy,
         pref: SandboxablePreference,
-        has_managed_network_requirements: bool,
     ) -> bool {
         match pref {
             SandboxablePreference::Forbid => false,
             SandboxablePreference::Require => true,
-            SandboxablePreference::Auto => should_require_platform_sandbox(
-                file_system_policy,
-                network_policy,
-                has_managed_network_requirements,
-            ),
+            SandboxablePreference::Auto => {
+                should_require_platform_sandbox(file_system_policy, network_policy)
+            }
         }
     }
 
@@ -280,28 +224,17 @@ impl SandboxManager {
         request: SandboxTransformRequest<'_>,
     ) -> Result<SandboxExecRequest, SandboxTransformError> {
         let SandboxTransformRequest {
-            mut command,
+            command,
             permissions,
             sandbox,
-            enforce_managed_network,
-            environment_id,
-            network,
             sandbox_policy_cwd,
             xkodr_linux_sandbox_exe,
-            use_legacy_landlock,
         } = request;
-        #[cfg(target_os = "macos")]
-        let managed_network = command.managed_network.as_ref();
-        let additional_permissions = command.additional_permissions.take();
-        let managed_mitm_ca_trust_bundle_path =
-            network.and_then(NetworkProxy::managed_mitm_ca_trust_bundle_path);
-        let base_effective_permission_profile =
-            effective_permission_profile(permissions, additional_permissions.as_ref());
+        let base_effective_permission_profile = permissions.clone();
         let pending_sandboxed_request = PendingSandboxedExecRequest::new(
             &command.cwd,
             sandbox_policy_cwd,
             base_effective_permission_profile.clone(),
-            managed_mitm_ca_trust_bundle_path.as_ref(),
         );
         let (base_file_system_policy, base_network_policy) =
             base_effective_permission_profile.to_runtime_permissions();
@@ -323,13 +256,7 @@ impl SandboxManager {
                     file_system_sandbox_policy: &pending.effective_file_system_policy,
                     network_sandbox_policy: pending.effective_network_policy,
                     sandbox_policy_cwd: pending.native_sandbox_policy_cwd.as_path(),
-                    enforce_managed_network,
-                    managed_network,
-                    environment_id,
-                    network,
-                    extra_allow_unix_sockets: &[],
-                })
-                .map_err(SandboxTransformError::EnvironmentNetworkProxy)?;
+                });
                 let mut full_command = Vec::with_capacity(1 + args.len());
                 full_command.push(MACOS_PATH_TO_SEATBELT_EXECUTABLE.to_string());
                 full_command.append(&mut args);
@@ -341,12 +268,9 @@ impl SandboxManager {
                 let pending = pending_sandboxed_request?;
                 let exe = xkodr_linux_sandbox_exe
                     .ok_or(SandboxTransformError::MissingLinuxSandboxExecutable)?;
-                let allow_proxy_network = allow_network_for_proxy(enforce_managed_network);
                 #[cfg(target_os = "linux")]
                 ensure_linux_bubblewrap_is_supported(
                     &pending.effective_file_system_policy,
-                    use_legacy_landlock,
-                    allow_proxy_network,
                     is_wsl1(),
                 )?;
                 let mut args = create_linux_sandbox_command_args_for_permission_profile(
@@ -354,8 +278,6 @@ impl SandboxManager {
                     pending.native_command_cwd.as_path(),
                     &pending.effective_permission_profile,
                     pending.native_sandbox_policy_cwd.as_path(),
-                    use_legacy_landlock,
-                    allow_proxy_network,
                 );
                 let mut full_command = Vec::with_capacity(1 + args.len());
                 full_command.push(os_string_to_command_component(exe.as_os_str().to_owned()));
@@ -392,8 +314,6 @@ impl SandboxManager {
             cwd: command.cwd,
             sandbox_policy_cwd: sandbox_policy_cwd.clone(),
             env: command.env,
-            network: network.cloned(),
-            network_environment_id: environment_id.map(str::to_string),
             sandbox,
             permission_profile,
             file_system_sandbox_policy,
@@ -449,12 +369,9 @@ fn compatibility_workspace_write_policy(
 #[cfg(target_os = "linux")]
 fn ensure_linux_bubblewrap_is_supported(
     file_system_sandbox_policy: &FileSystemSandboxPolicy,
-    use_legacy_landlock: bool,
-    allow_network_for_proxy: bool,
     is_wsl1: bool,
 ) -> Result<(), SandboxTransformError> {
-    let requires_bubblewrap = allow_network_for_proxy
-        || (!use_legacy_landlock && !file_system_sandbox_policy.has_full_disk_write_access());
+    let requires_bubblewrap = !file_system_sandbox_policy.has_full_disk_write_access();
     if is_wsl1 && requires_bubblewrap {
         return Err(SandboxTransformError::Wsl1UnsupportedForBubblewrap);
     }

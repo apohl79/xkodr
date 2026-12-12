@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fmt::Debug;
-use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
@@ -22,8 +21,6 @@ use crate::context::ApprovedCommandPrefixSaved;
 use crate::context::AvailableSkillsInstructions;
 use crate::context::ContextualUserFragment;
 use crate::context::MultiAgentModeInstructions;
-use crate::context::NetworkRuleSaved;
-use crate::context::PersonalitySpecInstructions;
 use crate::context::world_state::WorldState;
 use crate::context::world_state::WorldStateSnapshot;
 use crate::current_time::TimeProvider;
@@ -51,7 +48,6 @@ use futures::prelude::*;
 use rmcp::model::RequestId;
 use serde_json::Value;
 use tokio::sync::Mutex;
-use tokio::sync::RwLock;
 use tokio::sync::oneshot;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -91,9 +87,6 @@ use xkodr_mcp::McpRuntime;
 use xkodr_mcp::McpRuntimeContext;
 use xkodr_models_manager::manager::RefreshStrategy;
 use xkodr_models_manager::manager::SharedModelsManager;
-use xkodr_network_proxy::NetworkProxy;
-use xkodr_network_proxy::NetworkProxyAuditMetadata;
-use xkodr_network_proxy::normalize_host;
 use xkodr_otel::current_span_trace_id;
 use xkodr_otel::current_span_w3c_trace_context;
 use xkodr_otel::set_parent_from_w3c_trace_context;
@@ -102,8 +95,6 @@ use xkodr_protocol::ThreadId;
 use xkodr_protocol::approvals::ElicitationRequest;
 use xkodr_protocol::approvals::ElicitationRequestEvent;
 use xkodr_protocol::approvals::ExecPolicyAmendment;
-use xkodr_protocol::approvals::NetworkPolicyAmendment;
-use xkodr_protocol::approvals::NetworkPolicyRuleAction;
 use xkodr_protocol::config_types::AutoCompactTokenLimitScope;
 use xkodr_protocol::config_types::ModeKind;
 use xkodr_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
@@ -115,7 +106,6 @@ use xkodr_protocol::items::EnteredReviewModeItem;
 use xkodr_protocol::items::TurnItem;
 use xkodr_protocol::items::UserMessageItem;
 use xkodr_protocol::models::ActivePermissionProfile;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::models::BaseInstructions;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::models::SandboxEnforcement;
@@ -142,16 +132,10 @@ use xkodr_protocol::protocol::TurnEnvironmentSelection;
 use xkodr_protocol::protocol::TurnEnvironmentSelections;
 use xkodr_protocol::protocol::W3cTraceContext;
 use xkodr_protocol::protocol::WorldStateItem;
-use xkodr_protocol::request_permissions::PermissionGrantScope;
-use xkodr_protocol::request_permissions::RequestPermissionProfile;
-use xkodr_protocol::request_permissions::RequestPermissionsArgs;
-use xkodr_protocol::request_permissions::RequestPermissionsEvent;
-use xkodr_protocol::request_permissions::RequestPermissionsResponse;
 use xkodr_protocol::request_user_input::RequestUserInputArgs;
 use xkodr_protocol::request_user_input::RequestUserInputResponse;
 use xkodr_rmcp_client::ElicitationResponse;
 use xkodr_rollout::state_db;
-use xkodr_sandboxing::policy_transforms::intersect_permission_profiles;
 use xkodr_script_protocol::InteractionSurface;
 use xkodr_shell_command::parse_command::parse_command;
 use xkodr_terminal_detection::user_agent;
@@ -171,7 +155,6 @@ use crate::config::Constrained;
 use crate::config::ConstraintResult;
 use crate::config::PermissionProfileSnapshot;
 use crate::config::PermissionProfileState;
-use crate::config::StartedNetworkProxy;
 use crate::config::resolve_web_search_mode_for_turn;
 use crate::context_manager::ContextManager;
 use crate::hook_runtime::run_permission_request_hooks;
@@ -204,13 +187,11 @@ pub(crate) mod multi_agents;
 mod remote_activity;
 mod rename_session;
 mod review;
-mod rollout_budget;
 mod rollout_reconstruction;
 #[allow(clippy::module_inception)]
 pub(crate) mod session;
 mod session_name;
 pub(crate) mod step_context;
-pub(crate) mod time_reminder;
 mod token_budget;
 pub(crate) mod turn;
 pub(crate) mod turn_context;
@@ -290,19 +271,14 @@ pub(crate) struct LiveForkHydration {
 use crate::SkillsService;
 use crate::exec_policy::ExecPolicyUpdateError;
 use crate::mcp::McpManager;
-use crate::network_policy_decision::execpolicy_network_rule_amendment;
 use crate::rollout::map_session_init_error;
 use crate::session_startup_prewarm::SessionStartupPrewarmHandle;
 use crate::shell;
 use crate::state::AutoCompactWindowIds;
 use crate::state::AutoCompactWindowSnapshot;
-use crate::state::PendingRequestPermissions;
 use crate::state::SessionServices;
 use crate::state::SessionState;
 use crate::tasks::ReviewTask;
-use crate::tools::network_approval::NetworkApprovalService;
-use crate::tools::network_approval::build_blocked_request_observer;
-use crate::tools::network_approval::build_network_policy_decider;
 use crate::tools::sandboxing::ApprovalStore;
 use crate::turn_timing::TurnTimingState;
 use crate::turn_timing::record_turn_ttfm_metric;
@@ -316,7 +292,6 @@ use xkodr_otel::THREAD_STARTED_METRIC;
 use xkodr_otel::TelemetryAuthMode;
 use xkodr_protocol::ResponseItemId;
 use xkodr_protocol::config_types::CollaborationMode;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary as ReasoningSummaryConfig;
 use xkodr_protocol::models::LocalImagePreparation;
 use xkodr_protocol::models::ResponseInputItem;
@@ -335,7 +310,6 @@ use xkodr_protocol::protocol::ModelRerouteEvent;
 use xkodr_protocol::protocol::ModelRerouteReason;
 use xkodr_protocol::protocol::ModelVerification;
 use xkodr_protocol::protocol::ModelVerificationEvent;
-use xkodr_protocol::protocol::NetworkApprovalContext;
 use xkodr_protocol::protocol::NonSteerableTurnKind;
 use xkodr_protocol::protocol::Op;
 use xkodr_protocol::protocol::RateLimitSnapshot;
@@ -343,7 +317,6 @@ use xkodr_protocol::protocol::RequestUserInputEvent;
 use xkodr_protocol::protocol::ReviewDecision;
 use xkodr_protocol::protocol::SandboxPolicy;
 use xkodr_protocol::protocol::SessionConfiguredEvent;
-use xkodr_protocol::protocol::SessionNetworkProxyRuntime;
 use xkodr_protocol::protocol::StreamErrorEvent;
 use xkodr_protocol::protocol::Submission;
 use xkodr_protocol::protocol::TokenCountEvent;
@@ -353,7 +326,6 @@ use xkodr_protocol::protocol::TurnModerationMetadataEvent;
 use xkodr_protocol::protocol::WarningEvent;
 use xkodr_protocol::protocol::XkodrErrorInfo;
 use xkodr_protocol::user_input::UserInput;
-use xkodr_tools::UnifiedExecShellMode;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 /// Queue and lifecycle endpoints for a running [`Session`].
@@ -752,7 +724,7 @@ impl Session {
             .base_instructions
             .clone()
             .or_else(|| conversation_history.get_base_instructions().map(|s| s.text))
-            .unwrap_or_else(|| model_info.get_model_instructions(config.personality));
+            .unwrap_or_else(|| model_info.get_model_instructions());
 
         // Dynamic tools are defined at thread start and persisted in rollout session metadata.
         let dynamic_tools = if dynamic_tools.is_empty() {
@@ -792,7 +764,6 @@ impl Session {
             model_reasoning_summary: config.model_reasoning_summary,
             service_tier,
             developer_instructions: config.developer_instructions.clone(),
-            personality: config.personality,
             base_instructions,
             compact_prompt: config.compact_prompt.clone(),
             approval_policy: config.permissions.approval_policy.clone(),
@@ -1089,12 +1060,6 @@ fn push_prompt_fragment(
 }
 
 impl Session {
-    fn managed_network_proxy_active_for_permission_profile(
-        permission_profile: &PermissionProfile,
-    ) -> bool {
-        !matches!(permission_profile, PermissionProfile::Disabled)
-    }
-
     /// Builds the `x-codex-beta-features` header value for this session.
     ///
     /// `ModelClient` is session-scoped and intentionally does not depend on the full `Config`, so
@@ -1120,116 +1085,6 @@ impl Session {
             None
         } else {
             Some(beta_features_header)
-        }
-    }
-
-    async fn start_managed_network_proxy(
-        spec: &crate::config::NetworkProxySpec,
-        exec_policy: &xkodr_execpolicy::Policy,
-        permission_profile: &PermissionProfile,
-        network_policy_decider: Option<Arc<dyn xkodr_network_proxy::NetworkPolicyDecider>>,
-        blocked_request_observer: Option<Arc<dyn xkodr_network_proxy::BlockedRequestObserver>>,
-        managed_network_requirements_enabled: bool,
-        audit_metadata: NetworkProxyAuditMetadata,
-    ) -> anyhow::Result<(StartedNetworkProxy, SessionNetworkProxyRuntime)> {
-        let spec = spec
-            .with_exec_policy_network_rules(exec_policy)
-            .map_err(|err| {
-                tracing::warn!(
-                    "failed to apply execpolicy network rules to managed proxy; continuing with configured network policy: {err}"
-                );
-                err
-            })
-            .unwrap_or_else(|_| spec.clone());
-        let network_proxy = spec
-            .start_proxy(
-                permission_profile,
-                network_policy_decider,
-                blocked_request_observer,
-                managed_network_requirements_enabled,
-                audit_metadata,
-            )
-            .await
-            .map_err(|err| anyhow::anyhow!("failed to start managed network proxy: {err}"))?;
-        let session_network_proxy = {
-            let proxy = network_proxy.proxy();
-            SessionNetworkProxyRuntime {
-                http_addr: proxy.http_addr().to_string(),
-                socks_addr: proxy.socks_addr().to_string(),
-            }
-        };
-        Ok((network_proxy, session_network_proxy))
-    }
-
-    async fn refresh_managed_network_proxy_for_current_permission_profile(&self) {
-        let Ok(_refresh_guard) = self.managed_network_proxy_refresh_lock.acquire().await else {
-            error!("managed network proxy refresh semaphore closed");
-            return;
-        };
-        let session_configuration = {
-            let state = self.state.lock().await;
-            state.session_configuration.clone()
-        };
-        let Some(spec) = session_configuration
-            .original_config_do_not_use
-            .permissions
-            .network
-            .as_ref()
-            .cloned()
-        else {
-            self.services.network_proxy.store(None);
-            return;
-        };
-
-        let spec = match spec
-            .recompute_for_permission_profile(&session_configuration.permission_profile())
-        {
-            Ok(spec) => spec,
-            Err(err) => {
-                warn!("failed to rebuild managed network proxy policy for sandbox change: {err}");
-                return;
-            }
-        };
-        let current_exec_policy = self.services.exec_policy.current();
-        let spec = match spec.with_exec_policy_network_rules(current_exec_policy.as_ref()) {
-            Ok(spec) => spec,
-            Err(err) => {
-                warn!(
-                    "failed to apply execpolicy network rules while refreshing managed network proxy: {err}"
-                );
-                spec
-            }
-        };
-        if let Some(started_proxy) = self.services.network_proxy.load_full() {
-            if let Err(err) = spec.apply_to_started_proxy(started_proxy.as_ref()).await {
-                warn!("failed to refresh managed network proxy for sandbox change: {err}");
-            }
-            return;
-        }
-
-        match Self::start_managed_network_proxy(
-            &spec,
-            current_exec_policy.as_ref(),
-            &session_configuration.permission_profile(),
-            /*network_policy_decider*/ None,
-            self.services
-                .managed_network_requirements_configured
-                .then(|| {
-                    build_blocked_request_observer(Arc::clone(&self.services.network_approval))
-                }),
-            self.services.managed_network_requirements_configured,
-            self.services.network_proxy_audit_metadata.clone(),
-        )
-        .await
-        {
-            Ok((started_proxy, _session_network_proxy)) => {
-                self.services
-                    .network_proxy
-                    .store(Some(Arc::new(started_proxy)));
-            }
-            Err(err) => {
-                warn!("failed to start managed network proxy for sandbox change: {err}");
-            }
         }
     }
 
@@ -1393,7 +1248,7 @@ impl Session {
                     &config.to_models_manager_config(),
                 )
                 .await
-                .get_model_instructions(config.personality),
+                .get_model_instructions(),
         )
     }
 
@@ -1622,13 +1477,7 @@ impl Session {
         updates: SessionSettingsUpdate,
     ) -> ConstraintResult<()> {
         let notify_config_contributors = !self.services.extensions.config_contributors().is_empty();
-        let (
-            previous_config,
-            new_config,
-            permission_profile_changed,
-            startup_prewarm,
-            active_model_provider_id,
-        ) = {
+        let (previous_config, new_config, startup_prewarm, active_model_provider_id) = {
             let mut state = self.state.lock().await;
             let updated = match state.session_configuration.apply(&updates) {
                 Ok(updated) => updated,
@@ -1642,10 +1491,6 @@ impl Session {
                 .then(|| Self::build_effective_session_config(&state.session_configuration));
             let new_config =
                 notify_config_contributors.then(|| Self::build_effective_session_config(&updated));
-            let previous_permission_profile = state.session_configuration.permission_profile();
-            let updated_permission_profile = updated.permission_profile();
-            let permission_profile_changed =
-                previous_permission_profile != updated_permission_profile;
             let provider_changed = state.session_configuration.provider != updated.provider;
             let model_provider_changed = state
                 .session_configuration
@@ -1681,7 +1526,6 @@ impl Session {
             (
                 previous_config,
                 new_config,
-                permission_profile_changed,
                 startup_prewarm,
                 active_model_provider_id,
             )
@@ -1695,11 +1539,6 @@ impl Session {
             startup_prewarm.abort().await;
         }
         self.emit_config_changed_contributors(previous_config.as_ref(), new_config.as_ref());
-        if permission_profile_changed {
-            self.refresh_managed_network_proxy_for_current_permission_profile()
-                .await;
-        }
-
         Ok(())
     }
 
@@ -1937,7 +1776,6 @@ impl Session {
                 .as_ref()
                 .map(|settings| settings.model.as_str()),
             current_context,
-            self.features.enabled(Feature::Personality),
         )
     }
 
@@ -2279,86 +2117,6 @@ impl Session {
             .await;
     }
 
-    pub(crate) async fn persist_network_policy_amendment(
-        &self,
-        amendment: &NetworkPolicyAmendment,
-        network_approval_context: &NetworkApprovalContext,
-    ) -> anyhow::Result<()> {
-        let _refresh_guard = self
-            .managed_network_proxy_refresh_lock
-            .acquire()
-            .await
-            .map_err(|_| anyhow::anyhow!("managed network proxy refresh semaphore closed"))?;
-        let host =
-            Self::validated_network_policy_amendment_host(amendment, network_approval_context)?;
-        let xkodr_home = self
-            .state
-            .lock()
-            .await
-            .session_configuration
-            .xkodr_home()
-            .clone();
-        let execpolicy_amendment =
-            execpolicy_network_rule_amendment(amendment, network_approval_context, &host);
-
-        if let Some(started_network_proxy) = self.services.network_proxy.load_full() {
-            let proxy = started_network_proxy.proxy();
-            match amendment.action {
-                NetworkPolicyRuleAction::Allow => proxy
-                    .add_allowed_domain(&host)
-                    .await
-                    .map_err(|err| anyhow::anyhow!("failed to update runtime allowlist: {err}"))?,
-                NetworkPolicyRuleAction::Deny => proxy
-                    .add_denied_domain(&host)
-                    .await
-                    .map_err(|err| anyhow::anyhow!("failed to update runtime denylist: {err}"))?,
-            }
-        }
-
-        self.services
-            .exec_policy
-            .append_network_rule_and_update(
-                &xkodr_home,
-                &host,
-                execpolicy_amendment.protocol,
-                execpolicy_amendment.decision,
-                Some(execpolicy_amendment.justification),
-            )
-            .await
-            .map_err(|err| {
-                anyhow::anyhow!("failed to persist network policy amendment to execpolicy: {err}")
-            })?;
-
-        Ok(())
-    }
-
-    fn validated_network_policy_amendment_host(
-        amendment: &NetworkPolicyAmendment,
-        network_approval_context: &NetworkApprovalContext,
-    ) -> anyhow::Result<String> {
-        let approved_host = normalize_host(&network_approval_context.host);
-        let amendment_host = normalize_host(&amendment.host);
-        if amendment_host != approved_host {
-            return Err(anyhow::anyhow!(
-                "network policy amendment host '{}' does not match approved host '{}'",
-                amendment.host,
-                network_approval_context.host
-            ));
-        }
-        Ok(approved_host)
-    }
-
-    pub(crate) async fn record_network_policy_amendment_message(
-        &self,
-        sub_id: &str,
-        amendment: &NetworkPolicyAmendment,
-    ) {
-        let message: ResponseItem = ContextualUserFragment::into(NetworkRuleSaved::new(amendment));
-        let turn_context = self.turn_context_for_sub_id(sub_id).await;
-        self.inject_no_new_turn(vec![message], turn_context.as_deref())
-            .await;
-    }
-
     /// Parks an operation and emits its constrained scripted interaction.
     ///
     /// Returns `false` when the request is expired, excessively long-lived, or
@@ -2517,9 +2275,7 @@ impl Session {
         command: Vec<String>,
         cwd: AbsolutePathBuf,
         reason: Option<String>,
-        network_approval_context: Option<NetworkApprovalContext>,
         proposed_execpolicy_amendment: Option<ExecPolicyAmendment>,
-        additional_permissions: Option<AdditionalPermissionProfile>,
         available_decisions: Option<Vec<ReviewDecision>>,
     ) -> ReviewDecision {
         let _elicitation = self.services.elicitations.register();
@@ -2543,24 +2299,9 @@ impl Session {
         }
 
         let parsed_cmd = parse_command(&command);
-        let proposed_network_policy_amendments = network_approval_context.as_ref().map(|context| {
-            vec![
-                NetworkPolicyAmendment {
-                    host: context.host.clone(),
-                    action: NetworkPolicyRuleAction::Allow,
-                },
-                NetworkPolicyAmendment {
-                    host: context.host.clone(),
-                    action: NetworkPolicyRuleAction::Deny,
-                },
-            ]
-        });
         let available_decisions = available_decisions.unwrap_or_else(|| {
             ExecApprovalRequestEvent::default_available_decisions(
-                network_approval_context.as_ref(),
                 proposed_execpolicy_amendment.as_ref(),
-                proposed_network_policy_amendments.as_deref(),
-                additional_permissions.as_ref(),
             )
         });
         let event = EventMsg::ExecApprovalRequest(ExecApprovalRequestEvent {
@@ -2572,10 +2313,7 @@ impl Session {
             command,
             cwd,
             reason,
-            network_approval_context,
             proposed_execpolicy_amendment,
-            proposed_network_policy_amendments,
-            additional_permissions,
             available_decisions: Some(available_decisions),
             parsed_cmd,
         });
@@ -2623,131 +2361,6 @@ impl Session {
         });
         self.send_event(turn_context, event).await;
         rx_approve.await.unwrap_or(ReviewDecision::Abort)
-    }
-
-    #[expect(
-        clippy::await_holding_invalid_type,
-        reason = "active turn checks and turn state updates must remain atomic"
-    )]
-    pub(crate) async fn request_permissions_for_environment(
-        self: &Arc<Self>,
-        turn_context: &Arc<TurnContext>,
-        call_id: String,
-        args: RequestPermissionsArgs,
-        environment: TurnEnvironmentSelection,
-        cancellation_token: CancellationToken,
-    ) -> Option<RequestPermissionsResponse> {
-        match turn_context.as_ref().approval_policy.value() {
-            AskForApproval::Never => {
-                return Some(RequestPermissionsResponse {
-                    permissions: RequestPermissionProfile::default(),
-                    scope: PermissionGrantScope::Turn,
-                });
-            }
-            AskForApproval::Granular(granular_config)
-                if !granular_config.allows_request_permissions() =>
-            {
-                return Some(RequestPermissionsResponse {
-                    permissions: RequestPermissionProfile::default(),
-                    scope: PermissionGrantScope::Turn,
-                });
-            }
-            AskForApproval::OnRequest
-            | AskForApproval::UnlessTrusted
-            | AskForApproval::Granular(_) => {}
-        }
-
-        let requested_permissions = args.permissions;
-        // TODO(anp): Migrate request_permissions to support paths from foreign environments.
-        let Ok(native_environment_cwd) = environment.cwd.to_abs_path() else {
-            warn!(
-                cwd = %environment.cwd,
-                "request_permissions requires a cwd native to the Xkodr host"
-            );
-            return Some(RequestPermissionsResponse {
-                permissions: RequestPermissionProfile::default(),
-                scope: PermissionGrantScope::Turn,
-            });
-        };
-
-        let _elicitation = self.services.elicitations.register();
-        let (tx_response, rx_response) = oneshot::channel();
-        let prev_entry = {
-            let mut active = self.active_turn.lock().await;
-            match active.as_mut() {
-                Some(at) => {
-                    let mut ts = at.turn_state.lock().await;
-                    ts.insert_pending_request_permissions(
-                        call_id.clone(),
-                        PendingRequestPermissions {
-                            tx_response,
-                            requested_permissions: requested_permissions.clone(),
-                            environment: environment.clone(),
-                        },
-                    )
-                }
-                None => None,
-            }
-        };
-        if prev_entry.is_some() {
-            warn!("Overwriting existing pending request_permissions for call_id: {call_id}");
-        }
-
-        let event = EventMsg::RequestPermissions(RequestPermissionsEvent {
-            call_id: call_id.clone(),
-            turn_id: turn_context.sub_id.clone(),
-            environment_id: Some(environment.environment_id.clone()),
-            started_at_ms: now_unix_timestamp_ms(),
-            reason: args.reason,
-            permissions: requested_permissions,
-            cwd: Some(native_environment_cwd),
-        });
-        self.send_event(turn_context.as_ref(), event).await;
-        tokio::select! {
-            biased;
-            _ = cancellation_token.cancelled() => {
-                let mut active = self.active_turn.lock().await;
-                if let Some(at) = active.as_mut() {
-                    let mut ts = at.turn_state.lock().await;
-                    let _ = ts.remove_pending_request_permissions(&call_id);
-                }
-                None
-            }
-            response = rx_response => response.ok(),
-        }
-    }
-
-    pub(crate) async fn request_permissions_for_cwd(
-        self: &Arc<Self>,
-        turn_context: &Arc<TurnContext>,
-        call_id: String,
-        args: RequestPermissionsArgs,
-        cwd: AbsolutePathBuf,
-        cancellation_token: CancellationToken,
-    ) -> Option<RequestPermissionsResponse> {
-        let turn_environment = match args.environment_id.as_deref() {
-            Some(environment_id) => turn_context
-                .environments
-                .turn_environments()
-                .find(|environment| environment.environment_id == environment_id),
-            None => turn_context.environments.primary(),
-        };
-        let Some(turn_environment) = turn_environment else {
-            return Some(RequestPermissionsResponse {
-                permissions: RequestPermissionProfile::default(),
-                scope: PermissionGrantScope::Turn,
-            });
-        };
-        let mut environment = turn_environment.selection();
-        environment.cwd = PathUri::from_abs_path(&cwd);
-        self.request_permissions_for_environment(
-            turn_context,
-            call_id,
-            args,
-            environment,
-            cancellation_token,
-        )
-        .await
     }
 
     #[expect(
@@ -2818,137 +2431,6 @@ impl Session {
                 warn!("No pending user input found for sub_id: {sub_id}");
             }
         }
-    }
-
-    #[expect(
-        clippy::await_holding_invalid_type,
-        reason = "active turn checks and turn state updates must remain atomic"
-    )]
-    pub async fn notify_request_permissions_response(
-        &self,
-        call_id: &str,
-        response: RequestPermissionsResponse,
-    ) {
-        let (entry, originating_turn_state) = {
-            let mut active = self.active_turn.lock().await;
-            match active.as_mut() {
-                Some(at) => {
-                    let mut ts = at.turn_state.lock().await;
-                    let entry = ts.remove_pending_request_permissions(call_id);
-                    let originating_turn_state = entry.as_ref().map(|_| Arc::clone(&at.turn_state));
-                    (entry, originating_turn_state)
-                }
-                None => (None, None),
-            }
-        };
-        match entry {
-            Some(entry) => {
-                // TODO(anp): Migrate request_permissions to support paths from foreign environments.
-                let response = match entry.environment.cwd.to_abs_path() {
-                    Ok(native_environment_cwd) => Self::normalize_request_permissions_response(
-                        entry.requested_permissions,
-                        response,
-                        native_environment_cwd.as_path(),
-                    ),
-                    Err(err) => {
-                        warn!(
-                            cwd = %entry.environment.cwd,
-                            %err,
-                            "request_permissions requires a cwd native to the Xkodr host"
-                        );
-                        RequestPermissionsResponse {
-                            permissions: RequestPermissionProfile::default(),
-                            scope: PermissionGrantScope::Turn,
-                        }
-                    }
-                };
-                self.record_granted_request_permissions_for_turn(
-                    &response,
-                    &entry.environment.environment_id,
-                    originating_turn_state.as_ref(),
-                )
-                .await;
-                entry.tx_response.send(response).ok();
-            }
-            None => {
-                warn!("No pending request_permissions found for call_id: {call_id}");
-            }
-        }
-    }
-
-    fn normalize_request_permissions_response(
-        requested_permissions: RequestPermissionProfile,
-        response: RequestPermissionsResponse,
-        cwd: &Path,
-    ) -> RequestPermissionsResponse {
-        if response.permissions.is_empty() {
-            return response;
-        }
-
-        RequestPermissionsResponse {
-            permissions: intersect_permission_profiles(
-                requested_permissions.into(),
-                response.permissions.into(),
-                cwd,
-            )
-            .into(),
-            scope: response.scope,
-        }
-    }
-
-    async fn record_granted_request_permissions_for_turn(
-        &self,
-        response: &RequestPermissionsResponse,
-        environment_id: &str,
-        originating_turn_state: Option<&Arc<Mutex<crate::state::TurnState>>>,
-    ) {
-        if response.permissions.is_empty() {
-            return;
-        }
-        match response.scope {
-            PermissionGrantScope::Turn => {
-                if let Some(turn_state) = originating_turn_state {
-                    let mut ts = turn_state.lock().await;
-                    let permissions: AdditionalPermissionProfile =
-                        response.permissions.clone().into();
-                    ts.record_granted_permissions(environment_id, permissions);
-                }
-            }
-            PermissionGrantScope::Session => {
-                let mut state = self.state.lock().await;
-                state.record_granted_permissions(
-                    environment_id,
-                    response.permissions.clone().into(),
-                );
-            }
-        }
-    }
-
-    #[expect(
-        clippy::await_holding_invalid_type,
-        reason = "active turn reads must stay consistent with the matching turn state"
-    )]
-    pub(crate) async fn granted_turn_permissions(
-        &self,
-        environment_id: &str,
-    ) -> Option<AdditionalPermissionProfile> {
-        let active = self.active_turn.lock().await;
-        let active = active.as_ref()?;
-        let ts = active.turn_state.lock().await;
-        ts.granted_permissions(environment_id)
-    }
-
-    #[expect(
-        clippy::await_holding_invalid_type,
-        reason = "active turn reads must stay consistent with the matching turn state"
-    )]
-
-    pub(crate) async fn granted_session_permissions(
-        &self,
-        environment_id: &str,
-    ) -> Option<AdditionalPermissionProfile> {
-        let state = self.state.lock().await;
-        state.granted_permissions(environment_id)
     }
 
     #[expect(
@@ -3071,7 +2553,6 @@ impl Session {
         let items = items.as_ref();
         {
             let mut state = self.state.lock().await;
-            state.current_time_reminder.note_recorded_items(items);
             state.record_items(
                 items.iter(),
                 turn_context.model_info.truncation_policy.into(),
@@ -3127,7 +2608,7 @@ impl Session {
         turn_context: Arc<TurnContext>,
     ) -> Arc<StepContext> {
         // Keep selections fixed for the turn while allowing their startup work to finish.
-        let environments = turn_context.environments.refresh_readiness();
+        let environments = turn_context.environments.clone();
         self.services
             .agents_md_manager
             .refresh(&turn_context.config, &environments)
@@ -3136,27 +2617,17 @@ impl Session {
         let selected_capability_roots = self
             .resolve_selected_capability_roots_for_step(&environments)
             .await;
-        let ready_selected_capability_roots =
-            Self::ready_selected_capability_roots(&selected_capability_roots);
-        let executor_capability_discovery = self
-            .executor_capability_discovery_for_step(
-                &turn_context.config,
-                &ready_selected_capability_roots,
-            )
-            .await;
         let mcp = self
             .mcp_runtime_for_step(
                 turn_context.as_ref(),
                 &environments,
                 &selected_capability_roots,
-                executor_capability_discovery.as_deref(),
             )
             .await;
         Arc::new(StepContext::new(
             turn_context,
             environments,
             selected_capability_roots,
-            executor_capability_discovery,
             mcp,
             loaded_agents_md,
         ))
@@ -3177,7 +2648,6 @@ impl Session {
         let response_item = items[0].clone();
         {
             let mut state = self.state.lock().await;
-            state.current_time_reminder.note_recorded_items(items);
             state.record_items(
                 items.iter(),
                 turn_context.model_info.truncation_policy.into(),
@@ -3313,10 +2783,6 @@ impl Session {
 
     pub fn enabled(&self, feature: Feature) -> bool {
         self.features.enabled(feature)
-    }
-
-    pub(crate) fn features(&self) -> ManagedFeatures {
-        self.features.clone()
     }
 
     pub(crate) async fn collaboration_mode(&self) -> CollaborationMode {
@@ -3468,24 +2934,6 @@ impl Session {
             && !developer_instructions.is_empty()
         {
             developer_sections.push(developer_instructions.to_string());
-        }
-        if self.features.enabled(Feature::Personality)
-            && let Some(personality) = turn_context.personality
-        {
-            let model_info = turn_context.model_info.clone();
-            let has_baked_personality = model_info.supports_personality()
-                && turn_context.base_instructions
-                    == model_info.get_model_instructions(Some(personality));
-            if !has_baked_personality
-                && let Some(personality_message) =
-                    crate::context_manager::updates::personality_message_for(
-                        &model_info,
-                        personality,
-                    )
-            {
-                developer_sections
-                    .push(PersonalitySpecInstructions::new(personality_message).render());
-            }
         }
         if turn_context.config.include_skill_instructions {
             let host_catalog_in_world_state = turn_context
@@ -3905,7 +3353,6 @@ impl Session {
                     .record_usage(&model_slug, token_usage, model_prices);
                 state.token_info()
             };
-            let budget_result = self.record_rollout_budget_usage(token_usage);
             if let Some(token_info) = token_info.as_ref() {
                 for contributor in self.services.extensions.token_usage_contributors() {
                     contributor
@@ -3918,7 +3365,6 @@ impl Session {
                         .await;
                 }
             }
-            budget_result?;
         }
         self.record_model_router_invocation(turn_context, response_id, token_usage, "regular")
             .await;

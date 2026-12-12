@@ -16,17 +16,7 @@ use xkodr_protocol::protocol::WarningEvent;
 
 mod feature_configs;
 mod legacy;
-pub use feature_configs::CurrentTimeReminderConfigToml;
-pub use feature_configs::CurrentTimeReminderDeliveryMode;
-pub use feature_configs::CurrentTimeSource;
 pub use feature_configs::MultiAgentV2ConfigToml;
-pub use feature_configs::NetworkProxyConfigToml;
-pub use feature_configs::NetworkProxyDomainPermissionToml;
-pub use feature_configs::NetworkProxyModeToml;
-pub use feature_configs::NetworkProxyUnixSocketPermissionToml;
-use feature_configs::RemovedAppsMcpPathOverrideConfigToml;
-use feature_configs::RemovedCodeModeConfigToml;
-pub use feature_configs::RolloutBudgetConfigToml;
 pub use feature_configs::TokenBudgetConfigToml;
 pub use feature_configs::TokenUsageOptimizerConfigToml;
 pub use feature_configs::TokenUsageOptimizerLevel;
@@ -48,15 +38,13 @@ pub enum Stage {
     Stable,
     /// Deprecated feature that should not be used anymore.
     Deprecated,
-    /// The feature flag is useless but kept for backward compatibility reason.
-    Removed,
 }
 
 impl Stage {
     pub fn experimental_menu_name(self) -> Option<&'static str> {
         match self {
             Stage::Experimental { name, .. } => Some(name),
-            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated | Stage::Removed => None,
+            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated => None,
         }
     }
 
@@ -65,7 +53,7 @@ impl Stage {
             Stage::Experimental {
                 menu_description, ..
             } => Some(menu_description),
-            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated | Stage::Removed => None,
+            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated => None,
         }
     }
 
@@ -75,7 +63,7 @@ impl Stage {
                 announcement: "", ..
             } => None,
             Stage::Experimental { announcement, .. } => Some(announcement),
-            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated | Stage::Removed => None,
+            Stage::UnderDevelopment | Stage::Stable | Stage::Deprecated => None,
         }
     }
 }
@@ -91,95 +79,28 @@ pub enum Feature {
     /// Store CLI auth in the encrypted local secrets backend when keyring storage is selected.
     SecretAuthStorage,
 
-    // Experimental
-    /// Removed compatibility flag for the deleted JavaScript code mode.
-    CodeMode,
-    /// Removed compatibility flag for the deleted code mode buffered exec timeout.
-    CodeModeBufferedExec,
-    /// Removed compatibility flag for the deleted code mode host process.
-    CodeModeHost,
-    /// Removed compatibility flag for the deleted code-mode-only tool surface.
-    CodeModeOnly,
     /// Use the single unified PTY-backed exec tool.
     UnifiedExec,
-    /// Route shell tool execution through the zsh exec bridge.
-    ShellZshFork,
-    /// Allow unified exec to compose with the zsh exec bridge.
-    ///
-    /// This flag is only a composition gate. Enabling it by itself must not turn
-    /// on either `unified_exec` or `shell_zsh_fork` because those features have
-    /// separate rollout and enterprise controls.
-    UnifiedExecZshFork,
-    /// Removed compatibility flag. Transcript scrollback reflow on terminal resize is always on.
-    TerminalResizeReflow,
-    /// Add terminal-specific visualization guidance to TUI developer instructions.
-    TerminalVisualizationInstructions,
-    /// Stream structured progress while apply_patch input is being generated.
-    ApplyPatchStreamingEvents,
-    /// Allow exec tools to request additional permissions while staying sandboxed.
-    ExecPermissionApprovals,
-    /// Expose the built-in request_permissions tool.
-    RequestPermissionsTool,
-    /// Allow the model to request web searches that fetch live content.
-    WebSearchRequest,
-    /// Allow the model to request web searches that fetch cached content.
-    /// Takes precedence over `WebSearchRequest`.
-    WebSearchCached,
     /// Expose the extension-backed standalone web search tool.
     StandaloneWebSearch,
-    /// Use the legacy Landlock Linux sandbox fallback instead of the default
-    /// bubblewrap pipeline.
-    UseLegacyLandlock,
     /// Experimental shell snapshotting.
     ShellSnapshot,
-    /// Allow turns to start while selected executors are still starting.
-    DeferredExecutor,
-    /// Enable runtime metrics snapshots via a manual reader.
-    RuntimeMetrics,
-    /// Enable startup memory extraction and file-backed memory consolidation.
-    MemoryTool,
-    /// Enable importing project-scoped memory from external agents.
-    ExternalAgentMemoryImport,
     /// Compress cold local thread-store rollout files.
     LocalThreadStoreCompression,
-    /// Enable the Chronicle sidecar for passive screen-context memories.
-    Chronicle,
     /// Compress request bodies (zstd) when sending streaming requests to xkodr-backend.
     EnableRequestCompression,
-    /// Start the managed network proxy for sandboxed sessions.
-    NetworkProxy,
     /// Respect host system proxy settings for Xkodr-owned network clients.
     RespectSystemProxy,
     /// Enable collab tools.
     Collab,
     /// Enable task-path-based multi-agent routing.
     MultiAgentV2,
-    /// Removed compatibility flag retained as a no-op.
-    MultiAgentMode,
-    /// Removed compatibility flag for the deleted agent-job tools.
-    SpawnCsv,
-    /// Removed compatibility flag for the deleted Xkodr Apps (connectors) integration.
-    Apps,
-    /// Enable MCP apps.
-    EnableMcpApps,
-    /// Removed compatibility flag for the legacy Apps MCP path override.
-    AppsMcpPathOverride,
-    /// Removed compatibility flag retained as a no-op now that tool_search is always enabled.
-    ToolSearch,
-    /// Removed compatibility flag. MCP tools are always deferred when tool_search is available.
-    ToolSearchAlwaysDeferMcpTools,
     /// Expose MCP model-visible namespaces without the legacy `mcp__` prefix.
     NonPrefixedMcpToolNames,
     /// Enable OpenAI developer docs MCP server.
     OpenaiDeveloperDocs,
-    /// Removed: discoverable tool suggestions. Retained as a no-op key.
-    ToolSuggest,
     /// Enable plugins.
     Plugins,
-    /// Discover selected-root plugin and skill manifests through one high-level exec-server RPC.
-    ExecutorCapabilityDiscovery,
-    /// Removed compatibility flag for plugin-bundled lifecycle hooks.
-    PluginHooks,
     /// Allow the in-app browser pane in desktop apps.
     ///
     /// Requirements-only gate: this should be set from requirements, not user config.
@@ -200,54 +121,30 @@ pub enum Feature {
     ///
     /// Requirements-only gate: this should be set from requirements, not user config.
     ComputerUse,
-    /// Removed: remote plugin catalog. Retained as a no-op key.
-    RemotePlugin,
-    /// Removed: remote plugin sharing flows. Retained as a no-op key.
-    PluginSharing,
-    /// Removed compatibility flag retained as a no-op.
-    ExternalMigration,
     /// Enable extension-backed image generation.
     ImageGeneration,
-    /// Removed compatibility flag for always-on centralized image preparation.
-    ResizeAllImages,
-    /// Generate Responses API item IDs for client-created history items.
-    ItemIds,
     /// Request sequential cutoff reasoning summary delivery.
     ConcurrentReasoningSummaries,
     /// Allow prompting and installing missing MCP dependencies.
     SkillMcpDependencyInstall,
     /// Run cheap skill-search methods in shadow mode and emit experiment metrics.
     SkillSearch,
-    /// Removed compatibility flag for deleted skill env var dependency prompting.
-    SkillEnvVarDependencyPrompt,
     /// Enable the unified mention popup used by default in the TUI.
     MentionsV2,
     /// Allow request_user_input in Default collaboration mode.
     DefaultModeRequestUserInput,
-    /// Enable automatic review for approval prompts.
-    GuardianApproval,
     /// Enable persisted thread goals and automatic goal continuation.
     Goals,
     /// Add current context-window metadata to model-visible context.
     TokenBudget,
     /// Enable content-aware reduction of tool output before it enters history.
     TokenUsageOptimizer,
-    /// Track and report a shared token budget across a session's agent threads.
-    RolloutBudget,
-    /// Add current-time reminders to model-visible context.
-    CurrentTimeReminder,
     /// Route MCP tool approval prompts through the MCP elicitation request path.
     ToolCallMcpElicitation,
     /// Prompt Xkodr Apps connector auth failures through MCP URL elicitations.
     AuthElicitation,
-    /// Enable personality selection in the TUI.
-    Personality,
-    /// Enable native artifact tools.
-    Artifact,
     /// Enable Fast mode selection in the TUI and request layer.
     FastMode,
-    /// Removed: realtime voice conversation mode.
-    RealtimeConversation,
     /// Prevent idle system sleep while a turn is actively running.
     PreventIdleSleep,
     /// Enable remote compaction v2 over the normal Responses API.
@@ -258,56 +155,6 @@ pub enum Feature {
     WorkspaceDependencies,
     /// Enable experimental model-router configuration and policy activation.
     ModelRouter,
-
-    // Removed
-    /// Removed compatibility flag retained as a no-op so old configs can
-    /// still parse `undo`.
-    GhostCommit,
-    /// Removed compatibility flag for the deleted JavaScript REPL feature.
-    JsRepl,
-    /// Removed compatibility flag for the deleted JavaScript REPL tool-only mode.
-    JsReplToolsOnly,
-    /// Legacy search-tool feature flag kept for backward compatibility.
-    SearchTool,
-    /// Removed legacy Linux bubblewrap opt-in flag retained as a no-op so old
-    /// wrappers and config can still parse it.
-    UseLinuxSandboxBwrap,
-    /// Allow the model to request approval and propose exec rules.
-    RequestRule,
-    /// Enable Windows sandbox (restricted token) on Windows.
-    WindowsSandbox,
-    /// Use the elevated Windows sandbox pipeline (setup + runner).
-    WindowsSandboxElevated,
-    /// Legacy remote models flag kept for backward compatibility.
-    RemoteModels,
-    /// Removed legacy git commit attribution guidance flag.
-    XkodrGitCommit,
-    /// Persist rollout metadata to a local SQLite database.
-    Sqlite,
-    /// Removed compatibility flag for the deleted apply_patch fallback feature.
-    ApplyPatchFreeform,
-    /// Removed compatibility flag for the deleted unavailable-tool placeholder backfill.
-    UnavailableDummyTools,
-    /// Steer feature flag - when enabled, Enter submits immediately instead of queuing.
-    /// Kept for config backward compatibility; behavior is always steer-enabled.
-    Steer,
-    /// Enable collaboration modes (Plan, Default).
-    /// Kept for config backward compatibility; behavior is always collaboration-modes-enabled.
-    CollaborationModes,
-    /// Removed compatibility flag for the deleted remote control feature.
-    RemoteControl,
-    /// Removed compatibility flag retained as a no-op so old wrappers can
-    /// still pass `--enable image_detail_original`.
-    ImageDetailOriginal,
-    /// Removed compatibility flag. The TUI now always uses the app-server implementation.
-    TuiAppServer,
-    /// Removed compatibility flag retained as a no-op now that workspace owner
-    /// usage nudges are always enabled.
-    WorkspaceOwnerUsageNudge,
-    /// Legacy rollout flag for Responses API WebSocket transport experiments.
-    ResponsesWebsockets,
-    /// Legacy rollout flag for Responses API WebSocket transport v2 experiments.
-    ResponsesWebsocketsV2,
 }
 
 impl Feature {
@@ -346,28 +193,10 @@ pub struct Features {
     legacy_usages: BTreeSet<LegacyFeatureUsage>,
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct FeatureOverrides {
-    pub web_search_request: Option<bool>,
-}
-
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FeatureConfigSource<'a> {
     pub features: Option<&'a FeaturesToml>,
     pub experimental_use_unified_exec_tool: Option<bool>,
-}
-
-impl FeatureOverrides {
-    fn apply(self, features: &mut Features) {
-        if let Some(enabled) = self.web_search_request {
-            if enabled {
-                features.enable(Feature::WebSearchRequest);
-            } else {
-                features.disable(Feature::WebSearchRequest);
-            }
-            features.record_legacy_usage("web_search_request", Feature::WebSearchRequest);
-        }
-    }
 }
 
 impl Features {
@@ -387,10 +216,6 @@ impl Features {
 
     pub fn enabled(&self, f: Feature) -> bool {
         self.enabled.contains(&f)
-    }
-
-    pub fn use_legacy_landlock(&self) -> bool {
-        self.enabled(Feature::UseLegacyLandlock)
     }
 
     pub fn enable(&mut self, f: Feature) -> &mut Self {
@@ -434,9 +259,6 @@ impl Features {
 
     pub fn emit_metrics(&self, otel: &SessionTelemetry) {
         for feature in FEATURES {
-            if matches!(feature.stage, Stage::Removed) {
-                continue;
-            }
             if self.enabled(feature.id) != feature.default_enabled {
                 otel.counter(
                     "xkodr.feature.state",
@@ -453,73 +275,12 @@ impl Features {
     /// Apply a table of key -> bool toggles (e.g. from TOML).
     pub fn apply_map(&mut self, m: &BTreeMap<String, bool>) {
         for (k, v) in m {
-            match k.as_str() {
-                "web_search_request" => {
-                    self.record_legacy_usage_force(
-                        "features.web_search_request",
-                        Feature::WebSearchRequest,
-                    );
-                }
-                "web_search_cached" => {
-                    self.record_legacy_usage_force(
-                        "features.web_search_cached",
-                        Feature::WebSearchCached,
-                    );
-                }
-                "tui_app_server" => {
-                    continue;
-                }
-                "undo" => {
-                    continue;
-                }
-                "js_repl"
-                | "code_mode"
-                | "code_mode_buffered_exec"
-                | "code_mode_host"
-                | "code_mode_only" => {
-                    continue;
-                }
-                "js_repl_tools_only" => {
-                    continue;
-                }
-                "remote_control" => {
-                    continue;
-                }
-                "apply_patch_freeform" => {
-                    continue;
-                }
-                "tool_search" | "tool_search_always_defer_mcp_tools" | "apps_mcp_path_override" => {
-                    continue;
-                }
-                "image_detail_original" | "resize_all_images" => {
-                    continue;
-                }
-                "plugin_hooks" => {
-                    continue;
-                }
-                "skill_env_var_dependency_prompt" => {
-                    continue;
-                }
-                "terminal_resize_reflow" => {
-                    continue;
-                }
-                "use_legacy_landlock" => {
-                    self.record_legacy_usage_force(
-                        "features.use_legacy_landlock",
-                        Feature::UseLegacyLandlock,
-                    );
-                }
-                _ => {}
-            }
             if k == "imagegenext" && m.contains_key(Feature::ImageGeneration.key()) {
                 self.record_legacy_usage(k, Feature::ImageGeneration);
                 continue;
             }
             match feature_for_key(k) {
                 Some(feat) => {
-                    if matches!(feat, Feature::TuiAppServer) {
-                        continue;
-                    }
                     if k != feat.key() {
                         self.record_legacy_usage(k.as_str(), feat);
                     }
@@ -536,11 +297,7 @@ impl Features {
         }
     }
 
-    pub fn from_sources(
-        base: FeatureConfigSource<'_>,
-        profile: FeatureConfigSource<'_>,
-        overrides: FeatureOverrides,
-    ) -> Self {
+    pub fn from_sources(base: FeatureConfigSource<'_>, profile: FeatureConfigSource<'_>) -> Self {
         let mut features = Features::with_defaults();
 
         for source in [base, profile] {
@@ -554,8 +311,6 @@ impl Features {
             }
         }
 
-        overrides.apply(&mut features);
-
         features
     }
 
@@ -566,56 +321,20 @@ impl Features {
 
 fn legacy_usage_notice(alias: &str, feature: Feature) -> (String, Option<String>) {
     let canonical = feature.key();
-    match feature {
-        Feature::WebSearchRequest | Feature::WebSearchCached => {
-            let label = match alias {
-                "web_search" => "[features].web_search",
-                "features.web_search_request" | "web_search_request" => {
-                    "[features].web_search_request"
-                }
-                "features.web_search_cached" | "web_search_cached" => {
-                    "[features].web_search_cached"
-                }
-                _ => alias,
-            };
-            let summary =
-                format!("`{label}` is deprecated because web search is enabled by default.");
-            (summary, Some(web_search_details().to_string()))
-        }
-        Feature::UseLegacyLandlock => {
-            let label = match alias {
-                "features.use_legacy_landlock" | "use_legacy_landlock" => {
-                    "[features].use_legacy_landlock"
-                }
-                _ => alias,
-            };
-            let summary = format!("`{label}` is deprecated and will be removed soon.");
-            let details =
-                "Remove this setting to stop opting into the legacy Linux sandbox behavior."
-                    .to_string();
-            (summary, Some(details))
-        }
-        _ => {
-            let label = if alias.contains('.') || alias.starts_with('[') {
-                alias.to_string()
-            } else {
-                format!("[features].{alias}")
-            };
-            let summary = format!("`{label}` is deprecated. Use `[features].{canonical}` instead.");
-            let details = if alias == canonical {
-                None
-            } else {
-                Some(format!(
-                    "Enable it with `--enable {canonical}` or `[features].{canonical}` in config.toml. See https://developers.openai.com/codex/config-basic#feature-flags for details."
-                ))
-            };
-            (summary, details)
-        }
-    }
-}
-
-fn web_search_details() -> &'static str {
-    "Set `web_search` to `\"live\"`, `\"indexed\"`, `\"cached\"`, or `\"disabled\"` at the top level (or under a profile) in config.toml if you want to override it."
+    let label = if alias.contains('.') || alias.starts_with('[') {
+        alias.to_string()
+    } else {
+        format!("[features].{alias}")
+    };
+    let summary = format!("`{label}` is deprecated. Use `[features].{canonical}` instead.");
+    let details = if alias == canonical {
+        None
+    } else {
+        Some(format!(
+            "Enable it with `--enable {canonical}` or `[features].{canonical}` in config.toml. See https://developers.openai.com/codex/config-basic#feature-flags for details."
+        ))
+    };
+    (summary, details)
 }
 
 /// Keys accepted in `[features]` tables.
@@ -643,23 +362,12 @@ pub fn is_known_feature_key(key: &str) -> bool {
 /// Deserializable features table for TOML.
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, JsonSchema)]
 pub struct FeaturesToml {
-    #[serde(default, rename = "code_mode", skip_serializing)]
-    #[schemars(skip)]
-    removed_code_mode: Option<FeatureToml<RemovedCodeModeConfigToml>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multi_agent_v2: Option<FeatureToml<MultiAgentV2ConfigToml>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_budget: Option<FeatureToml<TokenBudgetConfigToml>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_usage_optimizer: Option<FeatureToml<TokenUsageOptimizerConfigToml>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rollout_budget: Option<FeatureToml<RolloutBudgetConfigToml>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub current_time_reminder: Option<FeatureToml<CurrentTimeReminderConfigToml>>,
-    #[serde(default, rename = "apps_mcp_path_override", skip_serializing)]
-    #[schemars(skip)]
-    removed_apps_mcp_path_override: Option<FeatureToml<RemovedAppsMcpPathOverrideConfigToml>>,
-    pub network_proxy: Option<FeatureToml<NetworkProxyConfigToml>>,
     /// Boolean feature toggles keyed by canonical or legacy feature name.
     #[serde(flatten)]
     entries: BTreeMap<String, bool>,
@@ -673,15 +381,6 @@ impl Features {
 }
 
 impl FeaturesToml {
-    /// Removes compatibility-only inputs that no longer affect runtime
-    /// behavior or belong in newly materialized config.
-    pub fn clear_removed_compatibility_entries(&mut self) {
-        self.removed_apps_mcp_path_override = None;
-        self.entries.remove("apps_mcp_path_override");
-        self.removed_code_mode = None;
-        self.entries.remove("code_mode");
-    }
-
     pub fn entries(&self) -> BTreeMap<String, bool> {
         let mut entries = self.entries.clone();
         if let Some(enabled) = self.multi_agent_v2.as_ref().and_then(FeatureToml::enabled) {
@@ -697,33 +396,14 @@ impl FeaturesToml {
         {
             entries.insert(Feature::TokenUsageOptimizer.key().to_string(), enabled);
         }
-        if let Some(enabled) = self.rollout_budget.as_ref().and_then(FeatureToml::enabled) {
-            entries.insert(Feature::RolloutBudget.key().to_string(), enabled);
-        }
-        if let Some(enabled) = self
-            .current_time_reminder
-            .as_ref()
-            .and_then(FeatureToml::enabled)
-        {
-            entries.insert(Feature::CurrentTimeReminder.key().to_string(), enabled);
-        }
-        if let Some(enabled) = self.network_proxy.as_ref().and_then(FeatureToml::enabled) {
-            entries.insert(Feature::NetworkProxy.key().to_string(), enabled);
-        }
         entries
     }
 
     pub fn materialize_resolved_enabled(&mut self, features: &Features) {
-        self.clear_removed_compatibility_entries();
         let Self {
-            removed_code_mode: _,
             multi_agent_v2,
             token_budget,
             token_usage_optimizer,
-            rollout_budget,
-            current_time_reminder,
-            removed_apps_mcp_path_override: _,
-            network_proxy,
             entries,
         } = self;
         for key in legacy::legacy_feature_keys() {
@@ -737,12 +417,6 @@ impl FeaturesToml {
                 materialize_resolved_feature_enabled(token_budget, enabled);
             } else if spec.id == Feature::TokenUsageOptimizer {
                 materialize_resolved_feature_enabled(token_usage_optimizer, enabled);
-            } else if spec.id == Feature::RolloutBudget {
-                materialize_resolved_feature_enabled(rollout_budget, enabled);
-            } else if spec.id == Feature::CurrentTimeReminder {
-                materialize_resolved_feature_enabled(current_time_reminder, enabled);
-            } else if spec.id == Feature::NetworkProxy {
-                materialize_resolved_feature_enabled(network_proxy, enabled);
             } else {
                 entries.insert(spec.key.to_string(), enabled);
             }
@@ -813,12 +487,6 @@ pub struct FeatureSpec {
 pub const FEATURES: &[FeatureSpec] = &[
     // Stable features.
     FeatureSpec {
-        id: Feature::GhostCommit,
-        key: "undo",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::ShellTool,
         key: "shell_tool",
         stage: Stage::Stable,
@@ -837,154 +505,22 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: !cfg!(windows),
     },
     FeatureSpec {
-        id: Feature::ShellZshFork,
-        key: "shell_zsh_fork",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::UnifiedExecZshFork,
-        key: "unified_exec_zsh_fork",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::ShellSnapshot,
         key: "shell_snapshot",
         stage: Stage::Stable,
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::DeferredExecutor,
-        key: "deferred_executor",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::JsRepl,
-        key: "js_repl",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CodeMode,
-        key: "code_mode",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CodeModeBufferedExec,
-        key: "code_mode_buffered_exec",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CodeModeHost,
-        key: "code_mode_host",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CodeModeOnly,
-        key: "code_mode_only",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::JsReplToolsOnly,
-        key: "js_repl_tools_only",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::TerminalResizeReflow,
-        key: "terminal_resize_reflow",
-        stage: Stage::Removed,
-        default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::WebSearchRequest,
-        key: "web_search_request",
-        stage: Stage::Deprecated,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::WebSearchCached,
-        key: "web_search_cached",
-        stage: Stage::Deprecated,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::StandaloneWebSearch,
         key: "standalone_web_search",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::SearchTool,
-        key: "search_tool",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::XkodrGitCommit,
-        key: "xkodr_git_commit",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::RuntimeMetrics,
-        key: "runtime_metrics",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::Sqlite,
-        key: "sqlite",
-        stage: Stage::Removed,
+        stage: Stage::Stable,
         default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::MemoryTool,
-        key: "memories",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ExternalAgentMemoryImport,
-        key: "external_agent_memory_import",
-        stage: Stage::Removed,
-        default_enabled: false,
     },
     FeatureSpec {
         id: Feature::LocalThreadStoreCompression,
         key: "local_thread_store_compression",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::Chronicle,
-        key: "chronicle",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ApplyPatchFreeform,
-        key: "apply_patch_freeform",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ApplyPatchStreamingEvents,
-        key: "apply_patch_streaming_events",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ExecPermissionApprovals,
-        key: "exec_permission_approvals",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
+        stage: Stage::Stable,
+        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::XkodrHooks,
@@ -993,68 +529,16 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::RequestPermissionsTool,
-        key: "request_permissions_tool",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::UseLinuxSandboxBwrap,
-        key: "use_linux_sandbox_bwrap",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::UseLegacyLandlock,
-        key: "use_legacy_landlock",
-        stage: Stage::Deprecated,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::RequestRule,
-        key: "request_rule",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::WindowsSandbox,
-        key: "experimental_windows_sandbox",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::WindowsSandboxElevated,
-        key: "elevated_windows_sandbox",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::RemoteModels,
-        key: "remote_models",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::EnableRequestCompression,
         key: "enable_request_compression",
         stage: Stage::Stable,
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::NetworkProxy,
-        key: "network_proxy",
-        stage: Stage::Experimental {
-            name: "Network proxy",
-            menu_description: "Apply network proxy restrictions to sandboxed sessions that already have network access.",
-            announcement: "NEW: Network proxy can now be enabled from /experimental. Restart Xkodr after enabling it.",
-        },
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::RespectSystemProxy,
         key: "respect_system_proxy",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
+        stage: Stage::Stable,
+        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::Collab,
@@ -1069,52 +553,10 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::MultiAgentMode,
-        key: "multi_agent_mode",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::SpawnCsv,
-        key: "enable_fanout",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::Apps,
-        key: "apps",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::EnableMcpApps,
-        key: "enable_mcp_apps",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::AppsMcpPathOverride,
-        key: "apps_mcp_path_override",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ToolSearch,
-        key: "tool_search",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ToolSearchAlwaysDeferMcpTools,
-        key: "tool_search_always_defer_mcp_tools",
-        stage: Stage::Removed,
-        default_enabled: true,
-    },
-    FeatureSpec {
         id: Feature::NonPrefixedMcpToolNames,
         key: "non_prefixed_mcp_tool_names",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
+        stage: Stage::Stable,
+        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::OpenaiDeveloperDocs,
@@ -1123,34 +565,10 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: false,
     },
     FeatureSpec {
-        id: Feature::UnavailableDummyTools,
-        key: "unavailable_dummy_tools",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ToolSuggest,
-        key: "tool_suggest",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::Plugins,
         key: "plugins",
         stage: Stage::Stable,
         default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::ExecutorCapabilityDiscovery,
-        key: "executor_capability_discovery",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::PluginHooks,
-        key: "plugin_hooks",
-        stage: Stage::Removed,
-        default_enabled: false,
     },
     FeatureSpec {
         id: Feature::InAppBrowser,
@@ -1183,46 +601,16 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::RemotePlugin,
-        key: "remote_plugin",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::PluginSharing,
-        key: "plugin_sharing",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ExternalMigration,
-        key: "external_migration",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::ImageGeneration,
         key: "image_generation",
         stage: Stage::Stable,
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::ResizeAllImages,
-        key: "resize_all_images",
-        stage: Stage::Removed,
-        default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::ItemIds,
-        key: "item_ids",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::ConcurrentReasoningSummaries,
         key: "concurrent_reasoning_summaries",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
+        stage: Stage::Stable,
+        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::SkillMcpDependencyInstall,
@@ -1237,21 +625,9 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::SkillEnvVarDependencyPrompt,
-        key: "skill_env_var_dependency_prompt",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::MentionsV2,
         key: "mentions_v2",
         stage: Stage::Stable,
-        default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::Steer,
-        key: "steer",
-        stage: Stage::Removed,
         default_enabled: true,
     },
     FeatureSpec {
@@ -1259,18 +635,6 @@ pub const FEATURES: &[FeatureSpec] = &[
         key: "default_mode_request_user_input",
         stage: Stage::Stable,
         default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::TerminalVisualizationInstructions,
-        key: "terminal_visualization_instructions",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::GuardianApproval,
-        key: "guardian_approval",
-        stage: Stage::Removed,
-        default_enabled: false,
     },
     FeatureSpec {
         id: Feature::Goals,
@@ -1281,32 +645,14 @@ pub const FEATURES: &[FeatureSpec] = &[
     FeatureSpec {
         id: Feature::TokenBudget,
         key: "token_budget",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
+        stage: Stage::Stable,
+        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::TokenUsageOptimizer,
         key: "token_usage_optimizer",
         stage: Stage::UnderDevelopment,
         default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::RolloutBudget,
-        key: "rollout_budget",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CurrentTimeReminder,
-        key: "current_time_reminder",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::CollaborationModes,
-        key: "collaboration_modes",
-        stage: Stage::Removed,
-        default_enabled: true,
     },
     FeatureSpec {
         id: Feature::ToolCallMcpElicitation,
@@ -1321,45 +667,9 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: true,
     },
     FeatureSpec {
-        id: Feature::Personality,
-        key: "personality",
-        stage: Stage::Stable,
-        default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::Artifact,
-        key: "artifact",
-        stage: Stage::UnderDevelopment,
-        default_enabled: false,
-    },
-    FeatureSpec {
         id: Feature::FastMode,
         key: "fast_mode",
         stage: Stage::Stable,
-        default_enabled: true,
-    },
-    FeatureSpec {
-        id: Feature::RealtimeConversation,
-        key: "realtime_conversation",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::RemoteControl,
-        key: "remote_control",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ImageDetailOriginal,
-        key: "image_detail_original",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::TuiAppServer,
-        key: "tui_app_server",
-        stage: Stage::Removed,
         default_enabled: true,
     },
     FeatureSpec {
@@ -1378,24 +688,6 @@ pub const FEATURES: &[FeatureSpec] = &[
         } else {
             Stage::UnderDevelopment
         },
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::WorkspaceOwnerUsageNudge,
-        key: "workspace_owner_usage_nudge",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ResponsesWebsockets,
-        key: "responses_websockets",
-        stage: Stage::Removed,
-        default_enabled: false,
-    },
-    FeatureSpec {
-        id: Feature::ResponsesWebsocketsV2,
-        key: "responses_websockets_v2",
-        stage: Stage::Removed,
         default_enabled: false,
     },
     FeatureSpec {

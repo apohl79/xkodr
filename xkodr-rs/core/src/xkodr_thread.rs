@@ -17,7 +17,6 @@ use xkodr_features::Feature;
 use xkodr_otel::SessionTelemetry;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::CollaborationMode;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 use xkodr_protocol::error::Result as XkodrResult;
 use xkodr_protocol::error::XkodrErr;
@@ -69,7 +68,6 @@ pub struct ThreadConfigSnapshot {
     pub ephemeral: bool,
     pub reasoning_effort: Option<ReasoningEffort>,
     pub reasoning_summary: Option<ReasoningSummary>,
-    pub personality: Option<Personality>,
     pub collaboration_mode: CollaborationMode,
     pub session_source: SessionSource,
     pub history_mode: ThreadHistoryMode,
@@ -151,7 +149,6 @@ pub struct XkodrThreadSettingsOverrides {
     pub summary: Option<ReasoningSummary>,
     pub service_tier: Option<Option<String>>,
     pub collaboration_mode: Option<CollaborationMode>,
-    pub personality: Option<Personality>,
     pub model_provider_id: Option<String>,
 }
 
@@ -435,7 +432,6 @@ impl XkodrThread {
             summary,
             service_tier,
             collaboration_mode,
-            personality,
             model_provider_id,
         } = overrides;
         let current_collaboration_mode = self.session.collaboration_mode().await;
@@ -469,7 +465,6 @@ impl XkodrThread {
             base_instructions,
             reasoning_summary: summary,
             service_tier,
-            personality,
             model_provider_id,
             ..Default::default()
         }

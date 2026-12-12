@@ -338,34 +338,6 @@
           "default": null,
           "description": "Optional feature toggles scoped to this profile.",
           "properties": {
-            "apply_patch_freeform": {
-              "type": "boolean"
-            },
-            "apply_patch_streaming_events": {
-              "type": "boolean"
-            },
-            "apps": {
-              "type": "boolean"
-            },
-            "apps_mcp_path_override": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "path": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
-                }
-              ]
-            },
             "auth_elicitation": {
               "type": "boolean"
             },
@@ -378,50 +350,7 @@
             "browser_use_full_cdp_access": {
               "type": "boolean"
             },
-            "chronicle": {
-              "type": "boolean"
-            },
-            "code_mode": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "direct_only_tool_namespaces": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "excluded_tool_namespaces": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "type": "object"
-                }
-              ]
-            },
-            "code_mode_buffered_exec": {
-              "type": "boolean"
-            },
-            "code_mode_host": {
-              "type": "boolean"
-            },
-            "code_mode_only": {
-              "type": "boolean"
-            },
             "collab": {
-              "type": "boolean"
-            },
-            "collaboration_modes": {
               "type": "boolean"
             },
             "computer_use": {
@@ -430,49 +359,13 @@
             "concurrent_reasoning_summaries": {
               "type": "boolean"
             },
-            "connectors": {
-              "type": "boolean"
-            },
-            "current_time_reminder": {
-              "$ref": "#/definitions/FeatureToml_for_CurrentTimeReminderConfigToml"
-            },
             "default_mode_request_user_input": {
-              "type": "boolean"
-            },
-            "deferred_executor": {
-              "type": "boolean"
-            },
-            "elevated_windows_sandbox": {
-              "type": "boolean"
-            },
-            "enable_experimental_windows_sandbox": {
-              "type": "boolean"
-            },
-            "enable_fanout": {
-              "type": "boolean"
-            },
-            "enable_mcp_apps": {
               "type": "boolean"
             },
             "enable_request_compression": {
               "type": "boolean"
             },
-            "exec_permission_approvals": {
-              "type": "boolean"
-            },
-            "executor_capability_discovery": {
-              "type": "boolean"
-            },
             "experimental_use_unified_exec_tool": {
-              "type": "boolean"
-            },
-            "experimental_windows_sandbox": {
-              "type": "boolean"
-            },
-            "external_agent_memory_import": {
-              "type": "boolean"
-            },
-            "external_migration": {
               "type": "boolean"
             },
             "fast_mode": {
@@ -481,13 +374,7 @@
             "goals": {
               "type": "boolean"
             },
-            "guardian_approval": {
-              "type": "boolean"
-            },
             "hooks": {
-              "type": "boolean"
-            },
-            "image_detail_original": {
               "type": "boolean"
             },
             "image_generation": {
@@ -499,22 +386,7 @@
             "in_app_browser": {
               "type": "boolean"
             },
-            "item_ids": {
-              "type": "boolean"
-            },
-            "js_repl": {
-              "type": "boolean"
-            },
-            "js_repl_tools_only": {
-              "type": "boolean"
-            },
             "local_thread_store_compression": {
-              "type": "boolean"
-            },
-            "memories": {
-              "type": "boolean"
-            },
-            "memory_tool": {
               "type": "boolean"
             },
             "mentions_v2": {
@@ -526,28 +398,13 @@
             "multi_agent": {
               "type": "boolean"
             },
-            "multi_agent_mode": {
-              "type": "boolean"
-            },
             "multi_agent_v2": {
               "$ref": "#/definitions/FeatureToml_for_MultiAgentV2ConfigToml"
-            },
-            "network_proxy": {
-              "$ref": "#/definitions/FeatureToml_for_NetworkProxyConfigToml"
             },
             "non_prefixed_mcp_tool_names": {
               "type": "boolean"
             },
             "openai_developer_docs": {
-              "type": "boolean"
-            },
-            "personality": {
-              "type": "boolean"
-            },
-            "plugin_hooks": {
-              "type": "boolean"
-            },
-            "plugin_sharing": {
               "type": "boolean"
             },
             "plugins": {
@@ -556,49 +413,10 @@
             "prevent_idle_sleep": {
               "type": "boolean"
             },
-            "realtime_conversation": {
-              "type": "boolean"
-            },
             "remote_compaction_v2": {
               "type": "boolean"
             },
-            "remote_control": {
-              "type": "boolean"
-            },
-            "remote_models": {
-              "type": "boolean"
-            },
-            "remote_plugin": {
-              "type": "boolean"
-            },
-            "request_permissions": {
-              "type": "boolean"
-            },
-            "request_permissions_tool": {
-              "type": "boolean"
-            },
-            "request_rule": {
-              "type": "boolean"
-            },
-            "resize_all_images": {
-              "type": "boolean"
-            },
             "respect_system_proxy": {
-              "type": "boolean"
-            },
-            "responses_websockets": {
-              "type": "boolean"
-            },
-            "responses_websockets_v2": {
-              "type": "boolean"
-            },
-            "rollout_budget": {
-              "$ref": "#/definitions/FeatureToml_for_RolloutBudgetConfigToml"
-            },
-            "runtime_metrics": {
-              "type": "boolean"
-            },
-            "search_tool": {
               "type": "boolean"
             },
             "secret_auth_storage": {
@@ -610,34 +428,13 @@
             "shell_tool": {
               "type": "boolean"
             },
-            "shell_zsh_fork": {
-              "type": "boolean"
-            },
-            "skill_env_var_dependency_prompt": {
-              "type": "boolean"
-            },
             "skill_mcp_dependency_install": {
               "type": "boolean"
             },
             "skill_search": {
               "type": "boolean"
             },
-            "sqlite": {
-              "type": "boolean"
-            },
             "standalone_web_search": {
-              "type": "boolean"
-            },
-            "steer": {
-              "type": "boolean"
-            },
-            "telepathy": {
-              "type": "boolean"
-            },
-            "terminal_resize_reflow": {
-              "type": "boolean"
-            },
-            "terminal_visualization_instructions": {
               "type": "boolean"
             },
             "token_budget": {
@@ -649,55 +446,13 @@
             "tool_call_mcp_elicitation": {
               "type": "boolean"
             },
-            "tool_search": {
-              "type": "boolean"
-            },
-            "tool_search_always_defer_mcp_tools": {
-              "type": "boolean"
-            },
-            "tool_suggest": {
-              "type": "boolean"
-            },
-            "tui_app_server": {
-              "type": "boolean"
-            },
-            "unavailable_dummy_tools": {
-              "type": "boolean"
-            },
-            "undo": {
-              "type": "boolean"
-            },
             "unified_exec": {
-              "type": "boolean"
-            },
-            "unified_exec_zsh_fork": {
               "type": "boolean"
             },
             "use_agent_identity": {
               "type": "boolean"
             },
-            "use_legacy_landlock": {
-              "type": "boolean"
-            },
-            "use_linux_sandbox_bwrap": {
-              "type": "boolean"
-            },
-            "web_search": {
-              "type": "boolean"
-            },
-            "web_search_cached": {
-              "type": "boolean"
-            },
-            "web_search_request": {
-              "type": "boolean"
-            },
             "workspace_dependencies": {
-              "type": "boolean"
-            },
-            "workspace_owner_usage_nudge": {
-              "type": "boolean"
-            },
-            "xkodr_git_commit": {
               "type": "boolean"
             },
             "xkodr_hooks": {
@@ -754,9 +509,6 @@
         "oss_provider": {
           "type": "string"
         },
-        "personality": {
-          "$ref": "#/definitions/Personality"
-        },
         "plan_mode_reasoning_effort": {
           "$ref": "#/definitions/ReasoningEffort"
         },
@@ -784,56 +536,6 @@
         }
       },
       "type": "object"
-    },
-    "CurrentTimeReminderConfigToml": {
-      "additionalProperties": false,
-      "properties": {
-        "clock_source": {
-          "$ref": "#/definitions/CurrentTimeSource"
-        },
-        "delivery_mode": {
-          "$ref": "#/definitions/CurrentTimeReminderDeliveryMode"
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "reminder_interval_seconds": {
-          "format": "uint64",
-          "minimum": 0.0,
-          "type": "integer"
-        },
-        "sleep_tool": {
-          "description": "Expose the input-interruptible `clock.sleep` tool.",
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "CurrentTimeReminderDeliveryMode": {
-      "description": "Which inference boundaries may receive current-time reminders.",
-      "oneOf": [
-        {
-          "description": "Allow a reminder before any inference request once the interval is due.",
-          "enum": [
-            "any_inference"
-          ],
-          "type": "string"
-        },
-        {
-          "description": "Allow reminders after user input or tool output; new context windows still force one.",
-          "enum": [
-            "after_user_or_tool_output"
-          ],
-          "type": "string"
-        }
-      ]
-    },
-    "CurrentTimeSource": {
-      "enum": [
-        "system",
-        "external"
-      ],
-      "type": "string"
     },
     "DebugConfigLockToml": {
       "additionalProperties": false,
@@ -917,16 +619,6 @@
       },
       "type": "object"
     },
-    "FeatureToml_for_CurrentTimeReminderConfigToml": {
-      "anyOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "$ref": "#/definitions/CurrentTimeReminderConfigToml"
-        }
-      ]
-    },
     "FeatureToml_for_MultiAgentV2ConfigToml": {
       "anyOf": [
         {
@@ -934,26 +626,6 @@
         },
         {
           "$ref": "#/definitions/MultiAgentV2ConfigToml"
-        }
-      ]
-    },
-    "FeatureToml_for_NetworkProxyConfigToml": {
-      "anyOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "$ref": "#/definitions/NetworkProxyConfigToml"
-        }
-      ]
-    },
-    "FeatureToml_for_RolloutBudgetConfigToml": {
-      "anyOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "$ref": "#/definitions/RolloutBudgetConfigToml"
         }
       ]
     },
@@ -1065,11 +737,6 @@
       "properties": {
         "mcp_elicitations": {
           "description": "Whether to allow MCP elicitation prompts.",
-          "type": "boolean"
-        },
-        "request_permissions": {
-          "default": false,
-          "description": "Whether to allow prompts triggered by the `request_permissions` tool.",
           "type": "boolean"
         },
         "rules": {
@@ -1825,257 +1492,13 @@
       },
       "type": "object"
     },
-    "NetworkDomainPermissionToml": {
-      "enum": [
-        "allow",
-        "deny"
-      ],
-      "type": "string"
-    },
-    "NetworkDomainPermissionsToml": {
-      "type": "object"
-    },
-    "NetworkMitmActionToml": {
-      "properties": {
-        "inject_request_headers": {
-          "default": [],
-          "items": {
-            "$ref": "#/definitions/NetworkMitmInjectedHeaderToml"
-          },
-          "type": "array"
-        },
-        "strip_request_headers": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "NetworkMitmHookToml": {
-      "additionalProperties": false,
-      "properties": {
-        "action": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "body": true,
-        "headers": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "default": {},
-          "type": "object"
-        },
-        "host": {
-          "type": "string"
-        },
-        "methods": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "path_prefixes": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "query": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "default": {},
-          "type": "object"
-        }
-      },
-      "required": [
-        "action",
-        "host",
-        "methods",
-        "path_prefixes"
-      ],
-      "type": "object"
-    },
-    "NetworkMitmInjectedHeaderToml": {
-      "properties": {
-        "name": {
-          "default": "",
-          "type": "string"
-        },
-        "prefix": {
-          "default": null,
-          "type": "string"
-        },
-        "secret_env_var": {
-          "default": null,
-          "type": "string"
-        },
-        "secret_file": {
-          "default": null,
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "NetworkMitmToml": {
-      "additionalProperties": false,
-      "properties": {
-        "actions": {
-          "additionalProperties": {
-            "$ref": "#/definitions/NetworkMitmActionToml"
-          },
-          "type": "object"
-        },
-        "hooks": {
-          "additionalProperties": {
-            "$ref": "#/definitions/NetworkMitmHookToml"
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    },
-    "NetworkModeSchema": {
-      "enum": [
-        "limited",
-        "full"
-      ],
-      "type": "string"
-    },
-    "NetworkProxyConfigToml": {
-      "additionalProperties": false,
-      "properties": {
-        "allow_local_binding": {
-          "type": "boolean"
-        },
-        "allow_upstream_proxy": {
-          "type": "boolean"
-        },
-        "dangerously_allow_all_unix_sockets": {
-          "type": "boolean"
-        },
-        "dangerously_allow_non_loopback_proxy": {
-          "type": "boolean"
-        },
-        "domains": {
-          "additionalProperties": {
-            "$ref": "#/definitions/NetworkProxyDomainPermissionToml"
-          },
-          "type": "object"
-        },
-        "enable_socks5": {
-          "type": "boolean"
-        },
-        "enable_socks5_udp": {
-          "type": "boolean"
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "mode": {
-          "$ref": "#/definitions/NetworkProxyModeToml"
-        },
-        "proxy_url": {
-          "type": "string"
-        },
-        "socks_url": {
-          "type": "string"
-        },
-        "unix_sockets": {
-          "additionalProperties": {
-            "$ref": "#/definitions/NetworkProxyUnixSocketPermissionToml"
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    },
-    "NetworkProxyDomainPermissionToml": {
-      "enum": [
-        "allow",
-        "deny"
-      ],
-      "type": "string"
-    },
-    "NetworkProxyModeToml": {
-      "enum": [
-        "limited",
-        "full"
-      ],
-      "type": "string"
-    },
-    "NetworkProxyUnixSocketPermissionToml": {
-      "enum": [
-        "allow",
-        "deny"
-      ],
-      "type": "string"
-    },
     "NetworkToml": {
       "additionalProperties": false,
       "properties": {
-        "allow_local_binding": {
-          "type": "boolean"
-        },
-        "allow_upstream_proxy": {
-          "type": "boolean"
-        },
-        "dangerously_allow_all_unix_sockets": {
-          "type": "boolean"
-        },
-        "dangerously_allow_non_loopback_proxy": {
-          "type": "boolean"
-        },
-        "domains": {
-          "$ref": "#/definitions/NetworkDomainPermissionsToml"
-        },
-        "enable_socks5": {
-          "type": "boolean"
-        },
-        "enable_socks5_udp": {
-          "type": "boolean"
-        },
         "enabled": {
           "type": "boolean"
-        },
-        "mitm": {
-          "$ref": "#/definitions/NetworkMitmToml"
-        },
-        "mode": {
-          "$ref": "#/definitions/NetworkModeSchema"
-        },
-        "proxy_url": {
-          "type": "string"
-        },
-        "socks_url": {
-          "type": "string"
-        },
-        "unix_sockets": {
-          "$ref": "#/definitions/NetworkUnixSocketPermissionsToml"
         }
       },
-      "type": "object"
-    },
-    "NetworkUnixSocketPermissionToml": {
-      "enum": [
-        "allow",
-        "deny"
-      ],
-      "type": "string"
-    },
-    "NetworkUnixSocketPermissionsToml": {
       "type": "object"
     },
     "Notice": {
@@ -2413,14 +1836,6 @@
     },
     "PermissionsToml": {
       "type": "object"
-    },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
-      ],
-      "type": "string"
     },
     "PluginConfig": {
       "additionalProperties": false,
@@ -2891,38 +2306,6 @@
         }
       ]
     },
-    "RolloutBudgetConfigToml": {
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "limit_tokens": {
-          "format": "int64",
-          "minimum": 1.0,
-          "type": "integer"
-        },
-        "prefill_token_weight": {
-          "format": "double",
-          "minimum": 0.0,
-          "type": "number"
-        },
-        "reminder_at_remaining_tokens": {
-          "description": "Remaining weighted-token values that trigger reminders when crossed.",
-          "items": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "sampling_token_weight": {
-          "format": "double",
-          "minimum": 0.0,
-          "type": "number"
-        }
-      },
-      "type": "object"
-    },
     "SandboxMode": {
       "enum": [
         "read-only",
@@ -3031,7 +2414,6 @@
         "prompts.extensionInteraction",
         "prompts.commandExecutionApproval",
         "prompts.fileChangeApproval",
-        "prompts.permissionsApproval",
         "prompts.mcpElicitation"
       ],
       "type": "string"
@@ -4975,34 +4357,6 @@
       "default": null,
       "description": "Centralized feature flags (new). Prefer this over individual toggles.",
       "properties": {
-        "apply_patch_freeform": {
-          "type": "boolean"
-        },
-        "apply_patch_streaming_events": {
-          "type": "boolean"
-        },
-        "apps": {
-          "type": "boolean"
-        },
-        "apps_mcp_path_override": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                },
-                "path": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            }
-          ]
-        },
         "auth_elicitation": {
           "type": "boolean"
         },
@@ -5015,50 +4369,7 @@
         "browser_use_full_cdp_access": {
           "type": "boolean"
         },
-        "chronicle": {
-          "type": "boolean"
-        },
-        "code_mode": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "direct_only_tool_namespaces": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                "enabled": {
-                  "type": "boolean"
-                },
-                "excluded_tool_namespaces": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              },
-              "type": "object"
-            }
-          ]
-        },
-        "code_mode_buffered_exec": {
-          "type": "boolean"
-        },
-        "code_mode_host": {
-          "type": "boolean"
-        },
-        "code_mode_only": {
-          "type": "boolean"
-        },
         "collab": {
-          "type": "boolean"
-        },
-        "collaboration_modes": {
           "type": "boolean"
         },
         "computer_use": {
@@ -5067,49 +4378,13 @@
         "concurrent_reasoning_summaries": {
           "type": "boolean"
         },
-        "connectors": {
-          "type": "boolean"
-        },
-        "current_time_reminder": {
-          "$ref": "#/definitions/FeatureToml_for_CurrentTimeReminderConfigToml"
-        },
         "default_mode_request_user_input": {
-          "type": "boolean"
-        },
-        "deferred_executor": {
-          "type": "boolean"
-        },
-        "elevated_windows_sandbox": {
-          "type": "boolean"
-        },
-        "enable_experimental_windows_sandbox": {
-          "type": "boolean"
-        },
-        "enable_fanout": {
-          "type": "boolean"
-        },
-        "enable_mcp_apps": {
           "type": "boolean"
         },
         "enable_request_compression": {
           "type": "boolean"
         },
-        "exec_permission_approvals": {
-          "type": "boolean"
-        },
-        "executor_capability_discovery": {
-          "type": "boolean"
-        },
         "experimental_use_unified_exec_tool": {
-          "type": "boolean"
-        },
-        "experimental_windows_sandbox": {
-          "type": "boolean"
-        },
-        "external_agent_memory_import": {
-          "type": "boolean"
-        },
-        "external_migration": {
           "type": "boolean"
         },
         "fast_mode": {
@@ -5118,13 +4393,7 @@
         "goals": {
           "type": "boolean"
         },
-        "guardian_approval": {
-          "type": "boolean"
-        },
         "hooks": {
-          "type": "boolean"
-        },
-        "image_detail_original": {
           "type": "boolean"
         },
         "image_generation": {
@@ -5136,22 +4405,7 @@
         "in_app_browser": {
           "type": "boolean"
         },
-        "item_ids": {
-          "type": "boolean"
-        },
-        "js_repl": {
-          "type": "boolean"
-        },
-        "js_repl_tools_only": {
-          "type": "boolean"
-        },
         "local_thread_store_compression": {
-          "type": "boolean"
-        },
-        "memories": {
-          "type": "boolean"
-        },
-        "memory_tool": {
           "type": "boolean"
         },
         "mentions_v2": {
@@ -5163,28 +4417,13 @@
         "multi_agent": {
           "type": "boolean"
         },
-        "multi_agent_mode": {
-          "type": "boolean"
-        },
         "multi_agent_v2": {
           "$ref": "#/definitions/FeatureToml_for_MultiAgentV2ConfigToml"
-        },
-        "network_proxy": {
-          "$ref": "#/definitions/FeatureToml_for_NetworkProxyConfigToml"
         },
         "non_prefixed_mcp_tool_names": {
           "type": "boolean"
         },
         "openai_developer_docs": {
-          "type": "boolean"
-        },
-        "personality": {
-          "type": "boolean"
-        },
-        "plugin_hooks": {
-          "type": "boolean"
-        },
-        "plugin_sharing": {
           "type": "boolean"
         },
         "plugins": {
@@ -5193,49 +4432,10 @@
         "prevent_idle_sleep": {
           "type": "boolean"
         },
-        "realtime_conversation": {
-          "type": "boolean"
-        },
         "remote_compaction_v2": {
           "type": "boolean"
         },
-        "remote_control": {
-          "type": "boolean"
-        },
-        "remote_models": {
-          "type": "boolean"
-        },
-        "remote_plugin": {
-          "type": "boolean"
-        },
-        "request_permissions": {
-          "type": "boolean"
-        },
-        "request_permissions_tool": {
-          "type": "boolean"
-        },
-        "request_rule": {
-          "type": "boolean"
-        },
-        "resize_all_images": {
-          "type": "boolean"
-        },
         "respect_system_proxy": {
-          "type": "boolean"
-        },
-        "responses_websockets": {
-          "type": "boolean"
-        },
-        "responses_websockets_v2": {
-          "type": "boolean"
-        },
-        "rollout_budget": {
-          "$ref": "#/definitions/FeatureToml_for_RolloutBudgetConfigToml"
-        },
-        "runtime_metrics": {
-          "type": "boolean"
-        },
-        "search_tool": {
           "type": "boolean"
         },
         "secret_auth_storage": {
@@ -5247,34 +4447,13 @@
         "shell_tool": {
           "type": "boolean"
         },
-        "shell_zsh_fork": {
-          "type": "boolean"
-        },
-        "skill_env_var_dependency_prompt": {
-          "type": "boolean"
-        },
         "skill_mcp_dependency_install": {
           "type": "boolean"
         },
         "skill_search": {
           "type": "boolean"
         },
-        "sqlite": {
-          "type": "boolean"
-        },
         "standalone_web_search": {
-          "type": "boolean"
-        },
-        "steer": {
-          "type": "boolean"
-        },
-        "telepathy": {
-          "type": "boolean"
-        },
-        "terminal_resize_reflow": {
-          "type": "boolean"
-        },
-        "terminal_visualization_instructions": {
           "type": "boolean"
         },
         "token_budget": {
@@ -5286,55 +4465,13 @@
         "tool_call_mcp_elicitation": {
           "type": "boolean"
         },
-        "tool_search": {
-          "type": "boolean"
-        },
-        "tool_search_always_defer_mcp_tools": {
-          "type": "boolean"
-        },
-        "tool_suggest": {
-          "type": "boolean"
-        },
-        "tui_app_server": {
-          "type": "boolean"
-        },
-        "unavailable_dummy_tools": {
-          "type": "boolean"
-        },
-        "undo": {
-          "type": "boolean"
-        },
         "unified_exec": {
-          "type": "boolean"
-        },
-        "unified_exec_zsh_fork": {
           "type": "boolean"
         },
         "use_agent_identity": {
           "type": "boolean"
         },
-        "use_legacy_landlock": {
-          "type": "boolean"
-        },
-        "use_linux_sandbox_bwrap": {
-          "type": "boolean"
-        },
-        "web_search": {
-          "type": "boolean"
-        },
-        "web_search_cached": {
-          "type": "boolean"
-        },
-        "web_search_request": {
-          "type": "boolean"
-        },
         "workspace_dependencies": {
-          "type": "boolean"
-        },
-        "workspace_owner_usage_nudge": {
-          "type": "boolean"
-        },
-        "xkodr_git_commit": {
           "type": "boolean"
         },
         "xkodr_hooks": {
@@ -5599,14 +4736,6 @@
       ],
       "default": null,
       "description": "Named permissions profiles."
-    },
-    "personality": {
-      "allOf": [
-        {
-          "$ref": "#/definitions/Personality"
-        }
-      ],
-      "description": "Optionally specify a personality for the model"
     },
     "plan_mode_reasoning_effort": {
       "$ref": "#/definitions/ReasoningEffort"

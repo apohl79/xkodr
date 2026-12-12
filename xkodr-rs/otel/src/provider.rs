@@ -98,15 +98,12 @@ impl OtelProvider {
         let metrics = if !metrics_enabled {
             None
         } else {
-            let mut config = MetricsConfig::otlp(
+            let config = MetricsConfig::otlp(
                 settings.environment.clone(),
                 settings.service_name.clone(),
                 settings.service_version.clone(),
                 settings.metrics_exporter.clone(),
             );
-            if settings.runtime_metrics {
-                config = config.with_runtime_reader();
-            }
             Some(MetricsClient::new(config)?)
         };
 

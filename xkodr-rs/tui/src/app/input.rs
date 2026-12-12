@@ -144,11 +144,6 @@ impl App {
 
         let app_keymap_shortcuts_available = self.app_keymap_shortcuts_available();
 
-        if app_keymap_shortcuts_available && self.keymap.app.toggle_vim_mode.is_pressed(key_event) {
-            self.chat_widget.toggle_vim_mode_and_notify();
-            return;
-        }
-
         if app_keymap_shortcuts_available
             && self.keymap.app.toggle_fast_mode.is_pressed(key_event)
             && self.chat_widget.can_toggle_fast_mode_from_keybinding()
@@ -257,18 +252,16 @@ impl App {
         };
     }
 
-    pub(super) fn should_handle_backtrack_esc(&self, key_event: KeyEvent) -> bool {
+    pub(super) fn should_handle_backtrack_esc(&self, _key_event: KeyEvent) -> bool {
         !self.chat_widget.side_conversation_active()
             && self.chat_widget.is_normal_backtrack_mode()
             && self.chat_widget.composer_is_empty()
-            && !self.chat_widget.should_handle_vim_insert_escape(key_event)
     }
 
-    pub(super) fn should_reject_side_backtrack_esc(&self, key_event: KeyEvent) -> bool {
+    pub(super) fn should_reject_side_backtrack_esc(&self, _key_event: KeyEvent) -> bool {
         self.chat_widget.side_conversation_active()
             && self.chat_widget.is_normal_backtrack_mode()
             && self.chat_widget.composer_is_empty()
-            && !self.chat_widget.should_handle_vim_insert_escape(key_event)
     }
 
     pub(super) fn reject_side_backtrack_esc(&mut self) {

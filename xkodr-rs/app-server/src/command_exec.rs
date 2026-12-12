@@ -22,7 +22,6 @@ use xkodr_app_server_protocol::CommandExecWriteParams;
 use xkodr_app_server_protocol::CommandExecWriteResponse;
 use xkodr_app_server_protocol::JSONRPCErrorError;
 use xkodr_app_server_protocol::ServerNotification;
-use xkodr_core::config::StartedNetworkProxy;
 use xkodr_core::exec::ExecExpiration;
 use xkodr_core::exec::ExecExpirationOutcome;
 use xkodr_core::exec::IO_DRAIN_TIMEOUT_MS;
@@ -84,7 +83,6 @@ pub(crate) struct StartCommandExecParams {
     pub(crate) request_id: ConnectionRequestId,
     pub(crate) process_id: Option<String>,
     pub(crate) exec_request: ExecRequest,
-    pub(crate) started_network_proxy: Option<StartedNetworkProxy>,
     pub(crate) tty: bool,
     pub(crate) stream_stdin: bool,
     pub(crate) stream_stdout_stderr: bool,
@@ -144,7 +142,6 @@ impl CommandExecManager {
             request_id,
             process_id,
             exec_request,
-            started_network_proxy,
             tty,
             stream_stdin,
             stream_stdout_stderr,
@@ -239,7 +236,6 @@ impl CommandExecManager {
             }
         };
         tokio::spawn(async move {
-            let _started_network_proxy = started_network_proxy;
             run_command(RunCommandParams {
                 outgoing,
                 request_id: request_id.clone(),

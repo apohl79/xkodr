@@ -38,7 +38,6 @@ use xkodr_login::AuthManager;
 use xkodr_models_manager::manager::SharedModelsManager;
 use xkodr_otel::SessionTelemetry;
 use xkodr_otel::TURN_E2E_DURATION_METRIC;
-use xkodr_otel::TURN_NETWORK_PROXY_METRIC;
 use xkodr_otel::TURN_TOKEN_USAGE_METRIC;
 use xkodr_otel::TURN_TOOL_CALL_METRIC;
 use xkodr_protocol::models::ResponseItem;
@@ -114,22 +113,6 @@ pub(crate) fn interrupted_turn_history_marker(
             })
         }
     }
-}
-
-fn emit_turn_network_proxy_metric(
-    session_telemetry: &SessionTelemetry,
-    network_proxy_active: bool,
-) {
-    let active = if network_proxy_active {
-        "true"
-    } else {
-        "false"
-    };
-    session_telemetry.counter(
-        TURN_NETWORK_PROXY_METRIC,
-        /*inc*/ 1,
-        &[("active", active)],
-    );
 }
 
 pub(crate) fn emit_compact_metric(
@@ -585,22 +568,6 @@ impl Session {
         }
         // Emit token usage metrics.
         {
-            let network_proxy = self.services.network_proxy.load_full();
-            let network_proxy_active = match network_proxy.as_ref() {
-                Some(started_network_proxy) => {
-                    match started_network_proxy.proxy().current_cfg().await {
-                        Ok(config) => config.enabled,
-                        Err(err) => {
-                            warn!(
-                                "failed to read managed network proxy state for turn metrics: {err:#}"
-                            );
-                            false
-                        }
-                    }
-                }
-                None => false,
-            };
-            emit_turn_network_proxy_metric(&self.services.session_telemetry, network_proxy_active);
             self.services.session_telemetry.histogram(
                 TURN_TOOL_CALL_METRIC,
                 i64::try_from(turn_tool_calls).unwrap_or(i64::MAX),

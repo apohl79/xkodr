@@ -1,7 +1,5 @@
 use super::*;
 use crate::mcp::McpRuntimeProjection;
-use xkodr_exec_server::ExecutorCapabilityDiscoveryCache;
-use xkodr_exec_server::ExecutorCapabilityDiscoverySnapshot;
 use xkodr_exec_server::MAX_SELECTED_CAPABILITY_ROOTS;
 use xkodr_exec_server::ResolvedSelectedCapabilityRoot;
 use xkodr_protocol::capabilities::CapabilityRootLocation;
@@ -20,9 +18,6 @@ impl Session {
             .await;
         let ready_selected_capability_roots =
             Self::ready_selected_capability_roots(&selected_capability_roots);
-        let executor_capability_discovery = self
-            .executor_capability_discovery_for_step(config, &ready_selected_capability_roots)
-            .await;
         self.services
             .mcp_manager
             .runtime_config_for_step(
@@ -31,7 +26,6 @@ impl Session {
                 &self.services.thread_extension_data,
                 &originator,
                 &ready_selected_capability_roots,
-                executor_capability_discovery.as_deref(),
             )
             .await
             .config
@@ -54,7 +48,6 @@ impl Session {
         turn_context: &TurnContext,
         environments: &TurnEnvironmentSnapshot,
         selected_capability_roots: &[ResolvedSelectedCapabilityRoot],
-        executor_capability_discovery: Option<&ExecutorCapabilityDiscoverySnapshot>,
     ) -> Arc<McpRuntimeSnapshot> {
         let ready_selected_capability_roots =
             Self::ready_selected_capability_roots(selected_capability_roots);
@@ -79,7 +72,6 @@ impl Session {
                 &self.services.thread_extension_data,
                 &turn_context.originator,
                 &ready_selected_capability_roots,
-                executor_capability_discovery,
             )
             .await;
         let mcp_config = &mcp_projection.config;
@@ -127,32 +119,6 @@ impl Session {
             &ready_selected_capability_roots,
         )
         .await
-    }
-
-    #[tracing::instrument(
-        name = "capability_roots.snapshot_for_step",
-        skip_all,
-        fields(root_count = ready_selected_capability_roots.len())
-    )]
-    pub(crate) async fn executor_capability_discovery_for_step(
-        &self,
-        config: &Config,
-        ready_selected_capability_roots: &[SelectedCapabilityRoot],
-    ) -> Option<Arc<ExecutorCapabilityDiscoverySnapshot>> {
-        if !config
-            .features
-            .enabled(Feature::ExecutorCapabilityDiscovery)
-        {
-            return None;
-        }
-        let environment_manager = self.services.turn_environments.environment_manager();
-        let cache = self
-            .services
-            .thread_extension_data
-            .get_or_init(|| ExecutorCapabilityDiscoveryCache::new(environment_manager));
-        Some(Arc::new(
-            cache.snapshot(ready_selected_capability_roots).await,
-        ))
     }
 
     pub(crate) async fn resolve_selected_capability_roots_for_step(
@@ -448,12 +414,6 @@ impl Session {
         let current_runtime = self.services.latest_mcp_runtime();
         let ready_selected_capability_roots =
             current_runtime.ready_selected_capability_roots().to_vec();
-        let executor_capability_discovery = self
-            .executor_capability_discovery_for_step(
-                &refresh_config,
-                &ready_selected_capability_roots,
-            )
-            .await;
         let mut mcp_projection = self
             .services
             .mcp_manager
@@ -463,7 +423,6 @@ impl Session {
                 &self.services.thread_extension_data,
                 &turn_context.originator,
                 &ready_selected_capability_roots,
-                executor_capability_discovery.as_deref(),
             )
             .await;
         mcp_projection.config.mcp_server_catalog = mcp_projection
@@ -520,12 +479,6 @@ impl Session {
         let current_runtime = self.services.latest_mcp_runtime();
         let ready_selected_capability_roots =
             current_runtime.ready_selected_capability_roots().to_vec();
-        let executor_capability_discovery = self
-            .executor_capability_discovery_for_step(
-                refresh_config,
-                &ready_selected_capability_roots,
-            )
-            .await;
         let mcp_projection = self
             .services
             .mcp_manager
@@ -535,7 +488,6 @@ impl Session {
                 &self.services.thread_extension_data,
                 &turn_context.originator,
                 &ready_selected_capability_roots,
-                executor_capability_discovery.as_deref(),
             )
             .await;
         self.refresh_mcp_servers_inner(

@@ -20,8 +20,6 @@ pub(super) async fn spawn_review_thread(
         .await;
     // For reviews, disable web_search and view_image regardless of global settings.
     let mut review_features = sess.features.clone();
-    let _ = review_features.disable(Feature::WebSearchRequest);
-    let _ = review_features.disable(Feature::WebSearchCached);
     let _ = review_features.disable(Feature::Goals);
     let review_web_search_mode = WebSearchMode::Disabled;
     let available_models = sess
@@ -32,13 +30,6 @@ pub(super) async fn spawn_review_thread(
             config.http_client_factory(),
         )
         .await;
-    let unified_exec_shell_mode = UnifiedExecShellMode::for_session(
-        xkodr_tools::unified_exec_feature_mode_for_features(review_features.get()),
-        crate::tools::tool_user_shell_type(sess.services.user_shell.as_ref()),
-        sess.services.shell_zsh_path.as_ref(),
-        sess.services.main_execve_wrapper_exe.as_ref(),
-    );
-
     let review_prompt = resolved.prompt.clone();
     let provider = parent_turn_context.provider.clone();
     let auth_manager = parent_turn_context.auth_manager.clone();
@@ -99,7 +90,6 @@ pub(super) async fn spawn_review_thread(
         #[allow(deprecated)]
         parent_turn_context.cwd.clone(),
         &parent_turn_context.permission_profile,
-        parent_turn_context.network.is_some(),
     ));
 
     let extension_data = Arc::new(xkodr_extension_api::ExtensionData::new(
@@ -124,7 +114,6 @@ pub(super) async fn spawn_review_thread(
         environments: parent_turn_context.environments.clone(),
         environment_variables: parent_turn_context.environment_variables.clone(),
         available_models,
-        unified_exec_shell_mode,
         current_date: parent_turn_context.current_date.clone(),
         timezone: parent_turn_context.timezone.clone(),
         app_server_client_name: parent_turn_context.app_server_client_name.clone(),
@@ -135,10 +124,8 @@ pub(super) async fn spawn_review_thread(
             .collaboration_mode_developer_instructions
             .clone(),
         multi_agent_version: MultiAgentVersion::Disabled,
-        personality: parent_turn_context.personality,
         approval_policy: parent_turn_context.approval_policy.clone(),
         permission_profile: parent_turn_context.permission_profile(),
-        network: parent_turn_context.network.clone(),
         #[allow(deprecated)]
         cwd: parent_turn_context.cwd.clone(),
         final_output_json_schema: None,

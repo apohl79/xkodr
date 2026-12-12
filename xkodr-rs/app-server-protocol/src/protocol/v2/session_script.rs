@@ -50,7 +50,6 @@ pub enum SessionScriptPromptKind {
     ExtensionInteraction,
     CommandExecutionApproval,
     FileChangeApproval,
-    PermissionsApproval,
     McpElicitation,
 }
 

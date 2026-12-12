@@ -20,11 +20,9 @@ use std::time::Duration;
 use crate::bwrap::BwrapNetworkMode;
 use crate::bwrap::BwrapOptions;
 use crate::bwrap::create_bwrap_command_args;
-use crate::landlock::apply_permission_profile_to_current_thread;
 use crate::launcher::exec_bwrap;
 use crate::launcher::preferred_bwrap_supports_argv0;
-use crate::proxy_routing::activate_proxy_routes_in_netns;
-use crate::proxy_routing::prepare_host_proxy_route_spec;
+use crate::seccomp::apply_permission_profile_to_current_thread;
 use xkodr_protocol::error::Result as XkodrResult;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::protocol::FileSystemAccessMode;
@@ -104,12 +102,6 @@ pub struct LandlockCommand {
     )]
     pub permission_profile: Option<PermissionProfile>,
 
-    /// Opt-in: use the legacy Landlock Linux sandbox fallback.
-    ///
-    /// When not set, the helper uses the default bubblewrap pipeline.
-    #[arg(long = "use-legacy-landlock", hide = true, default_value_t = false)]
-    pub use_legacy_landlock: bool,
-
     /// Internal: apply seccomp and `no_new_privs` in the already-sandboxed
     /// process, then exec the user command.
     ///
@@ -117,18 +109,6 @@ pub struct LandlockCommand {
     /// and only tighten with seccomp after the filesystem view is established.
     #[arg(long = "apply-seccomp-then-exec", hide = true, default_value_t = false)]
     pub apply_seccomp_then_exec: bool,
-
-    /// Internal compatibility flag.
-    ///
-    /// By default, restricted-network sandboxing uses isolated networking.
-    /// If set, sandbox setup switches to proxy-only network mode with
-    /// managed routing bridges.
-    #[arg(long = "allow-network-for-proxy", hide = true, default_value_t = false)]
-    pub allow_network_for_proxy: bool,
-
-    /// Internal route spec used for managed proxy routing in bwrap mode.
-    #[arg(long = "proxy-route-spec", hide = true)]
-    pub proxy_route_spec: Option<String>,
 
     /// When set, skip mounting a fresh `/proc` even though PID isolation is
     /// still enabled. This is primarily intended for restrictive container
@@ -153,10 +133,7 @@ pub fn run_main() -> ! {
         sandbox_policy_cwd,
         command_cwd,
         permission_profile,
-        use_legacy_landlock,
         apply_seccomp_then_exec,
-        allow_network_for_proxy,
-        proxy_route_spec,
         no_proc,
         command,
     } = LandlockCommand::parse();
@@ -164,98 +141,43 @@ pub fn run_main() -> ! {
     if command.is_empty() {
         panic!("No command specified to execute.");
     }
-    ensure_inner_stage_mode_is_valid(apply_seccomp_then_exec, use_legacy_landlock);
     let EffectivePermissions {
         permission_profile,
         file_system_sandbox_policy,
         network_sandbox_policy,
     } = resolve_permission_profile(permission_profile).unwrap_or_else(|err| panic!("{err}"));
-    ensure_legacy_landlock_mode_supports_policy(
-        use_legacy_landlock,
-        &file_system_sandbox_policy,
-        network_sandbox_policy,
-        &sandbox_policy_cwd,
-    );
-
     // Inner stage: apply seccomp/no_new_privs after bubblewrap has already
     // established the filesystem view.
     if apply_seccomp_then_exec {
-        if allow_network_for_proxy {
-            let spec = proxy_route_spec
-                .as_deref()
-                .unwrap_or_else(|| panic!("managed proxy mode requires --proxy-route-spec"));
-            if let Err(err) = activate_proxy_routes_in_netns(spec) {
-                panic!("error activating Linux proxy routing bridge: {err}");
-            }
-        }
-        let proxy_routing_active = allow_network_for_proxy;
-        if let Err(e) = apply_permission_profile_to_current_thread(
-            &permission_profile,
-            &sandbox_policy_cwd,
-            /*apply_landlock_fs*/ false,
-            allow_network_for_proxy,
-            proxy_routing_active,
-        ) {
+        if let Err(e) = apply_permission_profile_to_current_thread(&permission_profile) {
             panic!("error applying Linux sandbox restrictions: {e:?}");
         }
         exec_or_panic(command);
     }
 
-    if file_system_sandbox_policy.has_full_disk_write_access() && !allow_network_for_proxy {
-        if let Err(e) = apply_permission_profile_to_current_thread(
-            &permission_profile,
-            &sandbox_policy_cwd,
-            /*apply_landlock_fs*/ false,
-            allow_network_for_proxy,
-            /*proxy_routed_network*/ false,
-        ) {
+    if file_system_sandbox_policy.has_full_disk_write_access() {
+        if let Err(e) = apply_permission_profile_to_current_thread(&permission_profile) {
             panic!("error applying Linux sandbox restrictions: {e:?}");
         }
         exec_or_panic(command);
     }
 
-    if !use_legacy_landlock {
-        // Outer stage: bubblewrap first, then re-enter this binary in the
-        // sandboxed environment to apply seccomp. This path never falls back
-        // to legacy Landlock on failure.
-        let proxy_route_spec =
-            if allow_network_for_proxy {
-                Some(prepare_host_proxy_route_spec().unwrap_or_else(|err| {
-                    panic!("failed to prepare host proxy routing bridge: {err}")
-                }))
-            } else {
-                None
-            };
-        let inner = build_inner_seccomp_command(InnerSeccompCommandArgs {
-            sandbox_policy_cwd: &sandbox_policy_cwd,
-            command_cwd: command_cwd.as_deref(),
-            permission_profile: &permission_profile,
-            allow_network_for_proxy,
-            proxy_route_spec,
-            command,
-        });
-        run_bwrap_with_proc_fallback(
-            &sandbox_policy_cwd,
-            command_cwd.as_deref(),
-            &file_system_sandbox_policy,
-            network_sandbox_policy,
-            inner,
-            !no_proc,
-            allow_network_for_proxy,
-        );
-    }
-
-    // Legacy path: Landlock enforcement only, when bwrap sandboxing is not enabled.
-    if let Err(e) = apply_permission_profile_to_current_thread(
-        &permission_profile,
+    // Bubblewrap constructs the filesystem view before the helper re-enters
+    // to apply seccomp and exec the user command.
+    let inner = build_inner_seccomp_command(InnerSeccompCommandArgs {
+        sandbox_policy_cwd: &sandbox_policy_cwd,
+        command_cwd: command_cwd.as_deref(),
+        permission_profile: &permission_profile,
+        command,
+    });
+    run_bwrap_with_proc_fallback(
         &sandbox_policy_cwd,
-        /*apply_landlock_fs*/ true,
-        allow_network_for_proxy,
-        /*proxy_routed_network*/ false,
-    ) {
-        panic!("error applying legacy Linux sandbox restrictions: {e:?}");
-    }
-    exec_or_panic(command);
+        command_cwd.as_deref(),
+        &file_system_sandbox_policy,
+        network_sandbox_policy,
+        inner,
+        !no_proc,
+    );
 }
 
 #[derive(Debug, Clone)]
@@ -296,28 +218,6 @@ fn resolve_permission_profile(
     })
 }
 
-fn ensure_inner_stage_mode_is_valid(apply_seccomp_then_exec: bool, use_legacy_landlock: bool) {
-    if apply_seccomp_then_exec && use_legacy_landlock {
-        panic!("--apply-seccomp-then-exec is incompatible with --use-legacy-landlock");
-    }
-}
-
-fn ensure_legacy_landlock_mode_supports_policy(
-    use_legacy_landlock: bool,
-    file_system_sandbox_policy: &FileSystemSandboxPolicy,
-    network_sandbox_policy: NetworkSandboxPolicy,
-    sandbox_policy_cwd: &Path,
-) {
-    if use_legacy_landlock
-        && file_system_sandbox_policy
-            .needs_direct_runtime_enforcement(network_sandbox_policy, sandbox_policy_cwd)
-    {
-        panic!(
-            "permission profiles requiring direct runtime enforcement are incompatible with --use-legacy-landlock"
-        );
-    }
-}
-
 fn run_bwrap_with_proc_fallback(
     sandbox_policy_cwd: &Path,
     command_cwd: Option<&Path>,
@@ -325,9 +225,8 @@ fn run_bwrap_with_proc_fallback(
     network_sandbox_policy: NetworkSandboxPolicy,
     inner: Vec<String>,
     mount_proc: bool,
-    allow_network_for_proxy: bool,
 ) -> ! {
-    let network_mode = bwrap_network_mode(network_sandbox_policy, allow_network_for_proxy);
+    let network_mode = bwrap_network_mode(network_sandbox_policy);
     let mut mount_proc = mount_proc;
     let command_cwd = command_cwd.unwrap_or(sandbox_policy_cwd);
 
@@ -357,13 +256,8 @@ fn run_bwrap_with_proc_fallback(
     run_or_exec_bwrap(bwrap_args);
 }
 
-fn bwrap_network_mode(
-    network_sandbox_policy: NetworkSandboxPolicy,
-    allow_network_for_proxy: bool,
-) -> BwrapNetworkMode {
-    if allow_network_for_proxy {
-        BwrapNetworkMode::ProxyOnly
-    } else if network_sandbox_policy.is_enabled() {
+fn bwrap_network_mode(network_sandbox_policy: NetworkSandboxPolicy) -> BwrapNetworkMode {
+    if network_sandbox_policy.is_enabled() {
         BwrapNetworkMode::FullAccess
     } else {
         BwrapNetworkMode::Isolated
@@ -1385,8 +1279,6 @@ struct InnerSeccompCommandArgs<'a> {
     sandbox_policy_cwd: &'a Path,
     command_cwd: Option<&'a Path>,
     permission_profile: &'a PermissionProfile,
-    allow_network_for_proxy: bool,
-    proxy_route_spec: Option<String>,
     command: Vec<String>,
 }
 
@@ -1396,8 +1288,6 @@ fn build_inner_seccomp_command(args: InnerSeccompCommandArgs<'_>) -> Vec<String>
         sandbox_policy_cwd,
         command_cwd,
         permission_profile,
-        allow_network_for_proxy,
-        proxy_route_spec,
         command,
     } = args;
     let current_exe = match std::env::current_exe() {
@@ -1423,13 +1313,6 @@ fn build_inner_seccomp_command(args: InnerSeccompCommandArgs<'_>) -> Vec<String>
         permission_profile_json,
         "--apply-seccomp-then-exec".to_string(),
     ]);
-    if allow_network_for_proxy {
-        inner.push("--allow-network-for-proxy".to_string());
-        let proxy_route_spec = proxy_route_spec
-            .unwrap_or_else(|| panic!("managed proxy mode requires a proxy route spec"));
-        inner.push("--proxy-route-spec".to_string());
-        inner.push(proxy_route_spec);
-    }
     inner.push("--".to_string());
     inner.extend(command);
     inner

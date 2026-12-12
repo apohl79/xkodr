@@ -129,6 +129,9 @@ impl App {
                     }
                 }
             }
+            AppEvent::RunSettingsCommand(command) => {
+                self.chat_widget.dispatch_settings_command(&command);
+            }
             AppEvent::ArchiveCurrentThread => {
                 return Ok(self.archive_current_thread(app_server).await);
             }
@@ -899,11 +902,6 @@ impl App {
                     self.chat_widget.add_info_message(message, /*hint*/ None);
                 }
             }
-            AppEvent::UpdatePersonality(personality) => {
-                self.on_update_personality(personality);
-                self.sync_active_thread_personality_setting(app_server, personality)
-                    .await;
-            }
             AppEvent::SettingsSelectionClosed => {
                 self.app_event_tx.send(AppEvent::SettingsSelectionSettled);
             }
@@ -1062,32 +1060,6 @@ impl App {
                     plugins = None;
                 }
                 self.chat_widget.on_plugin_mentions_loaded(plugins);
-            }
-            AppEvent::PersistPersonalitySelection { personality } => {
-                match crate::config_update::write_config_batch(
-                    app_server.request_handle(),
-                    vec![crate::config_update::replace_config_value(
-                        "personality",
-                        serde_json::json!(personality.to_string()),
-                    )],
-                )
-                .await
-                {
-                    Ok(_) => {
-                        let label = Self::personality_label(personality);
-                        let message = format!("Personality set to {label}");
-                        self.chat_widget.add_info_message(message, /*hint*/ None);
-                    }
-                    Err(err) => {
-                        tracing::error!(
-                            error = %err,
-                            "failed to persist personality selection"
-                        );
-                        self.chat_widget.add_error_message(format!(
-                            "Failed to save default personality: {err}"
-                        ));
-                    }
-                }
             }
             AppEvent::PersistServiceTierSelection { service_tier } => {
                 self.refresh_status_line();
@@ -1598,34 +1570,6 @@ impl App {
                         self.keymap.pager.clone(),
                     ));
                 }
-                ApprovalRequest::Permissions(request) => {
-                    let _ = tui.enter_alt_screen();
-                    let mut lines = Vec::new();
-                    if let Some(environment_id) = request.environment_id {
-                        lines.push(Line::from(vec![
-                            "Environment: ".into(),
-                            environment_id.bold(),
-                        ]));
-                        lines.push(Line::from(""));
-                    }
-                    if let Some(reason) = request.reason {
-                        lines.push(Line::from(vec!["Reason: ".into(), reason.italic()]));
-                        lines.push(Line::from(""));
-                    }
-                    if let Some(rule_line) =
-                        crate::bottom_pane::format_requested_permissions_rule(&request.permissions)
-                    {
-                        lines.push(Line::from(vec![
-                            "Permission rule: ".into(),
-                            rule_line.cl_cyan(),
-                        ]));
-                    }
-                    self.overlay = Some(Overlay::new_static_with_renderables(
-                        vec![Box::new(Paragraph::new(lines).wrap(Wrap { trim: false }))],
-                        "P E R M I S S I O N S".to_string(),
-                        self.keymap.pager.clone(),
-                    ));
-                }
                 ApprovalRequest::McpElicitation(request) => {
                     let _ = tui.enter_alt_screen();
                     let paragraph = Paragraph::new(vec![
@@ -1641,58 +1585,14 @@ impl App {
                     ));
                 }
             },
-            AppEvent::StatusLineSetup {
-                item_ids,
-                use_theme_colors,
-                command,
-            } => {
-                let items = item_ids
-                    .iter()
-                    .filter_map(|id| id.parse::<crate::bottom_pane::StatusLineItem>().ok())
-                    .collect::<Vec<_>>();
-                let ids = item_ids;
-                let items_edit = crate::legacy_core::config::edit::status_line_items_edit(&ids);
-                let colors_edit =
-                    crate::legacy_core::config::edit::status_line_use_colors_edit(use_theme_colors);
-                let command_edit =
-                    crate::legacy_core::config::edit::status_line_command_edit(command.as_ref());
-                let apply_result = ConfigEditsBuilder::for_config(&self.config)
-                    .with_edits([items_edit, colors_edit, command_edit])
-                    .apply()
-                    .await;
-                match apply_result {
-                    Ok(()) => {
-                        let command_config = command;
-                        self.config.tui_status_line = Some(ids.clone());
-                        self.config.tui_status_line_use_colors = use_theme_colors;
-                        self.config.tui_status_line_command = command_config.clone();
-                        self.chat_widget
-                            .setup_status_line(items, use_theme_colors, command_config);
-                    }
-                    Err(err) => {
-                        let error = format_config_error(&err);
-                        tracing::error!(error = %error, "failed to persist status line settings; keeping previous selection");
-                        self.chat_widget.add_error_message(format!(
-                            "Failed to save status line settings: {error}"
-                        ));
-                    }
-                }
-            }
             AppEvent::StatusLineBranchUpdated { cwd, branch } => {
                 self.chat_widget.set_status_line_branch(cwd, branch);
-                self.refresh_status_line();
-            }
-            AppEvent::StatusLineGitSummaryUpdated { cwd, summary } => {
-                self.chat_widget.set_status_line_git_summary(cwd, summary);
                 self.refresh_status_line();
             }
             AppEvent::StatusLineCommandUpdated { request_id, line } => {
                 self.chat_widget
                     .set_status_line_command_output(request_id, line);
                 self.refresh_status_line();
-            }
-            AppEvent::StatusLineSetupCancelled => {
-                self.chat_widget.cancel_status_line_setup();
             }
             AppEvent::OpenProviderBudget { provider_id } => {
                 self.chat_widget.open_provider_budget_kind(provider_id);

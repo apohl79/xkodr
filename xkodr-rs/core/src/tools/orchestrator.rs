@@ -7,14 +7,7 @@ retry with an escalated sandbox strategy on denial (no re‑approval thanks to
 caching).
 */
 use super::approvals::resolve_tool_apporval;
-use crate::network_policy_decision::network_approval_context_from_payload;
 use crate::tools::flat_tool_name;
-use crate::tools::network_approval::ActiveNetworkApproval;
-use crate::tools::network_approval::DeferredNetworkApproval;
-use crate::tools::network_approval::NetworkApprovalMode;
-use crate::tools::network_approval::begin_network_approval;
-use crate::tools::network_approval::finish_deferred_network_approval;
-use crate::tools::network_approval::finish_immediate_network_approval;
 use crate::tools::sandboxing::ApprovalCtx;
 use crate::tools::sandboxing::ExecApprovalRequirement;
 use crate::tools::sandboxing::SandboxAttempt;
@@ -42,7 +35,6 @@ pub(crate) struct ToolOrchestrator {
 
 pub(crate) struct OrchestratorRunResult<Out> {
     pub output: Out,
-    pub deferred_network_approval: Option<DeferredNetworkApproval>,
 }
 
 impl ToolOrchestrator {
@@ -57,76 +49,11 @@ impl ToolOrchestrator {
         req: &Rq,
         tool_ctx: &ToolCtx,
         attempt: &SandboxAttempt<'_>,
-        managed_network_active: bool,
-    ) -> (Result<Out, ToolError>, Option<DeferredNetworkApproval>)
+    ) -> Result<Out, ToolError>
     where
         T: ToolRuntime<Rq, Out>,
     {
-        let network_approval = match begin_network_approval(
-            &tool_ctx.session,
-            managed_network_active,
-            tool.network_approval_spec(req, tool_ctx),
-        )
-        .await
-        {
-            Ok(network_approval) => network_approval,
-            Err(err) => return (Err(err), None),
-        };
-
-        let attempt_tool_ctx = ToolCtx {
-            session: tool_ctx.session.clone(),
-            turn: tool_ctx.turn.clone(),
-            call_id: tool_ctx.call_id.clone(),
-            tool_name: tool_ctx.tool_name.clone(),
-        };
-        let attempt_with_network_approval = SandboxAttempt {
-            sandbox: attempt.sandbox,
-            sandbox_requested: attempt.sandbox_requested,
-            permissions: attempt.permissions,
-            exec_server_permissions: attempt.exec_server_permissions,
-            enforce_managed_network: attempt.enforce_managed_network,
-            manager: attempt.manager,
-            sandbox_cwd: attempt.sandbox_cwd,
-            workspace_roots: attempt.workspace_roots,
-            xkodr_linux_sandbox_exe: attempt.xkodr_linux_sandbox_exe,
-            use_legacy_landlock: attempt.use_legacy_landlock,
-            network_denial_cancellation_token: network_approval
-                .as_ref()
-                .map(ActiveNetworkApproval::cancellation_token),
-            network_proxy: network_approval
-                .as_ref()
-                .map(ActiveNetworkApproval::execution_proxy),
-        };
-        let run_result = tool
-            .run(req, &attempt_with_network_approval, &attempt_tool_ctx)
-            .await;
-
-        let Some(network_approval) = network_approval else {
-            return (run_result, None);
-        };
-
-        match network_approval.mode() {
-            NetworkApprovalMode::Immediate => {
-                let finalize_result =
-                    finish_immediate_network_approval(&tool_ctx.session, network_approval).await;
-                if let Err(err) = finalize_result {
-                    return (Err(err), None);
-                }
-                (run_result, None)
-            }
-            NetworkApprovalMode::Deferred => {
-                let deferred = network_approval.into_deferred();
-                if run_result.is_err() {
-                    let finalize_result =
-                        finish_deferred_network_approval(&tool_ctx.session, deferred).await;
-                    if let Err(err) = finalize_result {
-                        return (Err(err), None);
-                    }
-                    return (run_result, None);
-                }
-                (run_result, deferred)
-            }
-        }
+        tool.run(req, attempt, tool_ctx).await
     }
 
     pub async fn run<Rq, Out, T>(
@@ -178,7 +105,6 @@ impl ToolOrchestrator {
                     turn: &tool_ctx.turn,
                     call_id: &tool_ctx.call_id,
                     retry_reason: reason.clone(),
-                    network_approval_context: None,
                 };
                 resolve_tool_apporval(
                     tool,
@@ -199,7 +125,6 @@ impl ToolOrchestrator {
             &requirement,
             &file_system_sandbox_policy,
         );
-        let managed_network_active = turn_ctx.network.is_some();
         let sandbox_preference = tool.sandbox_preference();
         let sandbox_requested = match sandbox_override {
             SandboxOverride::BypassSandboxFirstAttempt => false,
@@ -207,7 +132,6 @@ impl ToolOrchestrator {
                 &file_system_sandbox_policy,
                 network_sandbox_policy,
                 sandbox_preference,
-                managed_network_active,
             ),
         };
         let initial_sandbox = if sandbox_requested {
@@ -215,14 +139,12 @@ impl ToolOrchestrator {
                 &file_system_sandbox_policy,
                 network_sandbox_policy,
                 sandbox_preference,
-                managed_network_active,
             )
         } else {
             SandboxType::None
         };
 
         // Platform-specific flag gating is handled by SandboxManager::select_initial.
-        let use_legacy_landlock = turn_ctx.config.features.use_legacy_landlock();
         #[allow(deprecated)]
         let sandbox_policy_cwd = tool
             .sandbox_cwd(req)
@@ -233,58 +155,21 @@ impl ToolOrchestrator {
             sandbox_requested,
             permissions: &permissions,
             exec_server_permissions: permission_profile,
-            enforce_managed_network: managed_network_active,
             manager: &self.sandbox,
             sandbox_cwd: &sandbox_policy_cwd,
             workspace_roots,
             xkodr_linux_sandbox_exe: turn_ctx.config.xkodr_linux_sandbox_exe.as_ref(),
-            use_legacy_landlock,
-            network_denial_cancellation_token: None,
-            network_proxy: None,
         };
 
         let initial_attempt_start = Instant::now();
-        let (first_result, first_deferred_network_approval) = Self::run_attempt(
-            tool,
-            req,
-            tool_ctx,
-            &initial_attempt,
-            managed_network_active,
-        )
-        .await;
+        let first_result = Self::run_attempt(tool, req, tool_ctx, &initial_attempt).await;
         let initial_duration = initial_attempt_start.elapsed();
         match first_result {
             Ok(out) => {
                 // We have a successful initial result
-                Ok(OrchestratorRunResult {
-                    output: out,
-                    deferred_network_approval: first_deferred_network_approval,
-                })
+                Ok(OrchestratorRunResult { output: out })
             }
-            Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
-                output,
-                network_policy_decision,
-            }))) => {
-                let network_approval_context = if managed_network_active {
-                    network_policy_decision
-                        .as_ref()
-                        .and_then(network_approval_context_from_payload)
-                } else {
-                    None
-                };
-                if network_policy_decision.is_some() && network_approval_context.is_none() {
-                    otel.sandbox_outcome(
-                        &otel_tn,
-                        otel_ci,
-                        "denied",
-                        initial_duration,
-                        /*escalated_duration*/ None,
-                    );
-                    return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
-                        output,
-                        network_policy_decision,
-                    })));
-                }
+            Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied { output }))) => {
                 if !tool.escalate_on_failure() {
                     otel.sandbox_outcome(
                         &otel_tn,
@@ -295,7 +180,6 @@ impl ToolOrchestrator {
                     );
                     return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                         output,
-                        network_policy_decision,
                     })));
                 }
                 let unsandboxed_allowed =
@@ -304,31 +188,6 @@ impl ToolOrchestrator {
                 // surface a concise sandbox denial that preserves the
                 // original output.
                 if !tool.wants_no_sandbox_approval(approval_policy) {
-                    let allow_on_request_network_prompt =
-                        matches!(approval_policy, AskForApproval::OnRequest)
-                            && network_approval_context.is_some()
-                            && matches!(
-                                default_exec_approval_requirement(
-                                    approval_policy,
-                                    &file_system_sandbox_policy
-                                ),
-                                ExecApprovalRequirement::NeedsApproval { .. }
-                            );
-                    if !allow_on_request_network_prompt {
-                        otel.sandbox_outcome(
-                            &otel_tn,
-                            otel_ci,
-                            "denied",
-                            initial_duration,
-                            /*escalated_duration*/ None,
-                        );
-                        return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
-                            output,
-                            network_policy_decision,
-                        })));
-                    }
-                }
-                if !unsandboxed_allowed && network_approval_context.is_none() {
                     otel.sandbox_outcome(
                         &otel_tn,
                         otel_ci,
@@ -338,29 +197,30 @@ impl ToolOrchestrator {
                     );
                     return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
                         output,
-                        network_policy_decision,
                     })));
                 }
-                let retry_reason =
-                    if let Some(network_approval_context) = network_approval_context.as_ref() {
-                        format!(
-                            "Network access to \"{}\" is blocked by policy.",
-                            network_approval_context.host
-                        )
-                    } else {
-                        build_denial_reason_from_output(output.as_ref())
-                    };
+                if !unsandboxed_allowed {
+                    otel.sandbox_outcome(
+                        &otel_tn,
+                        otel_ci,
+                        "denied",
+                        initial_duration,
+                        /*escalated_duration*/ None,
+                    );
+                    return Err(ToolError::Xkodr(XkodrErr::Sandbox(SandboxErr::Denied {
+                        output,
+                    })));
+                }
+                let retry_reason = build_denial_reason_from_output(output.as_ref());
 
-                let bypass_retry_approval = tool
-                    .should_bypass_approval(approval_policy, already_approved)
-                    && network_approval_context.is_none();
+                let bypass_retry_approval =
+                    tool.should_bypass_approval(approval_policy, already_approved);
                 if !bypass_retry_approval {
                     let approval_ctx = ApprovalCtx {
                         session: &tool_ctx.session,
                         turn: &tool_ctx.turn,
                         call_id: &tool_ctx.call_id,
                         retry_reason: Some(retry_reason),
-                        network_approval_context: network_approval_context.clone(),
                     };
 
                     let permission_request_run_id = format!("{}:retry", tool_ctx.call_id);
@@ -380,14 +240,12 @@ impl ToolOrchestrator {
                         &file_system_sandbox_policy,
                         network_sandbox_policy,
                         sandbox_preference,
-                        managed_network_active,
                     );
                 let retry_sandbox = if retry_sandbox_requested {
                     self.sandbox.select_initial(
                         &file_system_sandbox_policy,
                         network_sandbox_policy,
                         sandbox_preference,
-                        managed_network_active,
                     )
                 } else {
                     SandboxType::None
@@ -402,21 +260,15 @@ impl ToolOrchestrator {
                     sandbox_requested: retry_sandbox_requested,
                     permissions: &permissions,
                     exec_server_permissions: permission_profile,
-                    enforce_managed_network: managed_network_active,
                     manager: &self.sandbox,
                     sandbox_cwd: &sandbox_policy_cwd,
                     workspace_roots,
                     xkodr_linux_sandbox_exe: retry_xkodr_linux_sandbox_exe,
-                    use_legacy_landlock,
-                    network_denial_cancellation_token: None,
-                    network_proxy: None,
                 };
 
                 // Second attempt.
                 let escalated_attempt_start = Instant::now();
-                let (retry_result, retry_deferred_network_approval) =
-                    Self::run_attempt(tool, req, tool_ctx, &retry_attempt, managed_network_active)
-                        .await;
+                let retry_result = Self::run_attempt(tool, req, tool_ctx, &retry_attempt).await;
                 let escalated_duration = escalated_attempt_start.elapsed();
                 match retry_result {
                     Ok(output) => {
@@ -427,10 +279,7 @@ impl ToolOrchestrator {
                             initial_duration,
                             Some(escalated_duration),
                         );
-                        Ok(OrchestratorRunResult {
-                            output,
-                            deferred_network_approval: retry_deferred_network_approval,
-                        })
+                        Ok(OrchestratorRunResult { output })
                     }
                     Err(err) => {
                         if let Some(outcome) = sandbox_outcome_from_tool_error(&err) {

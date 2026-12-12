@@ -131,15 +131,6 @@ fn collect_resume_override_mismatches(
             config_snapshot.active_permission_profile
         ));
     }
-    if let Some(requested_personality) = request.personality.as_ref()
-        && config_snapshot.personality.as_ref() != Some(requested_personality)
-    {
-        mismatch_details.push(format!(
-            "personality requested={requested_personality:?} active={:?}",
-            config_snapshot.personality
-        ));
-    }
-
     if request.config.is_some() {
         mismatch_details
             .push("config overrides were provided and ignored while running".to_string());
@@ -1115,7 +1106,6 @@ impl ThreadRequestProcessor {
             selected_capability_roots,
             mock_experimental_field: _mock_experimental_field,
             experimental_raw_events,
-            personality,
             multi_agent_mode: _multi_agent_mode,
             ephemeral,
             history_mode,
@@ -1151,7 +1141,6 @@ impl ThreadRequestProcessor {
             permissions,
             base_instructions,
             developer_instructions,
-            personality,
         );
         typesafe_overrides.model_was_explicitly_selected = model_was_explicitly_selected;
         typesafe_overrides.ephemeral = ephemeral;
@@ -1588,7 +1577,6 @@ impl ThreadRequestProcessor {
         permissions: Option<String>,
         base_instructions: Option<String>,
         developer_instructions: Option<String>,
-        personality: Option<Personality>,
     ) -> ConfigOverrides {
         ConfigOverrides {
             model,
@@ -1604,7 +1592,6 @@ impl ThreadRequestProcessor {
             main_execve_wrapper_exe: self.arg0_paths.main_execve_wrapper_exe.clone(),
             base_instructions,
             developer_instructions,
-            personality,
             ..Default::default()
         }
     }
@@ -3319,7 +3306,6 @@ impl ThreadRequestProcessor {
             config: mut request_overrides,
             base_instructions,
             developer_instructions,
-            personality,
             exclude_turns,
             initial_turns_page,
         } = params;
@@ -3376,7 +3362,6 @@ impl ThreadRequestProcessor {
             permissions,
             base_instructions,
             developer_instructions,
-            personality,
         );
         let has_explicit_model_resume_override =
             has_model_resume_override(request_overrides.as_ref(), &typesafe_overrides);
@@ -4326,7 +4311,6 @@ impl ThreadRequestProcessor {
             permissions,
             base_instructions,
             developer_instructions,
-            /*personality*/ None,
         );
         typesafe_overrides.model_was_explicitly_selected = model_was_explicitly_selected;
         self.load_and_apply_persisted_resume_metadata(

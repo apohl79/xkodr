@@ -81,17 +81,9 @@ impl CliConfigOverrides {
                     }
                 };
 
-                Ok((canonicalize_override_key(key), value))
+                Ok((key.to_string(), value))
             })
             .collect()
-    }
-}
-
-fn canonicalize_override_key(key: &str) -> String {
-    if key == "use_legacy_landlock" {
-        "features.use_legacy_landlock".to_string()
-    } else {
-        key.to_string()
     }
 }
 

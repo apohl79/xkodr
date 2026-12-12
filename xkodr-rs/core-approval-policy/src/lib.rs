@@ -5,7 +5,6 @@
 mod command_canonicalization;
 mod mcp_tool_approval;
 mod mcp_tool_approval_templates;
-mod network_policy_decision;
 mod safety;
 
 pub use command_canonicalization::canonicalize_command_for_approval;
@@ -37,9 +36,5 @@ pub use mcp_tool_approval::session_mcp_tool_approval_key;
 pub use mcp_tool_approval_templates::RenderedMcpToolApprovalParam;
 pub use mcp_tool_approval_templates::RenderedMcpToolApprovalTemplate;
 pub use mcp_tool_approval_templates::render_mcp_tool_approval_template;
-pub use network_policy_decision::ExecPolicyNetworkRuleAmendment;
-pub use network_policy_decision::denied_network_policy_message;
-pub use network_policy_decision::execpolicy_network_rule_amendment;
-pub use network_policy_decision::network_approval_context_from_payload;
 pub use safety::SafetyCheck;
 pub use safety::assess_patch_safety;

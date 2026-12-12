@@ -16,11 +16,9 @@ const CONTEXTUAL_DEVELOPER_PREFIXES: &[&str] = &[
     ENVIRONMENTS_INSTRUCTIONS_OPEN_TAG,
     PLUGINS_INSTRUCTIONS_OPEN_TAG,
     SKILLS_INSTRUCTIONS_OPEN_TAG,
-    "<personality_spec>",
     "<token_budget>",
     CONTEXT_WINDOW_OPEN_TAG,
     CONTEXT_WINDOW_GUIDANCE_OPEN_TAG,
-    "<rollout_budget>",
 ];
 
 /// Returns whether a user message is fully model-contextual.

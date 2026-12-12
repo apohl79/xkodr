@@ -749,7 +749,6 @@
         "extensionInteraction",
         "commandExecutionApproval",
         "fileChangeApproval",
-        "permissionsApproval",
         "mcpElicitation"
       ],
       "type": "string"

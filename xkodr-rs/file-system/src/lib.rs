@@ -282,8 +282,6 @@ pub struct FileSystemSandboxContext {
     pub cwd: Option<PathUri>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub workspace_roots: Vec<PathUri>,
-    #[serde(default)]
-    pub use_legacy_landlock: bool,
 }
 
 impl FileSystemSandboxContext {
@@ -321,7 +319,6 @@ impl FileSystemSandboxContext {
             permissions: permissions.into(),
             cwd,
             workspace_roots,
-            use_legacy_landlock: false,
         }
     }
 

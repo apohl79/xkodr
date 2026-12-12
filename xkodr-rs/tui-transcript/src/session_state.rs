@@ -8,17 +8,10 @@ use std::path::PathBuf;
 use xkodr_app_server_protocol::AskForApproval;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::CollaborationMode;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::models::ActivePermissionProfile;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_path_uri::PathUri;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SessionNetworkProxyRuntime {
-    pub http_addr: String,
-    pub socks_addr: String,
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MessageHistoryMetadata {
@@ -50,9 +43,7 @@ pub struct ThreadSessionState {
     pub instruction_source_paths: Vec<PathUri>,
     pub reasoning_effort: Option<xkodr_protocol::openai_models::ReasoningEffort>,
     pub collaboration_mode: Option<Box<CollaborationMode>>,
-    pub personality: Option<Personality>,
     pub message_history: Option<MessageHistoryMetadata>,
-    pub network_proxy: Option<SessionNetworkProxyRuntime>,
     pub rollout_path: Option<PathBuf>,
 }
 

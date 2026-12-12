@@ -26,6 +26,8 @@ use xkodr_protocol::ThreadId;
 use xkodr_protocol::protocol::ThreadHistoryMode;
 use xkodr_rollout::RolloutRecorder;
 use xkodr_rollout::StateDbHandle;
+use xkodr_rollout::WriterLockCoordinator;
+use xkodr_rollout::WriterLockGuard;
 
 use crate::AppendThreadItemsParams;
 use crate::ArchiveThreadParams;
@@ -74,6 +76,7 @@ pub struct LocalThreadStore {
     live_writer_locks: Arc<LiveWriterLocks>,
     state_db: Option<StateDbHandle>,
     thread_history_db: Arc<OnceCell<sqlx::SqlitePool>>,
+    writer_lock_coordinator: Arc<WriterLockCoordinator>,
 }
 
 struct LiveRecorderEntry {
@@ -137,13 +140,37 @@ impl std::fmt::Debug for LocalThreadStore {
 impl LocalThreadStore {
     /// Create a local store using an already initialized state DB handle.
     pub fn new(config: LocalThreadStoreConfig, state_db: Option<StateDbHandle>) -> Self {
+        let writer_lock_coordinator =
+            Arc::new(WriterLockCoordinator::new(config.xkodr_home.as_path()));
         Self {
             config,
             live_recorders: Arc::new(Mutex::new(HashMap::new())),
             live_writer_locks: Arc::new(LiveWriterLocks::default()),
             state_db,
             thread_history_db: Arc::new(OnceCell::new()),
+            writer_lock_coordinator,
         }
+    }
+
+    pub(super) fn acquire_writer_lock(
+        &self,
+        thread_id: ThreadId,
+    ) -> ThreadStoreResult<WriterLockGuard> {
+        self.writer_lock_coordinator
+            .acquire(thread_id)
+            .map_err(|err| {
+                if err.kind() == std::io::ErrorKind::WouldBlock {
+                    ThreadStoreError::Conflict {
+                        message: format!("thread {thread_id} already has an active writer"),
+                    }
+                } else {
+                    ThreadStoreError::Internal {
+                        message: format!(
+                            "failed to acquire local writer lock for thread {thread_id}: {err}"
+                        ),
+                    }
+                }
+            })
     }
 
     /// Return the state DB handle used by local rollout writers.

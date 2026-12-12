@@ -27,7 +27,6 @@ use tokio::sync::Mutex;
 use tokio::sync::oneshot;
 use tracing::error;
 use xkodr_app_server_protocol::AccountRateLimitsUpdatedNotification;
-use xkodr_app_server_protocol::AdditionalPermissionProfile as V2AdditionalPermissionProfile;
 use xkodr_app_server_protocol::CommandAction as V2ParsedCommand;
 use xkodr_app_server_protocol::CommandExecutionApprovalDecision;
 use xkodr_app_server_protocol::CommandExecutionRequestApprovalParams;
@@ -46,7 +45,6 @@ use xkodr_app_server_protocol::ExtensionInteractionRequestResponse;
 use xkodr_app_server_protocol::FileChangeApprovalDecision;
 use xkodr_app_server_protocol::FileChangeRequestApprovalParams;
 use xkodr_app_server_protocol::FileChangeRequestApprovalResponse;
-use xkodr_app_server_protocol::GrantedPermissionProfile as V2GrantedPermissionProfile;
 use xkodr_app_server_protocol::HookCompletedNotification;
 use xkodr_app_server_protocol::HookStartedNotification;
 use xkodr_app_server_protocol::ItemCompletedNotification;
@@ -61,11 +59,6 @@ use xkodr_app_server_protocol::ModelRouterActivityNotification;
 use xkodr_app_server_protocol::ModelRouterDecisionNotification;
 use xkodr_app_server_protocol::ModelSafetyBufferingUpdatedNotification;
 use xkodr_app_server_protocol::ModelVerificationNotification;
-use xkodr_app_server_protocol::NetworkApprovalContext as V2NetworkApprovalContext;
-use xkodr_app_server_protocol::NetworkPolicyAmendment as V2NetworkPolicyAmendment;
-use xkodr_app_server_protocol::NetworkPolicyRuleAction as V2NetworkPolicyRuleAction;
-use xkodr_app_server_protocol::PermissionsRequestApprovalParams;
-use xkodr_app_server_protocol::PermissionsRequestApprovalResponse;
 use xkodr_app_server_protocol::RawResponseCompletedNotification;
 use xkodr_app_server_protocol::RawResponseItemCompletedNotification;
 use xkodr_app_server_protocol::RequestId;
@@ -105,7 +98,6 @@ use xkodr_core::XkodrThread;
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::items::CollabAgentTool as CoreCollabAgentTool;
 use xkodr_protocol::items::TurnItem as CoreTurnItem;
-use xkodr_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
 use xkodr_protocol::plan_tool::UpdatePlanArgs;
 use xkodr_protocol::protocol::COMPACTION_PROGRESS_PREFIX;
 use xkodr_protocol::protocol::Event;
@@ -121,20 +113,11 @@ use xkodr_protocol::protocol::TurnAbortedEvent;
 use xkodr_protocol::protocol::TurnCompleteEvent;
 use xkodr_protocol::protocol::TurnDiffEvent;
 use xkodr_protocol::protocol::XkodrErrorInfo as CoreXkodrErrorInfo;
-use xkodr_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
-use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
-use xkodr_protocol::request_permissions::RequestPermissionsResponse as CoreRequestPermissionsResponse;
 use xkodr_protocol::request_user_input::RequestUserInputAnswer as CoreRequestUserInputAnswer;
 use xkodr_protocol::request_user_input::RequestUserInputResponse as CoreRequestUserInputResponse;
-use xkodr_sandboxing::policy_transforms::intersect_permission_profiles;
 use xkodr_shell_command::parse_command::shlex_join;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_path_uri::LegacyAppPathString;
-
-enum CommandExecutionApprovalPresentation {
-    Network(V2NetworkApprovalContext),
-    Command(CommandExecutionCompletionItem),
-}
 
 #[derive(Debug, PartialEq)]
 struct CommandExecutionCompletionItem {
@@ -579,10 +562,7 @@ pub(crate) async fn apply_bespoke_event_handling(
                 command,
                 cwd,
                 reason,
-                network_approval_context,
                 proposed_execpolicy_amendment,
-                proposed_network_policy_amendments,
-                additional_permissions,
                 parsed_cmd,
                 ..
             } = ev;
@@ -591,35 +571,12 @@ pub(crate) async fn apply_bespoke_event_handling(
                 .cloned()
                 .map(|parsed| V2ParsedCommand::from_core_with_cwd(parsed, &cwd))
                 .collect::<Vec<_>>();
-            let presentation = if let Some(network_approval_context) =
-                network_approval_context.map(V2NetworkApprovalContext::from)
-            {
-                CommandExecutionApprovalPresentation::Network(network_approval_context)
-            } else {
-                let command_string = shlex_join(&command);
-                let completion_item = CommandExecutionCompletionItem {
-                    command: command_string,
-                    cwd: cwd.clone().into(),
-                    command_actions: command_actions.clone(),
-                };
-                CommandExecutionApprovalPresentation::Command(completion_item)
+            let completion_item = CommandExecutionCompletionItem {
+                command: shlex_join(&command),
+                cwd: cwd.clone().into(),
+                command_actions: command_actions.clone(),
             };
-            let (network_approval_context, command, cwd, command_actions, completion_item) =
-                match presentation {
-                    CommandExecutionApprovalPresentation::Network(network_approval_context) => {
-                        (Some(network_approval_context), None, None, None, None)
-                    }
-                    CommandExecutionApprovalPresentation::Command(completion_item) => (
-                        None,
-                        Some(completion_item.command.clone()),
-                        Some(completion_item.cwd.clone()),
-                        Some(completion_item.command_actions.clone()),
-                        Some(completion_item),
-                    ),
-                };
-            if approval_id.is_none()
-                && let Some(completion_item) = completion_item.as_ref()
-            {
+            if approval_id.is_none() {
                 start_command_execution_item(
                     &conversation_id,
                     event_turn_id.clone(),
@@ -635,16 +592,6 @@ pub(crate) async fn apply_bespoke_event_handling(
             }
             let proposed_execpolicy_amendment_v2 =
                 proposed_execpolicy_amendment.map(V2ExecPolicyAmendment::from);
-            let proposed_network_policy_amendments_v2 =
-                proposed_network_policy_amendments.map(|amendments| {
-                    amendments
-                        .into_iter()
-                        .map(V2NetworkPolicyAmendment::from)
-                        .collect()
-                });
-            let additional_permissions =
-                additional_permissions.map(V2AdditionalPermissionProfile::from);
-
             let params = CommandExecutionRequestApprovalParams {
                 thread_id: conversation_id.to_string(),
                 turn_id: turn_id.clone(),
@@ -653,13 +600,10 @@ pub(crate) async fn apply_bespoke_event_handling(
                 approval_id: approval_id.clone(),
                 environment_id,
                 reason,
-                network_approval_context,
-                command,
-                cwd,
-                command_actions,
-                additional_permissions,
+                command: Some(completion_item.command.clone()),
+                cwd: Some(completion_item.cwd.clone()),
+                command_actions: Some(completion_item.command_actions.clone()),
                 proposed_execpolicy_amendment: proposed_execpolicy_amendment_v2,
-                proposed_network_policy_amendments: proposed_network_policy_amendments_v2,
                 available_decisions: Some(available_decisions),
             };
             let script_prompt = session_script_registry
@@ -690,7 +634,7 @@ pub(crate) async fn apply_bespoke_event_handling(
                     conversation_id,
                     approval_id,
                     call_id,
-                    completion_item,
+                    Some(completion_item),
                     pending_request_id,
                     rx,
                     conversation,
@@ -887,69 +831,6 @@ pub(crate) async fn apply_bespoke_event_handling(
                     permission_guard,
                 )
                 .await;
-                script_registry
-                    .close_prompt(
-                        &script_outgoing,
-                        &script_prompt_id,
-                        SessionScriptPromptClosedReason::Answered,
-                    )
-                    .await;
-            });
-        }
-        EventMsg::RequestPermissions(request) => {
-            let permission_guard = thread_watch_manager
-                .note_permission_requested(&conversation_id.to_string())
-                .await;
-            let requested_permissions = request.permissions.clone();
-            let request_cwd = match request.cwd.clone() {
-                Some(cwd) => cwd,
-                None => conversation.config_snapshot().await.cwd().clone(),
-            };
-            let params = PermissionsRequestApprovalParams {
-                thread_id: conversation_id.to_string(),
-                turn_id: request.turn_id.clone(),
-                item_id: request.call_id.clone(),
-                environment_id: request.environment_id.clone(),
-                started_at_ms: request.started_at_ms,
-                cwd: request_cwd.clone(),
-                reason: request.reason,
-                permissions: request.permissions.into(),
-            };
-            let script_prompt = session_script_registry
-                .open_approval_prompt(
-                    &session_script_outgoing,
-                    conversation_id,
-                    SessionScriptPromptKind::PermissionsApproval,
-                    Some(request.turn_id.clone()),
-                    Some(request.call_id.clone()),
-                    SessionScriptPromptRequest {
-                        method: "item/permissions/requestApproval".to_string(),
-                        params: serde_json::to_value(&params).unwrap_or(serde_json::Value::Null),
-                    },
-                )
-                .await;
-            let script_registry = session_script_registry.clone();
-            let script_outgoing = session_script_outgoing.clone();
-            tokio::spawn(async move {
-                let script_prompt_id = script_prompt.prompt_id.clone();
-                let (pending_request_id, rx) = parallel_approval::await_response(
-                    script_prompt,
-                    ServerRequestPayload::PermissionsRequestApproval(params),
-                    outgoing.clone(),
-                )
-                .await;
-                let pending_response = PendingRequestPermissionsResponse {
-                    call_id: request.call_id,
-                    conversation_id,
-                    turn_id: request.turn_id,
-                    requested_permissions,
-                    request_cwd,
-                    pending_request_id,
-                    outgoing,
-                    receiver: rx,
-                    request_permissions_guard: permission_guard,
-                };
-                on_request_permissions_response(pending_response, conversation, thread_state).await;
                 script_registry
                     .close_prompt(
                         &script_outgoing,
@@ -1270,7 +1151,7 @@ pub(crate) async fn apply_bespoke_event_handling(
                     .await;
             }
         }
-        msg @ (EventMsg::PatchApplyUpdated(_) | EventMsg::TerminalInteraction(_)) => {
+        msg @ EventMsg::TerminalInteraction(_) => {
             let notification = item_event_to_server_notification(
                 msg,
                 &conversation_id.to_string(),
@@ -2260,124 +2141,6 @@ fn mcp_server_elicitation_response_from_client_result(
     }
 }
 
-async fn on_request_permissions_response(
-    pending_response: PendingRequestPermissionsResponse,
-    conversation: Arc<XkodrThread>,
-    thread_state: Arc<Mutex<ThreadState>>,
-) {
-    let PendingRequestPermissionsResponse {
-        call_id,
-        conversation_id,
-        turn_id,
-        requested_permissions,
-        request_cwd,
-        pending_request_id,
-        outgoing,
-        receiver,
-        request_permissions_guard,
-    } = pending_response;
-    let response = receiver.await;
-    if let Some(pending_request_id) = pending_request_id {
-        resolve_server_request_on_thread_listener(&thread_state, pending_request_id).await;
-    }
-    drop(request_permissions_guard);
-    let response = match request_permissions_response_from_client_result(
-        requested_permissions,
-        response,
-        request_cwd.as_path(),
-    ) {
-        Ok(Some(response)) => response,
-        Ok(None) => return,
-        // TODO(anp): Remove this native-path localization error path once core permission paths
-        // remain PathUri after crossing the app-server boundary.
-        Err(err) => {
-            let message = format!("failed to localize granted filesystem paths: {err}");
-            handle_error_notification(
-                conversation_id,
-                &turn_id,
-                TurnError {
-                    message,
-                    xkodr_error_info: None,
-                    additional_details: None,
-                },
-                &outgoing,
-                &thread_state,
-            )
-            .await;
-            if let Err(err) = conversation.submit(Op::Interrupt).await {
-                error!("failed to interrupt turn after invalid permission paths: {err}");
-            }
-            return;
-        }
-    };
-
-    if let Err(err) = conversation
-        .submit(Op::RequestPermissionsResponse {
-            id: call_id,
-            response,
-        })
-        .await
-    {
-        error!("failed to submit RequestPermissionsResponse: {err}");
-    }
-}
-
-struct PendingRequestPermissionsResponse {
-    call_id: String,
-    conversation_id: ThreadId,
-    turn_id: String,
-    requested_permissions: CoreRequestPermissionProfile,
-    request_cwd: AbsolutePathBuf,
-    pending_request_id: Option<RequestId>,
-    outgoing: ThreadScopedOutgoingMessageSender,
-    receiver: oneshot::Receiver<ClientRequestResult>,
-    request_permissions_guard: ThreadWatchActiveGuard,
-}
-
-fn request_permissions_response_from_client_result(
-    requested_permissions: CoreRequestPermissionProfile,
-    response: std::result::Result<ClientRequestResult, oneshot::error::RecvError>,
-    cwd: &std::path::Path,
-) -> std::io::Result<Option<CoreRequestPermissionsResponse>> {
-    let value = match response {
-        Ok(Ok(value)) => value,
-        Ok(Err(err)) if is_turn_transition_server_request_error(&err) => return Ok(None),
-        Ok(Err(err)) => {
-            error!("request failed with client error: {err:?}");
-            return Ok(Some(CoreRequestPermissionsResponse {
-                permissions: Default::default(),
-                scope: CorePermissionGrantScope::Turn,
-            }));
-        }
-        Err(err) => {
-            error!("request failed: {err:?}");
-            return Ok(Some(CoreRequestPermissionsResponse {
-                permissions: Default::default(),
-                scope: CorePermissionGrantScope::Turn,
-            }));
-        }
-    };
-
-    let response = serde_json::from_value::<PermissionsRequestApprovalResponse>(value)
-        .unwrap_or_else(|err| {
-            error!("failed to deserialize PermissionsRequestApprovalResponse: {err}");
-            PermissionsRequestApprovalResponse {
-                permissions: V2GrantedPermissionProfile::default(),
-                scope: xkodr_app_server_protocol::PermissionGrantScope::Turn,
-            }
-        });
-    let granted_permissions: CoreAdditionalPermissionProfile = response.permissions.try_into()?;
-    let permissions = if granted_permissions.is_empty() {
-        CoreRequestPermissionProfile::default()
-    } else {
-        intersect_permission_profiles(requested_permissions.into(), granted_permissions, cwd).into()
-    };
-    Ok(Some(CoreRequestPermissionsResponse {
-        permissions,
-        scope: response.scope.to_core(),
-    }))
-}
-
 fn map_file_change_approval_decision(decision: FileChangeApprovalDecision) -> ReviewDecision {
     match decision {
         FileChangeApprovalDecision::Accept => ReviewDecision::Approved,
@@ -2466,22 +2229,6 @@ async fn on_command_execution_request_approval_response(
                         },
                         None,
                     ),
-                    CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-                        network_policy_amendment,
-                    } => {
-                        let completion_status = match network_policy_amendment.action {
-                            V2NetworkPolicyRuleAction::Allow => None,
-                            V2NetworkPolicyRuleAction::Deny => {
-                                Some(CommandExecutionStatus::Declined)
-                            }
-                        };
-                        (
-                            ReviewDecision::NetworkPolicyAmendment {
-                                network_policy_amendment: network_policy_amendment.into_core(),
-                            },
-                            completion_status,
-                        )
-                    }
                     CommandExecutionApprovalDecision::Decline => (
                         ReviewDecision::denied("rejected by user"),
                         Some(CommandExecutionStatus::Declined),
@@ -2517,23 +2264,7 @@ async fn on_command_execution_request_approval_response(
         }
     };
 
-    let suppress_subcommand_completion_item = {
-        // For regular shell/unified_exec approvals, approval_id is null.
-        // For zsh-fork subcommand approvals, approval_id is present and
-        // item_id points to the parent command item.
-        if approval_id.is_some() {
-            let state = thread_state.lock().await;
-            state
-                .turn_summary
-                .command_execution_started
-                .contains(&item_id)
-        } else {
-            false
-        }
-    };
-
     if let Some(status) = completion_status
-        && !suppress_subcommand_completion_item
         && let Some(completion_item) = completion_item
     {
         complete_command_execution_item(

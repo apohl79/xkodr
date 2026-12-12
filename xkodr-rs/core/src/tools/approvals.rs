@@ -8,7 +8,6 @@ use crate::tools::sandboxing::ToolError;
 use crate::tools::sandboxing::ToolRuntime;
 use xkodr_hooks::PermissionRequestDecision;
 use xkodr_otel::ToolDecisionSource;
-use xkodr_protocol::protocol::NetworkPolicyRuleAction;
 use xkodr_protocol::protocol::ReviewDecision;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,17 +24,7 @@ struct ApprovalResolution {
 
 impl ApprovalResolution {
     fn into_tool_result(self) -> Result<ReviewDecision, ToolError> {
-        let source = self.source;
         match self.decision {
-            ReviewDecision::NetworkPolicyAmendment {
-                network_policy_amendment,
-            } if network_policy_amendment.action == NetworkPolicyRuleAction::Deny => {
-                let rejection = match source {
-                    ApprovalResolutionSource::Hook => "rejected by configuration",
-                    ApprovalResolutionSource::User => "rejected by user",
-                };
-                Err(ToolError::Rejected(rejection.to_string()))
-            }
             ReviewDecision::Denied { rejection } => Err(ToolError::Rejected(rejection)),
             ReviewDecision::TimedOut => {
                 Err(ToolError::Rejected("approval review timed out".to_string()))

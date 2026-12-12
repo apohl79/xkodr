@@ -12,13 +12,11 @@ mod bwrap;
 #[cfg(target_os = "linux")]
 mod exec_util;
 #[cfg(target_os = "linux")]
-mod landlock;
-#[cfg(target_os = "linux")]
 mod launcher;
 #[cfg(target_os = "linux")]
 mod linux_run_main;
 #[cfg(target_os = "linux")]
-mod proxy_routing;
+mod seccomp;
 
 #[cfg(target_os = "linux")]
 pub fn run_main() -> ! {

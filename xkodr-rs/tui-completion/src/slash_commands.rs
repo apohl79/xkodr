@@ -75,7 +75,6 @@ pub struct BuiltinCommandFlags {
     pub plugins_command_enabled: bool,
     pub service_tier_commands_enabled: bool,
     pub goal_command_enabled: bool,
-    pub personality_command_enabled: bool,
     pub side_conversation_active: bool,
 }
 
@@ -86,7 +85,6 @@ pub fn builtins_for_input(flags: BuiltinCommandFlags) -> Vec<(&'static str, Slas
         .filter(|(_, cmd)| flags.collaboration_modes_enabled || *cmd != SlashCommand::Plan)
         .filter(|(_, cmd)| flags.plugins_command_enabled || *cmd != SlashCommand::Plugins)
         .filter(|(_, cmd)| flags.goal_command_enabled || *cmd != SlashCommand::Goal)
-        .filter(|(_, cmd)| flags.personality_command_enabled || *cmd != SlashCommand::Personality)
         .filter(|(_, cmd)| !flags.side_conversation_active || cmd.available_in_side_conversation())
         .collect()
 }

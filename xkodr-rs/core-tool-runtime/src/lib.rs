@@ -2,7 +2,6 @@
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
-mod current_time;
 mod get_context_remaining;
 mod invocation;
 mod new_context_window;
@@ -13,8 +12,6 @@ mod router;
 mod test_sync;
 mod tool_search;
 
-pub use current_time::CurrentTimeHandler;
-pub use current_time::CurrentTimeHost;
 pub use get_context_remaining::ContextWindowHost;
 pub use get_context_remaining::GetContextRemainingHandler;
 pub use invocation::AbortedToolOutput;

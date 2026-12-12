@@ -127,7 +127,6 @@ fn authorize_session_script_request(
                 && params.service_tier.is_none()
                 && params.effort.is_none()
                 && params.summary.is_none()
-                && params.personality.is_none()
                 && params.output_schema.is_none()
                 && params.collaboration_mode.is_none()
                 && params.multi_agent_mode.is_none()

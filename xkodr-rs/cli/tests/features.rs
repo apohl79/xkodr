@@ -63,11 +63,11 @@ async fn features_enable_under_development_feature_prints_warning() -> Result<()
     let xkodr_home = TempDir::new()?;
 
     let mut cmd = xkodr_command(xkodr_home.path())?;
-    cmd.args(["features", "enable", "runtime_metrics"])
+    cmd.args(["features", "enable", "token_usage_optimizer"])
         .assert()
         .success()
         .stderr(contains(
-            "Under-development features enabled: runtime_metrics.",
+            "Under-development features enabled: token_usage_optimizer.",
         ));
 
     Ok(())

@@ -70,7 +70,6 @@ impl Session {
         }
         per_turn_config.model_reasoning_summary = session_configuration.model_reasoning_summary;
         per_turn_config.service_tier = session_configuration.service_tier.clone();
-        per_turn_config.personality = session_configuration.personality;
         session_configuration
             .apply_permission_profile_to_permissions(&mut per_turn_config.permissions);
         let permission_profile = session_configuration.permission_profile();
@@ -110,13 +109,9 @@ impl Session {
         session_telemetry: &SessionTelemetry,
         session_configuration: &SessionConfiguration,
         multi_agent_version: MultiAgentVersion,
-        user_shell: &shell::Shell,
-        shell_zsh_path: Option<&PathBuf>,
-        main_execve_wrapper_exe: Option<&PathBuf>,
         per_turn_config: Config,
         model_info: ModelInfo,
         models_manager: &SharedModelsManager,
-        network: Option<NetworkProxy>,
         environments: TurnEnvironmentSnapshot,
         cwd: AbsolutePathBuf,
         sub_id: String,
@@ -140,13 +135,6 @@ impl Session {
         );
         let session_telemetry_for_context = session_telemetry;
         let available_models = models_manager.try_list_models().unwrap_or_default();
-        let unified_exec_shell_mode = UnifiedExecShellMode::for_session(
-            xkodr_tools::unified_exec_feature_mode_for_features(per_turn_config.features.get()),
-            crate::tools::tool_user_shell_type(user_shell),
-            shell_zsh_path,
-            main_execve_wrapper_exe,
-        );
-
         let mut per_turn_config = per_turn_config;
         per_turn_config.service_tier = get_service_tier(
             per_turn_config.service_tier,
@@ -165,7 +153,6 @@ impl Session {
             sub_id.clone(),
             cwd.clone(),
             &permission_profile,
-            network.is_some(),
         ));
         let (current_date, timezone) = local_time_context();
         let extension_data = Arc::new(xkodr_extension_api::ExtensionData::new(sub_id.clone()));
@@ -199,12 +186,9 @@ impl Session {
                 .developer_instructions
                 .clone(),
             multi_agent_version,
-            personality: session_configuration.personality,
             approval_policy: session_configuration.approval_policy.clone(),
             permission_profile,
-            network,
             available_models,
-            unified_exec_shell_mode,
             final_output_json_schema: None,
             dynamic_tools: session_configuration.dynamic_tools.clone(),
             turn_metadata_state,
@@ -231,11 +215,6 @@ impl Session {
             let mut state = self.state.lock().await;
             match state.session_configuration.clone().apply(&updates) {
                 Ok(next) => {
-                    let previous_permission_profile =
-                        state.session_configuration.permission_profile();
-                    let next_permission_profile = next.permission_profile();
-                    let permission_profile_changed =
-                        previous_permission_profile != next_permission_profile;
                     let previous_config = notify_config_contributors.then(|| {
                         Self::build_effective_session_config(&state.session_configuration)
                     });
@@ -247,39 +226,28 @@ impl Session {
                             .update_selections(next.environment_selections());
                     }
                     state.session_configuration = next.clone();
-                    Ok((
-                        next,
-                        permission_profile_changed,
-                        previous_config,
-                        new_config,
-                    ))
+                    Ok((next, previous_config, new_config))
                 }
                 Err(err) => Err(XkodrErr::InvalidRequest(err.to_string())),
             }
         };
 
-        let (session_configuration, permission_profile_changed, previous_config, new_config) =
-            match update_result {
-                Ok(update) => update,
-                Err(err) => {
-                    let message = err.to_string();
-                    self.send_event_raw(Event {
-                        id: sub_id.clone(),
-                        msg: EventMsg::Error(ErrorEvent {
-                            message: message.clone(),
-                            xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
-                        }),
-                    })
-                    .await;
-                    return Err(XkodrErr::InvalidRequest(message));
-                }
-            };
-        self.emit_config_changed_contributors(previous_config.as_ref(), new_config.as_ref());
-
-        if permission_profile_changed {
-            self.refresh_managed_network_proxy_for_current_permission_profile()
+        let (session_configuration, previous_config, new_config) = match update_result {
+            Ok(update) => update,
+            Err(err) => {
+                let message = err.to_string();
+                self.send_event_raw(Event {
+                    id: sub_id.clone(),
+                    msg: EventMsg::Error(ErrorEvent {
+                        message: message.clone(),
+                        xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
+                    }),
+                })
                 .await;
-        }
+                return Err(XkodrErr::InvalidRequest(message));
+            }
+        };
+        self.emit_config_changed_contributors(previous_config.as_ref(), new_config.as_ref());
 
         Ok(self
             .new_turn_from_configuration(
@@ -393,22 +361,9 @@ impl Session {
             &self.services.session_telemetry,
             &session_configuration,
             multi_agent_version,
-            self.services.user_shell.as_ref(),
-            self.services.shell_zsh_path.as_ref(),
-            self.services.main_execve_wrapper_exe.as_ref(),
             per_turn_config,
             model_info,
             &self.services.models_manager,
-            self.services
-                .network_proxy
-                .load_full()
-                .as_ref()
-                .and_then(|started_proxy| {
-                    Self::managed_network_proxy_active_for_permission_profile(
-                        &session_configuration.permission_profile(),
-                    )
-                    .then(|| started_proxy.proxy())
-                }),
             turn_environments,
             cwd,
             sub_id,

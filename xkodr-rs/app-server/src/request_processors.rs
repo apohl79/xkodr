@@ -272,7 +272,6 @@ use xkodr_core::XkodrThread;
 use xkodr_core::XkodrThreadSettingsOverrides;
 use xkodr_core::config::Config;
 use xkodr_core::config::ConfigOverrides;
-use xkodr_core::config::NetworkProxyAuditMetadata;
 use xkodr_core::config::edit::ConfigEdit;
 use xkodr_core::config::edit::ConfigEditsBuilder;
 use xkodr_core::exec::ExecCapturePolicy;
@@ -331,7 +330,6 @@ use xkodr_models_manager::collaboration_mode_presets::builtin_collaboration_mode
 use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::CollaborationMode;
 use xkodr_protocol::config_types::ForcedLoginMethod;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 use xkodr_protocol::config_types::TrustLevel;
 use xkodr_protocol::error::Result as XkodrResult;

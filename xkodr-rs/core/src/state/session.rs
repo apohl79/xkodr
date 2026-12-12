@@ -3,15 +3,12 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::models::ResponseItem;
-use xkodr_sandboxing::policy_transforms::merge_permission_profiles;
 
 use super::AdditionalContextStore;
 use crate::context_manager::ContextManager;
 use crate::session::PreviousTurnSettings;
 use crate::session::session::SessionConfiguration;
-use crate::session::time_reminder::CurrentTimeReminderState;
 use crate::session_startup_prewarm::SessionStartupPrewarmHandle;
 use xkodr_core_auto_compact_window::AutoCompactWindow;
 use xkodr_core_auto_compact_window::AutoCompactWindowIds;
@@ -208,9 +205,7 @@ pub(crate) struct SessionState {
     auto_compact_window: AutoCompactWindow,
     /// Startup prewarmed session prepared during session initialization.
     pub(crate) startup_prewarm: Option<SessionStartupPrewarmHandle>,
-    pub(crate) current_time_reminder: CurrentTimeReminderState,
     pub(crate) pending_session_start_sources: VecDeque<xkodr_hooks::SessionStartSource>,
-    granted_permissions_by_environment_id: HashMap<String, AdditionalPermissionProfile>,
     pub(crate) cost_tracker: SessionCostTracker,
 }
 
@@ -233,9 +228,7 @@ impl SessionState {
             previous_turn_settings: None,
             auto_compact_window: AutoCompactWindow::new_with_ids(auto_compact_window_ids),
             startup_prewarm: None,
-            current_time_reminder: CurrentTimeReminderState::default(),
             pending_session_start_sources: VecDeque::new(),
-            granted_permissions_by_environment_id: HashMap::new(),
             cost_tracker: SessionCostTracker::default(),
         }
     }
@@ -467,31 +460,6 @@ impl SessionState {
         &mut self,
     ) -> Option<xkodr_hooks::SessionStartSource> {
         self.pending_session_start_sources.pop_front()
-    }
-
-    pub(crate) fn record_granted_permissions(
-        &mut self,
-        environment_id: &str,
-        permissions: AdditionalPermissionProfile,
-    ) {
-        let granted_permissions = merge_permission_profiles(
-            self.granted_permissions_by_environment_id
-                .get(environment_id),
-            Some(&permissions),
-        );
-        if let Some(granted_permissions) = granted_permissions {
-            self.granted_permissions_by_environment_id
-                .insert(environment_id.to_string(), granted_permissions);
-        }
-    }
-
-    pub(crate) fn granted_permissions(
-        &self,
-        environment_id: &str,
-    ) -> Option<AdditionalPermissionProfile> {
-        self.granted_permissions_by_environment_id
-            .get(environment_id)
-            .cloned()
     }
 }
 

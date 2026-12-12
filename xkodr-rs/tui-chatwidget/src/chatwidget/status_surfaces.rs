@@ -4,18 +4,13 @@
 //! behavior easier to review without paging through the rest of `chatwidget.rs`.
 
 use super::*;
-use crate::bottom_pane::status_line_from_segments;
 use crate::branch_summary;
 use crate::chatwidget::limit_label_for_window;
 use crate::chatwidget::rate_limits::get_limits_duration;
-use crate::legacy_core::config::Config;
 use crate::status::format_tokens_compact;
 use serde_json::json;
-use xkodr_app_server_protocol::AskForApproval;
 use xkodr_config::ConfigLayerSource;
 use xkodr_protocol::config_types::ServiceTier;
-use xkodr_protocol::models::PermissionProfile;
-use xkodr_utils_sandbox_summary::summarize_permission_profile;
 
 use super::status_state::TerminalTitleStatusKind;
 
@@ -38,33 +33,16 @@ const TERMINAL_TITLE_ACTION_REQUIRED_PREFIX: &str = "[ ! ] Action Required";
 const TERMINAL_TITLE_ACTION_REQUIRED_PREFIX_HIDDEN: &str = "[ . ] Action Required";
 
 #[derive(Debug)]
-/// Parsed status-surface configuration for one refresh pass.
-///
-/// The status line and terminal title share some expensive or stateful inputs
-/// (notably git branch lookup and invalid-item warnings). This snapshot lets one
-/// refresh pass compute those shared concerns once, then render both surfaces
-/// from the same selection set.
+/// Parsed terminal-title configuration for one refresh pass.
 struct StatusSurfaceSelections {
-    status_line_items: Vec<StatusLineItem>,
-    invalid_status_line_items: Vec<String>,
     terminal_title_items: Vec<TerminalTitleItem>,
     invalid_terminal_title_items: Vec<String>,
 }
 
 impl StatusSurfaceSelections {
     fn uses_git_branch(&self) -> bool {
-        self.status_line_items.contains(&StatusLineItem::GitBranch)
-            || self
-                .terminal_title_items
-                .contains(&TerminalTitleItem::GitBranch)
-    }
-
-    fn uses_git_summary(&self) -> bool {
-        self.status_line_items
-            .contains(&StatusLineItem::PullRequestNumber)
-            || self
-                .status_line_items
-                .contains(&StatusLineItem::BranchChanges)
+        self.terminal_title_items
+            .contains(&TerminalTitleItem::GitBranch)
     }
 }
 
@@ -81,35 +59,11 @@ pub(super) struct CachedProjectRootName {
 
 impl ChatWidget {
     fn status_surface_selections(&self) -> StatusSurfaceSelections {
-        let (status_line_items, invalid_status_line_items) = self.status_line_items_with_invalids();
         let (terminal_title_items, invalid_terminal_title_items) =
             self.terminal_title_items_with_invalids();
         StatusSurfaceSelections {
-            status_line_items,
-            invalid_status_line_items,
             terminal_title_items,
             invalid_terminal_title_items,
-        }
-    }
-
-    fn warn_invalid_status_line_items_once(&mut self, invalid_items: &[String]) {
-        if self.thread_id.is_some()
-            && !invalid_items.is_empty()
-            && self
-                .status_line_invalid_items_warned
-                .compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed)
-                .is_ok()
-        {
-            let label = if invalid_items.len() == 1 {
-                "item"
-            } else {
-                "items"
-            };
-            let message = format!(
-                "Ignored invalid status line {label}: {}.",
-                proper_join(invalid_items)
-            );
-            self.on_warning(message);
         }
     }
 
@@ -146,38 +100,17 @@ impl ChatWidget {
                 self.request_status_line_branch(cwd);
             }
         }
-
-        if !selections.uses_git_summary() {
-            self.status_line_git_summary = None;
-            self.status_line_git_summary_pending = false;
-            self.status_line_git_summary_lookup_complete = false;
-        } else {
-            let cwd = self.status_line_cwd().to_path_buf();
-            self.sync_status_line_git_summary_state(&cwd);
-            if !self.status_line_git_summary_lookup_complete {
-                self.request_status_line_git_summary(cwd);
-            }
-        }
     }
 
-    fn refresh_status_line_from_selections(&mut self, selections: &StatusSurfaceSelections) {
+    fn refresh_status_line_from_selections(&mut self) {
         if self.config.tui_status_line_command.is_some() {
             self.refresh_status_line_from_command();
             return;
         }
 
-        let enabled = !selections.status_line_items.is_empty();
-        self.bottom_pane.set_status_line_enabled(enabled);
-        if !enabled {
-            self.set_status_line(/*status_line*/ None);
-            self.set_status_line_hyperlink(/*url*/ None);
-            return;
-        }
-
-        let status_line = self.built_in_status_line(&selections.status_line_items);
-        let hyperlink = self.built_in_status_line_hyperlink(&selections.status_line_items);
-        self.set_status_line(status_line);
-        self.set_status_line_hyperlink(hyperlink);
+        self.bottom_pane.set_status_line_enabled(false);
+        self.set_status_line(/*status_line*/ None);
+        self.set_status_line_hyperlink(/*url*/ None);
     }
 
     fn refresh_status_line_from_command(&mut self) {
@@ -190,24 +123,6 @@ impl ChatWidget {
             self.set_status_line_hyperlink(/*url*/ None);
         }
         self.request_status_line_command_refresh();
-    }
-
-    fn built_in_status_line(&mut self, items: &[StatusLineItem]) -> Option<Line<'static>> {
-        let mut segments = Vec::new();
-        for item in items {
-            if let Some(value) = self.status_line_value_for_item(*item) {
-                segments.push((*item, value));
-            }
-        }
-
-        status_line_from_segments(segments, self.config.tui_status_line_use_colors)
-    }
-
-    fn built_in_status_line_hyperlink(&self, items: &[StatusLineItem]) -> Option<String> {
-        items
-            .contains(&StatusLineItem::PullRequestNumber)
-            .then(|| self.status_line_pull_request_url())
-            .flatten()
     }
 
     fn request_status_line_command_refresh(&mut self) {
@@ -323,18 +238,12 @@ impl ChatWidget {
         }
     }
 
-    /// Recomputes both status surfaces from one shared config snapshot.
-    ///
-    /// This is the common refresh entrypoint for the footer status line and the
-    /// terminal title. It parses both configurations once, emits invalid-item
-    /// warnings once, synchronizes shared cached state (such as git-branch
-    /// lookup), then renders each surface from that shared snapshot.
+    /// Recomputes the script status line and terminal title from current state.
     pub fn refresh_status_surfaces(&mut self) {
         let selections = self.status_surface_selections();
-        self.warn_invalid_status_line_items_once(&selections.invalid_status_line_items);
         self.warn_invalid_terminal_title_items_once(&selections.invalid_terminal_title_items);
         self.sync_status_surface_shared_state(&selections);
-        self.refresh_status_line_from_selections(&selections);
+        self.refresh_status_line_from_selections();
         self.refresh_terminal_title_from_selections(&selections);
     }
 
@@ -442,35 +351,8 @@ impl ChatWidget {
         self.request_status_line_branch(cwd);
     }
 
-    pub(super) fn request_status_line_git_summary_refresh(&mut self) {
-        let selections = self.status_surface_selections();
-        if !selections.uses_git_summary() {
-            return;
-        }
-        let cwd = self.status_line_cwd().to_path_buf();
-        self.sync_status_line_git_summary_state(&cwd);
-        self.request_status_line_git_summary(cwd);
-    }
-
-    /// Parses configured status-line ids into known items and collects unknown ids.
-    ///
-    /// Unknown ids are deduplicated in insertion order for warning messages.
-    fn status_line_items_with_invalids(&self) -> (Vec<StatusLineItem>, Vec<String>) {
-        parse_items_with_invalids(self.configured_status_line_items())
-    }
-
-    pub(super) fn configured_status_line_items(&self) -> Vec<String> {
-        self.config.tui_status_line.clone().unwrap_or_else(|| {
-            DEFAULT_STATUS_LINE_ITEMS
-                .iter()
-                .map(ToString::to_string)
-                .collect()
-        })
-    }
-
     pub(super) fn status_line_is_configured(&self) -> bool {
         self.config.tui_status_line_command.is_some()
-            || !self.configured_status_line_items().is_empty()
     }
 
     /// Parses configured terminal-title ids into known items and collects unknown ids.
@@ -534,10 +416,6 @@ impl ChatWidget {
         let thinking_enabled = reasoning
             .as_ref()
             .is_some_and(|effort| *effort != ReasoningEffortConfig::None);
-        let vim_mode = self
-            .bottom_pane
-            .composer_vim_mode_label()
-            .map(str::to_ascii_uppercase);
         let task_indicator = self
             .transcript
             .last_plan_progress
@@ -614,9 +492,6 @@ impl ChatWidget {
                 "enabled": thinking_enabled,
             },
             "task_indicator": task_indicator,
-            "vim": {
-                "mode": vim_mode,
-            },
         })
         .to_string()
     }
@@ -707,16 +582,6 @@ impl ChatWidget {
         self.status_line_branch_lookup_complete = false;
     }
 
-    fn sync_status_line_git_summary_state(&mut self, cwd: &Path) {
-        if self.status_line_git_summary_cwd.as_deref() == Some(cwd) {
-            return;
-        }
-        self.status_line_git_summary_cwd = Some(cwd.to_path_buf());
-        self.status_line_git_summary = None;
-        self.status_line_git_summary_pending = false;
-        self.status_line_git_summary_lookup_complete = false;
-    }
-
     /// Starts an async git-branch lookup unless one is already running.
     ///
     /// The resulting `StatusLineBranchUpdated` event carries the lookup cwd so callers can reject
@@ -737,60 +602,28 @@ impl ChatWidget {
         });
     }
 
-    fn request_status_line_git_summary(&mut self, cwd: PathBuf) {
-        if self.status_line_git_summary_pending {
-            return;
-        }
-        let Some(runner) = self.workspace_command_runner.clone() else {
-            self.status_line_git_summary_lookup_complete = true;
-            return;
-        };
-        self.status_line_git_summary_pending = true;
-        let tx = self.app_event_tx.clone();
-        tokio::spawn(async move {
-            let summary = branch_summary::status_line_git_summary(runner.as_ref(), &cwd).await;
-            tx.send(AppEvent::StatusLineGitSummaryUpdated { cwd, summary });
-        });
-    }
-
-    /// Resolves a display string for one configured status-line item.
-    ///
-    /// Returning `None` means "omit this item for now", not "configuration error". Callers rely on
-    /// this to keep partially available status lines readable while waiting for session, token, or
-    /// git metadata.
-    pub(super) fn status_line_value_for_item(&mut self, item: StatusLineItem) -> Option<String> {
+    /// Resolves values shared by terminal-title previews and title items.
+    pub(super) fn status_surface_value_for_item(
+        &mut self,
+        item: StatusSurfacePreviewItem,
+    ) -> Option<String> {
         match item {
-            StatusLineItem::ModelName => Some(self.model_display_name().to_string()),
-            StatusLineItem::ModelWithReasoning => Some(self.model_with_reasoning_display_name()),
-            StatusLineItem::Reasoning => Some(self.reasoning_display_name()),
-            StatusLineItem::CurrentDir => {
+            StatusSurfacePreviewItem::Model => Some(self.model_display_name().to_string()),
+            StatusSurfacePreviewItem::ModelWithReasoning => {
+                Some(self.model_with_reasoning_display_name())
+            }
+            StatusSurfacePreviewItem::Reasoning => Some(self.reasoning_display_name()),
+            StatusSurfacePreviewItem::CurrentDir => {
                 Some(format_directory_display(
                     self.status_line_cwd(),
                     /*max_width*/ None,
                 ))
             }
-            StatusLineItem::ProjectRoot => self.status_line_project_root_name(),
-            StatusLineItem::GitBranch => self.status_line_branch.clone(),
-            StatusLineItem::PullRequestNumber => self
-                .status_line_git_summary
-                .as_ref()
-                .and_then(|summary| summary.pull_request.as_ref())
-                .map(|pull_request| format!("PR #{}", pull_request.number)),
-            StatusLineItem::BranchChanges => self
-                .status_line_git_summary
-                .as_ref()
-                .and_then(|summary| summary.branch_change_stats.as_ref())
-                .map(|stats| {
-                    if stats.additions == 0 && stats.deletions == 0 {
-                        "No changes".to_string()
-                    } else {
-                        format!("+{} -{}", stats.additions, stats.deletions)
-                    }
-                }),
-            StatusLineItem::Status => Some(self.run_state_status_text()),
-            StatusLineItem::Permissions => Some(permissions_display(&self.config)),
-            StatusLineItem::ApprovalMode => Some(approval_mode_display(&self.config)),
-            StatusLineItem::UsedTokens => {
+            StatusSurfacePreviewItem::GitBranch => self.status_line_branch.clone(),
+            StatusSurfacePreviewItem::AppName
+            | StatusSurfacePreviewItem::ProjectName
+            | StatusSurfacePreviewItem::Status => None,
+            StatusSurfacePreviewItem::UsedTokens => {
                 let usage = self.status_line_total_usage();
                 let total = usage.blended_total();
                 if total <= 0 {
@@ -799,13 +632,13 @@ impl ChatWidget {
                     Some(format!("{} used", format_tokens_compact(total)))
                 }
             }
-            StatusLineItem::ContextRemaining => self
+            StatusSurfacePreviewItem::ContextRemaining => self
                 .status_line_context_remaining_percent()
                 .map(|remaining| format!("Context {remaining}% left")),
-            StatusLineItem::ContextUsed => self
+            StatusSurfacePreviewItem::ContextUsed => self
                 .status_line_context_used_percent()
                 .map(|used| format!("Context {used}% used")),
-            StatusLineItem::FiveHourLimit => {
+            StatusSurfacePreviewItem::FiveHourLimit => {
                 let (window, is_secondary) = self
                     .rate_limit_snapshots_by_limit_id
                     .get("xkodr")
@@ -813,7 +646,7 @@ impl ChatWidget {
                 let label = limit_label_for_window(window.window_minutes, is_secondary);
                 self.status_line_limit_display(Some(window), &label)
             }
-            StatusLineItem::WeeklyLimit => {
+            StatusSurfacePreviewItem::WeeklyLimit => {
                 let (window, is_secondary) = self
                     .rate_limit_snapshots_by_limit_id
                     .get("xkodr")
@@ -821,28 +654,24 @@ impl ChatWidget {
                 let label = limit_label_for_window(window.window_minutes, is_secondary);
                 self.status_line_limit_display(Some(window), &label)
             }
-            StatusLineItem::XkodrVersion => Some(xkodr_cli_version().to_string()),
-            StatusLineItem::ContextWindowSize => self
-                .status_line_context_window_size()
-                .map(|cws| format!("{} window", format_tokens_compact(cws))),
-            StatusLineItem::TotalInputTokens => Some(format!(
+            StatusSurfacePreviewItem::XkodrVersion => Some(xkodr_cli_version().to_string()),
+            StatusSurfacePreviewItem::TotalInputTokens => Some(format!(
                 "{} in",
                 format_tokens_compact(self.status_line_total_usage().input_tokens)
             )),
-            StatusLineItem::TotalOutputTokens => Some(format!(
+            StatusSurfacePreviewItem::TotalOutputTokens => Some(format!(
                 "{} out",
                 format_tokens_compact(self.status_line_total_usage().output_tokens)
             )),
-            StatusLineItem::SessionId => self.thread_id.map(|id| id.to_string()),
-            StatusLineItem::FastMode => Some(
+            StatusSurfacePreviewItem::SessionId => self.thread_id.map(|id| id.to_string()),
+            StatusSurfacePreviewItem::FastMode => Some(
                 if self.current_service_tier() == Some(ServiceTier::Fast.request_value()) {
                     "Fast on".to_string()
                 } else {
                     "Fast off".to_string()
                 },
             ),
-            StatusLineItem::RawOutput => self.raw_output_mode().then(|| "raw output".to_string()),
-            StatusLineItem::ThreadTitle => self.thread_name.as_ref().map_or_else(
+            StatusSurfacePreviewItem::ThreadTitle => self.thread_name.as_ref().map_or_else(
                 || self.thread_id.map(|id| id.to_string()),
                 |name| {
                     let trimmed = name.trim();
@@ -853,51 +682,21 @@ impl ChatWidget {
                     }
                 },
             ),
-            StatusLineItem::TaskProgress => self.terminal_title_task_progress(),
+            StatusSurfacePreviewItem::TaskProgress => self.terminal_title_task_progress(),
         }
-    }
-
-    fn status_line_pull_request_url(&self) -> Option<String> {
-        self.status_line_git_summary
-            .as_ref()
-            .and_then(|summary| summary.pull_request.as_ref())
-            .map(|pull_request| pull_request.url.clone())
     }
 
     pub(super) fn status_surface_preview_value_for_item(
         &mut self,
         item: StatusSurfacePreviewItem,
     ) -> Option<String> {
-        let status_line_item = match item {
-            StatusSurfacePreviewItem::AppName => return Some("xkodr".to_string()),
-            StatusSurfacePreviewItem::ProjectName => return self.terminal_title_project_name(),
-            StatusSurfacePreviewItem::ProjectRoot => StatusLineItem::ProjectRoot,
-            StatusSurfacePreviewItem::Status => return Some(self.run_state_status_text()),
-            StatusSurfacePreviewItem::TaskProgress => return self.terminal_title_task_progress(),
-            StatusSurfacePreviewItem::CurrentDir => StatusLineItem::CurrentDir,
-            StatusSurfacePreviewItem::ThreadTitle => StatusLineItem::ThreadTitle,
-            StatusSurfacePreviewItem::GitBranch => StatusLineItem::GitBranch,
-            StatusSurfacePreviewItem::PullRequestNumber => StatusLineItem::PullRequestNumber,
-            StatusSurfacePreviewItem::BranchChanges => StatusLineItem::BranchChanges,
-            StatusSurfacePreviewItem::Permissions => StatusLineItem::Permissions,
-            StatusSurfacePreviewItem::ApprovalMode => StatusLineItem::ApprovalMode,
-            StatusSurfacePreviewItem::ContextRemaining => StatusLineItem::ContextRemaining,
-            StatusSurfacePreviewItem::ContextUsed => StatusLineItem::ContextUsed,
-            StatusSurfacePreviewItem::FiveHourLimit => StatusLineItem::FiveHourLimit,
-            StatusSurfacePreviewItem::WeeklyLimit => StatusLineItem::WeeklyLimit,
-            StatusSurfacePreviewItem::XkodrVersion => StatusLineItem::XkodrVersion,
-            StatusSurfacePreviewItem::ContextWindowSize => StatusLineItem::ContextWindowSize,
-            StatusSurfacePreviewItem::UsedTokens => StatusLineItem::UsedTokens,
-            StatusSurfacePreviewItem::TotalInputTokens => StatusLineItem::TotalInputTokens,
-            StatusSurfacePreviewItem::TotalOutputTokens => StatusLineItem::TotalOutputTokens,
-            StatusSurfacePreviewItem::SessionId => StatusLineItem::SessionId,
-            StatusSurfacePreviewItem::FastMode => StatusLineItem::FastMode,
-            StatusSurfacePreviewItem::RawOutput => StatusLineItem::RawOutput,
-            StatusSurfacePreviewItem::Model => StatusLineItem::ModelName,
-            StatusSurfacePreviewItem::ModelWithReasoning => StatusLineItem::ModelWithReasoning,
-            StatusSurfacePreviewItem::Reasoning => StatusLineItem::Reasoning,
-        };
-        self.status_line_value_for_item(status_line_item)
+        match item {
+            StatusSurfacePreviewItem::AppName => Some("xkodr".to_string()),
+            StatusSurfacePreviewItem::ProjectName => self.terminal_title_project_name(),
+            StatusSurfacePreviewItem::Status => Some(self.run_state_status_text()),
+            StatusSurfacePreviewItem::TaskProgress => self.terminal_title_task_progress(),
+            _ => self.status_surface_value_for_item(item),
+        }
     }
     /// Resolves one configured terminal-title item into a displayable segment.
     ///
@@ -941,34 +740,34 @@ impl ChatWidget {
                 Self::truncate_terminal_title_part(branch.clone(), /*max_chars*/ 32)
             }),
             TerminalTitleItem::ContextRemaining => self
-                .status_line_value_for_item(StatusLineItem::ContextRemaining)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::ContextRemaining)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::ContextUsed => self
-                .status_line_value_for_item(StatusLineItem::ContextUsed)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::ContextUsed)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::FiveHourLimit => self
-                .status_line_value_for_item(StatusLineItem::FiveHourLimit)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::FiveHourLimit)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::WeeklyLimit => self
-                .status_line_value_for_item(StatusLineItem::WeeklyLimit)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::WeeklyLimit)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::XkodrVersion => self
-                .status_line_value_for_item(StatusLineItem::XkodrVersion)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::XkodrVersion)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::UsedTokens => self
-                .status_line_value_for_item(StatusLineItem::UsedTokens)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::UsedTokens)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::TotalInputTokens => self
-                .status_line_value_for_item(StatusLineItem::TotalInputTokens)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::TotalInputTokens)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::TotalOutputTokens => self
-                .status_line_value_for_item(StatusLineItem::TotalOutputTokens)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::TotalOutputTokens)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::SessionId => self
-                .status_line_value_for_item(StatusLineItem::SessionId)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::SessionId)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::FastMode => self
-                .status_line_value_for_item(StatusLineItem::FastMode)
+                .status_surface_value_for_item(StatusSurfacePreviewItem::FastMode)
                 .map(|value| Self::truncate_terminal_title_part(value, /*max_chars*/ 32)),
             TerminalTitleItem::Model => Some(Self::truncate_terminal_title_part(
                 self.model_display_name().to_string(),
@@ -1211,44 +1010,6 @@ fn matches_window_label(window: &RateLimitWindowDisplay, label: &str) -> bool {
         .and_then(get_limits_duration)
         .as_deref()
         == Some(label)
-}
-
-fn permissions_display(config: &Config) -> String {
-    let active_permission_profile = config.permissions.active_permission_profile();
-    if let Some(active_permission_profile) = active_permission_profile.as_ref()
-        && !active_permission_profile.id.starts_with(':')
-    {
-        return active_permission_profile.id.clone();
-    }
-
-    let permission_profile = config.permissions.effective_permission_profile();
-    let workspace_roots = config.effective_workspace_roots();
-    let summary =
-        summarize_permission_profile(&permission_profile, &config.cwd, workspace_roots.as_slice());
-    if let Some(details) = summary.strip_prefix("read-only")
-        && !details.contains("(network access enabled)")
-    {
-        return "Read Only".to_string();
-    }
-    if let Some(details) = summary.strip_prefix("workspace-write")
-        && !details.contains("(network access enabled)")
-    {
-        return "Workspace".to_string();
-    }
-    if permission_profile == PermissionProfile::Disabled {
-        return "Full Access".to_string();
-    }
-
-    "Custom permissions".to_string()
-}
-
-fn approval_mode_display(config: &Config) -> String {
-    let approval_policy = AskForApproval::from(config.permissions.approval_policy.value());
-    if approval_policy == AskForApproval::OnRequest {
-        return "Ask for approval".to_string();
-    }
-
-    config.permissions.approval_policy.value().to_string()
 }
 
 fn parse_items_with_invalids<T>(ids: impl IntoIterator<Item = String>) -> (Vec<T>, Vec<String>)

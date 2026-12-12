@@ -7,10 +7,6 @@ use std::num::NonZeroUsize;
 use std::path::Path;
 use ts_rs::TS;
 use xkodr_protocol::approvals::ExecPolicyAmendment as CoreExecPolicyAmendment;
-use xkodr_protocol::approvals::NetworkApprovalContext as CoreNetworkApprovalContext;
-use xkodr_protocol::approvals::NetworkApprovalProtocol as CoreNetworkApprovalProtocol;
-use xkodr_protocol::approvals::NetworkPolicyAmendment as CoreNetworkPolicyAmendment;
-use xkodr_protocol::approvals::NetworkPolicyRuleAction as CoreNetworkPolicyRuleAction;
 use xkodr_protocol::models::ActivePermissionProfile as CoreActivePermissionProfile;
 use xkodr_protocol::models::AdditionalPermissionProfile as CoreAdditionalPermissionProfile;
 use xkodr_protocol::models::FileSystemPermissions as CoreFileSystemPermissions;
@@ -21,37 +17,9 @@ use xkodr_protocol::permissions::FileSystemPath as CoreFileSystemPath;
 use xkodr_protocol::permissions::FileSystemSandboxEntry as CoreFileSystemSandboxEntry;
 use xkodr_protocol::permissions::FileSystemSpecialPath as CoreFileSystemSpecialPath;
 use xkodr_protocol::protocol::NetworkAccess as CoreNetworkAccess;
-use xkodr_protocol::request_permissions::PermissionGrantScope as CorePermissionGrantScope;
-use xkodr_protocol::request_permissions::RequestPermissionProfile as CoreRequestPermissionProfile;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 use xkodr_utils_path_uri::LegacyAppPathString;
 use xkodr_utils_path_uri::PathConvention;
-
-v2_enum_from_core! {
-    pub enum NetworkApprovalProtocol from CoreNetworkApprovalProtocol {
-        Http,
-        Https,
-        Socks5Tcp,
-        Socks5Udp,
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export_to = "v2/")]
-pub struct NetworkApprovalContext {
-    pub host: String,
-    pub protocol: NetworkApprovalProtocol,
-}
-
-impl From<CoreNetworkApprovalContext> for NetworkApprovalContext {
-    fn from(value: CoreNetworkApprovalContext) -> Self {
-        Self {
-            host: value.host,
-            protocol: value.protocol.into(),
-        }
-    }
-}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
@@ -192,39 +160,6 @@ impl From<AdditionalNetworkPermissions> for CoreNetworkPermissions {
         Self {
             enabled: value.enabled,
         }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-#[serde(deny_unknown_fields)]
-#[ts(export_to = "v2/")]
-pub struct RequestPermissionProfile {
-    pub network: Option<AdditionalNetworkPermissions>,
-    pub file_system: Option<AdditionalFileSystemPermissions>,
-}
-
-// TODO(anp): Remove this conversion once core permission paths use PathUri.
-impl From<CoreRequestPermissionProfile> for RequestPermissionProfile {
-    fn from(value: CoreRequestPermissionProfile) -> Self {
-        Self {
-            network: value.network.map(AdditionalNetworkPermissions::from),
-            file_system: value.file_system.map(AdditionalFileSystemPermissions::from),
-        }
-    }
-}
-
-impl TryFrom<RequestPermissionProfile> for CoreRequestPermissionProfile {
-    type Error = io::Error;
-
-    fn try_from(value: RequestPermissionProfile) -> Result<Self, Self::Error> {
-        Ok(Self {
-            network: value.network.map(CoreNetworkPermissions::from),
-            file_system: value
-                .file_system
-                .map(CoreFileSystemPermissions::try_from)
-                .transpose()?,
-        })
     }
 }
 
@@ -720,71 +655,4 @@ impl From<CoreExecPolicyAmendment> for ExecPolicyAmendment {
             command: value.command().to_vec(),
         }
     }
-}
-
-v2_enum_from_core!(
-    pub enum NetworkPolicyRuleAction from CoreNetworkPolicyRuleAction {
-        Allow, Deny
-    }
-);
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export_to = "v2/")]
-pub struct NetworkPolicyAmendment {
-    pub host: String,
-    pub action: NetworkPolicyRuleAction,
-}
-
-impl NetworkPolicyAmendment {
-    pub fn into_core(self) -> CoreNetworkPolicyAmendment {
-        CoreNetworkPolicyAmendment {
-            host: self.host,
-            action: self.action.to_core(),
-        }
-    }
-}
-
-impl From<CoreNetworkPolicyAmendment> for NetworkPolicyAmendment {
-    fn from(value: CoreNetworkPolicyAmendment) -> Self {
-        Self {
-            host: value.host,
-            action: NetworkPolicyRuleAction::from(value.action),
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export_to = "v2/")]
-pub struct PermissionsRequestApprovalParams {
-    pub thread_id: String,
-    pub turn_id: String,
-    pub item_id: String,
-    #[serde(default)]
-    pub environment_id: Option<String>,
-    /// Unix timestamp (in milliseconds) when this approval request started.
-    #[ts(type = "number")]
-    pub started_at_ms: i64,
-    pub cwd: AbsolutePathBuf,
-    pub reason: Option<String>,
-    pub permissions: RequestPermissionProfile,
-}
-
-v2_enum_from_core!(
-    #[derive(Default)]
-    pub enum PermissionGrantScope from CorePermissionGrantScope {
-        #[default]
-        Turn,
-        Session
-    }
-);
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export_to = "v2/")]
-pub struct PermissionsRequestApprovalResponse {
-    pub permissions: GrantedPermissionProfile,
-    #[serde(default)]
-    pub scope: PermissionGrantScope,
 }

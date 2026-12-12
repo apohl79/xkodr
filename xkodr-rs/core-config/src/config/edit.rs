@@ -17,9 +17,7 @@ use xkodr_config::types::ProviderBudget;
 use xkodr_config::types::ProviderBudgetKind;
 use xkodr_config::types::ResumeCwdMode;
 use xkodr_config::types::SessionPickerViewMode;
-use xkodr_config::types::StatusLineCommand;
 use xkodr_features::FEATURES;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ServiceTier;
 use xkodr_protocol::config_types::TrustLevel;
 use xkodr_protocol::openai_models::ReasoningEffort;
@@ -38,8 +36,6 @@ pub enum ConfigEdit {
     },
     /// Update the service tier preference for future turns.
     SetServiceTier { service_tier: Option<String> },
-    /// Update the active (or default) model personality.
-    SetModelPersonality { personality: Option<Personality> },
     /// Toggle the acknowledgement flag under `[notice]`.
     SetNoticeHideFullAccessWarning(bool),
     /// Toggle the rate limit model nudge acknowledgement flag.
@@ -93,52 +89,6 @@ pub fn session_picker_view_edit(mode: SessionPickerViewMode) -> ConfigEdit {
     ConfigEdit::SetPath {
         segments: vec!["tui".to_string(), "session_picker_view".to_string()],
         value: value(mode.to_string()),
-    }
-}
-
-/// Produces a config edit that sets `[tui].status_line` to an explicit ordered list.
-///
-/// The array is written even when it is empty so "hide the status line" stays
-/// distinct from "unset, so use defaults".
-pub fn status_line_items_edit(items: &[String]) -> ConfigEdit {
-    let array = items.iter().cloned().collect::<toml_edit::Array>();
-
-    ConfigEdit::SetPath {
-        segments: vec!["tui".to_string(), "status_line".to_string()],
-        value: TomlItem::Value(array.into()),
-    }
-}
-
-/// Produces a config edit that sets `[tui].status_line_use_colors`.
-pub fn status_line_use_colors_edit(enabled: bool) -> ConfigEdit {
-    ConfigEdit::SetPath {
-        segments: vec!["tui".to_string(), "status_line_use_colors".to_string()],
-        value: value(enabled),
-    }
-}
-
-/// Produces a config edit that sets or clears `[tui].status_line_command`.
-pub fn status_line_command_edit(command: Option<&StatusLineCommand>) -> ConfigEdit {
-    let segments = vec!["tui".to_string(), "status_line_command".to_string()];
-    match command {
-        Some(StatusLineCommand::Command(command)) if !command.trim().is_empty() => {
-            ConfigEdit::SetPath {
-                segments,
-                value: value(command.trim().to_string()),
-            }
-        }
-        Some(StatusLineCommand::Args(args)) if args.iter().any(|arg| !arg.trim().is_empty()) => {
-            let array = args
-                .iter()
-                .filter(|arg| !arg.trim().is_empty())
-                .cloned()
-                .collect::<toml_edit::Array>();
-            ConfigEdit::SetPath {
-                segments,
-                value: TomlItem::Value(array.into()),
-            }
-        }
-        _ => ConfigEdit::ClearPath { segments },
     }
 }
 
@@ -309,10 +259,6 @@ impl ConfigDocument {
                     };
                     value(config_value)
                 }),
-            )),
-            ConfigEdit::SetModelPersonality { personality } => Ok(self.write_optional_value(
-                &["personality"],
-                personality.map(|personality| value(personality.to_string())),
             )),
             ConfigEdit::SetNoticeHideFullAccessWarning(acknowledged) => Ok(self.write_value(
                 &[NOTICE_TABLE_KEY, "hide_full_access_warning"],

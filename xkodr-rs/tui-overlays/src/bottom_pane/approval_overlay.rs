@@ -11,15 +11,12 @@
 //! This module does not evaluate whether an action is safe to run; it only
 //! presents choices and routes user decisions.
 
-use crate::city_lights::CityLightsStylize;
-
 use crate::app::app_server_requests::ResolvedAppServerRequest;
 use crate::app_event::AppEvent;
 pub use crate::app_event::ApplyPatchApprovalRequest;
 pub use crate::app_event::ApprovalRequest;
 pub use crate::app_event::ExecApprovalRequest;
 pub use crate::app_event::McpElicitationApprovalRequest;
-pub use crate::app_event::PermissionsApprovalRequest;
 use crate::app_event_sender::AppEventSender;
 use crate::bottom_pane::BottomPaneView;
 use crate::bottom_pane::CancellationEvent;
@@ -42,7 +39,6 @@ use crate::render::renderable::Renderable;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
 use crossterm::event::KeyEventKind;
-use crossterm::event::KeyModifiers;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Stylize;
@@ -50,23 +46,12 @@ use ratatui::text::Line;
 use ratatui::text::Span;
 use ratatui::widgets::Paragraph;
 use ratatui::widgets::Wrap;
-use xkodr_app_server_protocol::AdditionalPermissionProfile;
 use xkodr_app_server_protocol::CommandExecutionApprovalDecision;
 use xkodr_app_server_protocol::FileChangeApprovalDecision;
-use xkodr_app_server_protocol::FileSystemAccessMode;
-use xkodr_app_server_protocol::FileSystemPath;
-use xkodr_app_server_protocol::FileSystemSandboxEntry;
-use xkodr_app_server_protocol::FileSystemSpecialPath;
 use xkodr_app_server_protocol::McpServerElicitationAction;
-use xkodr_app_server_protocol::NetworkApprovalContext;
-use xkodr_app_server_protocol::NetworkApprovalProtocol;
-use xkodr_app_server_protocol::NetworkPolicyRuleAction;
 use xkodr_app_server_protocol::RequestId;
 use xkodr_features::Features;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::request_permissions::PermissionGrantScope;
-use xkodr_protocol::request_permissions::RequestPermissionProfile;
-use xkodr_utils_path_uri::LegacyAppPathString;
 
 trait ApprovalRequestExt {
     fn thread_id(&self) -> ThreadId;
@@ -78,7 +63,6 @@ impl ApprovalRequestExt for ApprovalRequest {
     fn thread_id(&self) -> ThreadId {
         match self {
             ApprovalRequest::Exec(request) => request.thread_id,
-            ApprovalRequest::Permissions(request) => request.thread_id,
             ApprovalRequest::ApplyPatch(request) => request.thread_id,
             ApprovalRequest::McpElicitation(request) => request.thread_id,
         }
@@ -87,7 +71,6 @@ impl ApprovalRequestExt for ApprovalRequest {
     fn thread_label(&self) -> Option<&str> {
         match self {
             ApprovalRequest::Exec(request) => request.thread_label.as_deref(),
-            ApprovalRequest::Permissions(request) => request.thread_label.as_deref(),
             ApprovalRequest::ApplyPatch(request) => request.thread_label.as_deref(),
             ApprovalRequest::McpElicitation(request) => request.thread_label.as_deref(),
         }
@@ -99,10 +82,6 @@ impl ApprovalRequestExt for ApprovalRequest {
                 ApprovalRequest::Exec(request),
                 ResolvedAppServerRequest::ExecApproval { id: resolved_id },
             ) => request.id == *resolved_id,
-            (
-                ApprovalRequest::Permissions(request),
-                ResolvedAppServerRequest::PermissionsApproval { id },
-            ) => request.call_id == *id,
             (
                 ApprovalRequest::ApplyPatch(request),
                 ResolvedAppServerRequest::FileChangeApproval { id: resolved_id },
@@ -213,25 +192,8 @@ impl ApprovalOverlay {
     ) -> (Vec<ApprovalOption>, SelectionViewParams) {
         let (options, title) = match request {
             ApprovalRequest::Exec(request) => (
-                exec_options(
-                    &request.available_decisions,
-                    request.network_approval_context.as_ref(),
-                    request.additional_permissions.as_ref(),
-                    approval_keymap,
-                ),
-                request.network_approval_context.as_ref().map_or_else(
-                    || "Would you like to run the following command?".to_string(),
-                    |network_approval_context| {
-                        format!(
-                            "Do you want to approve network access to \"{}\"?",
-                            network_approval_context.host
-                        )
-                    },
-                ),
-            ),
-            ApprovalRequest::Permissions(_) => (
-                permissions_options(approval_keymap),
-                "Would you like to grant these permissions?".to_string(),
+                exec_options(&request.available_decisions, approval_keymap),
+                "Would you like to run the following command?".to_string(),
             ),
             ApprovalRequest::ApplyPatch(_) => (
                 patch_options(approval_keymap),
@@ -281,16 +243,6 @@ impl ApprovalOverlay {
                 (ApprovalRequest::Exec(request), ApprovalDecision::Command(decision)) => {
                     self.handle_exec_decision(&request.id, &request.command, decision.clone());
                 }
-                (
-                    ApprovalRequest::Permissions(request),
-                    ApprovalDecision::Permissions(decision),
-                ) => {
-                    self.handle_permissions_decision(
-                        &request.call_id,
-                        &request.permissions,
-                        *decision,
-                    );
-                }
                 (ApprovalRequest::ApplyPatch(request), ApprovalDecision::FileChange(decision)) => {
                     self.handle_patch_decision(&request.id, decision.clone());
                 }
@@ -322,23 +274,7 @@ impl ApprovalOverlay {
             return;
         };
         if request.thread_label().is_none() {
-            let network_approval_context = match request {
-                ApprovalRequest::Exec(request) => request.network_approval_context.as_ref(),
-                ApprovalRequest::Permissions(_)
-                | ApprovalRequest::ApplyPatch(_)
-                | ApprovalRequest::McpElicitation(_) => None,
-            };
-            let subject = if let Some(network_approval_context) = network_approval_context {
-                history_cell::ApprovalDecisionSubject::NetworkAccess {
-                    target: network_approval_target(network_approval_context, command),
-                }
-            } else if let Some(target) = network_approval_command_target(command) {
-                history_cell::ApprovalDecisionSubject::NetworkAccess {
-                    target: target.to_string(),
-                }
-            } else {
-                history_cell::ApprovalDecisionSubject::Command(command.to_vec())
-            };
+            let subject = history_cell::ApprovalDecisionSubject::Command(command.to_vec());
             let cell = history_cell::new_approval_decision_cell(
                 subject,
                 command_decision_to_review_decision(&decision),
@@ -348,49 +284,6 @@ impl ApprovalOverlay {
         let thread_id = request.thread_id();
         self.app_event_tx
             .exec_approval(thread_id, id.to_string(), decision);
-    }
-
-    fn handle_permissions_decision(
-        &self,
-        call_id: &str,
-        permissions: &RequestPermissionProfile,
-        decision: PermissionsDecision,
-    ) {
-        let Some(request) = self.current_request.as_ref() else {
-            return;
-        };
-        let granted_permissions = match decision {
-            PermissionsDecision::GrantForTurn | PermissionsDecision::GrantForSession => {
-                permissions.clone()
-            }
-            PermissionsDecision::Deny => Default::default(),
-        };
-        let scope = if matches!(decision, PermissionsDecision::GrantForSession) {
-            PermissionGrantScope::Session
-        } else {
-            PermissionGrantScope::Turn
-        };
-        if request.thread_label().is_none() {
-            let message = if granted_permissions.is_empty() {
-                "You did not grant additional permissions"
-            } else if matches!(scope, PermissionGrantScope::Session) {
-                "You granted additional permissions for this session"
-            } else {
-                "You granted additional permissions"
-            };
-            self.app_event_tx.send(AppEvent::InsertHistoryCell(Box::new(
-                crate::history_cell::PlainHistoryCell::new(vec![message.into()]),
-            )));
-        }
-        let thread_id = request.thread_id();
-        self.app_event_tx.request_permissions_response(
-            thread_id,
-            call_id.to_string(),
-            xkodr_protocol::request_permissions::RequestPermissionsResponse {
-                permissions: granted_permissions,
-                scope,
-            },
-        );
     }
 
     fn handle_patch_decision(&self, id: &str, decision: FileChangeApprovalDecision) {
@@ -449,13 +342,6 @@ impl ApprovalOverlay {
                         &request.id,
                         &request.command,
                         CommandExecutionApprovalDecision::Cancel,
-                    );
-                }
-                ApprovalRequest::Permissions(request) => {
-                    self.handle_permissions_decision(
-                        &request.call_id,
-                        &request.permissions,
-                        PermissionsDecision::Deny,
                     );
                 }
                 ApprovalRequest::ApplyPatch(request) => {
@@ -592,35 +478,6 @@ fn approval_footer_hint(
     Line::from(spans)
 }
 
-fn network_approval_target(
-    network_approval_context: &NetworkApprovalContext,
-    command: &[String],
-) -> String {
-    if let Some(target) = network_approval_command_target(command) {
-        return target.to_string();
-    }
-
-    let scheme = match network_approval_context.protocol {
-        NetworkApprovalProtocol::Http => "http",
-        NetworkApprovalProtocol::Https => "https",
-        NetworkApprovalProtocol::Socks5Tcp => "socks5-tcp",
-        NetworkApprovalProtocol::Socks5Udp => "socks5-udp",
-    };
-    format!("{scheme}://{}", network_approval_context.host)
-}
-
-fn network_approval_command_target(command: &[String]) -> Option<&str> {
-    match command {
-        [program, target] if program == "network-access" && !target.is_empty() => {
-            Some(target.as_str())
-        }
-        [command] => command
-            .strip_prefix("network-access ")
-            .filter(|target| !target.is_empty()),
-        _ => None,
-    }
-}
-
 fn build_header(request: &ApprovalRequest) -> Box<dyn Renderable> {
     match request {
         ApprovalRequest::Exec(request) => {
@@ -643,51 +500,12 @@ fn build_header(request: &ApprovalRequest) -> Box<dyn Renderable> {
                 header.push(Line::from(vec!["Reason: ".into(), reason.clone().italic()]));
                 header.push(Line::from(""));
             }
-            if let Some(additional_permissions) = &request.additional_permissions
-                && let Some(rule_line) = format_additional_permissions_rule(additional_permissions)
-            {
-                header.push(Line::from(vec![
-                    "Permission rule: ".into(),
-                    rule_line.cl_cyan(),
-                ]));
-                header.push(Line::from(""));
-            }
             let full_cmd = strip_bash_lc_and_escape(&request.command);
             let mut full_cmd_lines = highlight_bash_to_lines(&full_cmd);
             if let Some(first) = full_cmd_lines.first_mut() {
                 first.spans.insert(0, Span::from("$ "));
             }
-            if request.network_approval_context.is_none() {
-                header.extend(full_cmd_lines);
-            }
-            Box::new(Paragraph::new(header).wrap(Wrap { trim: false }))
-        }
-        ApprovalRequest::Permissions(request) => {
-            let mut header: Vec<Line<'static>> = Vec::new();
-            if let Some(thread_label) = &request.thread_label {
-                header.push(Line::from(vec![
-                    "Thread: ".into(),
-                    thread_label.clone().bold(),
-                ]));
-                header.push(Line::from(""));
-            }
-            if let Some(environment_id) = &request.environment_id {
-                header.push(Line::from(vec![
-                    "Environment: ".into(),
-                    environment_id.clone().bold(),
-                ]));
-                header.push(Line::from(""));
-            }
-            if let Some(reason) = &request.reason {
-                header.push(Line::from(vec!["Reason: ".into(), reason.clone().italic()]));
-                header.push(Line::from(""));
-            }
-            if let Some(rule_line) = format_requested_permissions_rule(&request.permissions) {
-                header.push(Line::from(vec![
-                    "Permission rule: ".into(),
-                    rule_line.cl_cyan(),
-                ]));
-            }
+            header.extend(full_cmd_lines);
             Box::new(Paragraph::new(header).wrap(Wrap { trim: false }))
         }
         ApprovalRequest::ApplyPatch(request) => {
@@ -738,15 +556,7 @@ fn build_header(request: &ApprovalRequest) -> Box<dyn Renderable> {
 enum ApprovalDecision {
     Command(CommandExecutionApprovalDecision),
     FileChange(FileChangeApprovalDecision),
-    Permissions(PermissionsDecision),
     McpElicitation(McpServerElicitationAction),
-}
-
-#[derive(Clone, Copy)]
-enum PermissionsDecision {
-    GrantForTurn,
-    GrantForSession,
-    Deny,
 }
 
 #[derive(Clone)]
@@ -767,11 +577,6 @@ fn command_decision_to_review_decision(
         } => ReviewDecision::ApprovedExecpolicyAmendment {
             proposed_execpolicy_amendment: execpolicy_amendment.clone().into_core(),
         },
-        CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-            network_policy_amendment,
-        } => ReviewDecision::NetworkPolicyAmendment {
-            network_policy_amendment: network_policy_amendment.clone().into_core(),
-        },
         CommandExecutionApprovalDecision::Decline => ReviewDecision::Denied,
         CommandExecutionApprovalDecision::Cancel => ReviewDecision::Abort,
     }
@@ -779,19 +584,13 @@ fn command_decision_to_review_decision(
 
 fn exec_options(
     available_decisions: &[CommandExecutionApprovalDecision],
-    network_approval_context: Option<&NetworkApprovalContext>,
-    additional_permissions: Option<&AdditionalPermissionProfile>,
     keymap: &ApprovalKeymap,
 ) -> Vec<ApprovalOption> {
     available_decisions
         .iter()
         .filter_map(|decision| match decision {
             CommandExecutionApprovalDecision::Accept => Some(ApprovalOption {
-                label: if network_approval_context.is_some() {
-                    "Yes, just this once".to_string()
-                } else {
-                    "Yes, proceed".to_string()
-                },
+                label: "Yes, proceed".to_string(),
                 decision: ApprovalDecision::Command(CommandExecutionApprovalDecision::Accept),
                 shortcuts: keymap.approve.clone(),
             }),
@@ -816,41 +615,12 @@ fn exec_options(
                 })
             }
             CommandExecutionApprovalDecision::AcceptForSession => Some(ApprovalOption {
-                label: if network_approval_context.is_some() {
-                    "Yes, and allow this host for this conversation".to_string()
-                } else if additional_permissions.is_some() {
-                    "Yes, and allow these permissions for this session".to_string()
-                } else {
-                    "Yes, and don't ask again for this command in this session".to_string()
-                },
+                label: "Yes, and don't ask again for this command in this session".to_string(),
                 decision: ApprovalDecision::Command(
                     CommandExecutionApprovalDecision::AcceptForSession,
                 ),
                 shortcuts: keymap.approve_for_session.clone(),
             }),
-            CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-                network_policy_amendment,
-            } => {
-                let (label, shortcuts) = match network_policy_amendment.action {
-                    NetworkPolicyRuleAction::Allow => (
-                        "Yes, and allow this host in the future".to_string(),
-                        keymap.approve_for_prefix.clone(),
-                    ),
-                    NetworkPolicyRuleAction::Deny => (
-                        "No, and block this host in the future".to_string(),
-                        keymap.deny.clone(),
-                    ),
-                };
-                Some(ApprovalOption {
-                    label,
-                    decision: ApprovalDecision::Command(
-                        CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-                            network_policy_amendment: network_policy_amendment.clone(),
-                        },
-                    ),
-                    shortcuts,
-                })
-            }
             CommandExecutionApprovalDecision::Decline => Some(ApprovalOption {
                 label: "No, continue without running it".to_string(),
                 decision: ApprovalDecision::Command(CommandExecutionApprovalDecision::Decline),
@@ -863,99 +633,6 @@ fn exec_options(
             }),
         })
         .collect()
-}
-
-pub fn format_additional_permissions_rule(
-    additional_permissions: &AdditionalPermissionProfile,
-) -> Option<String> {
-    let mut parts = Vec::new();
-    if additional_permissions
-        .network
-        .as_ref()
-        .and_then(|network| network.enabled)
-        .unwrap_or(false)
-    {
-        parts.push("network".to_string());
-    }
-    if let Some(file_system) = additional_permissions.file_system.as_ref() {
-        let reads = format_file_system_entry_paths(
-            file_system
-                .entries
-                .iter()
-                .flatten()
-                .filter(|entry| entry.access == FileSystemAccessMode::Read),
-        );
-        if !reads.is_empty() {
-            parts.push(format!("read {reads}"));
-        }
-        let writes = format_file_system_entry_paths(
-            file_system
-                .entries
-                .iter()
-                .flatten()
-                .filter(|entry| entry.access == FileSystemAccessMode::Write),
-        );
-        if !writes.is_empty() {
-            parts.push(format!("write {writes}"));
-        }
-        let denied_reads = format_file_system_entry_paths(
-            file_system
-                .entries
-                .iter()
-                .flatten()
-                .filter(|entry| entry.access == FileSystemAccessMode::Deny),
-        );
-        if !denied_reads.is_empty() {
-            parts.push(format!("deny read {denied_reads}"));
-        }
-    }
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join("; "))
-    }
-}
-
-pub fn format_requested_permissions_rule(permissions: &RequestPermissionProfile) -> Option<String> {
-    let permissions =
-        crate::app_server_approval_conversions::granted_permission_profile_from_request(
-            permissions.clone(),
-        );
-    format_additional_permissions_rule(&AdditionalPermissionProfile {
-        network: permissions.network,
-        file_system: permissions.file_system,
-    })
-}
-
-fn format_file_system_entry_paths<'a>(
-    entries: impl Iterator<Item = &'a FileSystemSandboxEntry>,
-) -> String {
-    entries
-        .map(|entry| match &entry.path {
-            FileSystemPath::Path { path } => format!("`{path}`"),
-            FileSystemPath::GlobPattern { pattern } => format!("glob `{pattern}`"),
-            FileSystemPath::Special { value } => format!("`{}`", special_path_label(value)),
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn special_path_label(value: &FileSystemSpecialPath) -> String {
-    match value {
-        FileSystemSpecialPath::Root => ":root".to_string(),
-        FileSystemSpecialPath::Minimal => ":minimal".to_string(),
-        FileSystemSpecialPath::ProjectRoots { subpath } => path_label(":workspace_roots", subpath),
-        FileSystemSpecialPath::Tmpdir => ":tmpdir".to_string(),
-        FileSystemSpecialPath::SlashTmp => "/tmp".to_string(),
-        FileSystemSpecialPath::Unknown { path, subpath } => path_label(path, subpath),
-    }
-}
-
-fn path_label(base: &str, subpath: &Option<LegacyAppPathString>) -> String {
-    match subpath {
-        Some(subpath) => format!("{base}/{subpath}"),
-        None => base.to_string(),
-    }
 }
 
 fn patch_options(keymap: &ApprovalKeymap) -> Vec<ApprovalOption> {
@@ -974,33 +651,6 @@ fn patch_options(keymap: &ApprovalKeymap) -> Vec<ApprovalOption> {
             label: "No, and tell Xkodr what to do differently".to_string(),
             decision: ApprovalDecision::FileChange(FileChangeApprovalDecision::Cancel),
             shortcuts: keymap.decline.clone(),
-        },
-    ]
-}
-
-fn permissions_options(keymap: &ApprovalKeymap) -> Vec<ApprovalOption> {
-    let deny_shortcuts = keymap
-        .deny
-        .iter()
-        .copied()
-        .filter(|shortcut| shortcut.parts() != (KeyCode::Esc, KeyModifiers::NONE))
-        .collect();
-
-    vec![
-        ApprovalOption {
-            label: "Yes, grant these permissions for this turn".to_string(),
-            decision: ApprovalDecision::Permissions(PermissionsDecision::GrantForTurn),
-            shortcuts: keymap.approve.clone(),
-        },
-        ApprovalOption {
-            label: "Yes, grant these permissions for this session".to_string(),
-            decision: ApprovalDecision::Permissions(PermissionsDecision::GrantForSession),
-            shortcuts: keymap.approve_for_session.clone(),
-        },
-        ApprovalOption {
-            label: "No, continue without permissions".to_string(),
-            decision: ApprovalDecision::Permissions(PermissionsDecision::Deny),
-            shortcuts: deny_shortcuts,
         },
     ]
 }

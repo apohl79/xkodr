@@ -6,7 +6,6 @@ use tokio_util::sync::CancellationToken;
 use tracing::error;
 use uuid::Uuid;
 use xkodr_async_utils::CancelErr;
-use xkodr_network_proxy::PROXY_ACTIVE_ENV_KEY;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 use crate::exec::ExecCapturePolicy;
@@ -24,7 +23,6 @@ use crate::tools::runtimes::RuntimePathPrepends;
 #[cfg(unix)]
 use crate::tools::runtimes::apply_package_path_prepend;
 use crate::tools::runtimes::maybe_wrap_shell_lc_with_snapshot;
-use crate::tools::runtimes::strip_managed_proxy_env;
 use crate::user_shell_command::user_shell_command_record_item;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
 use xkodr_protocol::exec_output::StreamOutput;
@@ -174,9 +172,6 @@ pub(crate) async fn execute_user_shell_command(
             )
         },
     );
-    if exec_env_map.contains_key(PROXY_ACTIVE_ENV_KEY) {
-        strip_managed_proxy_env(&mut exec_env_map);
-    }
     let exec_command = prepare_user_shell_exec_command(
         &display_command,
         environment_shell,
@@ -221,10 +216,6 @@ pub(crate) async fn execute_user_shell_command(
         cwd: cwd.clone().into(),
         env: exec_env_map,
         exec_server_env_config: None,
-        // `/shell` is the explicit full-access escape hatch, so it must not
-        // inherit a managed proxy from the surrounding session or turn.
-        network: None,
-        network_environment_id: None,
         // TODO(zhao-oai): Now that we have ExecExpiration::Cancellation, we
         // should use that instead of an "arbitrarily large" timeout here.
         expiration: USER_SHELL_TIMEOUT_MS.into(),
@@ -236,9 +227,6 @@ pub(crate) async fn execute_user_shell_command(
         network_sandbox_policy: permission_profile.network_sandbox_policy(),
         arg0: None,
         exec_server_sandbox: None,
-        exec_server_enforce_managed_network: false,
-        exec_server_managed_network: None,
-        exec_server_network_proxy: None,
     };
 
     let stdout_stream = Some(StdoutStream {

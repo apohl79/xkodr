@@ -24,7 +24,6 @@ use crate::bottom_pane::ApprovalRequest;
 use crate::bottom_pane::ExecApprovalRequest;
 use crate::bottom_pane::McpElicitationApprovalRequest;
 use crate::bottom_pane::McpServerElicitationFormRequest;
-use crate::bottom_pane::PermissionsApprovalRequest;
 use crate::bottom_pane::SelectionItem;
 use crate::bottom_pane::SelectionViewParams;
 use crate::bottom_pane::popup_consts::standard_popup_hint_line;
@@ -158,7 +157,6 @@ use xkodr_models_manager::model_presets::HIDE_GPT5_1_MIGRATION_PROMPT_CONFIG;
 use xkodr_otel::SessionTelemetry;
 use xkodr_otel::TelemetryAuthMode;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::models::ActivePermissionProfile;
 use xkodr_protocol::models::PermissionProfile;
 use xkodr_protocol::openai_models::ModelAvailabilityNux;
@@ -343,42 +341,9 @@ fn thread_notification_running_state(
 }
 
 fn default_exec_approval_decisions(
-    network_approval_context: Option<&xkodr_app_server_protocol::NetworkApprovalContext>,
     proposed_execpolicy_amendment: Option<&xkodr_app_server_protocol::ExecPolicyAmendment>,
-    proposed_network_policy_amendments: Option<
-        &[xkodr_app_server_protocol::NetworkPolicyAmendment],
-    >,
-    additional_permissions: Option<&xkodr_app_server_protocol::AdditionalPermissionProfile>,
 ) -> Vec<xkodr_app_server_protocol::CommandExecutionApprovalDecision> {
     use xkodr_app_server_protocol::CommandExecutionApprovalDecision;
-    use xkodr_app_server_protocol::NetworkPolicyRuleAction;
-
-    if network_approval_context.is_some() {
-        let mut decisions = vec![
-            CommandExecutionApprovalDecision::Accept,
-            CommandExecutionApprovalDecision::AcceptForSession,
-        ];
-        if let Some(amendment) = proposed_network_policy_amendments.and_then(|amendments| {
-            amendments
-                .iter()
-                .find(|amendment| amendment.action == NetworkPolicyRuleAction::Allow)
-        }) {
-            decisions.push(
-                CommandExecutionApprovalDecision::ApplyNetworkPolicyAmendment {
-                    network_policy_amendment: amendment.clone(),
-                },
-            );
-        }
-        decisions.push(CommandExecutionApprovalDecision::Cancel);
-        return decisions;
-    }
-
-    if additional_permissions.is_some() {
-        return vec![
-            CommandExecutionApprovalDecision::Accept,
-            CommandExecutionApprovalDecision::Cancel,
-        ];
-    }
 
     let mut decisions = vec![CommandExecutionApprovalDecision::Accept];
     if let Some(execpolicy_amendment) = proposed_execpolicy_amendment {
@@ -544,8 +509,6 @@ pub(crate) struct App {
 
     /// Controls the animation thread that sends CommitTick events.
     pub(crate) commit_anim_running: Arc<AtomicBool>,
-    // Shared across ChatWidget instances so invalid status-line config warnings only emit once.
-    status_line_invalid_items_warned: Arc<AtomicBool>,
     // Shared across ChatWidget instances so invalid terminal-title config warnings only emit once.
     terminal_title_invalid_items_warned: Arc<AtomicBool>,
     // Tracks active skill-load warnings so refreshes do not duplicate history cells.
@@ -603,7 +566,6 @@ pub(crate) struct App {
 struct RuntimePermissionProfileOverride {
     permission_profile: PermissionProfile,
     active_permission_profile: Option<ActivePermissionProfile>,
-    network: Option<crate::legacy_core::config::NetworkProxySpec>,
 }
 
 impl RuntimePermissionProfileOverride {
@@ -611,7 +573,6 @@ impl RuntimePermissionProfileOverride {
         Self {
             permission_profile: config.permissions.permission_profile().clone(),
             active_permission_profile: config.permissions.active_permission_profile(),
-            network: config.permissions.network.clone(),
         }
     }
 }
@@ -771,7 +732,6 @@ impl App {
             initial_plan_type: self.chat_widget.current_plan_type(),
             model: Some(self.chat_widget.current_model().to_string()),
             startup_tooltip_override: None,
-            status_line_invalid_items_warned: self.status_line_invalid_items_warned.clone(),
             terminal_title_invalid_items_warned: self.terminal_title_invalid_items_warned.clone(),
             session_telemetry: self.session_telemetry.clone(),
         }
@@ -899,15 +859,6 @@ impl App {
             serde_json::from_value(serde_json::json!("cli"))
                 .unwrap_or_else(|err| panic!("cli session source should deserialize: {err}")),
         );
-        if config
-            .tui_status_line
-            .as_ref()
-            .is_some_and(|cmd| !cmd.is_empty())
-        {
-            session_telemetry.counter("xkodr.status_line", /*inc*/ 1, &[]);
-        }
-
-        let status_line_invalid_items_warned = Arc::new(AtomicBool::new(false));
         let terminal_title_invalid_items_warned = Arc::new(AtomicBool::new(false));
         let workspace_command_runner: WorkspaceCommandRunner = Arc::new(
             AppServerWorkspaceCommandRunner::new(app_server.request_handle()),
@@ -960,7 +911,6 @@ impl App {
                     initial_plan_type,
                     model: Some(model.clone()),
                     startup_tooltip_override,
-                    status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
                     session_telemetry: session_telemetry.clone(),
@@ -999,7 +949,6 @@ impl App {
                     initial_plan_type,
                     model: config.model.clone(),
                     startup_tooltip_override: None,
-                    status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
                     session_telemetry: session_telemetry.clone(),
@@ -1037,7 +986,6 @@ impl App {
                     initial_plan_type,
                     model: config.model.clone(),
                     startup_tooltip_override: None,
-                    status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
                     terminal_title_invalid_items_warned: terminal_title_invalid_items_warned
                         .clone(),
                     session_telemetry: session_telemetry.clone(),
@@ -1087,7 +1035,6 @@ See the Xkodr keymap documentation for supported actions and examples."
             transcript_reflow: TranscriptReflowState::default(),
             initial_history_replay_buffer: None,
             commit_anim_running: Arc::new(AtomicBool::new(false)),
-            status_line_invalid_items_warned: status_line_invalid_items_warned.clone(),
             terminal_title_invalid_items_warned: terminal_title_invalid_items_warned.clone(),
             skill_load_warnings: SkillLoadWarningState::default(),
             backtrack: BacktrackState::default(),

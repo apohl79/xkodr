@@ -128,22 +128,6 @@ impl App {
         self.send_thread_settings_update(app_server, params).await;
     }
 
-    pub(super) async fn sync_active_thread_personality_setting(
-        &mut self,
-        app_server: &mut AppServerSession,
-        personality: xkodr_protocol::config_types::Personality,
-    ) {
-        let Some(thread_id) = self.active_thread_id else {
-            return;
-        };
-        let params = ThreadSettingsUpdateParams {
-            thread_id: thread_id.to_string(),
-            personality: Some(personality),
-            ..ThreadSettingsUpdateParams::default()
-        };
-        self.send_thread_settings_update(app_server, params).await;
-    }
-
     pub(super) async fn sync_override_turn_context_settings(
         &mut self,
         app_server: &mut AppServerSession,
@@ -160,7 +144,6 @@ impl App {
             summary,
             service_tier,
             collaboration_mode,
-            personality,
         } = op
         else {
             return;
@@ -178,7 +161,6 @@ impl App {
             summary: *summary,
             service_tier: service_tier.clone(),
             collaboration_mode: collaboration_mode.clone(),
-            personality: *personality,
             ..ThreadSettingsUpdateParams::default()
         };
         self.send_thread_settings_update(app_server, params).await;
@@ -243,7 +225,6 @@ fn apply_thread_settings_to_session(session: &mut ThreadSessionState, settings: 
     );
     session.active_permission_profile = settings.active_permission_profile.clone().map(Into::into);
     session.set_cwd_retargeting_implicit_runtime_workspace_root(settings.cwd.clone());
-    session.personality = settings.personality;
     let mut collaboration_mode = settings.collaboration_mode.clone();
     collaboration_mode
         .settings
@@ -263,6 +244,5 @@ fn thread_settings_update_has_changes(params: &ThreadSettingsUpdateParams) -> bo
         || params.effort.is_some()
         || params.summary.is_some()
         || params.collaboration_mode.is_some()
-        || params.personality.is_some()
         || params.model_provider.is_some()
 }

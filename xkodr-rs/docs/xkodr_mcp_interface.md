@@ -72,7 +72,6 @@ Each response yields:
     - `description` - human-friendly label for the effort
   - `defaultReasoningEffort` - suggested effort for the UI
   - `inputModalities` - accepted input types for the model
-  - `supportsPersonality` - whether the model supports personality-specific instructions
   - `isDefault` - whether the model is recommended for most users
   - `upgrade` - optional recommended upgrade model id
   - `upgradeInfo` - optional upgrade metadata object with:

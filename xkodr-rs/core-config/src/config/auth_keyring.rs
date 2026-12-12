@@ -4,7 +4,6 @@ use super::ManagedFeatures;
 use xkodr_config::types::AuthKeyringBackendKind;
 use xkodr_features::Feature;
 use xkodr_features::FeatureConfigSource;
-use xkodr_features::FeatureOverrides;
 use xkodr_features::Features;
 
 impl Config {
@@ -29,7 +28,6 @@ pub fn resolve_bootstrap_auth_keyring_backend_kind(
             experimental_use_unified_exec_tool: config_toml.experimental_use_unified_exec_tool,
         },
         FeatureConfigSource::default(),
-        FeatureOverrides::default(),
     );
     let managed_features = ManagedFeatures::from_configured(
         features,

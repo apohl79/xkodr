@@ -6,5 +6,4 @@ xkodr_rust_crate(
     extra_binaries = [
         "//xkodr-rs/bwrap:bwrap",
     ],
-    functional_tests = True,
 )

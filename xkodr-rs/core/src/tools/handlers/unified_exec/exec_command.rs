@@ -7,10 +7,7 @@ use crate::tools::context::ExecCommandToolOutput;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolPayload;
 use crate::tools::context::boxed_tool_output;
-use crate::tools::handlers::apply_granted_turn_permissions;
 use crate::tools::handlers::apply_patch::intercept_apply_patch;
-use crate::tools::handlers::implicit_granted_permissions;
-use crate::tools::handlers::normalize_and_validate_additional_permissions;
 use crate::tools::handlers::parse_arguments;
 use crate::tools::handlers::parse_arguments_with_base_path;
 use crate::tools::handlers::resolve_tool_environment;
@@ -26,7 +23,6 @@ use crate::unified_exec::UnifiedExecContext;
 use crate::unified_exec::UnifiedExecError;
 use crate::unified_exec::UnifiedExecProcessManager;
 use crate::unified_exec::generate_chunk_id;
-use xkodr_features::Feature;
 use xkodr_otel::SessionTelemetry;
 use xkodr_otel::TOOL_CALL_UNIFIED_EXEC_METRIC;
 use xkodr_sandboxing::SandboxManager;
@@ -44,12 +40,10 @@ use super::ExecCommandArgs;
 use super::ExecCommandEnvironmentArgs;
 use super::get_command;
 use super::post_unified_exec_tool_use_payload;
-use super::shell_mode_for_environment;
 
 #[derive(Clone, Copy)]
 pub(crate) struct ExecCommandHandlerOptions {
     pub(crate) allow_login_shell: bool,
-    pub(crate) exec_permission_approvals_enabled: bool,
     pub(crate) include_environment_id: bool,
     pub(crate) include_shell_parameter: bool,
 }
@@ -63,7 +57,6 @@ impl Default for ExecCommandHandler {
         Self {
             options: ExecCommandHandlerOptions {
                 allow_login_shell: false,
-                exec_permission_approvals_enabled: false,
                 include_environment_id: false,
                 include_shell_parameter: true,
             },
@@ -86,7 +79,6 @@ impl ToolExecutor<ToolInvocation> for ExecCommandHandler {
         create_exec_command_tool_with_environment_id(
             CommandToolOptions {
                 allow_login_shell: self.options.allow_login_shell,
-                exec_permission_approvals_enabled: self.options.exec_permission_approvals_enabled,
             },
             self.options.include_environment_id,
             self.options.include_shell_parameter,
@@ -158,7 +150,6 @@ impl ExecCommandHandler {
             &turn.file_system_sandbox_policy(),
             turn.network_sandbox_policy(),
             SandboxablePreference::Auto,
-            turn.network.is_some(),
         );
         // `to_abs_path()` alone cannot identify foreign drive paths: `file:///C:/repo` is
         // representable as `/C:/repo` on POSIX. Require the inferred convention to match too.
@@ -199,8 +190,6 @@ impl ExecCommandHandler {
             )
             .await;
         }
-        let shell_mode =
-            shell_mode_for_environment(&turn.unified_exec_shell_mode, environment.as_ref());
         // Remote environments may use a different OS and must build commands with their native
         // shell; fall back to the session shell when the environment did not report one.
         let shell = turn_environment
@@ -228,13 +217,8 @@ impl ExecCommandHandler {
             }
         }
         let process_id = manager.allocate_process_id().await;
-        let resolved_command = get_command(
-            &args,
-            shell,
-            &shell_mode,
-            turn.config.permissions.allow_login_shell,
-        )
-        .map_err(FunctionCallError::RespondToModel)?;
+        let resolved_command = get_command(&args, shell, turn.config.permissions.allow_login_shell)
+            .map_err(FunctionCallError::RespondToModel)?;
         let command = resolved_command.command;
         let shell_type = resolved_command.shell_type;
         let command_for_display = xkodr_shell_command::parse_command::shlex_join(&command);
@@ -244,35 +228,12 @@ impl ExecCommandHandler {
             yield_time_ms,
             max_output_tokens,
             sandbox_permissions,
-            additional_permissions,
             justification,
             prefix_rule,
             ..
         } = args;
 
-        let exec_permission_approvals_enabled =
-            session.features().enabled(Feature::ExecPermissionApprovals);
-        let requested_additional_permissions = additional_permissions.clone();
-        // TODO(anp): Make permission matching operate on PathUri for remote environments.
-        let permission_cwd = native_cwd.as_ref().unwrap_or(&turn.config.cwd);
-        let effective_additional_permissions = apply_granted_turn_permissions(
-            context.session.as_ref(),
-            &turn_environment.environment_id,
-            permission_cwd.as_path(),
-            sandbox_permissions,
-            additional_permissions,
-        )
-        .await;
-        let additional_permissions_allowed = exec_permission_approvals_enabled
-            || (session.features().enabled(Feature::RequestPermissionsTool)
-                && effective_additional_permissions.permissions_preapproved);
-
-        // Sticky turn permissions have already been approved, so they should
-        // continue through the normal exec approval flow for the command.
-        if effective_additional_permissions
-            .sandbox_permissions
-            .requests_sandbox_override()
-            && !effective_additional_permissions.permissions_preapproved
+        if sandbox_permissions.requests_sandbox_override()
             && !matches!(
                 context.turn.approval_policy.value(),
                 xkodr_protocol::protocol::AskForApproval::OnRequest
@@ -284,31 +245,6 @@ impl ExecCommandHandler {
                 "approval policy is {approval_policy:?}; reject command — you cannot ask for escalated permissions if the approval policy is {approval_policy:?}"
             )));
         }
-
-        let normalized_additional_permissions = match implicit_granted_permissions(
-            sandbox_permissions,
-            requested_additional_permissions.as_ref(),
-            &effective_additional_permissions,
-        )
-        .map_or_else(
-            || {
-                normalize_and_validate_additional_permissions(
-                    additional_permissions_allowed,
-                    context.turn.approval_policy.value(),
-                    effective_additional_permissions.sandbox_permissions,
-                    effective_additional_permissions.additional_permissions,
-                    effective_additional_permissions.permissions_preapproved,
-                    permission_cwd,
-                )
-            },
-            |permissions| Ok(Some(permissions)),
-        ) {
-            Ok(normalized) => normalized,
-            Err(err) => {
-                manager.release_process_id(process_id).await;
-                return Err(FunctionCallError::RespondToModel(err));
-            }
-        };
 
         if let Some(output) = intercept_apply_patch(
             &command,
@@ -352,13 +288,8 @@ impl ExecCommandHandler {
                     cwd,
                     sandbox_cwd: native_environment_cwd,
                     turn_environment: turn_environment.clone(),
-                    shell_mode,
-                    network: context.turn.network.clone(),
                     tty,
-                    sandbox_permissions: effective_additional_permissions.sandbox_permissions,
-                    additional_permissions: normalized_additional_permissions,
-                    additional_permissions_preapproved: effective_additional_permissions
-                        .permissions_preapproved,
+                    sandbox_permissions,
                     justification,
                     prefix_rule,
                 },

@@ -129,10 +129,6 @@
                 "mcp_elicitations": {
                   "type": "boolean"
                 },
-                "request_permissions": {
-                  "default": false,
-                  "type": "boolean"
-                },
                 "rules": {
                   "type": "boolean"
                 },
@@ -875,32 +871,6 @@
       },
       "required": [
         "delta",
-        "itemId",
-        "threadId",
-        "turnId"
-      ],
-      "type": "object"
-    },
-    "FileChangePatchUpdatedNotification": {
-      "properties": {
-        "changes": {
-          "items": {
-            "$ref": "#/definitions/FileUpdateChange"
-          },
-          "type": "array"
-        },
-        "itemId": {
-          "type": "string"
-        },
-        "threadId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "changes",
         "itemId",
         "threadId",
         "turnId"
@@ -2033,14 +2003,6 @@
         }
       ]
     },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
-      ],
-      "type": "string"
-    },
     "PlanDeltaNotification": {
       "description": "EXPERIMENTAL - proposed plan streaming deltas for plan items. Clients should not assume concatenated deltas match the completed plan item content.",
       "properties": {
@@ -2761,7 +2723,6 @@
         "extensionInteraction",
         "commandExecutionApproval",
         "fileChangeApproval",
-        "permissionsApproval",
         "mcpElicitation"
       ],
       "type": "string"
@@ -4524,16 +4485,6 @@
           "default": "explicitRequestOnly",
           "description": "@deprecated Always `explicitRequestOnly`. Use `effort` for Ultra behavior."
         },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "sandboxPolicy": {
           "$ref": "#/definitions/SandboxPolicy"
         },
@@ -6129,26 +6080,6 @@
         "params"
       ],
       "title": "Item/fileChange/outputDeltaNotification",
-      "type": "object"
-    },
-    {
-      "properties": {
-        "method": {
-          "enum": [
-            "item/fileChange/patchUpdated"
-          ],
-          "title": "Item/fileChange/patchUpdatedNotificationMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/FileChangePatchUpdatedNotification"
-        }
-      },
-      "required": [
-        "method",
-        "params"
-      ],
-      "title": "Item/fileChange/patchUpdatedNotification",
       "type": "object"
     },
     {

@@ -23,20 +23,13 @@ use opentelemetry_otlp::WithTonicConfig;
 use opentelemetry_otlp::tonic_types::metadata::MetadataMap;
 use opentelemetry_otlp::tonic_types::transport::ClientTlsConfig;
 use opentelemetry_sdk::Resource;
-use opentelemetry_sdk::metrics::InstrumentKind;
-use opentelemetry_sdk::metrics::ManualReader;
 use opentelemetry_sdk::metrics::PeriodicReader;
-use opentelemetry_sdk::metrics::Pipeline;
 use opentelemetry_sdk::metrics::SdkMeterProvider;
 use opentelemetry_sdk::metrics::Temporality;
-use opentelemetry_sdk::metrics::data::ResourceMetrics;
-use opentelemetry_sdk::metrics::reader::MetricReader;
 use opentelemetry_semantic_conventions as semconv;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::Weak;
 use std::time::Duration;
 use tracing::debug;
 use xkodr_utils_string::sanitize_metric_tag_value;
@@ -64,39 +57,6 @@ struct InstrumentKey {
     description: Option<String>,
 }
 
-#[derive(Clone, Debug)]
-struct SharedManualReader {
-    inner: Arc<ManualReader>,
-}
-
-impl SharedManualReader {
-    fn new(inner: Arc<ManualReader>) -> Self {
-        Self { inner }
-    }
-}
-
-impl MetricReader for SharedManualReader {
-    fn register_pipeline(&self, pipeline: Weak<Pipeline>) {
-        self.inner.register_pipeline(pipeline);
-    }
-
-    fn collect(&self, rm: &mut ResourceMetrics) -> opentelemetry_sdk::error::OTelSdkResult {
-        self.inner.collect(rm)
-    }
-
-    fn force_flush(&self) -> opentelemetry_sdk::error::OTelSdkResult {
-        self.inner.force_flush()
-    }
-
-    fn shutdown_with_timeout(&self, timeout: Duration) -> opentelemetry_sdk::error::OTelSdkResult {
-        self.inner.shutdown_with_timeout(timeout)
-    }
-
-    fn temporality(&self, kind: InstrumentKind) -> Temporality {
-        self.inner.temporality(kind)
-    }
-}
-
 #[derive(Debug)]
 struct MetricsClientInner {
     meter_provider: SdkMeterProvider,
@@ -105,7 +65,6 @@ struct MetricsClientInner {
     gauges: Mutex<HashMap<InstrumentKey, Gauge<i64>>>,
     histograms: Mutex<HashMap<String, Histogram<f64>>>,
     duration_histograms: Mutex<HashMap<InstrumentKey, Histogram<f64>>>,
-    runtime_reader: Option<Arc<ManualReader>>,
     default_tags: BTreeMap<String, String>,
 }
 
@@ -289,7 +248,6 @@ impl MetricsClient {
             service_version,
             exporter,
             export_interval,
-            runtime_reader,
             default_tags,
         } = config;
 
@@ -308,21 +266,13 @@ impl MetricsClient {
             .with_attributes(resource_attributes)
             .build();
 
-        let runtime_reader = runtime_reader.then(|| {
-            Arc::new(
-                ManualReader::builder()
-                    .with_temporality(Temporality::Delta)
-                    .build(),
-            )
-        });
-
         let (meter_provider, meter) = match exporter {
             MetricsExporter::InMemory(exporter) => {
-                build_provider(resource, exporter, export_interval, runtime_reader.clone())
+                build_provider(resource, exporter, export_interval)
             }
             MetricsExporter::Otlp(exporter) => {
                 let exporter = build_otlp_metric_exporter(exporter, Temporality::Delta)?;
-                build_provider(resource, exporter, export_interval, runtime_reader.clone())
+                build_provider(resource, exporter, export_interval)
             }
         };
 
@@ -333,7 +283,6 @@ impl MetricsClient {
             gauges: Mutex::new(HashMap::new()),
             histograms: Mutex::new(HashMap::new()),
             duration_histograms: Mutex::new(HashMap::new()),
-            runtime_reader,
             default_tags,
         })))
     }
@@ -404,23 +353,6 @@ impl MetricsClient {
         )
     }
 
-    /// Record a duration supplied as fractional milliseconds using a histogram.
-    pub(crate) fn record_duration_ms_f64(
-        &self,
-        name: &str,
-        duration_ms: f64,
-        tags: &[(&str, &str)],
-    ) -> Result<()> {
-        self.0.duration_histogram(
-            name,
-            duration_ms,
-            MILLISECOND_DURATION_UNIT,
-            MILLISECOND_DURATION_DESCRIPTION,
-            MILLISECOND_DURATION_BOUNDARIES,
-            tags,
-        )
-    }
-
     /// Record a duration in seconds using a histogram with an instrument description.
     pub fn record_duration_seconds_with_description(
         &self,
@@ -445,18 +377,6 @@ impl MetricsClient {
         tags: &[(&str, &str)],
     ) -> std::result::Result<Timer, MetricsError> {
         Ok(Timer::new(name, tags, self))
-    }
-
-    /// Collect a runtime metrics snapshot without shutting down the provider.
-    pub fn snapshot(&self) -> Result<ResourceMetrics> {
-        let Some(reader) = &self.0.runtime_reader else {
-            return Err(MetricsError::RuntimeSnapshotUnavailable);
-        };
-        let mut snapshot = ResourceMetrics::default();
-        reader
-            .collect(&mut snapshot)
-            .map_err(|source| MetricsError::RuntimeSnapshotCollect { source })?;
-        Ok(snapshot)
     }
 
     /// Flush metrics and stop the underlying OTEL meter provider.
@@ -485,7 +405,6 @@ fn build_provider<E>(
     resource: Resource,
     exporter: E,
     interval: Option<Duration>,
-    runtime_reader: Option<Arc<ManualReader>>,
 ) -> (SdkMeterProvider, Meter)
 where
     E: opentelemetry_sdk::metrics::exporter::PushMetricExporter + 'static,
@@ -495,11 +414,10 @@ where
         reader_builder = reader_builder.with_interval(interval);
     }
     let reader = reader_builder.build();
-    let mut provider_builder = SdkMeterProvider::builder().with_resource(resource);
-    if let Some(reader) = runtime_reader {
-        provider_builder = provider_builder.with_reader(SharedManualReader::new(reader));
-    }
-    let provider = provider_builder.with_reader(reader).build();
+    let provider = SdkMeterProvider::builder()
+        .with_resource(resource)
+        .with_reader(reader)
+        .build();
     let meter = provider.meter(METER_NAME);
     (provider, meter)
 }

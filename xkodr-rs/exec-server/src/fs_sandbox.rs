@@ -79,11 +79,7 @@ impl FileSystemSandboxRunner {
         let native_permissions =
             native_permissions.materialize_project_roots_with_workspace_roots(workspace_roots);
         let mut file_system_policy = native_permissions.file_system_sandbox_policy();
-        let helper_read_roots = if sandbox.use_legacy_landlock {
-            Vec::new()
-        } else {
-            helper_read_roots(&self.runtime_paths)
-        };
+        let helper_read_roots = helper_read_roots(&self.runtime_paths);
         add_helper_runtime_permissions(
             &mut file_system_policy,
             &helper_read_roots,
@@ -96,7 +92,7 @@ impl FileSystemSandboxRunner {
             &file_system_policy,
             network_policy,
         );
-        let command = self.sandbox_exec_request(&permission_profile, &cwd, sandbox)?;
+        let command = self.sandbox_exec_request(&permission_profile, &cwd)?;
         let request_json = serde_json::to_vec(&request).map_err(json_error)?;
         run_command(command, request_json).await
     }
@@ -105,7 +101,6 @@ impl FileSystemSandboxRunner {
         &self,
         permission_profile: &PermissionProfile,
         cwd: &SandboxCwd,
-        sandbox_context: &FileSystemSandboxContext,
     ) -> Result<SandboxExecRequest, JSONRPCErrorError> {
         let helper = &self.runtime_paths.xkodr_self_exe;
         let sandbox_manager = SandboxManager::new();
@@ -114,27 +109,20 @@ impl FileSystemSandboxRunner {
             &file_system_policy,
             network_policy,
             SandboxablePreference::Auto,
-            /*has_managed_network_requirements*/ false,
         );
         let command = SandboxCommand {
             program: helper.as_path().as_os_str().to_owned(),
             args: vec![XKODR_FS_HELPER_ARG1.to_string()],
             cwd: cwd.uri.clone(),
             env: self.helper_env.clone(),
-            managed_network: None,
-            additional_permissions: None,
         };
         sandbox_manager
             .transform(SandboxTransformRequest {
                 command,
                 permissions: permission_profile,
                 sandbox,
-                enforce_managed_network: false,
-                environment_id: None,
-                network: None,
                 sandbox_policy_cwd: &cwd.uri,
                 xkodr_linux_sandbox_exe: self.runtime_paths.xkodr_linux_sandbox_exe.as_deref(),
-                use_legacy_landlock: sandbox_context.use_legacy_landlock,
             })
             .map_err(|err| invalid_request(format!("failed to prepare fs sandbox: {err}")))
     }

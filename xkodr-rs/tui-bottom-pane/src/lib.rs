@@ -116,7 +116,6 @@ pub use xkodr_tui_overlays::bottom_pane::McpElicitationApprovalRequest;
 pub use xkodr_tui_overlays::bottom_pane::McpServerElicitationFormRequest;
 pub use xkodr_tui_overlays::bottom_pane::McpServerElicitationOverlay;
 pub use xkodr_tui_overlays::bottom_pane::OnSelectionChangedCallback;
-pub use xkodr_tui_overlays::bottom_pane::PermissionsApprovalRequest;
 pub use xkodr_tui_overlays::bottom_pane::RequestUserInputOverlay;
 pub use xkodr_tui_overlays::bottom_pane::ScriptedInteractionView;
 pub use xkodr_tui_overlays::bottom_pane::SelectionRowDisplay;
@@ -125,20 +124,16 @@ pub use xkodr_tui_overlays::bottom_pane::SelectionViewParams;
 pub use xkodr_tui_overlays::bottom_pane::SideContentWidth;
 pub use xkodr_tui_overlays::bottom_pane::SkillsToggleItem;
 pub use xkodr_tui_overlays::bottom_pane::SkillsToggleView;
-pub use xkodr_tui_overlays::bottom_pane::StatusLineItem;
-pub use xkodr_tui_overlays::bottom_pane::StatusLineSetupView;
 pub use xkodr_tui_overlays::bottom_pane::StatusSurfacePreviewData;
 pub use xkodr_tui_overlays::bottom_pane::StatusSurfacePreviewItem;
 pub use xkodr_tui_overlays::bottom_pane::TerminalTitleItem;
 pub use xkodr_tui_overlays::bottom_pane::TerminalTitleSetupView;
 pub use xkodr_tui_overlays::bottom_pane::build_action_required_title_text;
 pub use xkodr_tui_overlays::bottom_pane::custom_prompt_view;
-pub use xkodr_tui_overlays::bottom_pane::format_requested_permissions_rule;
 pub use xkodr_tui_overlays::bottom_pane::popup_content_width;
 #[cfg(any(test, feature = "test-support"))]
 pub use xkodr_tui_overlays::bottom_pane::preview_line_for_title_items;
 pub use xkodr_tui_overlays::bottom_pane::side_by_side_layout_widths;
-pub use xkodr_tui_overlays::bottom_pane::status_line_from_segments;
 mod pending_thread_approvals;
 pub use xkodr_tui_completion::popup_consts;
 mod unified_exec_footer;
@@ -170,8 +165,6 @@ pub use xkodr_tui_overlays::bottom_pane::CancellationEvent;
 use crate::prompt_args::parse_slash_name;
 use crate::status_indicator_widget::StatusDetailsCapitalization;
 use crate::status_indicator_widget::StatusIndicatorWidget;
-pub use xkodr_tui_overlays::bottom_pane::ExperimentalFeatureItem;
-pub use xkodr_tui_overlays::bottom_pane::ExperimentalFeaturesView;
 pub use xkodr_tui_overlays::bottom_pane::SELECTION_TOGGLE_BLOCKED_PREFIX;
 pub use xkodr_tui_overlays::bottom_pane::SELECTION_TOGGLE_UNAVAILABLE_PREFIX;
 pub use xkodr_tui_overlays::bottom_pane::SelectionAction;
@@ -507,20 +500,10 @@ impl BottomPane {
         self.request_redraw();
     }
 
-    pub fn set_ide_context_active(&mut self, active: bool) {
-        self.composer.set_ide_context_active(active);
-        self.request_redraw();
-    }
-
     pub fn set_session_name(&mut self, session_name: Option<String>) {
         if self.composer.set_session_name(session_name) {
             self.request_redraw();
         }
-    }
-
-    pub fn set_personality_command_enabled(&mut self, enabled: bool) {
-        self.composer.set_personality_command_enabled(enabled);
-        self.request_redraw();
     }
 
     pub fn set_service_tier_commands_enabled(&mut self, enabled: bool) {
@@ -563,17 +546,6 @@ impl BottomPane {
     pub fn set_queued_message_edit_binding(&mut self, binding: Option<KeyBinding>) {
         self.pending_input_preview.set_edit_binding(binding);
         self.request_redraw();
-    }
-
-    pub fn set_vim_enabled(&mut self, enabled: bool) {
-        self.composer.set_vim_enabled(enabled);
-        self.request_redraw();
-    }
-
-    pub fn toggle_vim_enabled(&mut self) -> bool {
-        let enabled = self.composer.toggle_vim_enabled();
-        self.request_redraw();
-        enabled
     }
 
     pub fn status_widget(&self) -> Option<&StatusIndicatorWidget> {
@@ -1433,19 +1405,6 @@ impl BottomPane {
         self.composer.is_empty()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn composer_is_vim_enabled(&self) -> bool {
-        self.composer.is_vim_enabled()
-    }
-
-    pub fn composer_should_handle_vim_insert_escape(&self, key_event: KeyEvent) -> bool {
-        self.composer.should_handle_vim_insert_escape(key_event)
-    }
-
-    pub fn composer_vim_mode_label(&self) -> Option<&'static str> {
-        self.composer.vim_mode_label()
-    }
-
     pub fn is_task_running(&self) -> bool {
         self.is_task_running
     }
@@ -1462,7 +1421,6 @@ impl BottomPane {
             && (self.is_task_running || self.is_model_router_running)
             && !(is_agent_command && key_event.code == KeyCode::Esc)
             && self.no_modal_or_popup_active()
-            && !self.composer_should_handle_vim_insert_escape(key_event)
             && self.status.is_some()
     }
 

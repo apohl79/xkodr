@@ -122,8 +122,6 @@ pub struct McpConfig {
     pub approval_policy: Constrained<AskForApproval>,
     /// Optional path to `xkodr-linux-sandbox` for sandboxed MCP tool execution.
     pub xkodr_linux_sandbox_exe: Option<PathBuf>,
-    /// Whether to use legacy Landlock behavior in the MCP sandbox state.
-    pub use_legacy_landlock: bool,
     /// Whether the OpenAI developer docs MCP server is enabled by config.
     pub openai_developer_docs_enabled: bool,
     /// Whether model-visible MCP tool namespaces should keep the legacy

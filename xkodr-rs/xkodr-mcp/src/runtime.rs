@@ -57,8 +57,6 @@ pub struct SandboxState {
     pub permission_profile: PermissionProfile,
     pub xkodr_linux_sandbox_exe: Option<PathBuf>,
     pub sandbox_cwd: PathUri,
-    #[serde(default)]
-    pub use_legacy_landlock: bool,
 }
 
 /// Runtime context used when resolving per-server MCP environments.

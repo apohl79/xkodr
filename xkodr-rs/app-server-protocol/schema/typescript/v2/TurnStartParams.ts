@@ -4,7 +4,6 @@
 import type { AbsolutePathBuf } from "../AbsolutePathBuf";
 import type { CollaborationMode } from "../CollaborationMode";
 import type { MultiAgentMode } from "../MultiAgentMode";
-import type { Personality } from "../Personality";
 import type { ReasoningEffort } from "../ReasoningEffort";
 import type { ReasoningSummary } from "../ReasoningSummary";
 import type { JsonValue } from "../serde_json/JsonValue";
@@ -80,10 +79,6 @@ effort?: ReasoningEffort | null,
  * Override the reasoning summary for this turn and subsequent turns.
  */
 summary?: ReasoningSummary | null,
-/**
- * Override the personality for this turn and subsequent turns.
- */
-personality?: Personality | null,
 /**
  * Optional JSON Schema used to constrain the final assistant message for
  * this turn.

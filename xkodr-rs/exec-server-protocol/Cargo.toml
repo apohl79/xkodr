@@ -16,7 +16,6 @@ workspace = true
 [dependencies]
 base64 = { workspace = true }
 xkodr-file-system = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-shell-command = { workspace = true }
 xkodr-utils-path-uri = { workspace = true }

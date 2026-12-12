@@ -94,12 +94,9 @@ impl TurnMetadataState {
         turn_id: String,
         cwd: AbsolutePathBuf,
         permission_profile: &PermissionProfile,
-        enforce_managed_network: bool,
     ) -> Self {
         let repo_root = get_git_repo_root(&cwd).map(|root| root.to_string_lossy().into_owned());
-        let sandbox = Some(
-            permission_profile_sandbox_tag(permission_profile, enforce_managed_network).to_string(),
-        );
+        let sandbox = Some(permission_profile_sandbox_tag(permission_profile).to_string());
         Self {
             cwd,
             repo_root,

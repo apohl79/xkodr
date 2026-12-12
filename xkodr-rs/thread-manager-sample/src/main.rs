@@ -170,6 +170,13 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         .clone();
 
     let mut config = Config {
+        model_was_explicitly_selected: false,
+        model_router: Default::default(),
+        model_router_instructions: None,
+        session_scripts: Default::default(),
+        remote_agent: Default::default(),
+        provider_budgets: Default::default(),
+        model_remote_instructions: false,
         config_layer_stack: ConfigLayerStack::default(),
         startup_warnings: Vec::new(),
         bypass_hook_trust: false,
@@ -183,7 +190,6 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         model_auto_compact_token_limit_scope: AutoCompactTokenLimitScope::Total,
         model_provider_id,
         model_provider,
-        personality: None,
         permissions: Permissions::from_approval_and_profile(
             Constrained::allow_any(AskForApproval::Never),
             Constrained::allow_any(PermissionProfile::read_only()),
@@ -220,7 +226,6 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         tui_keymap: TuiKeymap::default(),
         tui_session_picker_view: SessionPickerViewMode::Dense,
         tui_resume_cwd: None,
-        tui_vim_mode_default: false,
         cwd: cwd.clone(),
         workspace_roots: vec![cwd],
         workspace_roots_explicit: false,
@@ -276,8 +281,6 @@ fn new_config(model: Option<String>, arg0_paths: Arg0DispatchPaths) -> anyhow::R
         multi_agent_v2: MultiAgentV2Config::default(),
         token_budget: None,
         token_usage_optimizer: xkodr_features::TokenUsageOptimizerConfigToml::default(),
-        rollout_budget: None,
-        current_time_reminder: None,
         features: Default::default(),
         suppress_unstable_features_warning: false,
         active_project: ProjectConfig { trust_level: None },
@@ -340,7 +343,6 @@ async fn run_turn(thread: &XkodrThread, thread_id: &str, prompt: String) -> anyh
             | EventMsg::ItemStarted(_)
             | EventMsg::ItemCompleted(_)
             | EventMsg::PatchApplyBegin(_)
-            | EventMsg::PatchApplyUpdated(_)
             | EventMsg::TerminalInteraction(_)
             | EventMsg::ExecCommandBegin(_)
             | EventMsg::ExecCommandOutputDelta(_)
@@ -377,9 +379,6 @@ async fn run_turn(thread: &XkodrThread, thread_id: &str, prompt: String) -> anyh
             }
             EventMsg::ApplyPatchApprovalRequest(_) => {
                 bail!("turn requested patch approval");
-            }
-            EventMsg::RequestPermissions(_) => {
-                bail!("turn requested permissions");
             }
             EventMsg::RequestUserInput(_) => {
                 bail!("turn requested user input");

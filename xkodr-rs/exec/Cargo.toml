@@ -16,10 +16,6 @@ path = "src/lib.rs"
 doctest = false
 test = false
 
-[[test]]
-name = "all"
-path = "tests/all.rs"
-
 [lints]
 workspace = true
 

@@ -23,10 +23,6 @@
                 "mcp_elicitations": {
                   "type": "boolean"
                 },
-                "request_permissions": {
-                  "default": false,
-                  "type": "boolean"
-                },
                 "rules": {
                   "type": "boolean"
                 },
@@ -107,14 +103,6 @@
       "enum": [
         "restricted",
         "enabled"
-      ],
-      "type": "string"
-    },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
       ],
       "type": "string"
     },
@@ -353,17 +341,6 @@
         "string",
         "null"
       ]
-    },
-    "personality": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/Personality"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Override the personality for subsequent turns."
     },
     "sandboxPolicy": {
       "anyOf": [

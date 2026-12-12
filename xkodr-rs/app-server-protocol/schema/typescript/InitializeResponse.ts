@@ -5,7 +5,7 @@ import type { AbsolutePathBuf } from "./AbsolutePathBuf";
 
 export type InitializeResponse = { userAgent: string,
 /**
- * Absolute path to the server's $XEDOC_HOME directory.
+ * Absolute path to the server's $XKODR_HOME directory.
  */
 codexHome: AbsolutePathBuf,
 /**

@@ -4,7 +4,6 @@ use super::*;
 use crate::app_event::AppEvent;
 use crate::chatwidget::rate_limits::RATE_LIMIT_SWITCH_PROMPT_VIEW_ID;
 use xkodr_protocol::config_types::ServiceTier;
-use xkodr_tui_settings::model_catalog::ModelCatalogSource;
 
 impl ChatWidget {
     /// Set the approval policy in the widget's config copy.
@@ -50,13 +49,6 @@ impl ChatWidget {
         Ok(())
     }
 
-    pub fn set_permission_network(
-        &mut self,
-        network: Option<crate::legacy_core::config::NetworkProxySpec>,
-    ) {
-        self.config.permissions.network = network;
-    }
-
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub fn set_feature_enabled(&mut self, feature: Feature, enabled: bool) -> bool {
         if let Err(err) = self.config.features.set_enabled(feature, enabled) {
@@ -70,9 +62,6 @@ impl ChatWidget {
         if feature == Feature::FastMode {
             self.refresh_effective_service_tier();
             self.sync_service_tier_commands();
-        }
-        if feature == Feature::Personality {
-            self.sync_personality_command_enabled();
         }
         if feature == Feature::Plugins {
             self.sync_plugins_command_enabled();
@@ -140,11 +129,6 @@ impl ChatWidget {
         self.refresh_model_dependent_surfaces();
     }
 
-    /// Set the personality in the widget's config copy.
-    pub fn set_personality(&mut self, personality: Personality) {
-        self.config.personality = Some(personality);
-    }
-
     pub fn status_account_display(&self) -> Option<&StatusAccountDisplay> {
         self.status_account_display.as_ref()
     }
@@ -162,7 +146,6 @@ impl ChatWidget {
         self.model_catalog = model_catalog;
         self.refresh_effective_service_tier();
         self.refresh_model_dependent_surfaces();
-        self.sync_personality_command_enabled();
         self.request_redraw();
     }
 
@@ -242,11 +225,6 @@ impl ChatWidget {
             .unwrap_or_else(|| self.current_collaboration_mode.model())
     }
 
-    pub(super) fn sync_personality_command_enabled(&mut self) {
-        self.bottom_pane
-            .set_personality_command_enabled(self.config.features.enabled(Feature::Personality));
-    }
-
     pub(super) fn sync_plugins_command_enabled(&mut self) {
         self.bottom_pane
             .set_plugins_command_enabled(self.config.features.enabled(Feature::Plugins));
@@ -260,19 +238,6 @@ impl ChatWidget {
     pub(super) fn sync_mentions_v2_enabled(&mut self) {
         self.bottom_pane
             .set_mentions_v2_enabled(self.config.features.enabled(Feature::MentionsV2));
-    }
-
-    pub(super) fn current_model_supports_personality(&self) -> bool {
-        if self.model_catalog.source() == ModelCatalogSource::CachedSnapshot {
-            return true;
-        }
-        let model = self.current_model();
-        self.model_catalog
-            .authoritative_models()
-            .iter()
-            .find(|preset| preset.model == model)
-            .map(|preset| preset.supports_personality)
-            .unwrap_or(false)
     }
 
     /// Return whether the effective model currently advertises image-input support.
@@ -457,7 +422,6 @@ impl ChatWidget {
         self.set_model_provider(&settings.model_provider);
         self.set_service_tier(settings.service_tier.clone());
         self.set_approval_policy(settings.approval_policy);
-        self.config.personality = settings.personality;
 
         let permission_profile = PermissionProfile::from_legacy_sandbox_policy_for_cwd(
             &settings.sandbox_policy.to_core(),
@@ -491,7 +455,6 @@ impl ChatWidget {
         self.refresh_effective_service_tier();
         self.refresh_status_surfaces();
         self.sync_service_tier_commands();
-        self.sync_personality_command_enabled();
         if cwd_changed {
             self.refresh_skills_for_current_cwd(/*force_reload*/ true);
         }
@@ -706,7 +669,6 @@ impl ChatWidget {
                 /*summary*/ None,
                 /*service_tier*/ None,
                 Some(self.effective_collaboration_mode()),
-                /*personality*/ None,
             ),
         });
     }

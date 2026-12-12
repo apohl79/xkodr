@@ -359,7 +359,6 @@ impl CatalogRequestProcessor {
                     Stage::Deprecated => {
                         (ApiExperimentalFeatureStage::Deprecated, None, None, None)
                     }
-                    Stage::Removed => (ApiExperimentalFeatureStage::Removed, None, None, None),
                 };
 
                 ApiExperimentalFeature {

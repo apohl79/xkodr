@@ -65,17 +65,12 @@ use xkodr_core_plugins::PluginLoadOutcome;
 use xkodr_core_plugins::PluginsConfigInput;
 use xkodr_exec_server::ExecutorFileSystem;
 use xkodr_exec_server::LOCAL_FS;
-use xkodr_features::CurrentTimeReminderConfigToml;
-use xkodr_features::CurrentTimeReminderDeliveryMode;
-use xkodr_features::CurrentTimeSource;
 use xkodr_features::Feature;
 use xkodr_features::FeatureConfigSource;
-use xkodr_features::FeatureOverrides;
 use xkodr_features::FeatureToml;
 use xkodr_features::Features;
 use xkodr_features::FeaturesToml;
 use xkodr_features::MultiAgentV2ConfigToml;
-use xkodr_features::NetworkProxyConfigToml;
 use xkodr_features::TokenBudgetConfigToml;
 use xkodr_features::TokenUsageOptimizerConfigToml;
 use xkodr_git_utils::resolve_root_git_project_for_trust;
@@ -100,7 +95,6 @@ use xkodr_models_manager::registry::SharedModelRegistry;
 use xkodr_protocol::config_types::AltScreenMode;
 use xkodr_protocol::config_types::AutoCompactTokenLimitScope;
 use xkodr_protocol::config_types::ForcedLoginMethod;
-use xkodr_protocol::config_types::Personality;
 use xkodr_protocol::config_types::ReasoningSummary;
 use xkodr_protocol::config_types::SERVICE_TIER_DEFAULT_REQUEST_VALUE;
 use xkodr_protocol::config_types::SandboxMode;
@@ -127,20 +121,17 @@ use xkodr_utils_path_uri::PathUri;
 
 use crate::config::permissions::BUILT_IN_READ_ONLY_PROFILE;
 use crate::config::permissions::BUILT_IN_WORKSPACE_PROFILE;
-use crate::config::permissions::apply_network_proxy_feature_config;
 use crate::config::permissions::builtin_permission_profile;
 use crate::config::permissions::compile_permission_profile_selection;
 use crate::config::permissions::compile_permission_profile_workspace_roots;
 use crate::config::permissions::default_builtin_permission_profile_name;
 use crate::config::permissions::get_readable_roots_required_for_xkodr_runtime;
-use crate::config::permissions::network_proxy_config_for_profile_selection;
 use crate::config::permissions::validate_user_permission_profile_names;
 use crate::config_lock::config_without_lock_controls;
 use crate::config_lock::lock_layer_from_config;
 use crate::config_lock::read_config_lock_from_path;
 use toml::Value as TomlValue;
 use toml_edit::DocumentMut;
-use xkodr_network_proxy::NetworkProxyConfig;
 
 #[doc(hidden)]
 pub mod agent_roles;
@@ -167,9 +158,6 @@ pub use xkodr_config::ConstraintError;
 pub use xkodr_config::ConstraintResult;
 pub use xkodr_config::LoaderOverrides;
 pub use xkodr_core_config_runtime::managed_features::ManagedFeatures;
-pub use xkodr_core_config_runtime::network_proxy_spec::NetworkProxySpec;
-pub use xkodr_core_config_runtime::network_proxy_spec::StartedNetworkProxy;
-pub use xkodr_network_proxy::NetworkProxyAuditMetadata;
 use xkodr_sandboxing::compatibility_sandbox_policy_for_permission_profile;
 pub use xkodr_sandboxing::system_bwrap_warning;
 
@@ -334,8 +322,6 @@ pub struct Permissions {
     /// Thread-scoped runtime workspace roots. Symbolic `:workspace_roots`
     /// entries in the permission profile are materialized against these roots.
     workspace_roots: Vec<AbsolutePathBuf>,
-    /// Effective network configuration applied to all spawned processes.
-    pub network: Option<NetworkProxySpec>,
     /// Whether the model may request a login shell for shell-based tools.
     /// Default to `true`
     ///
@@ -362,7 +348,6 @@ impl Permissions {
                 permission_profile,
             )?,
             workspace_roots: Vec::new(),
-            network: None,
             allow_login_shell: true,
             shell_environment_policy: ShellEnvironmentPolicy::default(),
         })
@@ -546,51 +531,6 @@ impl Permissions {
     }
 }
 
-// A profile override only inherits the selected profile's proxy/allowlist config
-// when Xkodr is still responsible for the network policy. `Disabled` means no
-// outer sandbox, so starting the managed proxy would narrow the override.
-fn profile_allows_configured_network_proxy(permission_profile: &PermissionProfile) -> bool {
-    match permission_profile {
-        PermissionProfile::Managed { network, .. } | PermissionProfile::External { network } => {
-            network.is_enabled()
-        }
-        PermissionProfile::Disabled => false,
-    }
-}
-
-fn build_network_proxy_spec(
-    configured_network_proxy_config: NetworkProxyConfig,
-    network_requirements: Option<Sourced<xkodr_config::NetworkConstraints>>,
-    permission_profile: &PermissionProfile,
-) -> std::io::Result<Option<NetworkProxySpec>> {
-    let (network_requirements, network_requirements_source) = match network_requirements {
-        Some(Sourced { value, source }) => (Some(value), Some(source)),
-        None => (None, None),
-    };
-    let has_network_requirements = network_requirements.is_some();
-    let network = NetworkProxySpec::from_config_and_constraints(
-        configured_network_proxy_config,
-        network_requirements,
-        permission_profile,
-    )
-    .map_err(|err| {
-        if let Some(source) = network_requirements_source.as_ref() {
-            std::io::Error::new(
-                err.kind(),
-                format!("failed to build managed network proxy from {source}: {err}"),
-            )
-        } else {
-            err
-        }
-    })?;
-
-    Ok(if has_network_requirements {
-        Some(network)
-    } else {
-        network.enabled().then_some(network)
-    })
-}
-
 /// Configured thread persistence backend.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum ThreadStoreConfig {
@@ -667,9 +607,6 @@ pub struct Config {
 
     /// User-managed provider and model settings from `$XKODR_HOME/models.json`.
     pub model_registry: SharedModelRegistry,
-
-    /// Optionally specify the personality of the model
-    pub personality: Option<Personality>,
 
     /// Effective permission configuration for shell tool execution.
     pub permissions: Permissions,
@@ -762,9 +699,6 @@ pub struct Config {
 
     /// Persisted startup availability NUX state for model tooltips.
     pub model_availability_nux: ModelAvailabilityNuxConfig,
-
-    /// Start the composer in Vim mode (`Normal`) by default.
-    pub tui_vim_mode_default: bool,
 
     /// Start the TUI in raw scrollback mode for copy-friendly transcript output.
     pub tui_raw_output_mode: bool,
@@ -1028,11 +962,6 @@ pub struct Config {
     pub token_budget: Option<TokenBudgetConfig>,
     /// Tool-output reduction settings.
     pub token_usage_optimizer: TokenUsageOptimizerConfigToml,
-    /// Shared token budget for the root thread and its sub-agents.
-    pub rollout_budget: Option<RolloutBudgetConfig>,
-    /// Current-time reminder and clock tool configuration, when enabled.
-    pub current_time_reminder: Option<CurrentTimeReminderConfig>,
-
     /// Centralized feature flags; source of truth for feature gating.
     pub features: ManagedFeatures,
 
@@ -1099,34 +1028,6 @@ impl Default for TokenBudgetConfig {
             guidance_message: None,
             auto_compact_fallback_prompt: None,
             auto_compact_fallback_buffer_tokens: None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct RolloutBudgetConfig {
-    pub limit_tokens: i64,
-    pub reminder_at_remaining_tokens: Vec<i64>,
-    pub sampling_token_weight: f64,
-    pub prefill_token_weight: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct CurrentTimeReminderConfig {
-    pub reminder_interval_seconds: u64,
-    pub clock_source: CurrentTimeSource,
-    pub delivery_mode: CurrentTimeReminderDeliveryMode,
-    /// Whether to expose the input-interruptible `clock.sleep` tool.
-    pub sleep_tool: bool,
-}
-
-impl Default for CurrentTimeReminderConfig {
-    fn default() -> Self {
-        Self {
-            reminder_interval_seconds: 1,
-            clock_source: CurrentTimeSource::System,
-            delivery_mode: CurrentTimeReminderDeliveryMode::AnyInference,
-            sleep_tool: false,
         }
     }
 }
@@ -1474,8 +1375,6 @@ impl Config {
             model_auto_compact_token_limit: self.model_auto_compact_token_limit,
             tool_output_token_limit: self.tool_output_token_limit,
             base_instructions: self.base_instructions.clone(),
-            personality_enabled: self.features.enabled(Feature::Personality),
-            personality: self.personality,
             model_remote_instructions: self.model_remote_instructions,
             model_catalog: self.model_catalog.clone(),
         }
@@ -1594,7 +1493,6 @@ impl Config {
                 .enabled(Feature::SkillMcpDependencyInstall),
             approval_policy: self.permissions.approval_policy.clone(),
             xkodr_linux_sandbox_exe: self.xkodr_linux_sandbox_exe.clone(),
-            use_legacy_landlock: self.features.use_legacy_landlock(),
             openai_developer_docs_enabled: self.features.enabled(Feature::OpenaiDeveloperDocs),
             prefix_mcp_tool_names: self.prefix_mcp_tool_names(),
             client_elicitation_capability: if self.features.enabled(Feature::AuthElicitation) {
@@ -2437,10 +2335,8 @@ pub struct ConfigOverrides {
     pub default_zsh_path: Option<AbsolutePathBuf>,
     pub base_instructions: Option<String>,
     pub developer_instructions: Option<String>,
-    pub personality: Option<Personality>,
     pub compact_prompt: Option<String>,
     pub show_raw_agent_reasoning: Option<bool>,
-    pub tools_web_search_request: Option<bool>,
     pub ephemeral: Option<bool>,
     pub bypass_hook_trust: Option<bool>,
     /// Additional directories that should be treated as writable roots for this session.
@@ -2470,17 +2366,8 @@ pub fn resolve_oss_provider(
 }
 
 /// Resolve the web search mode from explicit config and feature flags.
-fn resolve_web_search_mode(config_toml: &ConfigToml, features: &Features) -> Option<WebSearchMode> {
-    if let Some(mode) = config_toml.web_search {
-        return Some(mode);
-    }
-    if features.enabled(Feature::WebSearchCached) {
-        return Some(WebSearchMode::Cached);
-    }
-    if features.enabled(Feature::WebSearchRequest) {
-        return Some(WebSearchMode::Live);
-    }
-    None
+fn resolve_web_search_mode(config_toml: &ConfigToml) -> Option<WebSearchMode> {
+    config_toml.web_search
 }
 
 fn resolve_web_search_config(config_toml: &ConfigToml) -> Option<WebSearchConfig> {
@@ -2703,103 +2590,6 @@ fn resolve_token_usage_optimizer_config(
     config
 }
 
-fn resolve_rollout_budget_config(
-    config_toml: &ConfigToml,
-    features: &ManagedFeatures,
-) -> std::io::Result<Option<RolloutBudgetConfig>> {
-    if !features.enabled(Feature::RolloutBudget) {
-        return Ok(None);
-    }
-    let missing_limit_error = || {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "features.rollout_budget.limit_tokens is required when rollout_budget is enabled",
-        )
-    };
-    let Some(FeatureToml::Config(config)) = config_toml
-        .features
-        .as_ref()
-        .and_then(|features| features.rollout_budget.as_ref())
-    else {
-        return Err(missing_limit_error());
-    };
-    let Some(limit_tokens) = config.limit_tokens else {
-        return Err(missing_limit_error());
-    };
-    if limit_tokens <= 0 {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "features.rollout_budget.limit_tokens must be positive",
-        ));
-    }
-    let reminder_at_remaining_tokens =
-        config
-            .reminder_at_remaining_tokens
-            .clone()
-            .ok_or_else(|| {
-                std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
-                    "features.rollout_budget.reminder_at_remaining_tokens is required when rollout_budget is enabled",
-                )
-            })?;
-    if reminder_at_remaining_tokens
-        .iter()
-        .any(|&tokens| tokens <= 0 || tokens >= limit_tokens)
-    {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "features.rollout_budget.reminder_at_remaining_tokens must contain only positive values below limit_tokens",
-        ));
-    }
-    let sampling_token_weight = config.sampling_token_weight.unwrap_or(1.0);
-    let prefill_token_weight = config.prefill_token_weight.unwrap_or(1.0);
-    for (field, weight) in [
-        ("sampling_token_weight", sampling_token_weight),
-        ("prefill_token_weight", prefill_token_weight),
-    ] {
-        if !weight.is_finite() || weight < 0.0 {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                format!("features.rollout_budget.{field} must be finite and non-negative"),
-            ));
-        }
-    }
-    Ok(Some(RolloutBudgetConfig {
-        limit_tokens,
-        reminder_at_remaining_tokens,
-        sampling_token_weight,
-        prefill_token_weight,
-    }))
-}
-
-fn resolve_current_time_reminder_config(
-    config_toml: &ConfigToml,
-    features: &ManagedFeatures,
-) -> std::io::Result<Option<CurrentTimeReminderConfig>> {
-    if !features.enabled(Feature::CurrentTimeReminder) {
-        return Ok(None);
-    }
-
-    let base = current_time_reminder_toml_config(config_toml.features.as_ref());
-    let default = CurrentTimeReminderConfig::default();
-    let reminder_interval_seconds = base
-        .and_then(|config| config.reminder_interval_seconds)
-        .unwrap_or(default.reminder_interval_seconds);
-
-    Ok(Some(CurrentTimeReminderConfig {
-        reminder_interval_seconds,
-        clock_source: base
-            .and_then(|config| config.clock_source)
-            .unwrap_or(default.clock_source),
-        delivery_mode: base
-            .and_then(|config| config.delivery_mode)
-            .unwrap_or(default.delivery_mode),
-        sleep_tool: base
-            .and_then(|config| config.sleep_tool)
-            .unwrap_or(default.sleep_tool),
-    }))
-}
-
 fn resolve_terminal_resize_reflow_config(config_toml: &ConfigToml) -> TerminalResizeReflowConfig {
     let Some(tui) = config_toml.tui.as_ref() else {
         return TerminalResizeReflowConfig::default();
@@ -2846,22 +2636,6 @@ fn token_budget_toml_config(features: Option<&FeaturesToml>) -> Option<&TokenBud
     }
 }
 
-fn current_time_reminder_toml_config(
-    features: Option<&FeaturesToml>,
-) -> Option<&CurrentTimeReminderConfigToml> {
-    match features?.current_time_reminder.as_ref()? {
-        FeatureToml::Enabled(_) => None,
-        FeatureToml::Config(config) => Some(config),
-    }
-}
-
-fn network_proxy_toml_config(features: Option<&FeaturesToml>) -> Option<&NetworkProxyConfigToml> {
-    match features?.network_proxy.as_ref()? {
-        FeatureToml::Enabled(_) => None,
-        FeatureToml::Config(config) => Some(config),
-    }
-}
-
 /// Bootstrap-only resolver for the cloud-config fetch.
 ///
 /// Call before a cloud-config bundle is available. Final [`Config`] loading
@@ -2876,7 +2650,6 @@ pub fn resolve_bootstrap_respect_system_proxy(
             experimental_use_unified_exec_tool: cfg.experimental_use_unified_exec_tool,
         },
         FeatureConfigSource::default(),
-        FeatureOverrides::default(),
     );
     let features =
         ManagedFeatures::from_configured(configured_features, feature_requirements.cloned())?;
@@ -3043,6 +2816,7 @@ impl Config {
             allow_managed_hooks_only: _,
             allow_appshots: _,
             computer_use: _,
+            network: _,
             feature_requirements,
             managed_hooks: _,
             mcp_servers,
@@ -3050,7 +2824,6 @@ impl Config {
             marketplaces: _,
             exec_policy: _,
             enforce_residency,
-            network: network_requirements,
             filesystem: filesystem_requirements,
         } = config_layer_stack.requirements().clone();
 
@@ -3090,10 +2863,8 @@ impl Config {
             default_zsh_path,
             base_instructions,
             developer_instructions,
-            personality,
             compact_prompt,
             show_raw_agent_reasoning,
-            tools_web_search_request: override_tools_web_search_request,
             ephemeral,
             bypass_hook_trust,
             additional_writable_roots,
@@ -3135,10 +2906,6 @@ impl Config {
             ));
         }
 
-        let feature_overrides = FeatureOverrides {
-            web_search_request: override_tools_web_search_request,
-        };
-
         let mut configured_features = Features::from_sources(
             FeatureConfigSource {
                 features: cfg.features.as_ref(),
@@ -3147,7 +2914,6 @@ impl Config {
             FeatureConfigSource {
                 ..Default::default()
             },
-            feature_overrides,
         );
         // The dedicated table is the canonical user-facing control surface.
         // Keep accepting the legacy feature-table forms, but let an explicit
@@ -3165,7 +2931,6 @@ impl Config {
             &mut startup_warnings,
         )?;
         let respect_system_proxy = features.enabled(Feature::RespectSystemProxy);
-        let enable_network_proxy = features.enabled(Feature::NetworkProxy);
         let resolved_cwd = AbsolutePathBuf::try_from(normalize_for_native_workdir({
             use std::env;
 
@@ -3272,7 +3037,6 @@ impl Config {
         };
         dedupe_absolute_paths(&mut workspace_roots);
         let (
-            mut configured_network_proxy_config,
             permission_profile,
             file_system_sandbox_policy,
             mut active_permission_profile,
@@ -3280,27 +3044,7 @@ impl Config {
         ) = if let Some(permission_profile) = permission_profile {
             let (file_system_sandbox_policy, _network_sandbox_policy) =
                 permission_profile.to_runtime_permissions();
-            let configured_network_proxy_config =
-                if profile_allows_configured_network_proxy(&permission_profile)
-                    && profiles_are_active
-                {
-                    // PermissionProfile carries the active network sandbox bit, not the configured
-                    // proxy/allowlist policy. Keep that config so active profiles can round-trip
-                    // without broadening network behavior.
-                    let default_permissions = effective_permission_selection
-                        .selected_profile_id
-                        .unwrap_or_else(|| {
-                            default_builtin_permission_profile_name(&active_project)
-                        });
-                    network_proxy_config_for_profile_selection(
-                        effective_permission_selection.profiles.as_ref(),
-                        default_permissions,
-                    )?
-                } else {
-                    NetworkProxyConfig::default()
-                };
             (
-                configured_network_proxy_config,
                 permission_profile,
                 file_system_sandbox_policy,
                 None,
@@ -3317,10 +3061,6 @@ impl Config {
             } else {
                 None
             };
-            let configured_network_proxy_config = network_proxy_config_for_profile_selection(
-                effective_permission_selection.profiles.as_ref(),
-                default_permissions,
-            )?;
             let (mut file_system_sandbox_policy, network_sandbox_policy) =
                 compile_permission_profile_selection(
                     effective_permission_selection.profiles.as_ref(),
@@ -3374,14 +3114,12 @@ impl Config {
                 })
             };
             (
-                configured_network_proxy_config,
                 permission_profile,
                 file_system_sandbox_policy,
                 active_permission_profile,
                 configured_workspace_roots,
             )
         } else {
-            let configured_network_proxy_config = NetworkProxyConfig::default();
             // No named `[permissions]` profile is active, but permissions
             // should still flow through the canonical profile representation.
             // Derive the old `sandbox_mode` defaults as a profile first, then
@@ -3410,22 +3148,12 @@ impl Config {
             let (file_system_sandbox_policy, _network_sandbox_policy) =
                 permission_profile.to_runtime_permissions();
             (
-                configured_network_proxy_config,
                 permission_profile,
                 file_system_sandbox_policy,
                 None,
                 Vec::new(),
             )
         };
-        if enable_network_proxy && permission_profile.network_sandbox_policy().is_enabled() {
-            if let Some(network_proxy) = network_proxy_toml_config(cfg.features.as_ref()) {
-                apply_network_proxy_feature_config(
-                    &mut configured_network_proxy_config,
-                    network_proxy,
-                );
-            }
-            configured_network_proxy_config.enabled = true;
-        }
         let approval_policy_was_explicit =
             approval_policy_override.is_some() || cfg.approval_policy.is_some();
         let mut approval_policy = approval_policy_override
@@ -3448,16 +3176,13 @@ impl Config {
             );
             approval_policy = constrained_approval_policy.value();
         }
-        let web_search_mode =
-            resolve_web_search_mode(&cfg, &features).unwrap_or(WebSearchMode::Cached);
+        let web_search_mode = resolve_web_search_mode(&cfg).unwrap_or(WebSearchMode::Cached);
         let web_search_config = resolve_web_search_config(&cfg);
         let experimental_request_user_input_enabled =
             resolve_experimental_request_user_input_enabled(&cfg);
         let multi_agent_v2 = resolve_multi_agent_v2_config(&cfg);
         let token_budget = resolve_token_budget_config(&cfg, &features)?;
         let token_usage_optimizer = resolve_token_usage_optimizer_config(&cfg, &features);
-        let rollout_budget = resolve_rollout_budget_config(&cfg, &features)?;
-        let current_time_reminder = resolve_current_time_reminder_config(&cfg, &features)?;
         let terminal_resize_reflow = resolve_terminal_resize_reflow_config(&cfg);
 
         let agent_roles =
@@ -3692,14 +3417,6 @@ impl Config {
             .and_then(|skills| skills.include_instructions)
             .unwrap_or(true);
         let include_environment_context = cfg.include_environment_context.unwrap_or(true);
-        let personality = personality
-            .or(cfg.personality)
-            .or_else(|| {
-                features
-                    .enabled(Feature::Personality)
-                    .then_some(Personality::Pragmatic)
-            });
-
         let experimental_compact_prompt_path = cfg.experimental_compact_prompt_file.as_ref();
         let file_compact_prompt = Self::try_read_non_empty_file(
             fs,
@@ -3796,12 +3513,6 @@ impl Config {
         let mcp_servers = constrain_mcp_servers(cfg.mcp_servers.clone(), mcp_servers.as_ref())
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("{e}")))?;
 
-        let network_permission_profile = constrained_permission_profile.get().clone();
-        let network = build_network_proxy_spec(
-            configured_network_proxy_config,
-            network_requirements,
-            &network_permission_profile,
-        )?;
         let helper_readable_roots = get_readable_roots_required_for_xkodr_runtime(
             &xkodr_home,
             zsh_path.as_ref(),
@@ -3888,7 +3599,6 @@ impl Config {
                 approval_policy: constrained_approval_policy.value,
                 permission_profile_state,
                 workspace_roots,
-                network,
                 allow_login_shell,
                 shell_environment_policy,
             },
@@ -3898,7 +3608,6 @@ impl Config {
             notify: cfg.notify,
             base_instructions,
             model_remote_instructions,
-            personality,
             developer_instructions,
             compact_prompt,
             include_permissions_instructions,
@@ -4005,8 +3714,6 @@ impl Config {
             multi_agent_v2,
             token_budget,
             token_usage_optimizer,
-            rollout_budget,
-            current_time_reminder,
             features,
             suppress_unstable_features_warning: cfg
                 .suppress_unstable_features_warning
@@ -4028,11 +3735,6 @@ impl Config {
                 .as_ref()
                 .map(|t| t.model_availability_nux.clone())
                 .unwrap_or_default(),
-            tui_vim_mode_default: cfg
-                .tui
-                .as_ref()
-                .map(|t| t.vim_mode_default)
-                .unwrap_or(false),
             tui_raw_output_mode: cfg
                 .tui
                 .as_ref()
@@ -4112,69 +3814,6 @@ impl Config {
         } else {
             Ok(Some(s))
         }
-    }
-
-    pub fn managed_network_requirements_enabled(&self) -> bool {
-        !matches!(
-            self.permissions.permission_profile(),
-            PermissionProfile::Disabled
-        ) && self
-            .config_layer_stack
-            .requirements_toml()
-            .network
-            .is_some()
-    }
-
-    #[doc(hidden)]
-    pub fn network_proxy_spec_for_active_permission_profile(
-        &self,
-        active_permission_profile: &ActivePermissionProfile,
-        permission_profile: &PermissionProfile,
-    ) -> std::io::Result<Option<NetworkProxySpec>> {
-        let profile_allows_network_proxy =
-            profile_allows_configured_network_proxy(permission_profile);
-        let configured_network_proxy_config = if profile_allows_network_proxy {
-            let cfg: ConfigToml = self
-                .config_layer_stack
-                .effective_config()
-                .try_into()
-                .map_err(|err| {
-                    std::io::Error::new(
-                        ErrorKind::InvalidInput,
-                        format!(
-                            "failed to read effective config for selected permission profile: {err}"
-                        ),
-                    )
-                })?;
-            let permissions = merge_managed_permission_profiles(
-                cfg.permissions.as_ref(),
-                self.config_layer_stack.requirements_toml(),
-            )?;
-            let mut configured_network_proxy_config = network_proxy_config_for_profile_selection(
-                permissions.as_ref(),
-                active_permission_profile.id.as_str(),
-            )?;
-            if self.features.enabled(Feature::NetworkProxy)
-                && permission_profile.network_sandbox_policy().is_enabled()
-            {
-                if let Some(network_proxy) = network_proxy_toml_config(cfg.features.as_ref()) {
-                    apply_network_proxy_feature_config(
-                        &mut configured_network_proxy_config,
-                        network_proxy,
-                    );
-                }
-                configured_network_proxy_config.enabled = true;
-            }
-            configured_network_proxy_config
-        } else {
-            NetworkProxyConfig::default()
-        };
-
-        build_network_proxy_spec(
-            configured_network_proxy_config,
-            self.config_layer_stack.requirements().network.clone(),
-            permission_profile,
-        )
     }
 
     pub fn bundled_skills_enabled(&self) -> bool {

@@ -2,7 +2,6 @@ use crate::config::Config;
 use std::error::Error;
 use xkodr_config::types::OtelExporterKind as Kind;
 use xkodr_config::types::OtelHttpProtocol as Protocol;
-use xkodr_features::Feature;
 use xkodr_login::default_client::originator;
 use xkodr_otel::OtelExporter;
 use xkodr_otel::OtelHttpProtocol;
@@ -69,8 +68,6 @@ pub fn build_provider(
 
     let originator = originator();
     let service_name = service_name_override.unwrap_or(originator.value.as_str());
-    let runtime_metrics = config.features.enabled(Feature::RuntimeMetrics);
-
     OtelProvider::from(&OtelSettings {
         service_name: service_name.to_string(),
         service_version: service_version.to_string(),
@@ -79,7 +76,6 @@ pub fn build_provider(
         exporter,
         trace_exporter,
         metrics_exporter,
-        runtime_metrics,
         span_attributes: config.otel.span_attributes.clone(),
         tracestate: config.otel.tracestate.clone(),
     })

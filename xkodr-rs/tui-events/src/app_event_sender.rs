@@ -15,7 +15,6 @@ use xkodr_app_server_protocol::RequestId as AppServerRequestId;
 use xkodr_app_server_protocol::ReviewTarget;
 use xkodr_app_server_protocol::ToolRequestUserInputResponse;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::request_permissions::RequestPermissionsResponse;
 
 use crate::app_event::AppEvent;
 use crate::session_log;
@@ -102,18 +101,6 @@ impl AppEventSender {
         self.send(AppEvent::SubmitThreadOp {
             thread_id,
             op: AppCommand::exec_approval(id, /*turn_id*/ None, decision),
-        });
-    }
-
-    pub fn request_permissions_response(
-        &self,
-        thread_id: ThreadId,
-        id: String,
-        response: RequestPermissionsResponse,
-    ) {
-        self.send(AppEvent::SubmitThreadOp {
-            thread_id,
-            op: AppCommand::request_permissions_response(id, response),
         });
     }
 

@@ -23,8 +23,6 @@ impl PermissionsState {
         approval_context: ApprovalPromptContext<'_>,
         exec_policy: &Policy,
         cwd: &Path,
-        exec_permission_approvals_enabled: bool,
-        request_permissions_tool_enabled: bool,
     ) -> Self {
         let instructions = PermissionsInstructions::from_permission_profile(
             permission_profile,
@@ -32,8 +30,6 @@ impl PermissionsState {
             approval_context,
             exec_policy,
             cwd,
-            exec_permission_approvals_enabled,
-            request_permissions_tool_enabled,
         );
         let snapshot = WorldStateHash::from_fragment(&instructions);
         Self {

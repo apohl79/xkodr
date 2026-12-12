@@ -30,9 +30,6 @@ use std::sync::Weak;
 use rand::Rng;
 use rand::rng;
 use tokio::sync::Mutex;
-use xkodr_network_proxy::NetworkProxy;
-use xkodr_protocol::models::AdditionalPermissionProfile;
-use xkodr_tools::UnifiedExecShellMode;
 use xkodr_utils_output_truncation::TruncationPolicy;
 use xkodr_utils_path_uri::PathUri;
 
@@ -41,7 +38,6 @@ use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::session::turn_context::TurnEnvironment;
 use crate::shell::ShellType;
-use crate::tools::network_approval::DeferredNetworkApproval;
 
 mod async_watcher;
 mod process_manager;
@@ -55,7 +51,6 @@ pub(crate) use xkodr_core_exec::unified_exec::NoopSpawnLifecycle;
 pub(crate) use xkodr_core_exec::unified_exec::OutputBuffer;
 pub(crate) use xkodr_core_exec::unified_exec::OutputHandles;
 #[cfg(unix)]
-pub(crate) use xkodr_core_exec::unified_exec::SpawnLifecycle;
 pub(crate) use xkodr_core_exec::unified_exec::SpawnLifecycleHandle;
 pub(crate) use xkodr_core_exec::unified_exec::UnifiedExecError;
 pub(crate) use xkodr_core_exec::unified_exec::UnifiedExecProcess;
@@ -95,12 +90,8 @@ pub(crate) struct ExecCommandRequest {
     pub cwd: PathUri,
     pub sandbox_cwd: PathUri,
     pub turn_environment: TurnEnvironment,
-    pub shell_mode: UnifiedExecShellMode,
-    pub network: Option<NetworkProxy>,
     pub tty: bool,
     pub sandbox_permissions: SandboxPermissions,
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
-    pub additional_permissions_preapproved: bool,
     pub justification: Option<String>,
     pub prefix_rule: Option<Vec<String>>,
 }
@@ -156,7 +147,6 @@ struct ProcessEntry {
     initial_exec_command_active: Arc<std::sync::atomic::AtomicBool>,
     hook_command: String,
     tty: bool,
-    network_approval: Option<DeferredNetworkApproval>,
     session: Weak<Session>,
     last_used: tokio::time::Instant,
 }

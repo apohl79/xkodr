@@ -393,10 +393,6 @@
                 "mcp_elicitations": {
                   "type": "boolean"
                 },
-                "request_permissions": {
-                  "default": false,
-                  "type": "boolean"
-                },
                 "rules": {
                   "type": "boolean"
                 },
@@ -4881,7 +4877,7 @@
           "type": "object"
         },
         {
-          "description": "Path to a .xedoc/ folder within a project. There could be multiple of these between `cwd` and the project/repo root.",
+          "description": "Path to a .xkodr/ folder within a project. There could be multiple of these between `cwd` and the project/repo root.",
           "properties": {
             "dotCodexFolder": {
               "$ref": "#/definitions/AbsolutePathBuf"
@@ -6856,34 +6852,6 @@
         "turnId"
       ],
       "title": "FileChangeOutputDeltaNotification",
-      "type": "object"
-    },
-    "FileChangePatchUpdatedNotification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "properties": {
-        "changes": {
-          "items": {
-            "$ref": "#/definitions/FileUpdateChange"
-          },
-          "type": "array"
-        },
-        "itemId": {
-          "type": "string"
-        },
-        "threadId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "changes",
-        "itemId",
-        "threadId",
-        "turnId"
-      ],
-      "title": "FileChangePatchUpdatedNotification",
       "type": "object"
     },
     "FileUpdateChange": {
@@ -9545,10 +9513,6 @@
           },
           "type": "array"
         },
-        "supportsPersonality": {
-          "default": false,
-          "type": "boolean"
-        },
         "upgrade": {
           "type": [
             "string",
@@ -11231,14 +11195,6 @@
         "id"
       ],
       "type": "object"
-    },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
-      ],
-      "type": "string"
     },
     "PlanDeltaNotification": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -15189,26 +15145,6 @@
           "properties": {
             "method": {
               "enum": [
-                "item/fileChange/patchUpdated"
-              ],
-              "title": "Item/fileChange/patchUpdatedNotificationMethod",
-              "type": "string"
-            },
-            "params": {
-              "$ref": "#/definitions/FileChangePatchUpdatedNotification"
-            }
-          },
-          "required": [
-            "method",
-            "params"
-          ],
-          "title": "Item/fileChange/patchUpdatedNotification",
-          "type": "object"
-        },
-        {
-          "properties": {
-            "method": {
-              "enum": [
                 "serverRequest/resolved"
               ],
               "title": "ServerRequest/resolvedNotificationMethod",
@@ -16019,7 +15955,6 @@
         "extensionInteraction",
         "commandExecutionApproval",
         "fileChangeApproval",
-        "permissionsApproval",
         "mcpElicitation"
       ],
       "type": "string"
@@ -19557,16 +19492,6 @@
             "null"
           ]
         },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "runtimeWorkspaceRoots": {
           "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
           "items": {
@@ -20058,16 +19983,6 @@
           "default": "explicitRequestOnly",
           "description": "@deprecated Always `explicitRequestOnly`. Use `effort` for Ultra behavior."
         },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "sandboxPolicy": {
           "$ref": "#/definitions/SandboxPolicy"
         },
@@ -20182,17 +20097,6 @@
             "string",
             "null"
           ]
-        },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Override the personality for subsequent turns."
         },
         "sandboxPolicy": {
           "anyOf": [
@@ -20436,16 +20340,6 @@
           "type": [
             "string",
             "null"
-          ]
-        },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
           ]
         },
         "runtimeWorkspaceRoots": {
@@ -22125,17 +22019,6 @@
             "string",
             "null"
           ]
-        },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Override the personality for this turn and subsequent turns."
         },
         "responsesapiClientMetadata": {
           "additionalProperties": {

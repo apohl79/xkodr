@@ -41,8 +41,6 @@ pub struct PendingInteractiveReplayState {
     patch_approval_call_ids: HashSet<String>,
     patch_approval_call_ids_by_turn_id: HashMap<String, Vec<String>>,
     elicitation_requests: HashSet<ElicitationRequestKey>,
-    request_permissions_call_ids: HashSet<String>,
-    request_permissions_call_ids_by_turn_id: HashMap<String, Vec<String>>,
     request_user_input_call_ids: HashSet<String>,
     request_user_input_call_ids_by_turn_id: HashMap<String, Vec<String>>,
     extension_interaction_request_ids: HashSet<String>,
@@ -61,10 +59,6 @@ enum PendingInteractiveRequest {
         item_id: String,
     },
     Elicitation(ElicitationRequestKey),
-    RequestPermissions {
-        turn_id: String,
-        item_id: String,
-    },
     RequestUserInput {
         turn_id: String,
         item_id: String,
@@ -86,7 +80,6 @@ impl PendingInteractiveReplayState {
             AppCommand::ExecApproval { .. }
                 | AppCommand::PatchApproval { .. }
                 | AppCommand::ResolveElicitation { .. }
-                | AppCommand::RequestPermissionsResponse { .. }
                 | AppCommand::UserInputAnswer { .. }
                 | AppCommand::ExtensionInteractionResponse { .. }
                 | AppCommand::Shutdown
@@ -133,18 +126,6 @@ impl PendingInteractiveReplayState {
                 self.pending_requests_by_request_id.retain(
                     |_, pending| {
                         !matches!(pending, PendingInteractiveRequest::Elicitation(key) if key.server_name == *server_name && key.request_id == *request_id)
-                    },
-                );
-            }
-            AppCommand::RequestPermissionsResponse { id, .. } => {
-                self.request_permissions_call_ids.remove(id);
-                Self::remove_call_id_from_turn_map(
-                    &mut self.request_permissions_call_ids_by_turn_id,
-                    id,
-                );
-                self.pending_requests_by_request_id.retain(
-                    |_, pending| {
-                        !matches!(pending, PendingInteractiveRequest::RequestPermissions { item_id, .. } if item_id == id)
                     },
                 );
             }
@@ -249,21 +230,6 @@ impl PendingInteractiveReplayState {
                     },
                 );
             }
-            ServerRequest::PermissionsRequestApproval { request_id, params } => {
-                self.request_permissions_call_ids
-                    .insert(params.item_id.clone());
-                self.request_permissions_call_ids_by_turn_id
-                    .entry(params.turn_id.clone())
-                    .or_default()
-                    .push(params.item_id.clone());
-                self.pending_requests_by_request_id.insert(
-                    request_id.clone(),
-                    PendingInteractiveRequest::RequestPermissions {
-                        turn_id: params.turn_id.clone(),
-                        item_id: params.item_id.clone(),
-                    },
-                );
-            }
             ServerRequest::ExtensionInteractionRequest { request_id, params } => {
                 self.extension_interaction_request_ids
                     .insert(params.request_id.clone());
@@ -305,7 +271,6 @@ impl PendingInteractiveReplayState {
             ServerNotification::TurnCompleted(notification) => {
                 self.clear_exec_approval_turn(&notification.turn.id);
                 self.clear_patch_approval_turn(&notification.turn.id);
-                self.clear_request_permissions_turn(&notification.turn.id);
                 self.clear_request_user_input_turn(&notification.turn.id);
                 self.clear_extension_interaction_turn(&notification.turn.id);
             }
@@ -363,23 +328,6 @@ impl PendingInteractiveReplayState {
                         .remove(&params.turn_id);
                 }
             }
-            ServerRequest::PermissionsRequestApproval { params, .. } => {
-                self.request_permissions_call_ids.remove(&params.item_id);
-                let mut remove_turn_entry = false;
-                if let Some(call_ids) = self
-                    .request_permissions_call_ids_by_turn_id
-                    .get_mut(&params.turn_id)
-                {
-                    call_ids.retain(|call_id| call_id != &params.item_id);
-                    if call_ids.is_empty() {
-                        remove_turn_entry = true;
-                    }
-                }
-                if remove_turn_entry {
-                    self.request_permissions_call_ids_by_turn_id
-                        .remove(&params.turn_id);
-                }
-            }
             ServerRequest::ExtensionInteractionRequest { params, .. } => {
                 self.extension_interaction_request_ids
                     .remove(&params.request_id);
@@ -412,9 +360,6 @@ impl PendingInteractiveReplayState {
             ServerRequest::ToolRequestUserInput { params, .. } => {
                 self.request_user_input_call_ids.contains(&params.item_id)
             }
-            ServerRequest::PermissionsRequestApproval { params, .. } => {
-                self.request_permissions_call_ids.contains(&params.item_id)
-            }
             ServerRequest::ExtensionInteractionRequest { params, .. } => self
                 .extension_interaction_request_ids
                 .contains(&params.request_id),
@@ -426,7 +371,6 @@ impl PendingInteractiveReplayState {
         !self.exec_approval_call_ids.is_empty()
             || !self.patch_approval_call_ids.is_empty()
             || !self.elicitation_requests.is_empty()
-            || !self.request_permissions_call_ids.is_empty()
             || !self.extension_interaction_request_ids.is_empty()
     }
 
@@ -443,19 +387,6 @@ impl PendingInteractiveReplayState {
         self.pending_requests_by_request_id.retain(
             |_, pending| {
                 !matches!(pending, PendingInteractiveRequest::RequestUserInput { turn_id: pending_turn_id, .. } if pending_turn_id == turn_id)
-            },
-        );
-    }
-
-    fn clear_request_permissions_turn(&mut self, turn_id: &str) {
-        if let Some(call_ids) = self.request_permissions_call_ids_by_turn_id.remove(turn_id) {
-            for call_id in call_ids {
-                self.request_permissions_call_ids.remove(&call_id);
-            }
-        }
-        self.pending_requests_by_request_id.retain(
-            |_, pending| {
-                !matches!(pending, PendingInteractiveRequest::RequestPermissions { turn_id: pending_turn_id, .. } if pending_turn_id == turn_id)
             },
         );
     }
@@ -535,8 +466,6 @@ impl PendingInteractiveReplayState {
         self.patch_approval_call_ids.clear();
         self.patch_approval_call_ids_by_turn_id.clear();
         self.elicitation_requests.clear();
-        self.request_permissions_call_ids.clear();
-        self.request_permissions_call_ids_by_turn_id.clear();
         self.request_user_input_call_ids.clear();
         self.request_user_input_call_ids_by_turn_id.clear();
         self.extension_interaction_request_ids.clear();
@@ -570,14 +499,6 @@ impl PendingInteractiveReplayState {
             }
             PendingInteractiveRequest::Elicitation(key) => {
                 self.elicitation_requests.remove(&key);
-            }
-            PendingInteractiveRequest::RequestPermissions { turn_id, item_id } => {
-                self.request_permissions_call_ids.remove(&item_id);
-                Self::remove_call_id_from_turn_map_entry(
-                    &mut self.request_permissions_call_ids_by_turn_id,
-                    &turn_id,
-                    &item_id,
-                );
             }
             PendingInteractiveRequest::RequestUserInput { turn_id, item_id } => {
                 self.request_user_input_call_ids.remove(&item_id);
@@ -624,10 +545,6 @@ impl PendingInteractiveReplayState {
                 PendingInteractiveRequest::Elicitation(key),
                 ServerRequest::McpServerElicitationRequest { request_id, params },
             ) => key.server_name == params.server_name && key.request_id == *request_id,
-            (
-                PendingInteractiveRequest::RequestPermissions { turn_id, item_id },
-                ServerRequest::PermissionsRequestApproval { params, .. },
-            ) => turn_id == &params.turn_id && item_id == &params.item_id,
             (
                 PendingInteractiveRequest::RequestUserInput { turn_id, item_id },
                 ServerRequest::ToolRequestUserInput { params, .. },

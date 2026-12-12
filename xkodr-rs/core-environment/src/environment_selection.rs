@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
-use std::fmt;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
@@ -54,33 +53,10 @@ struct SelectedTurnEnvironment {
     resolution: TurnEnvironmentResolution,
 }
 
-#[derive(Clone)]
-pub struct StartingTurnEnvironment {
-    pub selection: TurnEnvironmentSelection,
-    resolution: TurnEnvironmentResolution,
-}
-
-impl fmt::Debug for StartingTurnEnvironment {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("StartingTurnEnvironment")
-            .field("selection", &self.selection)
-            .field("resolved", &self.resolution.peek().is_some())
-            .finish_non_exhaustive()
-    }
-}
-
-impl StartingTurnEnvironment {
-    pub async fn wait_until_ready(&self) -> Result<(), Arc<ExecServerError>> {
-        self.resolution.clone().await.map(|_| ())
-    }
-}
-
 pub struct ThreadEnvironments {
     environment_manager: Arc<EnvironmentManager>,
     local_shell: Shell,
     shell_snapshot: ShellSnapshot,
-    non_blocking_snapshots: bool,
     environments: ArcSwap<Vec<SelectedTurnEnvironment>>,
     connection_event_tx: OnceLock<Sender<Event>>,
 }
@@ -91,33 +67,27 @@ impl ThreadEnvironments {
         local_shell: Shell,
         shell_snapshot: ShellSnapshot,
         current: TurnEnvironmentSnapshot,
-        non_blocking_snapshots: bool,
     ) -> Self {
-        // Reuse only attached environments from the supplied snapshot; drop starting entries.
         let environments = current
             .environments
             .into_iter()
-            .filter_map(|environment| {
-                let TurnEnvironmentState::Ready(environment) = environment else {
-                    return None;
-                };
+            .map(|environment| {
                 let selection = environment.selection();
                 let selected_environment = Arc::clone(&environment.environment);
                 let resolution: TurnEnvironmentResolution =
                     futures::future::ready(Ok(environment)).boxed().shared();
-                Some(SelectedTurnEnvironment {
+                SelectedTurnEnvironment {
                     selection,
                     environment: selected_environment,
                     connection_events_task: None,
                     resolution,
-                })
+                }
             })
             .collect();
         Self {
             environment_manager,
             local_shell,
             shell_snapshot,
-            non_blocking_snapshots,
             environments: ArcSwap::from_pointee(environments),
             connection_event_tx: OnceLock::new(),
         }
@@ -317,19 +287,14 @@ impl ThreadEnvironments {
         let selected = self.environments.load_full();
         let mut environments = Vec::with_capacity(selected.len());
         for environment in selected.iter() {
-            let resolved = if self.non_blocking_snapshots {
-                environment.resolution.clone().now_or_never()
-            } else {
-                Some(environment.resolution.clone().await)
-            };
-            if let Some(environment) = TurnEnvironmentState::from_resolution(
-                StartingTurnEnvironment {
-                    selection: environment.selection.clone(),
-                    resolution: environment.resolution.clone(),
-                },
-                resolved,
-            ) {
-                environments.push(environment);
+            match environment.resolution.clone().await {
+                Ok(environment) => environments.push(environment),
+                Err(err) => {
+                    tracing::debug!(
+                        environment_id = %environment.selection.environment_id,
+                        "skipping failed turn environment: {err}"
+                    );
+                }
             }
         }
         TurnEnvironmentSnapshot { environments }
@@ -340,77 +305,17 @@ impl ThreadEnvironments {
     }
 }
 
-#[derive(Clone, Debug)]
-pub enum TurnEnvironmentState {
-    Ready(TurnEnvironment),
-    Starting(StartingTurnEnvironment),
-}
-
-impl TurnEnvironmentState {
-    fn from_resolution(
-        starting: StartingTurnEnvironment,
-        resolved: Option<TurnEnvironmentResult>,
-    ) -> Option<Self> {
-        match resolved {
-            Some(Ok(environment)) => Some(Self::Ready(environment)),
-            Some(Err(err)) => {
-                tracing::debug!(
-                    environment_id = %starting.selection.environment_id,
-                    "skipping failed turn environment: {err}"
-                );
-                None
-            }
-            None => Some(Self::Starting(starting)),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct TurnEnvironmentSnapshot {
-    // Keep ready and starting environments in their original selection order.
-    pub environments: Vec<TurnEnvironmentState>,
+    pub environments: Vec<TurnEnvironment>,
 }
 
 impl TurnEnvironmentSnapshot {
-    /// Promotes completed startup work without adopting newer thread selections.
-    pub fn refresh_readiness(&self) -> Self {
-        let environments = self
-            .environments
-            .iter()
-            .filter_map(|environment| match environment {
-                TurnEnvironmentState::Ready(environment) => {
-                    Some(TurnEnvironmentState::Ready(environment.clone()))
-                }
-                TurnEnvironmentState::Starting(environment) => {
-                    TurnEnvironmentState::from_resolution(
-                        environment.clone(),
-                        environment.resolution.clone().now_or_never(),
-                    )
-                }
-            })
-            .collect();
-        Self { environments }
-    }
-
     pub fn turn_environments(&self) -> impl Iterator<Item = &TurnEnvironment> {
-        self.environments.iter().filter_map(|environment| {
-            let TurnEnvironmentState::Ready(environment) = environment else {
-                return None;
-            };
-            Some(environment)
-        })
+        self.environments.iter()
     }
 
-    pub fn starting(&self) -> impl Iterator<Item = &StartingTurnEnvironment> {
-        self.environments.iter().filter_map(|environment| {
-            let TurnEnvironmentState::Starting(environment) = environment else {
-                return None;
-            };
-            Some(environment)
-        })
-    }
-
-    /// Maps each captured environment to its exact ready handle, or `None` when it was starting.
+    /// Maps each captured environment to its exact ready handle.
     pub fn captured_environments(&self) -> HashMap<String, Option<Arc<Environment>>> {
         self.turn_environments()
             .map(|environment| {
@@ -419,10 +324,6 @@ impl TurnEnvironmentSnapshot {
                     Some(Arc::clone(&environment.environment)),
                 )
             })
-            .chain(
-                self.starting()
-                    .map(|environment| (environment.selection.environment_id.clone(), None)),
-            )
             .collect()
     }
 
@@ -447,9 +348,6 @@ impl TurnEnvironmentSnapshot {
     }
 
     pub fn single_local_environment(&self) -> Option<&TurnEnvironment> {
-        if self.starting().next().is_some() {
-            return None;
-        }
         let mut environments = self.turn_environments();
         let environment = environments.next()?;
         if environments.next().is_some() {

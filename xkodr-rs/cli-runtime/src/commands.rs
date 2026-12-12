@@ -65,10 +65,6 @@ pub struct SeatbeltCommand {
     )]
     pub include_managed_config: bool,
 
-    /// Allow the sandboxed command to bind/connect AF_UNIX sockets rooted at this path. Relative paths are resolved against the current directory. Repeat to allow multiple paths.
-    #[arg(long = "allow-unix-socket", value_parser = parse_absolute_path)]
-    pub allow_unix_sockets: Vec<AbsolutePathBuf>,
-
     /// While the command runs, capture macOS sandbox denials via `log stream` and print them after exit
     #[arg(long = "log-denials", default_value_t = false)]
     pub log_denials: bool,

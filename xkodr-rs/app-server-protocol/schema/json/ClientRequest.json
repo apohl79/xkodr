@@ -89,10 +89,6 @@
                 "mcp_elicitations": {
                   "type": "boolean"
                 },
-                "request_permissions": {
-                  "default": false,
-                  "type": "boolean"
-                },
                 "rules": {
                   "type": "boolean"
                 },
@@ -2625,14 +2621,6 @@
       },
       "type": "object"
     },
-    "Personality": {
-      "enum": [
-        "none",
-        "friendly",
-        "pragmatic"
-      ],
-      "type": "string"
-    },
     "PluginInstallParams": {
       "properties": {
         "marketplacePath": {
@@ -4549,7 +4537,6 @@
         "extensionInteraction",
         "commandExecutionApproval",
         "fileChangeApproval",
-        "permissionsApproval",
         "mcpElicitation"
       ],
       "type": "string"
@@ -6513,16 +6500,6 @@
             "null"
           ]
         },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "runtimeWorkspaceRoots": {
           "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
           "items": {
@@ -6776,17 +6753,6 @@
             "null"
           ]
         },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Override the personality for subsequent turns."
-        },
         "sandboxPolicy": {
           "anyOf": [
             {
@@ -6998,16 +6964,6 @@
           "type": [
             "string",
             "null"
-          ]
-        },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
           ]
         },
         "runtimeWorkspaceRoots": {
@@ -7543,17 +7499,6 @@
             "string",
             "null"
           ]
-        },
-        "personality": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/Personality"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Override the personality for this turn and subsequent turns."
         },
         "responsesapiClientMetadata": {
           "additionalProperties": {

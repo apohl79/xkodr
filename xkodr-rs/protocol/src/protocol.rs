@@ -24,7 +24,6 @@ use crate::capabilities::SelectedCapabilityRoot;
 use crate::config_types::CollaborationMode;
 use crate::config_types::ModeKind;
 use crate::config_types::MultiAgentMode;
-use crate::config_types::Personality;
 use crate::config_types::ReasoningSummary as ReasoningSummaryConfig;
 use crate::dynamic_tools::DynamicToolCallOutputContentItem;
 use crate::dynamic_tools::DynamicToolCallRequest;
@@ -49,8 +48,6 @@ use crate::num_format::format_with_separators;
 use crate::openai_models::ReasoningEffort as ReasoningEffortConfig;
 use crate::parse_command::ParsedCommand;
 use crate::plan_tool::UpdatePlanArgs;
-use crate::request_permissions::RequestPermissionsEvent;
-use crate::request_permissions::RequestPermissionsResponse;
 use crate::request_user_input::RequestUserInputResponse;
 use crate::user_input::UserInput;
 use schemars::JsonSchema;
@@ -70,10 +67,6 @@ pub use crate::approvals::ApplyPatchApprovalRequestEvent;
 pub use crate::approvals::ElicitationAction;
 pub use crate::approvals::ExecApprovalRequestEvent;
 pub use crate::approvals::ExecPolicyAmendment;
-pub use crate::approvals::NetworkApprovalContext;
-pub use crate::approvals::NetworkApprovalProtocol;
-pub use crate::approvals::NetworkPolicyAmendment;
-pub use crate::approvals::NetworkPolicyRuleAction;
 pub use crate::legacy_events::HasLegacyEvent;
 pub use crate::permissions::FileSystemAccessMode;
 pub use crate::permissions::FileSystemPath;
@@ -83,7 +76,6 @@ pub use crate::permissions::FileSystemSandboxPolicy;
 pub use crate::permissions::FileSystemSpecialPath;
 pub use crate::permissions::NetworkSandboxPolicy;
 use crate::permissions::default_read_only_subpaths_for_writable_root;
-pub use crate::request_permissions::RequestPermissionsArgs;
 pub use crate::request_user_input::RequestUserInputEvent;
 
 /// Open/close tags for special context blocks. Used across crates to avoid duplicated hardcoded
@@ -236,9 +228,6 @@ pub struct ThreadSettingsOverrides {
     /// Takes precedence over model, effort, and developer instructions if set.
     pub collaboration_mode: Option<CollaborationMode>,
 
-    /// Updated personality preference.
-    pub personality: Option<Personality>,
-
     /// Updated model provider id. When set, switches the active provider
     /// for subsequent turns in this thread.
     pub model_provider_id: Option<String>,
@@ -262,7 +251,6 @@ impl fmt::Debug for ThreadSettingsOverrides {
             .field("summary", &self.summary)
             .field("service_tier", &self.service_tier)
             .field("collaboration_mode", &self.collaboration_mode)
-            .field("personality", &self.personality)
             .field("model_provider_id", &self.model_provider_id)
             .finish()
     }
@@ -398,14 +386,6 @@ pub enum Op {
     ModelRouterAbControl {
         /// Requested A/B control action.
         action: ModelRouterAbControlAction,
-    },
-
-    /// Resolve a request_permissions tool call.
-    RequestPermissionsResponse {
-        /// Call id for the in-flight request.
-        id: String,
-        /// User-granted permissions.
-        response: RequestPermissionsResponse,
     },
 
     /// Resolve a dynamic tool call request.
@@ -648,7 +628,6 @@ impl Op {
             Self::ScriptedInteractionResponse { .. } => "scripted_interaction_response",
             Self::ExpireScriptedInteraction { .. } => "expire_scripted_interaction",
             Self::ModelRouterAbControl { .. } => "model_router_ab_control",
-            Self::RequestPermissionsResponse { .. } => "request_permissions_response",
             Self::DynamicToolResponse { .. } => "dynamic_tool_response",
             Self::RefreshMcpServers { .. } => "refresh_mcp_servers",
             Self::ReloadUserConfig => "reload_user_config",
@@ -724,9 +703,6 @@ pub struct GranularApprovalConfig {
     /// Whether to allow approval prompts triggered by skill script execution.
     #[serde(default)]
     pub skill_approval: bool,
-    /// Whether to allow prompts triggered by the `request_permissions` tool.
-    #[serde(default)]
-    pub request_permissions: bool,
     /// Whether to allow MCP elicitation prompts.
     pub mcp_elicitations: bool,
 }
@@ -742,10 +718,6 @@ impl GranularApprovalConfig {
 
     pub const fn allows_skill_approval(self) -> bool {
         self.skill_approval
-    }
-
-    pub const fn allows_request_permissions(self) -> bool {
-        self.request_permissions
     }
 
     pub const fn allows_mcp_elicitations(self) -> bool {
@@ -1181,8 +1153,6 @@ pub enum EventMsg {
 
     ExecApprovalRequest(ExecApprovalRequestEvent),
 
-    RequestPermissions(RequestPermissionsEvent),
-
     RequestUserInput(RequestUserInputEvent),
 
     DynamicToolCallRequest(DynamicToolCallRequest),
@@ -1204,9 +1174,6 @@ pub enum EventMsg {
     /// Notification that the agent is about to apply a code patch. Mirrors
     /// `ExecCommandBegin` so front‑ends can show progress indicators.
     PatchApplyBegin(PatchApplyBeginEvent),
-
-    /// Latest model-generated structured changes for an `apply_patch` call.
-    PatchApplyUpdated(PatchApplyUpdatedEvent),
 
     /// Notification that a patch application has finished.
     PatchApplyEnd(PatchApplyEndEvent),
@@ -1969,8 +1936,6 @@ pub struct ThreadSettingsSnapshot {
     pub reasoning_effort: Option<ReasoningEffortConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_summary: Option<ReasoningSummaryConfig>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub personality: Option<Personality>,
     pub collaboration_mode: CollaborationMode,
 }
 
@@ -3240,8 +3205,6 @@ pub struct TurnContextItem {
     pub model_provider_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comp_hash: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub personality: Option<Personality>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collaboration_mode: Option<CollaborationMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3618,14 +3581,6 @@ pub struct PatchApplyBeginEvent {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, TS)]
-pub struct PatchApplyUpdatedEvent {
-    /// Identifier for the originating `apply_patch` tool call.
-    pub call_id: String,
-    /// Structured file changes parsed from the model-generated patch input so far.
-    pub changes: HashMap<PathBuf, FileChange>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, TS)]
 pub struct PatchApplyEndEvent {
     /// Identifier for the PatchApplyBegin that finished.
     pub call_id: String,
@@ -3830,12 +3785,6 @@ pub struct SkillToolDependency {
     pub url: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, TS, PartialEq, Eq)]
-pub struct SessionNetworkProxyRuntime {
-    pub http_addr: String,
-    pub socks_addr: String,
-}
-
 #[derive(Debug, Clone, Serialize, JsonSchema, TS)]
 pub struct SessionConfiguredEvent {
     pub session_id: SessionId,
@@ -3886,11 +3835,6 @@ pub struct SessionConfiguredEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub initial_messages: Option<Vec<EventMsg>>,
 
-    /// Runtime proxy bind addresses, when the managed proxy was started for this session.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub network_proxy: Option<SessionNetworkProxyRuntime>,
-
     /// Path in which the rollout is stored. Can be `None` for ephemeral threads
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rollout_path: Option<PathBuf>,
@@ -3926,7 +3870,6 @@ impl<'de> Deserialize<'de> for SessionConfiguredEvent {
             cwd: AbsolutePathBuf,
             reasoning_effort: Option<ReasoningEffortConfig>,
             initial_messages: Option<Vec<EventMsg>>,
-            network_proxy: Option<SessionNetworkProxyRuntime>,
             rollout_path: Option<PathBuf>,
         }
 
@@ -3958,7 +3901,6 @@ impl<'de> Deserialize<'de> for SessionConfiguredEvent {
             cwd: wire.cwd,
             reasoning_effort: wire.reasoning_effort,
             initial_messages: wire.initial_messages,
-            network_proxy: wire.network_proxy,
             rollout_path: wire.rollout_path,
         })
     }
@@ -4035,12 +3977,6 @@ pub enum ReviewDecision {
     /// remainder of the session.
     ApprovedForSession,
 
-    /// User chose to persist a network policy rule (allow/deny) for future
-    /// requests to the same host.
-    NetworkPolicyAmendment {
-        network_policy_amendment: NetworkPolicyAmendment,
-    },
-
     /// User has denied this command and the agent should not execute it, but
     /// it should continue the session and try something else.
     Denied { rejection: String },
@@ -4075,12 +4011,6 @@ impl ReviewDecision {
             ReviewDecision::Approved => "approved",
             ReviewDecision::ApprovedExecpolicyAmendment { .. } => "approved_with_amendment",
             ReviewDecision::ApprovedForSession => "approved_for_session",
-            ReviewDecision::NetworkPolicyAmendment {
-                network_policy_amendment,
-            } => match network_policy_amendment.action {
-                NetworkPolicyRuleAction::Allow => "approved_with_network_policy_allow",
-                NetworkPolicyRuleAction::Deny => "denied_with_network_policy_deny",
-            },
             ReviewDecision::Denied { .. } => "denied",
             ReviewDecision::TimedOut => "timed_out",
             ReviewDecision::Abort => "abort",

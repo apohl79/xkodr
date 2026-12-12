@@ -10,24 +10,8 @@ struct Alias {
 
 const ALIASES: &[Alias] = &[
     Alias {
-        legacy_key: "connectors",
-        feature: Feature::Apps,
-    },
-    Alias {
-        legacy_key: "enable_experimental_windows_sandbox",
-        feature: Feature::WindowsSandbox,
-    },
-    Alias {
         legacy_key: "experimental_use_unified_exec_tool",
         feature: Feature::UnifiedExec,
-    },
-    Alias {
-        legacy_key: "request_permissions",
-        feature: Feature::ExecPermissionApprovals,
-    },
-    Alias {
-        legacy_key: "web_search",
-        feature: Feature::WebSearchRequest,
     },
     Alias {
         legacy_key: "imagegenext",
@@ -36,14 +20,6 @@ const ALIASES: &[Alias] = &[
     Alias {
         legacy_key: "collab",
         feature: Feature::Collab,
-    },
-    Alias {
-        legacy_key: "memory_tool",
-        feature: Feature::MemoryTool,
-    },
-    Alias {
-        legacy_key: "telepathy",
-        feature: Feature::Chronicle,
     },
     Alias {
         legacy_key: "xkodr_hooks",

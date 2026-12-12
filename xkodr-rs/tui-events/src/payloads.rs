@@ -1,13 +1,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use xkodr_app_server_protocol::AdditionalPermissionProfile;
 use xkodr_app_server_protocol::CommandExecutionApprovalDecision;
-use xkodr_app_server_protocol::NetworkApprovalContext;
 use xkodr_app_server_protocol::RequestId;
 use xkodr_app_server_protocol::Turn;
 use xkodr_protocol::ThreadId;
-use xkodr_protocol::request_permissions::RequestPermissionProfile;
 use xkodr_protocol::user_input::TextElement;
 use xkodr_tui_input::LocalImageAttachment;
 use xkodr_tui_render::diff_model::FileChange;
@@ -44,9 +41,6 @@ pub enum ResolvedAppServerRequest {
     FileChangeApproval {
         id: String,
     },
-    PermissionsApproval {
-        id: String,
-    },
     UserInput {
         call_id: String,
     },
@@ -63,7 +57,6 @@ pub enum ResolvedAppServerRequest {
 #[derive(Clone, Debug)]
 pub enum ApprovalRequest {
     Exec(ExecApprovalRequest),
-    Permissions(PermissionsApprovalRequest),
     ApplyPatch(ApplyPatchApprovalRequest),
     McpElicitation(McpElicitationApprovalRequest),
 }
@@ -77,18 +70,6 @@ pub struct ExecApprovalRequest {
     pub command: Vec<String>,
     pub reason: Option<String>,
     pub available_decisions: Vec<CommandExecutionApprovalDecision>,
-    pub network_approval_context: Option<NetworkApprovalContext>,
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
-}
-
-#[derive(Clone, Debug)]
-pub struct PermissionsApprovalRequest {
-    pub thread_id: ThreadId,
-    pub thread_label: Option<String>,
-    pub call_id: String,
-    pub environment_id: Option<String>,
-    pub reason: Option<String>,
-    pub permissions: RequestPermissionProfile,
 }
 
 #[derive(Clone, Debug)]
@@ -108,24 +89,4 @@ pub struct McpElicitationApprovalRequest {
     pub server_name: String,
     pub request_id: RequestId,
     pub message: String,
-}
-
-/// Additions and deletions between `HEAD` and a branch comparison base.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct GitBranchDiffStats {
-    pub additions: u64,
-    pub deletions: u64,
-}
-
-/// Combined git metadata cached by the status line for one working directory.
-#[derive(Clone, Debug, Default)]
-pub struct StatusLineGitSummary {
-    pub pull_request: Option<StatusLinePullRequest>,
-    pub branch_change_stats: Option<GitBranchDiffStats>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct StatusLinePullRequest {
-    pub number: u64,
-    pub url: String,
 }

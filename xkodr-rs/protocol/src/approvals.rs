@@ -1,5 +1,4 @@
 use crate::mcp::RequestId;
-use crate::models::AdditionalPermissionProfile;
 use crate::models::PermissionProfile;
 use crate::parse_command::ParsedCommand;
 use crate::protocol::FileChange;
@@ -22,8 +21,6 @@ pub struct ResolvedPermissionProfile {
 #[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EscalationPermissions {
-    /// Permissions to merge with the active turn permissions.
-    AdditionalPermissionProfile(AdditionalPermissionProfile),
     /// Fully resolved permissions that should replace the active turn permissions.
     ResolvedPermissionProfile(ResolvedPermissionProfile),
 }
@@ -54,37 +51,6 @@ impl From<Vec<String>> for ExecPolicyAmendment {
     fn from(command: Vec<String>) -> Self {
         Self { command }
     }
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, JsonSchema, TS)]
-#[serde(rename_all = "snake_case")]
-pub enum NetworkApprovalProtocol {
-    // TODO(viyatb): Add websocket protocol variants when managed proxy policy
-    // decisions expose websocket traffic as a distinct approval context.
-    Http,
-    #[serde(alias = "https_connect", alias = "http-connect")]
-    Https,
-    Socks5Tcp,
-    Socks5Udp,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, JsonSchema, TS)]
-pub struct NetworkApprovalContext {
-    pub host: String,
-    pub protocol: NetworkApprovalProtocol,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, JsonSchema, TS)]
-#[serde(rename_all = "snake_case")]
-pub enum NetworkPolicyRuleAction {
-    Allow,
-    Deny,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, JsonSchema, TS)]
-pub struct NetworkPolicyAmendment {
-    pub host: String,
-    pub action: NetworkPolicyRuleAction,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, TS)]
@@ -121,22 +87,10 @@ pub struct ExecApprovalRequestEvent {
     /// Optional human-readable reason for the approval (e.g. retry without sandbox).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// Optional network context for a blocked request that can be approved.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub network_approval_context: Option<NetworkApprovalContext>,
     /// Proposed execpolicy amendment that can be applied to allow future runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub proposed_execpolicy_amendment: Option<ExecPolicyAmendment>,
-    /// Proposed network policy amendments (for example allow/deny this host in future).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub proposed_network_policy_amendments: Option<Vec<NetworkPolicyAmendment>>,
-    /// Optional additional filesystem permissions requested for this command.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub additional_permissions: Option<AdditionalPermissionProfile>,
     /// Ordered list of decisions the client may present for this prompt.
     ///
     /// When absent, clients should derive the legacy default set from the
@@ -159,40 +113,13 @@ impl ExecApprovalRequestEvent {
         // senders, so we fall back to the legacy logic if it's not present.
         match &self.available_decisions {
             Some(decisions) => decisions.clone(),
-            None => Self::default_available_decisions(
-                self.network_approval_context.as_ref(),
-                self.proposed_execpolicy_amendment.as_ref(),
-                self.proposed_network_policy_amendments.as_deref(),
-                self.additional_permissions.as_ref(),
-            ),
+            None => Self::default_available_decisions(self.proposed_execpolicy_amendment.as_ref()),
         }
     }
 
     pub fn default_available_decisions(
-        network_approval_context: Option<&NetworkApprovalContext>,
         proposed_execpolicy_amendment: Option<&ExecPolicyAmendment>,
-        proposed_network_policy_amendments: Option<&[NetworkPolicyAmendment]>,
-        additional_permissions: Option<&AdditionalPermissionProfile>,
     ) -> Vec<ReviewDecision> {
-        if network_approval_context.is_some() {
-            let mut decisions = vec![ReviewDecision::Approved, ReviewDecision::ApprovedForSession];
-            if let Some(amendment) = proposed_network_policy_amendments.and_then(|amendments| {
-                amendments
-                    .iter()
-                    .find(|amendment| amendment.action == NetworkPolicyRuleAction::Allow)
-            }) {
-                decisions.push(ReviewDecision::NetworkPolicyAmendment {
-                    network_policy_amendment: amendment.clone(),
-                });
-            }
-            decisions.push(ReviewDecision::Abort);
-            return decisions;
-        }
-
-        if additional_permissions.is_some() {
-            return vec![ReviewDecision::Approved, ReviewDecision::Abort];
-        }
-
         let mut decisions = vec![ReviewDecision::Approved];
         if let Some(prefix) = proposed_execpolicy_amendment {
             decisions.push(ReviewDecision::ApprovedExecpolicyAmendment {

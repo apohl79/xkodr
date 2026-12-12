@@ -553,30 +553,11 @@ pub fn goal_status_indicator_line(
 pub fn status_line_right_indicator_line(
     collaboration_mode_indicator: Option<CollaborationModeIndicator>,
     goal_status_indicator: Option<&GoalStatusIndicator>,
-    ide_context_active: bool,
     show_cycle_hint: bool,
 ) -> Option<Line<'static>> {
     let primary_indicator = mode_indicator_line(collaboration_mode_indicator, show_cycle_hint)
         .or_else(|| goal_status_indicator_line(goal_status_indicator));
-    let ide_context_indicator =
-        ide_context_active.then(|| Line::from(vec!["IDE context".cl_cyan()]));
-    let mut line: Option<Line<'static>> = None;
-
-    for indicator in [primary_indicator, ide_context_indicator]
-        .into_iter()
-        .flatten()
-    {
-        if let Some(line) = line.as_mut() {
-            line.push_span(" · ".dim());
-            for span in indicator.spans {
-                line.push_span(span);
-            }
-        } else {
-            line = Some(indicator);
-        }
-    }
-
-    line
+    primary_indicator
 }
 
 pub fn side_conversation_context_line(label: &str) -> Line<'static> {

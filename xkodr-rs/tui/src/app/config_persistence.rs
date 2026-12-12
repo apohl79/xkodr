@@ -157,7 +157,6 @@ impl App {
         };
         let permission_profile = selected_config.permissions.permission_profile();
         let active_permission_profile = selected_config.permissions.active_permission_profile();
-        let network = selected_config.permissions.network.clone();
 
         let mut config = self.config.clone();
         if let Some(policy) = approval_policy
@@ -189,7 +188,6 @@ impl App {
             ));
             return false;
         }
-        config.permissions.network = network.clone();
         self.config = config;
 
         if let Some(policy) = approval_policy {
@@ -210,7 +208,6 @@ impl App {
             ));
             return false;
         }
-        self.chat_widget.set_permission_network(network);
         self.runtime_permission_profile_override =
             Some(RuntimePermissionProfileOverride::from_config(&self.config));
         self.sync_active_thread_permission_settings_to_cached_session()
@@ -226,7 +223,6 @@ impl App {
                 /*summary*/ None,
                 /*service_tier*/ None,
                 /*collaboration_mode*/ None,
-                /*personality*/ None,
             )));
         self.app_event_tx.send(AppEvent::InsertHistoryCell(Box::new(
             history_cell::new_info_event(
@@ -320,9 +316,7 @@ impl App {
                         profile_override.active_permission_profile.clone(),
                     ),
                 ) {
-                Ok(()) => {
-                    config.permissions.network = profile_override.network.clone();
-                }
+                Ok(()) => {}
                 Err(err) => {
                     tracing::warn!(%err, "failed to carry forward permission profile override");
                     self.chat_widget.add_error_message(format!(
@@ -692,39 +686,18 @@ impl App {
         resume_model_settings_for_overrides(&self.config, &self.harness_overrides)
     }
 
-    pub(super) fn on_update_personality(&mut self, personality: Personality) {
-        self.config.personality = Some(personality);
-        self.chat_widget.set_personality(personality);
-    }
-
     pub(super) fn sync_tui_theme_selection(&mut self, name: String) {
         self.config.tui_theme = Some(name.clone());
         self.chat_widget.set_tui_theme(Some(name));
     }
 
     pub(super) fn restore_runtime_theme_from_config(&self) {
-        if let Some(name) = self.config.tui_theme.as_deref()
-            && let Some(theme) =
-                crate::render::highlight::resolve_theme_by_name(name, Some(&self.config.xkodr_home))
-        {
-            crate::render::highlight::set_syntax_theme(theme);
-            return;
-        }
-
         let auto_theme_name = crate::render::highlight::adaptive_default_theme_name();
         if let Some(theme) = crate::render::highlight::resolve_theme_by_name(
             auto_theme_name,
             Some(&self.config.xkodr_home),
         ) {
             crate::render::highlight::set_syntax_theme(theme);
-        }
-    }
-
-    pub(super) fn personality_label(personality: Personality) -> &'static str {
-        match personality {
-            Personality::None => "None",
-            Personality::Friendly => "Friendly",
-            Personality::Pragmatic => "Pragmatic",
         }
     }
 

@@ -9,7 +9,6 @@ use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::state::SessionServices;
 use crate::tools::hook_names::HookToolName;
-use crate::tools::network_approval::NetworkApprovalSpec;
 use futures::Future;
 use futures::future::BoxFuture;
 use serde::Serialize;
@@ -17,7 +16,6 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
-use xkodr_protocol::approvals::NetworkApprovalContext;
 use xkodr_protocol::protocol::AskForApproval;
 use xkodr_protocol::protocol::ReviewDecision;
 use xkodr_tools::ToolName;
@@ -107,7 +105,6 @@ pub(crate) struct ApprovalCtx<'a, S = Session> {
     pub turn: &'a Arc<TurnContext>,
     pub call_id: &'a str,
     pub retry_reason: Option<String>,
-    pub network_approval_context: Option<NetworkApprovalContext>,
 }
 
 impl<S> Clone for ApprovalCtx<'_, S> {
@@ -117,7 +114,6 @@ impl<S> Clone for ApprovalCtx<'_, S> {
             turn: self.turn,
             call_id: self.call_id,
             retry_reason: self.retry_reason.clone(),
-            network_approval_context: self.network_approval_context.clone(),
         }
     }
 }
@@ -152,9 +148,7 @@ pub(crate) use xkodr_core_exec::tool_sandboxing::SandboxOverride;
 pub(crate) use xkodr_core_exec::tool_sandboxing::Sandboxable;
 pub(crate) use xkodr_core_exec::tool_sandboxing::ToolError;
 pub(crate) use xkodr_core_exec::tool_sandboxing::default_exec_approval_requirement;
-pub(crate) use xkodr_core_exec::tool_sandboxing::managed_network_for_sandbox_permissions;
 pub(crate) use xkodr_core_exec::tool_sandboxing::sandbox_override_for_first_attempt;
-pub(crate) use xkodr_core_exec::tool_sandboxing::sandbox_permissions_preserving_denied_reads;
 pub(crate) use xkodr_core_exec::tool_sandboxing::unsandboxed_execution_allowed;
 
 pub(crate) trait Approvable<Req, S = Session> {
@@ -223,10 +217,6 @@ pub(crate) trait ToolRuntime<Req, Out, S = Session>:
     Approvable<Req, S> + Sandboxable
 {
     fn workspace_roots<'a>(&self, req: &'a Req) -> &'a [PathUri];
-
-    fn network_approval_spec(&self, _req: &Req, _ctx: &ToolCtx<S>) -> Option<NetworkApprovalSpec> {
-        None
-    }
 
     fn sandbox_cwd<'a>(&self, _req: &'a Req) -> Option<&'a PathUri> {
         None

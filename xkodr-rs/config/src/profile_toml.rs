@@ -4,7 +4,6 @@ use serde::Serialize;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 use crate::config_toml::ToolsToml;
-use crate::types::Personality;
 use crate::types::SessionPickerViewMode;
 use xkodr_features::FeaturesToml;
 use xkodr_protocol::config_types::ReasoningSummary;
@@ -36,7 +35,6 @@ pub struct ConfigProfile {
     pub model_verbosity: Option<Verbosity>,
     /// Optional path to a JSON model catalog (applied on startup only).
     pub model_catalog_json: Option<AbsolutePathBuf>,
-    pub personality: Option<Personality>,
     pub chatgpt_base_url: Option<String>,
     /// Optional path to a file containing model instructions.
     pub model_instructions_file: Option<AbsolutePathBuf>,

@@ -278,7 +278,6 @@ fn otlp_http_exporter_sends_logs_to_collector()
         },
         trace_exporter: OtelExporter::None,
         metrics_exporter: OtelExporter::None,
-        runtime_metrics: false,
         span_attributes: BTreeMap::new(),
         tracestate: BTreeMap::new(),
     })?
@@ -337,7 +336,6 @@ fn otel_provider_rejects_header_unsafe_configured_tracestate() {
             tls: None,
         },
         metrics_exporter: OtelExporter::None,
-        runtime_metrics: false,
         span_attributes: BTreeMap::new(),
         tracestate: BTreeMap::from([(
             "example".to_string(),
@@ -402,7 +400,6 @@ fn otlp_http_exporter_sends_traces_to_collector()
             tls: None,
         },
         metrics_exporter: OtelExporter::None,
-        runtime_metrics: false,
         span_attributes: BTreeMap::from([(
             "test.configured_attribute".to_string(),
             "configured-value".to_string(),
@@ -547,7 +544,6 @@ async fn otlp_http_exporter_sends_traces_to_collector_in_tokio_runtime()
             tls: None,
         },
         metrics_exporter: OtelExporter::None,
-        runtime_metrics: false,
         span_attributes: BTreeMap::new(),
         tracestate: BTreeMap::new(),
     })?
@@ -658,7 +654,6 @@ fn otlp_http_exporter_sends_traces_to_collector_in_current_thread_tokio_runtime(
                     tls: None,
                 },
                 metrics_exporter: OtelExporter::None,
-                runtime_metrics: false,
                 span_attributes: BTreeMap::new(),
                 tracestate: BTreeMap::new(),
             })

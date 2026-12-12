@@ -4,7 +4,6 @@ use std::process::Stdio;
 use tokio::process::Child;
 use tokio::process::Command;
 use tracing::trace;
-use xkodr_network_proxy::NetworkProxy;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
 
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
@@ -43,7 +42,6 @@ pub struct SpawnChildRequest<'a> {
     pub arg0: Option<&'a str>,
     pub cwd: AbsolutePathBuf,
     pub network_sandbox_policy: NetworkSandboxPolicy,
-    pub network: Option<&'a NetworkProxy>,
     pub stdio_policy: StdioPolicy,
     pub env: HashMap<String, String>,
 }
@@ -55,9 +53,8 @@ pub async fn spawn_child_async(request: SpawnChildRequest<'_>) -> std::io::Resul
         arg0,
         cwd,
         network_sandbox_policy,
-        network,
         stdio_policy,
-        mut env,
+        env,
     } = request;
 
     trace!(
@@ -69,9 +66,6 @@ pub async fn spawn_child_async(request: SpawnChildRequest<'_>) -> std::io::Resul
     cmd.arg0(arg0.map_or_else(|| program.to_string_lossy().to_string(), String::from));
     cmd.args(args);
     cmd.current_dir(cwd);
-    if let Some(network) = network {
-        network.apply_to_env(&mut env);
-    }
     cmd.env_clear();
     cmd.envs(env);
 

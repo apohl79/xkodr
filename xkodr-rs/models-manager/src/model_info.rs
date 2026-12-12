@@ -52,7 +52,6 @@ pub fn with_config_overrides(mut model: ModelInfo, config: &ModelsManagerConfig)
 pub(crate) fn clear_instruction_messages(model: &mut ModelInfo) {
     if let Some(model_messages) = &mut model.model_messages {
         model_messages.instructions_template = None;
-        model_messages.instructions_variables = None;
         if model_messages.approvals.is_none() && model_messages.permissions.is_none() {
             model.model_messages = None;
         }

@@ -18,7 +18,6 @@ xkodr-apply-patch = { workspace = true }
 xkodr-config = { workspace = true }
 xkodr-execpolicy = { workspace = true }
 xkodr-mcp = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-protocol = { workspace = true }
 xkodr-rmcp-client = { workspace = true }
 xkodr-sandboxing = { workspace = true }

@@ -4,7 +4,6 @@ use std::sync::Arc;
 use xkodr_config::McpServerConfig;
 use xkodr_core_config::config::Config;
 use xkodr_core_plugins::PluginsManager;
-use xkodr_exec_server::ExecutorCapabilityDiscoverySnapshot;
 use xkodr_extension_api::ExtensionData;
 use xkodr_extension_api::ExtensionDataInit;
 use xkodr_extension_api::ExtensionRegistry;
@@ -87,7 +86,6 @@ impl McpManager {
         thread_store: &ExtensionData,
         originator: &str,
         ready_selected_capability_roots: &[SelectedCapabilityRoot],
-        executor_capability_discovery: Option<&ExecutorCapabilityDiscoverySnapshot>,
     ) -> McpRuntimeProjection {
         self.runtime_config_with_context(McpServerContributionContext::for_step(
             config,
@@ -95,7 +93,6 @@ impl McpManager {
             thread_store,
             originator,
             ready_selected_capability_roots,
-            executor_capability_discovery,
         ))
         .await
     }

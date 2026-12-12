@@ -1,35 +1,23 @@
 use std::collections::BTreeMap;
 
-use ratatui::text::Line;
-
-use super::status_line_from_segments;
-use super::status_line_setup::StatusLineItem;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum StatusSurfacePreviewItem {
     AppName,
     ProjectName,
-    ProjectRoot,
     CurrentDir,
     Status,
     ThreadTitle,
     GitBranch,
-    PullRequestNumber,
-    BranchChanges,
-    Permissions,
-    ApprovalMode,
     ContextRemaining,
     ContextUsed,
     FiveHourLimit,
     WeeklyLimit,
     XkodrVersion,
-    ContextWindowSize,
     UsedTokens,
     TotalInputTokens,
     TotalOutputTokens,
     SessionId,
     FastMode,
-    RawOutput,
     Model,
     ModelWithReasoning,
     Reasoning,
@@ -41,27 +29,20 @@ impl StatusSurfacePreviewItem {
         match self {
             StatusSurfacePreviewItem::AppName => "xkodr",
             StatusSurfacePreviewItem::ProjectName => "my-project",
-            StatusSurfacePreviewItem::ProjectRoot => "my-project",
             StatusSurfacePreviewItem::CurrentDir => "~/my-project/subdir",
             StatusSurfacePreviewItem::Status => "Working",
             StatusSurfacePreviewItem::ThreadTitle => "thread title",
             StatusSurfacePreviewItem::GitBranch => "feat/awesome-feature",
-            StatusSurfacePreviewItem::PullRequestNumber => "PR #123",
-            StatusSurfacePreviewItem::BranchChanges => "+12 -3",
-            StatusSurfacePreviewItem::Permissions => "Workspace",
-            StatusSurfacePreviewItem::ApprovalMode => "on-request",
             StatusSurfacePreviewItem::ContextRemaining => "Context 0% left",
             StatusSurfacePreviewItem::ContextUsed => "Context 0% used",
             StatusSurfacePreviewItem::FiveHourLimit => "primary 0%",
             StatusSurfacePreviewItem::WeeklyLimit => "secondary 0%",
             StatusSurfacePreviewItem::XkodrVersion => "0.0.0",
-            StatusSurfacePreviewItem::ContextWindowSize => "0 window",
             StatusSurfacePreviewItem::UsedTokens => "0 used",
             StatusSurfacePreviewItem::TotalInputTokens => "0 in",
             StatusSurfacePreviewItem::TotalOutputTokens => "0 out",
             StatusSurfacePreviewItem::SessionId => "550e8400-e29b-41d4",
             StatusSurfacePreviewItem::FastMode => "Fast on",
-            StatusSurfacePreviewItem::RawOutput => "raw output",
             StatusSurfacePreviewItem::Model => "gpt-5.2-codex",
             StatusSurfacePreviewItem::ModelWithReasoning => "gpt-5.2-codex medium",
             StatusSurfacePreviewItem::Reasoning => "medium",
@@ -73,27 +54,20 @@ impl StatusSurfacePreviewItem {
         [
             Self::AppName,
             Self::ProjectName,
-            Self::ProjectRoot,
             Self::CurrentDir,
             Self::Status,
             Self::ThreadTitle,
             Self::GitBranch,
-            Self::PullRequestNumber,
-            Self::BranchChanges,
-            Self::Permissions,
-            Self::ApprovalMode,
             Self::ContextRemaining,
             Self::ContextUsed,
             Self::FiveHourLimit,
             Self::WeeklyLimit,
             Self::XkodrVersion,
-            Self::ContextWindowSize,
             Self::UsedTokens,
             Self::TotalInputTokens,
             Self::TotalOutputTokens,
             Self::SessionId,
             Self::FastMode,
-            Self::RawOutput,
             Self::Model,
             Self::ModelWithReasoning,
             Self::Reasoning,
@@ -209,21 +183,6 @@ impl StatusSurfacePreviewData {
             .get(&item)
             .filter(|value| !value.is_placeholder)
             .map(|value| value.text.as_str())
-    }
-
-    pub fn status_line_for_items<I>(
-        &self,
-        items: I,
-        use_theme_colors: bool,
-    ) -> Option<Line<'static>>
-    where
-        I: IntoIterator<Item = StatusLineItem>,
-    {
-        let segments = items.into_iter().filter_map(|item| {
-            self.value_for(item.preview_item())
-                .map(|value| (item, value.to_string()))
-        });
-        status_line_from_segments(segments, use_theme_colors)
     }
 }
 

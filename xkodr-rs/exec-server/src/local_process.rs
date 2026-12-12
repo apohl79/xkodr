@@ -12,7 +12,6 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc;
 use tokio::sync::watch;
 use xkodr_exec_server_protocol::JSONRPCErrorError;
-use xkodr_network_proxy::NetworkProxyHandle;
 use xkodr_protocol::config_types::EnvironmentVariablePattern;
 use xkodr_protocol::config_types::ShellEnvironmentPolicy;
 use xkodr_protocol::exec_output::ExecToolCallOutput;
@@ -97,7 +96,6 @@ struct RunningProcess {
     termination_requested: bool,
     sandbox: SandboxType,
     sandbox_denied: bool,
-    network_proxy_handle: Option<NetworkProxyHandle>,
 }
 
 /// Bounded cache of stdin write ids that have already been accepted for one process.
@@ -320,7 +318,6 @@ impl LocalProcess {
                     termination_requested: false,
                     sandbox: prepared.sandbox,
                     sandbox_denied: false,
-                    network_proxy_handle: prepared.network_proxy_handle,
                 })),
             );
         }
@@ -904,7 +901,7 @@ async fn finish_output_stream(process_id: ProcessId, inner: Arc<Inner>) {
 }
 
 async fn maybe_emit_closed(process_id: ProcessId, inner: Arc<Inner>) {
-    let (notification, output_notify, network_proxy_handle) = {
+    let (notification, output_notify) = {
         let mut processes = inner.processes.lock().await;
         let Some(ProcessEntry::Running(process)) = processes.get_mut(&process_id) else {
             return;
@@ -925,15 +922,8 @@ async fn maybe_emit_closed(process_id: ProcessId, inner: Arc<Inner>) {
                 seq,
             },
             Arc::clone(&process.output_notify),
-            process.network_proxy_handle.take(),
         )
     };
-
-    if let Some(network_proxy_handle) = network_proxy_handle
-        && let Err(err) = network_proxy_handle.shutdown().await
-    {
-        tracing::warn!("failed to shut down executor network proxy: {err}");
-    }
 
     output_notify.notify_waiters();
     let cleanup_process_id = process_id.clone();

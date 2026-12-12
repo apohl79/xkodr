@@ -143,7 +143,6 @@ impl ThreadEventStore {
         if matches!(
             notification.as_ref(),
             ServerNotification::RawResponseItemCompleted(_)
-                | ServerNotification::FileChangePatchUpdated(_)
                 | ServerNotification::ServerRequestResolved(_)
                 | ServerNotification::McpToolCallProgress(_)
                 | ServerNotification::CommandExecOutputDelta(_)

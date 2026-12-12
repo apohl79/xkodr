@@ -1529,7 +1529,6 @@ fn is_reserved_slash_command(name: &str) -> bool {
             | "stop"
             | "clean"
             | "clear"
-            | "personality"
             | "model-router"
             | "token-usage-optimizer"
             | "test-approval"

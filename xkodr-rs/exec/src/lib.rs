@@ -390,10 +390,8 @@ pub async fn run_main(cli: Cli, arg0_paths: Arg0DispatchPaths) -> anyhow::Result
         default_zsh_path: None,
         base_instructions: None,
         developer_instructions: None,
-        personality: None,
         compact_prompt: None,
         show_raw_agent_reasoning: oss.then_some(true),
-        tools_web_search_request: None,
         ephemeral: ephemeral.then_some(true),
         bypass_hook_trust: bypass_hook_trust.then_some(true),
         additional_writable_roots: add_dir,
@@ -810,7 +808,6 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
                         service_tier: None,
                         effort: default_effort,
                         summary: None,
-                        personality: None,
                         output_schema,
                         collaboration_mode: None,
                         multi_agent_mode: None,
@@ -1171,7 +1168,6 @@ fn session_configured_from_thread_response(
         cwd,
         reasoning_effort,
         initial_messages: None,
-        network_proxy: None,
         rollout_path,
     })
 }
@@ -1670,18 +1666,6 @@ async fn handle_server_request(
                 format!(
                     "exec command approval is not supported in exec mode for thread `{}`",
                     params.conversation_id
-                ),
-            )
-            .await
-        }
-        ServerRequest::PermissionsRequestApproval { request_id, params } => {
-            reject_server_request(
-                client,
-                request_id,
-                &method,
-                format!(
-                    "permissions approval is not supported in exec mode for thread `{}`",
-                    params.thread_id
                 ),
             )
             .await

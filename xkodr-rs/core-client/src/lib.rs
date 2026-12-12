@@ -9,7 +9,6 @@ mod util;
 
 pub use client::ModelClient;
 pub use client::ModelClientSession;
-pub use client::X_RESPONSESAPI_INCLUDE_TIMING_METRICS_HEADER;
 pub use client::X_XKODR_INSTALLATION_ID_HEADER;
 pub use client::X_XKODR_TURN_METADATA_HEADER;
 pub use client_common::Prompt;

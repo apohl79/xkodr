@@ -15,17 +15,12 @@ use crate::tools::context::FunctionToolOutput;
 use crate::tools::context::ToolPayload;
 use crate::tools::events::ToolEmitter;
 use crate::tools::events::ToolEventCtx;
-use crate::tools::handlers::apply_granted_turn_permissions;
 use crate::tools::handlers::apply_patch::intercept_apply_patch;
-use crate::tools::handlers::implicit_granted_permissions;
-use crate::tools::handlers::normalize_and_validate_additional_permissions;
 use crate::tools::handlers::parse_arguments;
 use crate::tools::orchestrator::ToolOrchestrator;
 use crate::tools::runtimes::shell::ShellRequest;
 use crate::tools::runtimes::shell::ShellRuntime;
-use crate::tools::runtimes::shell::ShellRuntimeBackend;
 use crate::tools::sandboxing::ToolCtx;
-use xkodr_protocol::models::AdditionalPermissionProfile;
 use xkodr_protocol::protocol::ExecCommandSource;
 use xkodr_tools::ToolName;
 use xkodr_utils_path_uri::PathUri;
@@ -50,14 +45,12 @@ struct RunExecLikeArgs {
     exec_params: ExecParams,
     cancellation_token: CancellationToken,
     hook_command: String,
-    additional_permissions: Option<AdditionalPermissionProfile>,
     prefix_rule: Option<Vec<String>>,
     session: Arc<crate::session::session::Session>,
     turn: Arc<TurnContext>,
     turn_environment: TurnEnvironment,
     tracker: crate::tools::context::SharedTurnDiffTracker,
     call_id: String,
-    shell_runtime_backend: ShellRuntimeBackend,
 }
 
 async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, FunctionCallError> {
@@ -66,14 +59,12 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         exec_params,
         cancellation_token,
         hook_command,
-        additional_permissions,
         prefix_rule,
         session,
         turn,
         turn_environment,
         tracker,
         call_id,
-        shell_runtime_backend,
     } = args;
 
     let fs = turn_environment.environment.get_filesystem();
@@ -84,47 +75,8 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         .shell_environment_policy
         .r#set
         .clone();
-    let exec_permission_approvals_enabled =
-        session.features().enabled(Feature::ExecPermissionApprovals);
-    let requested_additional_permissions = additional_permissions.clone();
-    let effective_additional_permissions = apply_granted_turn_permissions(
-        session.as_ref(),
-        &turn_environment.environment_id,
-        exec_params.cwd.as_path(),
-        exec_params.sandbox_permissions,
-        additional_permissions,
-    )
-    .await;
-    let additional_permissions_allowed = exec_permission_approvals_enabled
-        || (session.features().enabled(Feature::RequestPermissionsTool)
-            && effective_additional_permissions.permissions_preapproved);
-    let normalized_additional_permissions = implicit_granted_permissions(
-        exec_params.sandbox_permissions,
-        requested_additional_permissions.as_ref(),
-        &effective_additional_permissions,
-    )
-    .map_or_else(
-        || {
-            normalize_and_validate_additional_permissions(
-                additional_permissions_allowed,
-                turn.approval_policy.value(),
-                effective_additional_permissions.sandbox_permissions,
-                effective_additional_permissions.additional_permissions,
-                effective_additional_permissions.permissions_preapproved,
-                &exec_params.cwd,
-            )
-        },
-        |permissions| Ok(Some(permissions)),
-    )
-    .map_err(FunctionCallError::RespondToModel)?;
-
     // Approval policy guard for explicit escalation in non-OnRequest modes.
-    // Sticky turn permissions have already been approved, so they should
-    // continue through the normal exec approval flow for the command.
-    if effective_additional_permissions
-        .sandbox_permissions
-        .requests_sandbox_override()
-        && !effective_additional_permissions.permissions_preapproved
+    if exec_params.sandbox_permissions.requests_sandbox_override()
         && !matches!(
             turn.approval_policy.value(),
             xkodr_protocol::protocol::AskForApproval::OnRequest
@@ -171,11 +123,7 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
             command: &exec_params.command,
             approval_policy: turn.approval_policy.value(),
             permission_profile: turn.permission_profile(),
-            sandbox_permissions: if effective_additional_permissions.permissions_preapproved {
-                xkodr_protocol::models::SandboxPermissions::UseDefault
-            } else {
-                effective_additional_permissions.sandbox_permissions
-            },
+            sandbox_permissions: exec_params.sandbox_permissions,
             prefix_rule,
         })
         .await;
@@ -189,17 +137,12 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         cancellation_token,
         env: exec_params.env.clone(),
         explicit_env_overrides,
-        network: exec_params.network.clone(),
-        sandbox_permissions: effective_additional_permissions.sandbox_permissions,
-        additional_permissions: normalized_additional_permissions,
-        #[cfg(unix)]
-        additional_permissions_preapproved: effective_additional_permissions
-            .permissions_preapproved,
+        sandbox_permissions: exec_params.sandbox_permissions,
         justification: exec_params.justification.clone(),
         exec_approval_requirement,
     };
     let mut orchestrator = ToolOrchestrator::new();
-    let mut runtime = ShellRuntime::for_shell_command(shell_runtime_backend);
+    let mut runtime = ShellRuntime::for_shell_command();
     let tool_ctx = ToolCtx {
         session: session.clone(),
         turn: turn.clone(),

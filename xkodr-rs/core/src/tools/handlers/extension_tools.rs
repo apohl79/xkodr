@@ -15,12 +15,10 @@ use xkodr_tools::TurnItemEmissionFuture;
 use xkodr_tools::TurnItemEmitter;
 use xkodr_utils_string::to_ascii_json_string;
 
-use crate::sandboxing::SandboxPermissions;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolPayload;
-use crate::tools::handlers::apply_granted_turn_permissions;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::ToolExecutor;
 use crate::turn_metadata::McpTurnMetadataContext;
@@ -126,23 +124,12 @@ async fn to_extension_call(invocation: &ToolInvocation) -> ExtensionToolCall {
         .and_then(|metadata| to_ascii_json_string(&metadata).ok());
     let mut environments = Vec::new();
     for environment in invocation.step_context.environments.turn_environments() {
-        // TODO(anp): Migrate extension ToolEnvironment and granted-permission lookup to PathUri
-        // so extensions can receive foreign environment cwd values.
+        // TODO(anp): Migrate extension ToolEnvironment to PathUri so extensions can receive
+        // foreign environment cwd values.
         let Ok(native_cwd) = environment.cwd().to_abs_path() else {
             continue;
         };
-        let additional_permissions = apply_granted_turn_permissions(
-            invocation.session.as_ref(),
-            &environment.environment_id,
-            native_cwd.as_path(),
-            SandboxPermissions::UseDefault,
-            /*additional_permissions*/ None,
-        )
-        .await
-        .additional_permissions;
-        let file_system_sandbox_context = invocation
-            .turn
-            .file_system_sandbox_context(additional_permissions, environment);
+        let file_system_sandbox_context = invocation.turn.file_system_sandbox_context(environment);
         environments.push(ToolEnvironment {
             environment_id: environment.environment_id.clone(),
             cwd: native_cwd,

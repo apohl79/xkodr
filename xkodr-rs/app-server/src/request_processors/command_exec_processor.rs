@@ -197,12 +197,7 @@ impl CommandExecRequestProcessor {
         } else {
             self.config.cwd.clone()
         };
-        let (
-            effective_permission_profile,
-            network_proxy_spec,
-            network_proxy_permission_profile,
-            managed_network_requirements_enabled,
-        ) = if let Some(permission_profile) = permission_profile {
+        let effective_permission_profile = if let Some(permission_profile) = permission_profile {
             let overrides = ConfigOverrides {
                 cwd: Some(cwd.to_path_buf()),
                 default_permissions: Some(permission_profile),
@@ -224,12 +219,7 @@ impl CommandExecRequestProcessor {
                     "invalid permission profile: {warning}"
                 )));
             }
-            (
-                config.permissions.effective_permission_profile(),
-                config.permissions.network.clone(),
-                config.permissions.permission_profile().clone(),
-                config.managed_network_requirements_enabled(),
-            )
+            config.permissions.effective_permission_profile()
         } else if let Some(policy) = sandbox_policy.map(|policy| policy.to_core()) {
             self.config
                 .permissions
@@ -249,39 +239,9 @@ impl CommandExecRequestProcessor {
                 .permissions
                 .can_set_permission_profile(&permission_profile)
                 .map_err(|err| invalid_request(format!("invalid sandbox policy: {err}")))?;
-            (
-                permission_profile,
-                self.config.permissions.network.clone(),
-                self.config.permissions.permission_profile().clone(),
-                self.config.managed_network_requirements_enabled(),
-            )
+            permission_profile
         } else {
-            (
-                self.config.permissions.effective_permission_profile(),
-                self.config.permissions.network.clone(),
-                self.config.permissions.permission_profile().clone(),
-                self.config.managed_network_requirements_enabled(),
-            )
-        };
-        let started_network_proxy = match network_proxy_spec.as_ref() {
-            Some(spec) => match spec
-                .start_proxy(
-                    &network_proxy_permission_profile,
-                    /*policy_decider*/ None,
-                    /*blocked_request_observer*/ None,
-                    managed_network_requirements_enabled,
-                    NetworkProxyAuditMetadata::default(),
-                )
-                .await
-            {
-                Ok(started) => Some(started),
-                Err(err) => {
-                    return Err(internal_error(format!(
-                        "failed to start managed network proxy: {err}"
-                    )));
-                }
-            },
-            None => None,
+            self.config.permissions.effective_permission_profile()
         };
         let exec_params = ExecParams {
             command,
@@ -289,10 +249,6 @@ impl CommandExecRequestProcessor {
             expiration,
             capture_policy,
             env,
-            network: started_network_proxy
-                .as_ref()
-                .map(xkodr_core::config::StartedNetworkProxy::proxy),
-            network_environment_id: None,
             sandbox_permissions: SandboxPermissions::UseDefault,
             justification: None,
             arg0: None,
@@ -301,8 +257,6 @@ impl CommandExecRequestProcessor {
         let xkodr_linux_sandbox_exe = self.arg0_paths.xkodr_linux_sandbox_exe.clone();
         let outgoing = self.outgoing.clone();
         let request_for_task = request.clone();
-        let started_network_proxy_for_task = started_network_proxy;
-        let use_legacy_landlock = self.config.features.use_legacy_landlock();
         let size = match size.map(crate::command_exec::terminal_size_from_protocol) {
             Some(Ok(size)) => Some(size),
             Some(Err(error)) => return Err(error),
@@ -314,7 +268,6 @@ impl CommandExecRequestProcessor {
             &effective_permission_profile,
             &sandbox_cwd,
             &xkodr_linux_sandbox_exe,
-            use_legacy_landlock,
         )
         .map_err(|err| internal_error(format!("exec failed: {err}")))?;
         self.command_exec_manager
@@ -323,7 +276,6 @@ impl CommandExecRequestProcessor {
                 request_id: request_for_task,
                 process_id,
                 exec_request,
-                started_network_proxy: started_network_proxy_for_task,
                 tty,
                 stream_stdin,
                 stream_stdout_stderr,

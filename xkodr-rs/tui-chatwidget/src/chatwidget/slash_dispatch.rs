@@ -202,6 +202,9 @@ impl ChatWidget {
         }
 
         match cmd {
+            SlashCommand::Settings => {
+                self.open_settings_menu();
+            }
             SlashCommand::WebUi => self.app_event_tx.send(AppEvent::OpenWebUi),
             SlashCommand::New => {
                 self.app_event_tx.send(AppEvent::NewSession);
@@ -302,10 +305,6 @@ impl ChatWidget {
             SlashCommand::ModelManager => {
                 self.app_event_tx.send(AppEvent::FetchModelManager);
             }
-            SlashCommand::Personality => {
-                self.open_personality_popup();
-                self.defer_input_until_settings_applied();
-            }
             SlashCommand::ModelRouter => {
                 self.app_event_tx.send(AppEvent::OpenModelRouterSettings);
             }
@@ -355,20 +354,11 @@ impl ChatWidget {
                 self.open_permissions_popup();
                 self.defer_input_until_settings_applied();
             }
-            SlashCommand::Vim => {
-                self.toggle_vim_mode_and_notify();
-            }
             SlashCommand::Keymap => {
                 self.open_keymap_picker();
             }
-            SlashCommand::Experimental => {
-                self.open_experimental_popup();
-            }
             SlashCommand::Quit | SlashCommand::Exit => {
                 self.request_quit_without_confirmation();
-            }
-            SlashCommand::Logout => {
-                self.app_event_tx.send(AppEvent::Logout);
             }
             SlashCommand::Copy => {
                 self.copy_last_agent_markdown();
@@ -423,23 +413,14 @@ impl ChatWidget {
             SlashCommand::Status => {
                 self.add_status_output();
             }
-            SlashCommand::Ide => {
-                self.handle_ide_command();
-            }
             SlashCommand::DebugConfig => {
                 self.add_debug_config_output();
             }
             SlashCommand::Title => {
                 self.open_terminal_title_setup();
             }
-            SlashCommand::Statusline => {
-                self.open_status_line_setup();
-            }
             SlashCommand::ProviderBudget => {
                 self.open_provider_budget_setup();
-            }
-            SlashCommand::Theme => {
-                self.open_theme_picker();
             }
             SlashCommand::Ps => {
                 self.add_ps_output();
@@ -633,9 +614,6 @@ impl ChatWidget {
         } = prepared;
         let trimmed = args.trim();
         match cmd {
-            SlashCommand::Ide => {
-                self.handle_ide_command_args(trimmed);
-            }
             SlashCommand::Mcp => match trimmed.to_ascii_lowercase().as_str() {
                 "verbose" => self.add_mcp_output(McpServerStatusDetail::Full),
                 _ => self.add_error_message("Usage: /mcp [verbose]".to_string()),
@@ -1068,7 +1046,6 @@ impl ChatWidget {
             plugins_command_enabled: self.config.features.enabled(Feature::Plugins),
             goal_command_enabled: self.config.features.enabled(Feature::Goals),
             service_tier_commands_enabled: self.fast_mode_enabled(),
-            personality_command_enabled: self.config.features.enabled(Feature::Personality),
             side_conversation_active: self.active_side_conversation,
         }
     }
@@ -1078,8 +1055,7 @@ impl ChatWidget {
             return QueueDrain::Stop;
         }
         match cmd {
-            SlashCommand::Ide
-            | SlashCommand::Status
+            SlashCommand::Status
             | SlashCommand::WebUi
             | SlashCommand::DebugConfig
             | SlashCommand::Ps
@@ -1090,7 +1066,6 @@ impl ChatWidget {
             | SlashCommand::Copy
             | SlashCommand::Raw
             | SlashCommand::ToolRendering
-            | SlashCommand::Vim
             | SlashCommand::Diff
             | SlashCommand::Rename
             | SlashCommand::TokenUsageOptimizer
@@ -1107,7 +1082,6 @@ impl ChatWidget {
             | SlashCommand::Review
             | SlashCommand::Model
             | SlashCommand::ModelManager
-            | SlashCommand::Personality
             | SlashCommand::Plan
             | SlashCommand::Goal
             | SlashCommand::Side
@@ -1116,17 +1090,14 @@ impl ChatWidget {
             | SlashCommand::Agent
             | SlashCommand::MultiAgents
             | SlashCommand::Permissions
-            | SlashCommand::Experimental
             | SlashCommand::Quit
             | SlashCommand::Exit
-            | SlashCommand::Logout
             | SlashCommand::Mention
             | SlashCommand::Skills
             | SlashCommand::Hooks
             | SlashCommand::Title
-            | SlashCommand::Statusline
-            | SlashCommand::ProviderBudget
-            | SlashCommand::Theme => QueueDrain::Stop,
+            | SlashCommand::Settings
+            | SlashCommand::ProviderBudget => QueueDrain::Stop,
         }
     }
 

@@ -18,7 +18,6 @@ use std::fmt;
 pub use xkodr_protocol::config_types::AltScreenMode;
 use xkodr_protocol::config_types::EnvironmentVariablePattern;
 pub use xkodr_protocol::config_types::ModeKind;
-pub use xkodr_protocol::config_types::Personality;
 pub use xkodr_protocol::config_types::ServiceTier;
 use xkodr_protocol::config_types::ShellEnvironmentPolicy;
 use xkodr_protocol::config_types::ShellEnvironmentPolicyInherit;

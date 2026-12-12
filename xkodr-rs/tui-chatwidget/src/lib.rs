@@ -86,10 +86,6 @@ mod hooks_rpc {
     pub use xkodr_tui_hooks::rpc::*;
 }
 
-mod ide_context {
-    pub use xkodr_tui_workspace::ide_context::*;
-}
-
 mod inline_visualization {
     pub use xkodr_tui_transcript::inline_visualization::*;
 }
@@ -181,10 +177,6 @@ mod test_support {
 
 mod text_formatting {
     pub use xkodr_tui_transcript::text_formatting::*;
-}
-
-mod theme_picker {
-    pub use xkodr_tui_settings::theme_picker::*;
 }
 
 mod token_usage {

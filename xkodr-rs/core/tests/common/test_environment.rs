@@ -180,7 +180,3 @@ fn non_empty_utf8(name: &str, value: &OsStr) -> Result<String, String> {
     }
     Ok(value.to_string())
 }
-
-#[cfg(test)]
-#[path = "test_environment_tests.rs"]
-mod tests;

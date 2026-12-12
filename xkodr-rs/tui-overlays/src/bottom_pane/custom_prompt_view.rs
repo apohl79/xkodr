@@ -113,7 +113,7 @@ impl CustomPromptView {
                 code: KeyCode::Char(_),
                 modifiers,
                 ..
-            } if !has_ctrl_or_alt(modifiers) && self.textarea.allows_paste_burst() => {
+            } if !has_ctrl_or_alt(modifiers) => {
                 let paste_like_burst = self.paste_burst.on_plain_char_no_hold(now).is_some();
                 self.textarea.input(key_event);
                 if paste_like_burst {
@@ -124,7 +124,7 @@ impl CustomPromptView {
                 code: KeyCode::Tab,
                 modifiers,
                 ..
-            } if !has_ctrl_or_alt(modifiers) && self.textarea.allows_paste_burst() => {
+            } if !has_ctrl_or_alt(modifiers) => {
                 let in_paste_burst = self.paste_burst.direct_insert_newline_should_insert(now);
                 self.textarea.input(key_event);
                 if in_paste_burst {

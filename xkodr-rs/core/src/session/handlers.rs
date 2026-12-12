@@ -34,7 +34,6 @@ use xkodr_protocol::protocol::ThreadSettingsSnapshot;
 use xkodr_protocol::protocol::TurnAbortReason;
 use xkodr_protocol::protocol::WarningEvent;
 use xkodr_protocol::protocol::XkodrErrorInfo;
-use xkodr_protocol::request_permissions::RequestPermissionsResponse;
 use xkodr_protocol::request_user_input::RequestUserInputResponse;
 use xkodr_script_protocol::Action;
 use xkodr_script_protocol::FormField;
@@ -121,7 +120,6 @@ async fn thread_settings_update(
         summary,
         service_tier,
         collaboration_mode,
-        personality,
         model_provider_id,
     } = thread_settings;
     let current_collaboration_mode = sess.collaboration_mode().await;
@@ -154,7 +152,6 @@ async fn thread_settings_update(
         base_instructions,
         reasoning_summary: summary,
         service_tier,
-        personality,
         model_provider_id,
         ..Default::default()
     }
@@ -177,7 +174,6 @@ async fn thread_settings_applied_event(sess: &Session) -> EventMsg {
             cwd,
             reasoning_effort: snapshot.reasoning_effort,
             reasoning_summary: snapshot.reasoning_summary,
-            personality: snapshot.personality,
             collaboration_mode: snapshot.collaboration_mode,
         },
     })
@@ -1166,15 +1162,6 @@ async fn resume_scripted_interaction(
     }
 }
 
-pub async fn request_permissions_response(
-    sess: &Arc<Session>,
-    id: String,
-    response: RequestPermissionsResponse,
-) {
-    sess.notify_request_permissions_response(&id, response)
-        .await;
-}
-
 pub async fn dynamic_tool_response(sess: &Arc<Session>, id: String, response: DynamicToolResponse) {
     sess.notify_dynamic_tool_response(&id, response).await;
 }
@@ -1272,10 +1259,6 @@ pub async fn thread_rollback(sess: &Arc<Session>, sub_id: String, num_turns: u32
         .collect::<Vec<_>>();
     sess.apply_rollout_reconstruction(turn_context.as_ref(), replay_items.as_slice())
         .await;
-    sess.services
-        .agent_control
-        .rollout_budget()
-        .rearm_reminder(sess.thread_id());
     sess.recompute_token_usage(turn_context.as_ref()).await;
 
     sess.persist_rollout_items(&[RolloutItem::EventMsg(rollback_msg.clone())])
@@ -1521,10 +1504,6 @@ pub(super) async fn submission_loop(
                             sess.disable_model_router_ab().await;
                         }
                     }
-                    false
-                }
-                Op::RequestPermissionsResponse { id, response } => {
-                    request_permissions_response(&sess, id, response).await;
                     false
                 }
                 Op::DynamicToolResponse { id, response } => {

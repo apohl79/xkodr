@@ -82,7 +82,6 @@ xkodr-git-utils = { workspace = true }
 xkodr-hooks = { workspace = true }
 xkodr-http-client = { workspace = true }
 xkodr-install-context = { workspace = true }
-xkodr-network-proxy = { workspace = true }
 xkodr-otel = { workspace = true }
 xkodr-plugin = { workspace = true }
 xkodr-model-provider = { workspace = true }
