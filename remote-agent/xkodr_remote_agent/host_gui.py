@@ -574,6 +574,7 @@ class HostHandler(BaseHTTPRequestHandler):
                 "/plugin-panels.js",
                 "/browser-automation.js",
                 "/browser-page.js",
+                "/remote-panel.js",
                 "/terminals.js",
                 "/xterm.js",
                 "/xterm-addon-fit.js",
@@ -595,6 +596,7 @@ class HostHandler(BaseHTTPRequestHandler):
                     "/plugin-panels.js": "plugin-panels.js",
                     "/browser-automation.js": "browser-automation.js",
                     "/browser-page.js": "browser-page.js",
+                    "/remote-panel.js": "remote-panel.js",
                     "/terminals.js": "terminals.js",
                     "/xterm.js": "xterm.js",
                     "/xterm-addon-fit.js": "xterm-addon-fit.js",
@@ -616,6 +618,7 @@ class HostHandler(BaseHTTPRequestHandler):
                     "/plugin-panels.js": "text/javascript",
                     "/browser-automation.js": "text/javascript",
                     "/browser-page.js": "text/javascript",
+                    "/remote-panel.js": "text/javascript",
                     "/terminals.js": "text/javascript",
                     "/xterm.js": "text/javascript",
                     "/xterm-addon-fit.js": "text/javascript",
@@ -956,8 +959,12 @@ class HostHandler(BaseHTTPRequestHandler):
                 "/api/browser/command",
                 "/api/browser/poll",
                 "/api/browser/result",
+                "/api/browser/remote",
             ):
-                multiplex_browser_poll = path == "/api/browser/poll" and "sessions" in body
+                multiplex_browser_poll = (
+                    path == "/api/browser/poll" and "sessions" in body
+                    or path == "/api/browser/result" and "providerId" in body
+                )
                 if not admin and not multiplex_browser_poll and (
                     workspace_id == OTHER_WORKSPACE
                     or workspace_id not in account["workspaces"]
@@ -985,6 +992,11 @@ class HostHandler(BaseHTTPRequestHandler):
                         self.reply(200, browser.poll(
                             account, workspace_id, project_name, thread_id,
                             **({"sessions": body["sessions"]} if "sessions" in body else {}),
+                            provider_id=body.get("providerId"),
+                        ))
+                    elif path == "/api/browser/remote":
+                        self.reply(200, browser.remote(
+                            account, workspace_id, project_name, thread_id, body
                         ))
                     elif path == "/api/browser/result":
                         self.reply(200, browser.complete(

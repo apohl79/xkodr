@@ -21,6 +21,12 @@ _ACTIONS = {
     "downloads", "save_download", "set_presentation",
 }
 _MAX_PENDING = 32
+_MAX_FALLBACK_PANELS = 256
+_PROVIDER_FRESH_SECONDS = 15
+_REMOTE_ACTIONS = {
+    "list", "screenshot", "pointer", "key", "type", "navigate", "back", "forward",
+    "reload", "close", "scroll",
+}
 _MAX_POLL_SESSIONS = 128
 _LEGACY_POLL = object()
 _MAX_RESULT_BYTES = 6 * 1024 * 1024
@@ -37,9 +43,20 @@ class HostBrowser:
         self.pending = {}
         self.queues = {}
         self.poll_cursor = 0
+        # Native desktop GUIs that can render panels for sessions they do not
+        # show, keyed by (username, providerId) -> last poll time.
+        self.providers = {}
+        # Panels created on a provider on behalf of a session: panelId -> (threadId, providerId).
+        self.fallback_panels = {}
 
     def command(self, account, body):
         thread_id, action, arguments, timeout = self._validate(body)
+        panel_id = arguments.get("panelId")
+        with self.condition:
+            self._prune_fallback()
+            placed = self.fallback_panels.get(panel_id)
+        if placed is not None and placed[0] == thread_id:
+            return self._provider_command(account, thread_id, action, arguments, timeout, placed[1])
         # Commands use the local host-owner bearer; a connected GUI may use
         # another account, including an authenticated remote GUI.
         with self.panels.lock:
@@ -51,25 +68,133 @@ class HostBrowser:
             if candidates:
                 target = max(candidates, key=lambda session: session["browserSeenAt"])
                 account = self.panels.auth.account(target["cookie"])
+        if not candidates and (provider_id := self._provider(account)) is not None:
+            if action == "list":
+                return {"result": self._provider_list(thread_id, [provider_id])}
+            return self._provider_command(account, thread_id, action, arguments, timeout, provider_id)
         session = self._session(account, thread_id)
         with self.panels.lock:
             if time.monotonic() - session.get("browserSeenAt", 0) > 5:
                 raise BrokerError.unavailable(
                     "Browser automation requires this session open in the native Host GUI"
                 )
+        result = self._submit(
+            account, thread_id, action, arguments, timeout,
+            (account["username"], thread_id), session["workspaceId"], session["projectName"],
+        )
+        if action == "list":
+            providers = self._all_providers()
+            if providers:
+                result["result"] = (result["result"] or []) + self._provider_list(
+                    thread_id, providers
+                )
+        return result
+
+    def remote(self, account, workspace_id, project_name, thread_id, body):
+        """Let a viewer GUI that opened this session drive its fallback panels."""
+        action = body.get("command")
+        if action not in _REMOTE_ACTIONS:
+            raise BrokerError.invalid_request("Unsupported remote panel action")
+        self._session(account, thread_id, workspace_id, project_name)
+        arguments = body.get("arguments", {})
+        _, _, arguments, timeout = self._validate({
+            "threadId": thread_id, "command": action, "arguments": arguments, "timeout": 15,
+        })
+        with self.condition:
+            self._prune_fallback()
+            placed = self.fallback_panels.get(arguments.get("panelId"))
+            providers = self._all_providers()
+        if action == "list":
+            return {"result": self._provider_list(thread_id, providers)}
+        if placed is None or placed[0] != thread_id:
+            raise BrokerError.not_found("Remote panel is closed or missing")
+        return self._provider_command(None, thread_id, action, arguments, timeout, placed[1])
+
+    def _prune_fallback(self):
+        now = time.monotonic()
+        for key, seen in list(self.providers.items()):
+            if now - seen > _PROVIDER_FRESH_SECONDS:
+                del self.providers[key]
+        live = {provider for _, provider in self.providers}
+        for panel_id, (_, provider) in list(self.fallback_panels.items()):
+            if provider not in live:
+                del self.fallback_panels[panel_id]
+
+    def _all_providers(self):
+        with self.condition:
+            self._prune_fallback()
+            return sorted({provider for _, provider in self.providers})
+
+    def _provider(self, account):
+        with self.condition:
+            self._prune_fallback()
+            fresh = [
+                (seen, provider) for (username, provider), seen in self.providers.items()
+                if username == account["username"]
+            ]
+        return max(fresh)[1] if fresh else None
+
+    def _provider_account(self, provider_id):
+        with self.condition:
+            self._prune_fallback()
+            for username, provider in self.providers:
+                if provider == provider_id:
+                    return username
+        raise BrokerError.unavailable("The desktop rendering this panel is no longer connected")
+
+    def _provider_command(self, account, thread_id, action, arguments, timeout, provider_id):
+        username = self._provider_account(provider_id)
+        result = self._submit(
+            {"username": username}, thread_id, action, arguments, timeout,
+            (username, f"\0{provider_id}"), "", "", fallback=True,
+        )
+        value = result.get("result")
+        with self.condition:
+            if action == "open" and isinstance(value, dict) and _PANEL_ID.fullmatch(str(value.get("panelId"))):
+                if len(self.fallback_panels) >= _MAX_FALLBACK_PANELS:
+                    raise BrokerError.limit_exceeded("Too many fallback panels")
+                self.fallback_panels[value["panelId"]] = (thread_id, provider_id)
+            elif action == "close":
+                self.fallback_panels.pop(arguments.get("panelId"), None)
+        return result
+
+    def _provider_list(self, thread_id, provider_ids):
+        panels = []
+        for provider_id in provider_ids:
+            try:
+                username = self._provider_account(provider_id)
+                listed = self._submit(
+                    {"username": username}, thread_id, "list", {}, 15,
+                    (username, f"\0{provider_id}"), "", "", fallback=True,
+                )["result"] or []
+            except BrokerError:
+                continue
+            with self.condition:
+                for panel_id, (thread, provider) in list(self.fallback_panels.items()):
+                    if (thread, provider) == (thread_id, provider_id):
+                        del self.fallback_panels[panel_id]
+                for panel in listed:
+                    if _PANEL_ID.fullmatch(str(panel.get("panelId"))):
+                        self.fallback_panels[panel["panelId"]] = (thread_id, provider_id)
+                        panels.append({**panel, "remote": True, "providerId": provider_id})
+        return panels
+
+    def _submit(self, account, thread_id, action, arguments, timeout, owner,
+                workspace_id, project_name, fallback=False):
         request_id = str(uuid.uuid4())
         request = {
             "requestId": request_id,
             "threadId": thread_id,
             "username": account["username"],
-            "workspaceId": session["workspaceId"],
-            "projectName": session["projectName"],
+            "owner": owner,
+            "workspaceId": workspace_id,
+            "projectName": project_name,
             "action": action,
             "arguments": arguments,
             "timeout": timeout,
+            "fallback": fallback,
             "event": threading.Event(),
         }
-        owner = (account["username"], thread_id)
         with self.condition:
             if len(self.pending) >= _MAX_PENDING:
                 raise BrokerError.limit_exceeded("Too many browser requests are pending")
@@ -97,13 +222,21 @@ class HostBrowser:
             raise BrokerError.invalid_request(request["error"])
         return {"result": request.get("result")}
 
-    def poll(self, account, workspace_id, project_name, thread_id, sessions=_LEGACY_POLL):
+    def poll(self, account, workspace_id, project_name, thread_id, sessions=_LEGACY_POLL,
+             provider_id=None):
         registrations = [{
             "workspaceId": workspace_id,
             "projectName": project_name,
             "threadId": thread_id,
         }] if sessions is _LEGACY_POLL else sessions
-        if not isinstance(registrations, list) or not 1 <= len(registrations) <= _MAX_POLL_SESSIONS:
+        if provider_id is not None and not (
+            isinstance(provider_id, str) and _PANEL_ID.fullmatch(provider_id)
+        ):
+            raise BrokerError.invalid_request("Browser provider ID is invalid")
+        if not isinstance(registrations, list) or not (
+            provider_id is not None and not registrations
+            or 1 <= len(registrations) <= _MAX_POLL_SESSIONS
+        ):
             raise BrokerError.invalid_request("Browser poll requires between 1 and 128 sessions")
         with self.panels.lock:
             registered = {}
@@ -125,6 +258,10 @@ class HostBrowser:
             for session in registered.values():
                 session["browserSeenAt"] = seen_at
         owners = list(registered)
+        if provider_id is not None:
+            with self.condition:
+                self.providers[(account["username"], provider_id)] = time.monotonic()
+            owners.append((account["username"], f"\0{provider_id}"))
         deadline = time.monotonic() + 2
         with self.condition:
             while True:
@@ -143,6 +280,7 @@ class HostBrowser:
                                     for key in (
                                         "requestId", "threadId", "workspaceId",
                                         "projectName", "action", "arguments", "timeout",
+                                        "fallback",
                                     )
                                 }
                             }
@@ -153,9 +291,16 @@ class HostBrowser:
                 self.condition.wait(remaining)
 
     def complete(self, account, workspace_id, project_name, thread_id, body):
-        session = self._session(account, thread_id, workspace_id, project_name)
-        with self.panels.lock:
-            session["browserSeenAt"] = time.monotonic()
+        provider_id = body.get("providerId")
+        if provider_id is None:
+            session = self._session(account, thread_id, workspace_id, project_name)
+            with self.panels.lock:
+                session["browserSeenAt"] = time.monotonic()
+        elif isinstance(provider_id, str) and _PANEL_ID.fullmatch(provider_id):
+            with self.condition:
+                self.providers[(account["username"], provider_id)] = time.monotonic()
+        else:
+            raise BrokerError.invalid_request("Browser provider ID is invalid")
         request_id = body.get("requestId")
         if not isinstance(request_id, str) or not _PANEL_ID.fullmatch(request_id):
             raise BrokerError.invalid_request("A valid browser request ID is required")
@@ -170,10 +315,13 @@ class HostBrowser:
         if result_size > _MAX_RESULT_BYTES:
             raise BrokerError.limit_exceeded("Browser result exceeds 6 MiB")
 
-        owner = (account["username"], thread_id)
+        owner = (
+            (account["username"], thread_id) if provider_id is None
+            else (account["username"], f"\0{provider_id}")
+        )
         with self.condition:
             request = self.pending.get(request_id)
-            if request is None or (request["username"], request["threadId"]) != owner:
+            if request is None or request["owner"] != owner:
                 raise BrokerError.not_found("Browser request is no longer pending")
             request["result"] = result
             request["error"] = error
@@ -231,6 +379,8 @@ class HostBrowser:
                 or parsed.password is not None
             ):
                 raise BrokerError.invalid_request("Only HTTP and HTTPS website URLs are allowed")
+        if action == "screenshot" and arguments.get("format", "png") not in ("png", "jpeg"):
+            raise BrokerError.invalid_request("Screenshot format must be png or jpeg")
         if action == "set_presentation" and "presentation" not in arguments:
             raise BrokerError.invalid_request("Browser presentation is required")
         if "presentation" in arguments and arguments["presentation"] not in (

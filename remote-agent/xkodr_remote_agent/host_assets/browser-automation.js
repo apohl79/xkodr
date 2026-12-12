@@ -21,18 +21,25 @@ window.XkodrBrowserAutomation = class {
 
   async poll() {
     while (true) {
-      const contexts = this.sessions.contexts();
-      if (!contexts.length) {
+      if (!this.sessions.signedIn()) {
         await new Promise((resolve) => setTimeout(resolve, 500));
         continue;
       }
+      const contexts = this.sessions.contexts();
       try {
+        // A native GUI also registers as a provider so sessions it does not
+        // show (TUI, iOS) can still get website panels rendered here.
         const command = await this.api("browser/poll", {
-          ...this.panels.params(contexts[0]),
+          ...(contexts.length
+            ? this.panels.params(contexts[0])
+            : { workspaceId: "", projectName: "", threadId: "" }),
           sessions: contexts.map((context) => this.panels.params(context)),
+          providerId: this.panels.providerId,
         });
-        if (command.command) {
-          const context = contexts.find((item) => item.threadId === (command.command.threadId || contexts[0].threadId));
+        if (command.command?.fallback === true) {
+          void this.complete(command.command, null).catch(() => {});
+        } else if (command.command) {
+          const context = contexts.find((item) => item.threadId === (command.command.threadId || contexts[0]?.threadId));
           if (context) void this.complete(command.command, context).catch(() => {});
         }
       } catch {
@@ -50,20 +57,33 @@ window.XkodrBrowserAutomation = class {
       error = String(cause?.message || cause || "Browser automation failed.").slice(0, 512);
     }
     await this.api("browser/result", {
-      ...this.panels.params(context), requestId: command.requestId, result, error,
+      ...(context
+        ? this.panels.params(context)
+        : { workspaceId: "", projectName: "", threadId: command.threadId, providerId: this.panels.providerId }),
+      requestId: command.requestId, result, error,
     });
   }
 
   async execute(command, context) {
-    const contextKey = this.panels.contextKey(context);
-    if (!this.sessions.contexts().some((item) => this.panels.contextKey(item) === contextKey)) {
-      throw new Error("Browser session was closed before command execution.");
-    }
     const { action, arguments: args } = command;
+    const fallback = context === null;
+    let contextKey = null;
+    if (!fallback) {
+      contextKey = this.panels.contextKey(context);
+      if (!this.sessions.contexts().some((item) => this.panels.contextKey(item) === contextKey)) {
+        throw new Error("Browser session was closed before command execution.");
+      }
+    } else if (action === "open") {
+      contextKey = this.panels.fallbackKey(command.threadId, this.sessions.contexts());
+    } else if (action === "list") {
+      return this.panels.listFallbackWebsites(command.threadId);
+    } else if (action !== "extensions") {
+      contextKey = this.panels.getFallbackWebsite(args.panelId, command.threadId).key;
+    }
     if (action === "open") {
       const presentation = args.presentation || "foreground";
       this.panels.sync();
-      return { panelId: this.panels.openWebsite(args.url, true, { key: contextKey, presentation }) };
+      return { panelId: this.panels.openWebsite(args.url, true, { key: contextKey, presentation, fallback }) };
     }
     if (action === "list") {
       return this.panels.listWebsites(contextKey);
@@ -92,7 +112,7 @@ window.XkodrBrowserAutomation = class {
       action,
       url: args.url,
       script: this.script(action, args),
-      input: ["pointer", "key", "type", "cdp", "cdp_events", "save_download"].includes(action) ? args : undefined,
+      input: ["pointer", "key", "type", "cdp", "cdp_events", "save_download", "screenshot"].includes(action) ? args : undefined,
     };
     return await this.native(event, command.timeout);
   }

@@ -1724,8 +1724,15 @@ functions for providers without namespace support) on thread start, resume, and
 fork. These names are reserved and are handled by the server, not forwarded to
 the client as `item/tool/call`. Commands are bound to the calling thread and
 require that session open in a connected native Host GUI, but it need not be
-selected. Automation continues while the user works in another session. They fail without
-one; there is no CLI or headless fallback. Desktop clients share Chromium, DOM,
+selected. Automation continues while the user works in another session. If no
+GUI has the session open (for example a TUI or iOS session), the command falls
+back to a native desktop app signed in as the host owner and polling this host;
+that desktop renders the panel and keeps it per thread. Other GUIs that open the
+session (including iOS) list these panels through `POST /api/browser/remote`
+(`list`, `screenshot`, `pointer`, `key`, `type`, `scroll`, `navigate`, `back`,
+`forward`, `reload`, `close`) and render them as streamed JPEG frames with a
+"Remote panel" banner and tab marker. Commands fail when no such desktop is
+connected; there is no CLI or headless fallback. Desktop clients share Chromium, DOM,
 same-origin frame/open-shadow-root targeting, page-world evaluation, inspection,
 waits, and bounded console/fetch/XHR observation. Both foreground and background
 pages accept native pointer, key, and text input. Screenshot results use `inputImage`;

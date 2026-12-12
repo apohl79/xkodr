@@ -94,3 +94,8 @@ It uses the `.deb` through `apt-get` when available and otherwise installs the
 AppImage as `~/.local/bin/xkodr-desktop` with a launcher entry. On Windows,
 `scripts/install/install_windows_app.ps1` installs the latest release for the
 current user.
+
+Website panels requested by a session that is not open in this app (for example a
+TUI or iOS session) are rendered here as a fallback while the app is signed in to
+the local host. Other devices that open that session show them as labeled "Remote
+panel" tabs, streamed as screenshots, with tap, scroll, key and text input.
