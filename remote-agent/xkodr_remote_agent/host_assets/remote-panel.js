@@ -154,6 +154,7 @@ window.XkodrRemotePanel = class {
 
   async act(action) {
     try {
+      if (this.sizeKnown === false) throw new Error("Update the desktop app rendering this panel to use remote input.");
       await action();
       this.error.hidden = true;
     } catch (cause) {
@@ -168,9 +169,11 @@ window.XkodrRemotePanel = class {
     this.busy = true;
     try {
       const shot = await this.send("screenshot", { format: "jpeg" });
-      if (shot?.base64 && shot.mimeType === "image/jpeg") {
-        this.size = { width: shot.width || 1, height: shot.height || 1 };
-        this.screen.src = `data:image/jpeg;base64,${shot.base64}`;
+      if (shot?.base64 && ["image/jpeg", "image/png"].includes(shot.mimeType)) {
+        // Desktops older than this viewer omit the page size, so input cannot be mapped.
+        this.sizeKnown = shot.width > 0 && shot.height > 0;
+        if (this.sizeKnown) this.size = { width: shot.width, height: shot.height };
+        this.screen.src = `data:${shot.mimeType};base64,${shot.base64}`;
         this.error.hidden = true;
       }
     } catch (cause) {
