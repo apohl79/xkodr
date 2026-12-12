@@ -50,7 +50,6 @@ pub(crate) use xkodr_core_exec::unified_exec::HeadTailBuffer;
 pub(crate) use xkodr_core_exec::unified_exec::NoopSpawnLifecycle;
 pub(crate) use xkodr_core_exec::unified_exec::OutputBuffer;
 pub(crate) use xkodr_core_exec::unified_exec::OutputHandles;
-#[cfg(unix)]
 pub(crate) use xkodr_core_exec::unified_exec::SpawnLifecycleHandle;
 pub(crate) use xkodr_core_exec::unified_exec::UnifiedExecError;
 pub(crate) use xkodr_core_exec::unified_exec::UnifiedExecProcess;

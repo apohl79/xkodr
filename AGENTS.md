@@ -340,6 +340,15 @@ Xkodr supports running connected app-server and exec-server on different operati
 
 ## Release build hosts
 
+- For a full release with upload, run
+  `scripts/build_xkodr_release.sh --resume --target macos-arm64 --target macos-x86_64 --target linux-arm64 --target linux-x86_64 --target windows-x86_64`.
+  The wrapper enables notarization and publishes to GitHub, Homebrew, and TestFlight.
+- On the release host, verify Bazel's output root and disk and repository caches resolve to
+  `/Volumes/XkodrSSD` before building. The release's BuildBuddy wrapper forwards
+  `BAZEL_OUTPUT_USER_ROOT` as Bazel's `--output_user_root`; direct Bazel invocations do not.
+  An explicit `--config=buildbuddy-generic-rbe` still selects remote execution when the
+  wrapper reports that `BUILDBUDDY_API_KEY` is unavailable; verify the action strategy rather
+  than assuming that message means the release is building locally.
 - Apple silicon Macs use the normal release workflow; no Intel-specific Xcode setup is needed.
 - On the Intel Mac mini 2018 release host running macOS Sequoia 15.7.4 (validated
   2026-12-03), use Xcode 26.3 for iOS 26 builds. Verify the active toolchain with
