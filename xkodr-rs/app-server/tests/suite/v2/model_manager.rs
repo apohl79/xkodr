@@ -378,6 +378,80 @@ async fn anthropic_oauth_changes_model_visibility_without_restarting_app_server(
     Ok(())
 }
 
+#[tokio::test]
+async fn anthropic_oauth_refreshes_remote_models_after_login_without_restarting_app_server()
+-> Result<()> {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .and(header("authorization", "Bearer access-token"))
+        .respond_with(
+            ResponseTemplate::new(/*status*/ 200).set_body_json(serde_json::json!({
+                "data": [{"id": "claude-opus-5"}]
+            })),
+        )
+        .expect(/*requests*/ 1)
+        .mount(&server)
+        .await;
+
+    let xkodr_home = TempDir::new()?;
+    let client =
+        start_in_process_client(&xkodr_home, &server, ActiveTestProvider::Anthropic).await?;
+    let _before_login = list_models(&client, /*request_id*/ 24).await?;
+
+    let accounts_directory = xkodr_home
+        .path()
+        .join("providers")
+        .join("anthropic")
+        .join("accounts");
+    store_anthropic_oauth_credential(&accounts_directory, &anthropic_credential())?;
+    let after_login = list_models(&client, /*request_id*/ 25).await?;
+    assert!(
+        after_login
+            .data
+            .iter()
+            .any(|model| model.provider_id == ANTHROPIC_PROVIDER_ID)
+    );
+    client.shutdown().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn retired_model_kept_only_by_priority_override_is_not_listed() -> Result<()> {
+    let server = MockServer::start().await;
+    let xkodr_home = TempDir::new()?;
+    std::fs::write(
+        xkodr_home.path().join("models.json"),
+        serde_json::to_string(&serde_json::json!({
+            "schema_version": 11,
+            "catalog_revision": "2026103101",
+            "overrides": {"providers": {"anthropic": {"models": {
+                "claude-fable-5-1": {"info": {"priority": 3}}
+            }}}},
+            "fallback_providers": {}
+        }))?,
+    )?;
+    let accounts_directory = xkodr_home
+        .path()
+        .join("providers")
+        .join("anthropic")
+        .join("accounts");
+    store_anthropic_oauth_credential(&accounts_directory, &anthropic_credential())?;
+    let client = start_in_process_client(&xkodr_home, &server, ActiveTestProvider::OpenAi).await?;
+
+    let models = list_models(&client, /*request_id*/ 26).await?;
+    let anthropic_models = models
+        .data
+        .iter()
+        .filter(|model| model.provider_id == ANTHROPIC_PROVIDER_ID)
+        .map(|model| model.model.as_str())
+        .collect::<Vec<_>>();
+    assert!(anthropic_models.contains(&"claude-fable-5-2"));
+    assert!(!anthropic_models.contains(&"claude-fable-5-1"));
+    client.shutdown().await?;
+    Ok(())
+}
+
 async fn start_in_process_client(
     xkodr_home: &TempDir,
     server: &MockServer,

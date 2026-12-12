@@ -331,16 +331,15 @@ struct AnthropicModelsEndpoint {
 }
 
 impl AnthropicModelsEndpoint {
-    async fn endpoint(&self) -> &Arc<dyn ModelsEndpointClient> {
+    async fn endpoint(&self) -> Arc<dyn ModelsEndpointClient> {
+        if let Some(endpoint) = self.endpoint.get() {
+            return Arc::clone(endpoint);
+        }
+        let Some(endpoint) = self.provider.oauth_models_endpoint().await else {
+            return Arc::clone(&self.configured_endpoint);
+        };
         // Cache scope and fetch must keep the same OAuth account across awaits.
-        self.endpoint
-            .get_or_init(|| async {
-                self.provider
-                    .oauth_models_endpoint()
-                    .await
-                    .unwrap_or_else(|| Arc::clone(&self.configured_endpoint))
-            })
-            .await
+        Arc::clone(self.endpoint.get_or_init(|| async { endpoint }).await)
     }
 }
 

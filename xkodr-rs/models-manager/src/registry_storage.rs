@@ -113,7 +113,7 @@ impl RegistryState {
         let baseline = managed.registry;
         let migrating = schema < u64::from(MODEL_REGISTRY_SCHEMA_VERSION);
         let mut migration_source = None;
-        let file = if migrating {
+        let mut file = if migrating {
             let mut legacy: ModelRegistry =
                 serde_json::from_value(value.clone()).map_err(io::Error::other)?;
             legacy.schema_version = MODEL_REGISTRY_SCHEMA_VERSION;
@@ -164,6 +164,7 @@ impl RegistryState {
         } else {
             serde_json::from_value(value).map_err(io::Error::other)?
         };
+        let pruned = prune_stale_model_patches(&mut file.overrides, &baseline);
         if !file.overrides.is_object()
             || file
                 .overrides
@@ -186,26 +187,28 @@ impl RegistryState {
             state.capture_fallbacks();
         }
         state.resolved = state.resolve()?;
-        if migrating {
+        if migrating || pruned {
             let backup = home.join(format!("models.schema-{schema}.backup.json"));
-            match std::fs::OpenOptions::new()
-                .write(/*write*/ true)
-                .create_new(/*create_new*/ true)
-                .open(&backup)
-            {
-                Ok(mut output) => {
-                    output.write_all(&bytes)?;
-                    output.sync_all()?;
-                }
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                    if std::fs::read(&backup)? != bytes {
-                        return Err(invalid_registry(format!(
-                            "migration backup {} already contains a different registry",
-                            backup.display()
-                        )));
+            if migrating {
+                match std::fs::OpenOptions::new()
+                    .write(/*write*/ true)
+                    .create_new(/*create_new*/ true)
+                    .open(&backup)
+                {
+                    Ok(mut output) => {
+                        output.write_all(&bytes)?;
+                        output.sync_all()?;
                     }
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                        if std::fs::read(&backup)? != bytes {
+                            return Err(invalid_registry(format!(
+                                "migration backup {} already contains a different registry",
+                                backup.display()
+                            )));
+                        }
+                    }
+                    Err(error) => return Err(error),
                 }
-                Err(error) => return Err(error),
             }
             state.write(home)?;
         }
@@ -425,6 +428,35 @@ impl RegistryState {
         );
         write_atomically(&ModelRegistry::path(home), &contents)
     }
+}
+
+/// Drops partial model patches (no `info.slug`) for models the managed catalog no longer
+/// defines, so a retired model kept alive only by e.g. a priority override disappears.
+fn prune_stale_model_patches(overrides: &mut Value, baseline: &ModelRegistry) -> bool {
+    let Some(providers) = overrides
+        .get_mut("providers")
+        .and_then(Value::as_object_mut)
+    else {
+        return false;
+    };
+    let mut pruned = false;
+    for (provider_id, patch) in providers {
+        let Some(baseline_provider) = baseline.provider(provider_id) else {
+            continue;
+        };
+        let pinned = [patch["default_model"].clone(), patch["fast_model"].clone()];
+        let Some(models) = patch.get_mut("models").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        let before = models.len();
+        models.retain(|model_id, model| {
+            baseline_provider.models.contains_key(model_id)
+                || model["info"]["slug"].is_string()
+                || pinned.iter().any(|pin| pin.as_str() == Some(model_id))
+        });
+        pruned |= models.len() != before;
+    }
+    pruned
 }
 
 fn preserve_absent_fields(
