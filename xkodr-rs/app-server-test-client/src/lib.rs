@@ -1345,7 +1345,6 @@ struct XkodrClient {
 #[derive(Debug, Clone, Copy)]
 enum CommandApprovalBehavior {
     AlwaysAccept,
-    AbortOn(usize),
 }
 
 fn item_started_before_helper_done_is_unexpected(
@@ -1950,10 +1949,6 @@ impl XkodrClient {
 
         let decision = match self.command_approval_behavior {
             CommandApprovalBehavior::AlwaysAccept => CommandExecutionApprovalDecision::Accept,
-            CommandApprovalBehavior::AbortOn(index) if self.command_approval_count == index => {
-                CommandExecutionApprovalDecision::Cancel
-            }
-            CommandApprovalBehavior::AbortOn(_) => CommandExecutionApprovalDecision::Accept,
         };
         let response = CommandExecutionRequestApprovalResponse {
             decision: decision.clone(),
