@@ -34,6 +34,7 @@ const MAX_ARGUMENT_BYTES: usize = 8_192;
 const MAX_RESPONSE_BYTES: usize = 1_000_000;
 const MAX_OUTPUT_CHARS: usize = 32_000;
 const MAX_QUERY_CHARS: usize = 4_096;
+const MAX_REDIRECTS: usize = 5;
 const MAX_URL_CHARS: usize = 8_192;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const SEARCH_TOOL_NAME: &str = "web_search";
@@ -59,7 +60,7 @@ impl ToolExecutor<ToolCall> for DirectWebFetchTool {
     fn spec(&self) -> ToolSpec {
         function_spec(
             FETCH_TOOL_NAME,
-            "Fetch a public web page and return its readable text. Only HTTP(S) URLs are supported.",
+            "Fetch a public HTTP(S) web page and return its readable text. Follows redirects and reports HTTP errors. Use this instead of curl or shell commands to read public web pages, docs and articles.",
             "url",
             "Public HTTP(S) URL to fetch.",
         )
@@ -104,7 +105,7 @@ impl ToolExecutor<ToolCall> for DirectWebSearchTool {
     fn spec(&self) -> ToolSpec {
         function_spec(
             SEARCH_TOOL_NAME,
-            "Search the public web. Returns titles and URLs from DuckDuckGo.",
+            "Search the public web (DuckDuckGo). Returns up to 10 results with title, URL and snippet. Use this instead of curl or shell commands to look things up online, then read a result with web_fetch.",
             "query",
             "Search query.",
         )
@@ -203,34 +204,64 @@ fn web_search_completed_item(call_id: &str, query: &str) -> ExtensionTurnItem {
 
 async fn fetch_body(
     http_client_factory: &HttpClientFactory,
-    url: Url,
+    mut url: Url,
 ) -> Result<String, FunctionCallError> {
-    let request_url = url.to_string();
-    let http_client_factory = http_client_factory.clone();
-    let client = tokio::task::spawn_blocking(move || {
-        http_client_factory.build_reqwest_client(
-            reqwest::Client::builder()
-                .redirect(Policy::none())
-                .timeout(REQUEST_TIMEOUT)
-                .user_agent(USER_AGENT),
-            &request_url,
-            ClientRouteClass::Other,
-        )
-    })
-    .await
-    .map_err(|_| FunctionCallError::Fatal("web client task failed".to_string()))?
-    .map_err(|_| FunctionCallError::Fatal("failed to build web client".to_string()))?;
-    let response = client
-        .get(url)
-        .send()
+    for _ in 0..=MAX_REDIRECTS {
+        let request_url = url.to_string();
+        let factory = http_client_factory.clone();
+        let client = tokio::task::spawn_blocking(move || {
+            factory.build_reqwest_client(
+                reqwest::Client::builder()
+                    .redirect(Policy::none())
+                    .timeout(REQUEST_TIMEOUT)
+                    .user_agent(USER_AGENT),
+                &request_url,
+                ClientRouteClass::Other,
+            )
+        })
         .await
-        .map_err(|_| FunctionCallError::RespondToModel("web request failed".to_string()))?
-        .error_for_status()
-        .map_err(|_| {
-            FunctionCallError::RespondToModel("web request returned an error status".to_string())
+        .map_err(|_| FunctionCallError::Fatal("web client task failed".to_string()))?
+        .map_err(|_| FunctionCallError::Fatal("failed to build web client".to_string()))?;
+        let response = client.get(url.clone()).send().await.map_err(|err| {
+            let reason = if err.is_timeout() {
+                "timed out after 20 seconds"
+            } else if err.is_connect() {
+                "could not connect to the host"
+            } else {
+                "the request failed"
+            };
+            FunctionCallError::RespondToModel(format!("web request to {url} failed: {reason}"))
         })?;
-    let bytes = bounded_body(response).await?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+        let status = response.status();
+        if status.is_redirection() {
+            let location = response
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|value| value.to_str().ok())
+                .ok_or_else(|| {
+                    FunctionCallError::RespondToModel(format!(
+                        "{url} returned HTTP {status} without a Location header"
+                    ))
+                })?;
+            let next = url.join(location).map_err(|_| {
+                FunctionCallError::RespondToModel(format!(
+                    "{url} redirected to an invalid location"
+                ))
+            })?;
+            url = public_url(next.as_str())?;
+            continue;
+        }
+        if !status.is_success() {
+            return Err(FunctionCallError::RespondToModel(format!(
+                "{url} returned HTTP {status}"
+            )));
+        }
+        let bytes = bounded_body(response).await?;
+        return Ok(String::from_utf8_lossy(&bytes).into_owned());
+    }
+    Err(FunctionCallError::RespondToModel(format!(
+        "{url} redirected more than {MAX_REDIRECTS} times"
+    )))
 }
 
 async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, FunctionCallError> {
@@ -251,16 +282,32 @@ async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, FunctionCa
 }
 
 fn extract_search_results(html: &str) -> Result<String, FunctionCallError> {
+    let parse_error = || FunctionCallError::Fatal("failed to parse search results".to_string());
     let links = Regex::new(
         r#"(?s)<a[^>]*class="[^"]*\bresult__a\b[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>"#,
     )
-    .map_err(|_| FunctionCallError::Fatal("failed to parse search results".to_string()))?;
+    .map_err(|_| parse_error())?;
+    let snippets = Regex::new(r#"(?s)<a[^>]*class="[^"]*\bresult__snippet\b[^"]*"[^>]*>(.*?)</a>"#)
+        .map_err(|_| parse_error())?;
+    let snippets = snippets
+        .captures_iter(html)
+        .filter_map(|capture| capture.get(1).map(|text| strip_html(text.as_str())))
+        .collect::<Vec<_>>();
     let results = links
         .captures_iter(html)
-        .filter_map(|capture| {
+        .enumerate()
+        .filter_map(|(index, capture)| {
             let url = search_result_url(capture.get(1)?.as_str())?;
             let title = strip_html(capture.get(2)?.as_str());
-            (!title.is_empty()).then_some(format!("{title}\n{url}"))
+            if title.is_empty() {
+                return None;
+            }
+            Some(
+                match snippets.get(index).filter(|snippet| !snippet.is_empty()) {
+                    Some(snippet) => format!("{title}\n{url}\n{snippet}"),
+                    None => format!("{title}\n{url}"),
+                },
+            )
         })
         .take(10)
         .collect::<Vec<_>>();
