@@ -341,7 +341,9 @@ Xkodr supports running connected app-server and exec-server on different operati
 ## Release build hosts
 
 - For a full release with upload, run
-  `scripts/build_xkodr_release.sh --resume --target macos-arm64 --target macos-x86_64 --target linux-arm64 --target linux-x86_64 --target windows-x86_64`.
+  `TMPDIR=/Volumes/XkodrSSD/xkodr-release-tmp scripts/build_xkodr_release.sh --resume --target macos-arm64 --target macos-x86_64 --target linux-arm64 --target linux-x86_64 --target windows-x86_64`.
+  Create the temporary directory first; Electron's universal macOS packaging needs substantial
+  temporary space and can fill the internal disk even when Bazel's caches are external.
   The wrapper enables notarization and publishes to GitHub, Homebrew, and TestFlight.
 - On the release host, verify Bazel's output root and disk and repository caches resolve to
   `/Volumes/XkodrSSD` before building. The release's BuildBuddy wrapper forwards
