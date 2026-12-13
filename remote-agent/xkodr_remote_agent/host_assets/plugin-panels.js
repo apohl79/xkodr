@@ -735,7 +735,7 @@ window.XkodrPluginPanels = class {
       tab.append(select, expand, browser, close);
       (entry.presentation === "background" ? this.backgroundTabs : this.tabs).append(tab);
     }
-    if (this.key && nativeBrowser) {
+    if (this.key && nativeBrowser && foreground.length) {
       const add = document.createElement("button");
       add.type = "button";
       add.className = "new-browser-tab";
