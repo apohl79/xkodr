@@ -72,7 +72,7 @@ const ACTIONS: &[(&str, &str)] = &[
     ),
     (
         "type",
-        "Insert native text into the focused editable element in this website panel, including background pages. Password/file inputs and inaccessible frames are blocked. Use focus first.",
+        "Insert native text into the focused editable element in this website panel, including background pages. File inputs and inaccessible frames are blocked. Use focus first.",
     ),
     (
         "observe",
@@ -88,7 +88,7 @@ const ACTIONS: &[(&str, &str)] = &[
     ),
     (
         "fill",
-        "Fill an input or textarea matching a CSS selector and dispatch input/change events. Password fields are blocked.",
+        "Fill an input or textarea matching a CSS selector and dispatch input/change events. File inputs are blocked.",
     ),
     (
         "select",

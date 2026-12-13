@@ -39,7 +39,7 @@ async function browserInput(panel, action, input) {
           node = doc.activeElement;
         }
       }
-      return !!node && node.type !== "file" && (${action === "user_type"} || node.type !== "password")
+      return !!node && node.type !== "file"
         && (node.isContentEditable || ["INPUT", "TEXTAREA"].includes(node.tagName));
     })()`);
     if (!allowed) throw new Error("Focus an editable element in an accessible frame first.");

@@ -245,7 +245,7 @@ window.XkodrBrowserPage = async function (action, args) {
     case "fill": {
       const node = required();
       if (!(node instanceof win.HTMLInputElement || node instanceof win.HTMLTextAreaElement)) throw new Error("Selector must match an input or textarea.");
-      if (node.type === "password" || node.type === "file") throw new Error("Password and file inputs cannot be filled.");
+      if (node.type === "file") throw new Error("File inputs cannot be filled.");
       const prototype = node instanceof win.HTMLTextAreaElement ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(prototype, "value").set.call(node, args.value);
       node.dispatchEvent(new win.InputEvent("input", { bubbles: true, inputType: "insertText", data: args.value }));

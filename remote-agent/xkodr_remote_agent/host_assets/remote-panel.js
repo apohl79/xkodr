@@ -4,9 +4,10 @@
 // Frames are streamed through the host as screenshots; input goes back through
 // the same host endpoint. It is always labeled as a remote panel.
 window.XkodrRemotePanel = class {
-  constructor(panel, send) {
+  constructor(panel, send, onMissing) {
     this.panelId = panel.panelId;
     this.send = (command, args = {}) => send(command, { panelId: this.panelId, ...args });
+    this.onMissing = onMissing;
     this.size = { width: 1, height: 1 };
     this.busy = false;
     this.framePending = false;
@@ -210,12 +211,20 @@ window.XkodrRemotePanel = class {
       this.error.hidden = true;
       return true;
     } catch (cause) {
+      if (this.removeIfMissing(cause)) return false;
       this.error.textContent = cause?.message || "Remote panel request failed.";
       this.error.hidden = false;
       return false;
     } finally {
       void this.frame();
     }
+  }
+
+  removeIfMissing(cause) {
+    if (!/^(?:Remote|Website) panel is closed or missing\.?$/i.test(cause?.message || "")) return false;
+    this.stopped = true;
+    this.onMissing?.();
+    return true;
   }
 
   async frame() {
@@ -246,8 +255,10 @@ window.XkodrRemotePanel = class {
         }
       }
     } catch (cause) {
-      this.error.textContent = cause?.message || "Remote panel frame failed.";
-      this.error.hidden = false;
+      if (!this.removeIfMissing(cause)) {
+        this.error.textContent = cause?.message || "Remote panel frame failed.";
+        this.error.hidden = false;
+      }
     } finally {
       this.busy = false;
       if (this.framePending) void this.frame();

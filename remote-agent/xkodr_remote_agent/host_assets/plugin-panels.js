@@ -436,7 +436,12 @@ window.XkodrPluginPanels = class {
       let entry = this.entries.get(panel.panelId);
       if (!entry) {
         const remote = new window.XkodrRemotePanel(panel, (command, args) => (
-          this.remoteCommand(this.context() || current, command, args)));
+          this.remoteCommand(this.context() || current, command, args)), () => {
+          if (this.entries.get(panel.panelId) !== entry) return;
+          entry.frame.remove();
+          this.entries.delete(panel.panelId);
+          this.render();
+        });
         entry = {
           panelId: panel.panelId, key, frame: remote.element, remote, presentation: "foreground",
           url: panel.url, title: "",
