@@ -558,6 +558,7 @@ class HostConnection {
       case "pointer":
       case "key":
       case "type":
+      case "user_type":
         void browserInput(panel, event.action, event.input || {})
           .then((result) => reply(result)).catch((error) => reply(null, error));
         break;

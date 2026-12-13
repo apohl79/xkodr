@@ -10,6 +10,7 @@ window.XkodrRemotePanel = class {
     this.size = { width: 1, height: 1 };
     this.busy = false;
     this.stopped = false;
+    this.actions = Promise.resolve();
     this.element = document.createElement("div");
     this.element.className = "plugin-panel-frame website-panel remote-panel";
 
@@ -63,6 +64,22 @@ window.XkodrRemotePanel = class {
     this.text.autocomplete = "off";
     this.text.autocapitalize = "off";
     keys.append(this.text);
+    const sendButton = document.createElement("button");
+    sendButton.type = "submit";
+    sendButton.textContent = "Send";
+    keys.append(sendButton);
+    const secure = document.createElement("button");
+    secure.type = "button";
+    secure.textContent = "◉";
+    secure.title = "Mask input";
+    secure.setAttribute("aria-label", "Mask input");
+    secure.setAttribute("aria-pressed", "false");
+    secure.addEventListener("click", () => {
+      const masked = this.text.type !== "password";
+      this.text.type = masked ? "password" : "text";
+      secure.setAttribute("aria-pressed", String(masked));
+    });
+    keys.append(secure);
     const key = (label, name) => {
       const control = document.createElement("button");
       control.type = "button";
@@ -75,12 +92,14 @@ window.XkodrRemotePanel = class {
     key("⇥", "Tab");
     key("⌫", "Backspace");
     key("⎋", "Escape");
-    keys.addEventListener("submit", (event) => {
+    keys.addEventListener("submit", async (event) => {
       event.preventDefault();
       const value = this.text.value;
       if (!value) return;
       this.text.value = "";
-      this.act(() => this.send("type", { text: value }));
+      if (!await this.act(() => this.send("user_type", { text: value })) && !this.text.value) {
+        this.text.value = value;
+      }
     });
 
     const stage = document.createElement("div");
@@ -92,8 +111,10 @@ window.XkodrRemotePanel = class {
   update(panel) {
     this.title = panel.title;
     if (document.activeElement !== this.address) this.address.value = panel.url || "";
-    this.error.textContent = panel.error || "";
-    this.error.hidden = !panel.error;
+    if (panel.error) {
+      this.error.textContent = panel.error;
+      this.error.hidden = false;
+    }
   }
 
   point(event) {
@@ -147,21 +168,30 @@ window.XkodrRemotePanel = class {
         this.act(() => this.send("key", { key: event.key }));
       } else if (event.key.length === 1 && event.key.charCodeAt(0) >= 32 && event.key.charCodeAt(0) <= 126) {
         event.preventDefault();
-        this.act(() => this.send("type", { text: event.key }));
+        this.act(() => this.send("user_type", { text: event.key }));
       }
     });
   }
 
   async act(action) {
+    const operation = this.actions.then(() => this.runAction(action));
+    this.actions = operation.then(() => {});
+    return operation;
+  }
+
+  async runAction(action) {
     try {
       if (this.sizeKnown === false) throw new Error("Update the desktop app rendering this panel to use remote input.");
       await action();
       this.error.hidden = true;
+      return true;
     } catch (cause) {
       this.error.textContent = cause?.message || "Remote panel request failed.";
       this.error.hidden = false;
+      return false;
+    } finally {
+      void this.frame();
     }
-    void this.frame();
   }
 
   async frame() {
@@ -174,7 +204,6 @@ window.XkodrRemotePanel = class {
         this.sizeKnown = shot.width > 0 && shot.height > 0;
         if (this.sizeKnown) this.size = { width: shot.width, height: shot.height };
         this.screen.src = `data:${shot.mimeType};base64,${shot.base64}`;
-        this.error.hidden = true;
       }
     } catch (cause) {
       this.error.textContent = cause?.message || "Remote panel frame failed.";

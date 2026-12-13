@@ -27,7 +27,7 @@ async function browserInput(panel, action, input) {
       send("mouseUp", 0);
       panel.pointerDown = false;
     } else throw new Error("Unsupported pointer event.");
-  } else if (action === "type") {
+  } else if (action === "type" || action === "user_type") {
     const allowed = await contents.executeJavaScript(`(() => {
       let doc = document;
       let node = doc.activeElement;
@@ -39,10 +39,10 @@ async function browserInput(panel, action, input) {
           node = doc.activeElement;
         }
       }
-      return !!node && !["password", "file"].includes(node.type)
+      return !!node && node.type !== "file" && (${action === "user_type"} || node.type !== "password")
         && (node.isContentEditable || ["INPUT", "TEXTAREA"].includes(node.tagName));
     })()`);
-    if (!allowed) throw new Error("Focus an editable, non-password element in an accessible frame first.");
+    if (!allowed) throw new Error("Focus an editable element in an accessible frame first.");
     if (contents.isDestroyed()) throw new Error("Website panel was closed.");
     if (panel.view.getBounds().x >= 0) contents.focus();
     await contents.insertText(input.text);

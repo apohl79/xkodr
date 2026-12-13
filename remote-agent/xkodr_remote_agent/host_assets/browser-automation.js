@@ -112,7 +112,7 @@ window.XkodrBrowserAutomation = class {
       action,
       url: args.url,
       script: this.script(action, args),
-      input: ["pointer", "key", "type", "cdp", "cdp_events", "save_download", "screenshot"].includes(action) ? args : undefined,
+      input: ["pointer", "key", "type", "user_type", "cdp", "cdp_events", "save_download", "screenshot"].includes(action) ? args : undefined,
     };
     return await this.native(event, command.timeout);
   }
@@ -138,7 +138,7 @@ window.XkodrBrowserAutomation = class {
   }
 
   script(action, args) {
-    if (["navigate", "back", "forward", "reload", "screenshot", "pointer", "key", "type", "cdp", "cdp_events", "downloads", "save_download"].includes(action)) return null;
+    if (["navigate", "back", "forward", "reload", "screenshot", "pointer", "key", "type", "user_type", "cdp", "cdp_events", "downloads", "save_download"].includes(action)) return null;
     if (action === "evaluate" && !args.framePath?.length) return `(${args.script})`;
     return `(${window.XkodrBrowserPage.toString()})(${JSON.stringify(action)},${JSON.stringify(args)})`;
   }

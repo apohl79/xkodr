@@ -25,7 +25,7 @@ _MAX_FALLBACK_PANELS = 256
 _PROVIDER_FRESH_SECONDS = 15
 _REMOTE_ACTIONS = {
     "list", "screenshot", "pointer", "key", "type", "navigate", "back", "forward",
-    "reload", "close", "scroll",
+    "reload", "close", "scroll", "user_type",
 }
 _MAX_POLL_SESSIONS = 128
 _LEGACY_POLL = object()
@@ -101,7 +101,8 @@ class HostBrowser:
         self._session(account, thread_id, workspace_id, project_name)
         arguments = body.get("arguments", {})
         _, _, arguments, timeout = self._validate({
-            "threadId": thread_id, "command": action, "arguments": arguments, "timeout": 15,
+            "threadId": thread_id, "command": "type" if action == "user_type" else action,
+            "arguments": arguments, "timeout": 15,
         })
         with self.condition:
             self._prune_fallback()

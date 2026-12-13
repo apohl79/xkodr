@@ -50,6 +50,7 @@
       #live { font-size: 16px; }
       .entry-footer, .status-row, #quote-selection { font-size: 11px; }
       * { touch-action: pan-y !important; overscroll-behavior-x: none !important; }
+      .remote-panel-screen { touch-action: none !important; }
       html, body, #session, #activity, #live, .session-tabs,
       .history-cell pre, .table-scroll { overflow-x: hidden !important; }
       #earlier { display: none !important; }
