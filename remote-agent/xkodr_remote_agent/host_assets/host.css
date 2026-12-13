@@ -323,7 +323,7 @@ aside button.project {
 @keyframes host-spin { to { transform: rotate(360deg); } }
 .tab-strip { position: relative; isolation: isolate; display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 4px; background: var(--tabbar); }
 .tab-strip::after { position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; height: 1px; background: var(--border); content: ""; pointer-events: none; }
-.tab-strip #session-menu-button { flex: none; border: 0; padding: 2px 7px; background: transparent; color: var(--accent); font-size: 17px; }
+.tab-strip #session-menu-button { display: grid; flex: none; width: 30px; height: 30px; place-items: center; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 25px; line-height: 1; }
 .tab-strip #session-menu-button:hover, .tab-strip #session-menu-button[aria-expanded="true"] { background: var(--hover); }
 #session-menu { position: fixed; inset: auto; margin: 0; width: min(180px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; visibility: hidden; padding: 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); box-shadow: 0 8px 24px #0008; }
 #session-menu button { display: block; width: 100%; padding: 7px 10px; border: 0; text-align: left; }
