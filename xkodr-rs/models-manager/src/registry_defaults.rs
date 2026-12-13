@@ -302,6 +302,12 @@ fn deepseek_prices() -> BTreeMap<String, ModelTokenPrices> {
 
 fn openai_prices() -> BTreeMap<String, ModelTokenPrices> {
     [
+        ("gpt-6.3-astra", {
+            let mut prices = tiered_price(8.0, Some(0.4), 40.0, 16.0, Some(0.8), 60.0);
+            prices.cache_write_input = Some(10.0);
+            prices.long_context_cache_write_input = Some(20.0);
+            prices
+        }),
         ("gpt-6.2-sol", {
             let mut prices = tiered_price(2.0, Some(0.1), 10.0, 4.0, Some(0.2), 15.0);
             prices.cache_write_input = Some(2.5);

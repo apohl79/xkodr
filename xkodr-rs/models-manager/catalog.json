@@ -1,12 +1,22 @@
 {
   "schemaVersion": 1,
-  "revision": 2026121101,
+  "revision": 2026121301,
   "providers": {
     "openai": {
       "defaultModel": "gpt-6.2-sol",
       "fastModel": "gpt-6-luna",
-      "models": ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra"],
+      "models": ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra"],
       "prices": {
+        "gpt-6.3-astra": {
+          "input": 8.0,
+          "cached_input": 0.4,
+          "cache_write_input": 10.0,
+          "long_context_input": 16.0,
+          "long_context_cached_input": 0.8,
+          "long_context_cache_write_input": 20.0,
+          "long_context_output": 60.0,
+          "output": 40.0
+        },
         "gpt-6.2-astra": {
           "input": 8.0,
           "cached_input": 0.4,
@@ -38,7 +48,7 @@
         "fast": "gpt-6-luna",
         "balanced": "gpt-6.1-terra",
         "strong": "gpt-6.2-sol",
-        "flagship": "gpt-6.2-astra"
+        "flagship": "gpt-6.3-astra"
       }
     },
     "anthropic": {
