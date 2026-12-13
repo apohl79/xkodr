@@ -48,6 +48,9 @@
       #activity, #activity .task-heading, #activity .task-row,
       #activity .agent-heading, #activity .agent-row, #activity .task-overflow,
       #live { font-size: 16px; }
+      .tab-strip { min-height: 48px; }
+      .session-tabs { min-height: 48px; }
+      .session-tab { padding: 9px 12px; font-size: 15px; }
       .entry-footer, .status-row, #quote-selection { font-size: 11px; }
       * { touch-action: pan-y !important; overscroll-behavior-x: none !important; }
       .remote-panel-screen { touch-action: none !important; }
