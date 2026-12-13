@@ -1,6 +1,13 @@
 "use strict";
 
 (() => {
+  try {
+    if (window.parent !== window
+      && typeof window.parent.webkit?.messageHandlers?.xkodrDesktop?.postMessage === "function") {
+      document.documentElement.classList.add("desktop-app");
+    }
+  } catch {}
+
   // The host GUI's settings dialog (terminals.js) writes this same-origin key.
   const applyMonoFont = () => {
     const font = localStorage.getItem("xkodr-mono-font")?.trim() === "" ? "" : "IosevkaTerm NFM Medium";
