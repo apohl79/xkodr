@@ -503,7 +503,9 @@ dialog fieldset { border-color: var(--border); }
 .remote-panel-banner { padding: 4px 8px; font-size: 12px; font-weight: 600; background: #6b46c1; color: #fff; }
 .remote-panel-tab { box-shadow: inset 0 -2px 0 #6b46c1; }
 .remote-panel-stage { flex: 1; min-height: 0; overflow: auto; background: #000; }
+.remote-panel-screen-wrap { position: relative; overflow: hidden; }
 .remote-panel-screen { display: block; width: 100%; height: auto; touch-action: none; outline-offset: -2px; }
+.remote-panel-focus { position: absolute; pointer-events: none; box-shadow: 0 0 0 2px #5ec4ff; }
 .remote-panel-keys { display: flex; gap: 4px; padding: 6px; border-top: 1px solid var(--border); }
 .remote-panel-keys input { flex: 1; min-width: 0; }
 .remote-panel-keys button { flex: none; padding: 3px 8px; }

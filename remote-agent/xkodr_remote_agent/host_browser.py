@@ -104,6 +104,8 @@ class HostBrowser:
             "threadId": thread_id, "command": "type" if action == "user_type" else action,
             "arguments": arguments, "timeout": 15,
         })
+        if action == "screenshot":
+            arguments = {**arguments, "includeFocus": True}
         with self.condition:
             self._prune_fallback()
             placed = self.fallback_panels.get(arguments.get("panelId"))

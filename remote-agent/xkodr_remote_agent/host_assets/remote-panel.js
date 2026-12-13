@@ -9,8 +9,10 @@ window.XkodrRemotePanel = class {
     this.send = (command, args = {}) => send(command, { panelId: this.panelId, ...args });
     this.size = { width: 1, height: 1 };
     this.busy = false;
+    this.framePending = false;
     this.stopped = false;
     this.actions = Promise.resolve();
+    this.pendingText = null;
     this.element = document.createElement("div");
     this.element.className = "plugin-panel-frame website-panel remote-panel";
 
@@ -104,7 +106,14 @@ window.XkodrRemotePanel = class {
 
     const stage = document.createElement("div");
     stage.className = "remote-panel-stage";
-    stage.append(this.screen);
+    const screenWrap = document.createElement("div");
+    screenWrap.className = "remote-panel-screen-wrap";
+    this.focus = document.createElement("div");
+    this.focus.className = "remote-panel-focus";
+    this.focus.hidden = true;
+    this.focus.setAttribute("aria-hidden", "true");
+    screenWrap.append(this.screen, this.focus);
+    stage.append(screenWrap);
     this.element.append(banner, toolbar, this.error, stage, keys);
   }
 
@@ -168,15 +177,30 @@ window.XkodrRemotePanel = class {
         this.act(() => this.send("key", { key: event.key }));
       } else if (event.key.length === 1 && event.key.charCodeAt(0) >= 32 && event.key.charCodeAt(0) <= 126) {
         event.preventDefault();
-        this.act(() => this.send("user_type", { text: event.key }));
+        this.typeText(event.key);
       }
     });
   }
 
   async act(action) {
+    this.pendingText = null;
     const operation = this.actions.then(() => this.runAction(action));
     this.actions = operation.then(() => {});
     return operation;
+  }
+
+  typeText(text) {
+    if (this.pendingText && this.pendingText.text.length + text.length <= 4096) {
+      this.pendingText.text += text;
+      return;
+    }
+    const pending = { text };
+    this.pendingText = pending;
+    const operation = this.actions.then(() => {
+      if (this.pendingText === pending) this.pendingText = null;
+      return this.runAction(() => this.send("user_type", { text: pending.text }));
+    });
+    this.actions = operation.then(() => {});
   }
 
   async runAction(action) {
@@ -195,8 +219,13 @@ window.XkodrRemotePanel = class {
   }
 
   async frame() {
-    if (this.busy || this.stopped || !this.element.isConnected || this.element.hidden) return;
+    if (this.stopped || !this.element.isConnected || this.element.hidden) return;
+    if (this.busy) {
+      this.framePending = true;
+      return;
+    }
     this.busy = true;
+    this.framePending = false;
     try {
       const shot = await this.send("screenshot", { format: "jpeg" });
       if (shot?.base64 && ["image/jpeg", "image/png"].includes(shot.mimeType)) {
@@ -204,12 +233,24 @@ window.XkodrRemotePanel = class {
         this.sizeKnown = shot.width > 0 && shot.height > 0;
         if (this.sizeKnown) this.size = { width: shot.width, height: shot.height };
         this.screen.src = `data:${shot.mimeType};base64,${shot.base64}`;
+        const focus = shot.focus;
+        const visible = this.sizeKnown && focus && ["x", "y", "width", "height"].every(
+          (key) => Number.isFinite(focus[key]),
+        ) && focus.width > 0 && focus.height > 0;
+        this.focus.hidden = !visible;
+        if (visible) {
+          this.focus.style.left = `${focus.x / this.size.width * 100}%`;
+          this.focus.style.top = `${focus.y / this.size.height * 100}%`;
+          this.focus.style.width = `${focus.width / this.size.width * 100}%`;
+          this.focus.style.height = `${focus.height / this.size.height * 100}%`;
+        }
       }
     } catch (cause) {
       this.error.textContent = cause?.message || "Remote panel frame failed.";
       this.error.hidden = false;
     } finally {
       this.busy = false;
+      if (this.framePending) void this.frame();
     }
   }
 

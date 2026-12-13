@@ -12,7 +12,7 @@ const { registerUI, uiWebPreferences, uiPage, autosaveBounds } = require("./ui-b
 const { WebsitePanel, describeLoadError } = require("./website-panel");
 const { browserInput } = require("./browser-input");
 const { findInPluginFrame } = require("./browser-find");
-const { waitForBackgroundFrame } = require("./browser-rendering");
+const { focusedEditableBounds, waitForBackgroundFrame } = require("./browser-rendering");
 const { validatedHostURL, validatedWebsiteURL, sameOrigin } = require("./urls");
 const { displayHostName } = require("./ui/host-display-name");
 const extensions = require("./website-extensions");
@@ -588,17 +588,18 @@ class HostConnection {
         break;
       case "screenshot":
         void waitForBackgroundFrame(panel.view)
-          .then(() => contents.capturePage(undefined, { stayHidden: true, stayAwake: true })).then((image) => {
+          .then(() => contents.capturePage(undefined, { stayHidden: true, stayAwake: true })).then(async (image) => {
           const jpeg = event.input?.format === "jpeg";
           const bytes = jpeg ? image.toJPEG(70) : image.toPNG();
           if (!bytes.length) throw new Error("Could not capture website screenshot.");
           if (bytes.length > 4 * 1024 * 1024) throw new Error("Website screenshot exceeds 4 MiB.");
+          const { width, height } = panel.view.getBounds();
+          const focus = event.input?.includeFocus ? await focusedEditableBounds(contents).catch(() => null) : undefined;
           if (this.websites.get(id) !== panel || contents.isDestroyed()) {
             throw new Error("Website panel was closed.");
           }
-          const { width, height } = panel.view.getBounds();
           reply({
-            base64: bytes.toString("base64"), mimeType: jpeg ? "image/jpeg" : "image/png", width, height,
+            base64: bytes.toString("base64"), mimeType: jpeg ? "image/jpeg" : "image/png", width, height, focus,
           });
         }).catch((error) => reply(null, error));
         break;
