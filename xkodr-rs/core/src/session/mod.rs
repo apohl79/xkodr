@@ -3177,39 +3177,6 @@ impl Session {
         state.take_new_context_window_request()
     }
 
-    pub(crate) async fn start_new_context_window(
-        &self,
-        turn_context: &TurnContext,
-        world_state: Arc<WorldState>,
-    ) -> u64 {
-        let window = {
-            let mut state = self.state.lock().await;
-            state.start_new_context_window()
-        };
-        let (window_number, window_ids) = window;
-        let context_items = self
-            .build_initial_context_with_world_state(turn_context, world_state.as_ref())
-            .await;
-        let turn_context_item = turn_context.to_turn_context_item();
-        self.replace_compacted_history(
-            turn_context,
-            context_items,
-            Some(turn_context_item),
-            Some(world_state),
-            CompactedItem {
-                message: String::new(),
-                replacement_history: None,
-                window_number: Some(window_number),
-                first_window_id: Some(window_ids.first_window_id.to_string()),
-                previous_window_id: window_ids.previous_window_id.map(|id| id.to_string()),
-                window_id: Some(window_ids.window_id.to_string()),
-            },
-        )
-        .await;
-        self.recompute_token_usage(turn_context).await;
-        window_number
-    }
-
     pub(crate) async fn reference_context_item(&self) -> Option<TurnContextItem> {
         let state = self.state.lock().await;
         state.reference_context_item()

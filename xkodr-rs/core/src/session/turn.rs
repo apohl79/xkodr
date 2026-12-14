@@ -975,18 +975,6 @@ async fn run_auto_compact(
     phase: CompactionPhase,
 ) -> XkodrResult<()> {
     let turn_context = &step_context.turn;
-    if turn_context.config.features.enabled(Feature::TokenBudget) {
-        // Compaction is the reset request, so force a new context window
-        // instead of consuming a pending `new_context` tool request.
-        crate::compact_token_budget::run_inline_auto_compact_task(
-            Arc::clone(sess),
-            step_context,
-            initial_context_injection,
-        )
-        .await?;
-        return Ok(());
-    }
-
     if should_use_remote_compact_task(turn_context.provider.info()) {
         let history_encryption = if sess
             .previous_turn_settings()

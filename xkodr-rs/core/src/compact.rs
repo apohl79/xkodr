@@ -14,8 +14,8 @@ use crate::responses_metadata::CompactionTurnMetadata;
 use crate::responses_metadata::XkodrResponsesMetadata;
 use crate::responses_metadata::XkodrResponsesRequestKind;
 use crate::session::session::Session;
-use crate::session::turn::get_last_assistant_message_from_turn;
 use crate::session::turn_context::TurnContext;
+use crate::stream_events_utils::last_assistant_message_from_item;
 use crate::util::backoff;
 use futures::prelude::*;
 use tracing::error;
@@ -300,7 +300,7 @@ async fn run_compact_task_inner_impl(
     } else {
         send_progress(&sess, &turn_context, CompactionStage::Summarizing).await;
         let mut prefix_trimmed = false;
-        loop {
+        let summary = loop {
             // Clone is required because of the loop
             let turn_input = history
                 .clone()
@@ -326,9 +326,7 @@ async fn run_compact_task_inner_impl(
             .await;
 
             match attempt_result {
-                Ok(()) => {
-                    break;
-                }
+                Ok(summary) => break summary,
                 Err(err @ (XkodrErr::Interrupted | XkodrErr::TurnAborted)) => {
                     return Err(err);
                 }
@@ -383,12 +381,8 @@ async fn run_compact_task_inner_impl(
                     }
                 }
             }
-        }
-        let history_snapshot = sess.clone_history().await;
-        (
-            get_last_assistant_message_from_turn(history_snapshot.raw_items()).unwrap_or_default(),
-            history_snapshot.into_raw_items(),
-        )
+        };
+        (summary, sess.clone_history().await.into_raw_items())
     };
     let summary_text = format!("{SUMMARY_PREFIX}\n{summary_suffix}");
     send_progress(&sess, &turn_context, CompactionStage::InstallingSummary).await;
@@ -629,7 +623,7 @@ async fn drain_to_completed(
     client_session: &mut ModelClientSession,
     responses_metadata: &XkodrResponsesMetadata,
     prompt: &Prompt,
-) -> XkodrResult<()> {
+) -> XkodrResult<String> {
     let mut stream = client_session
         .stream(
             prompt,
@@ -642,6 +636,7 @@ async fn drain_to_completed(
         )
         .await?;
     let mut summary_started = false;
+    let mut summary = None;
     loop {
         let maybe_event = stream.next().await;
         let Some(event) = maybe_event else {
@@ -652,6 +647,11 @@ async fn drain_to_completed(
         };
         match event {
             Ok(ResponseEvent::OutputItemDone(item)) => {
+                if let Some(text) =
+                    last_assistant_message_from_item(&item, /*plan_mode*/ false)
+                {
+                    summary = Some(text);
+                }
                 sess.record_conversation_items(turn_context, std::slice::from_ref(&item))
                     .await;
             }
@@ -685,7 +685,9 @@ async fn drain_to_completed(
                 )
                 .await?;
                 sess.send_token_count_event(turn_context).await;
-                return Ok(());
+                return summary.ok_or_else(|| {
+                    XkodrErr::Stream("compaction produced no assistant summary".to_string(), None)
+                });
             }
             Ok(_) => continue,
             Err(e) => return Err(e),

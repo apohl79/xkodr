@@ -19,9 +19,9 @@ pub trait NewContextWindowHost: Send + Sync {
     fn request_new_context_window(&self) -> BoxFuture<'_, ()>;
 }
 
-/// Model-visible confirmation for an explicit context-window reset.
+/// Model-visible confirmation for an explicit context-window rollover.
 pub const NEW_CONTEXT_WINDOW_MESSAGE: &str =
-    "A new context window will start without summarizing conversation history.";
+    "A new context window will start with a compacted conversation history.";
 
 /// Handles explicit new-context-window requests.
 pub struct NewContextWindowHandler;

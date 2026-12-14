@@ -19,7 +19,6 @@ mod compact_model_fallback;
 mod compact_progress;
 mod compact_remote;
 mod compact_remote_v2;
-mod compact_token_budget;
 mod xkodr_thread;
 pub use session::turn_context::TurnContext;
 pub(crate) use xkodr_core_config::config_lock;
