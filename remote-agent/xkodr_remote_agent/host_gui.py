@@ -1340,8 +1340,21 @@ class HostHandler(BaseHTTPRequestHandler):
                     self.reply(200, {
                         "status": "disabled", "origin": None, "suggestedOrigin": None,
                     })
+                elif bridge is None and (saved := load_bridge_config(service.home)) is not None:
+                    self.reply(200, {
+                        "status": "unreachable", "origin": saved.origin, "suggestedOrigin": None,
+                    })
                 else:
                     self.reply(200, bridge_setup(bridge, home=service.home))
+                return
+            if self.command == "POST" and path == "/api/device/bridge-enroll":
+                if local_token is None:
+                    raise PermissionError("Use this computer's local desktop connection")
+                if set(body) != {"origin"}:
+                    raise ValueError("Expected a bridge origin")
+                from .host_bridge_enrollment import enroll_bridge
+
+                self.reply(200, enroll_bridge(service.home, body["origin"]))
                 return
             if self.command == "GET" and path == "/api/device/pairing":
                 self.reply(200, {

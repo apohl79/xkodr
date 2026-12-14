@@ -6,7 +6,7 @@ const pairing = require("./pairing");
 const { LocalDevicePairing } = require("./local-host");
 const { canonicalOrigin } = require("./urls");
 
-const paths = new Set(["device/pairing", "device/bridge-setup", "device/invite", "device/pairing-status", "device/agent-access"]);
+const paths = new Set(["device/pairing", "device/bridge-setup", "device/bridge-enroll", "device/invite", "device/pairing-status", "device/agent-access"]);
 
 // Same request the macOS app evaluates in the paired host page when this is not the local host.
 function pageRequest(origin, apiPath, body) {
@@ -39,6 +39,7 @@ function handlers(connection) {
     }
     const result = await local.request(connection.url, apiPath, body);
     if (result) return result;
+    if (apiPath === "device/bridge-enroll") throw new Error("Bridge setup must run on this computer's host.");
     const text = await connection.contents.executeJavaScript(
       pageRequest(canonicalOrigin(connection.url), apiPath, body === null ? null : JSON.stringify(body)), true);
     let value;

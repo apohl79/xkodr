@@ -9,6 +9,7 @@ struct PairDeviceView: View {
     @State private var canInvite = false
     @State private var externalNetwork = false
     @State private var bridgeStatus = ""
+    @State private var bridgeOrigin: String?
     @State private var suggestedPort: Int?
     @State private var localPairing = LocalDevicePairing()
     @State private var invitation = ""
@@ -70,6 +71,11 @@ struct PairDeviceView: View {
                                 .foregroundStyle(.orange)
                         } else if bridgeStatus == "unreachable" {
                             Text("This host’s bridge route could not be verified. Run setup on that host to install or repair its outbound connector. Restarting Host GUI alone does not start the tunnel.")
+                            if let bridgeOrigin {
+                                Button("Repair bridge on this Mac") {
+                                    Task { await setupBridge(origin: bridgeOrigin) }
+                                }.disabled(working)
+                            }
                             Text("xkodr-remote-agentd device-pairing setup")
                                 .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         }
@@ -80,6 +86,13 @@ struct PairDeviceView: View {
                             let port = String(suggestedPort)
                             Text("Port \(port) appears unused on sendnix.de.")
                                 .font(.headline)
+                            if bridgeStatus == "unconfigured" {
+                                Button("Set up bridge on this Mac") {
+                                    Task { await setupBridge(origin: "https://sendnix.de:\(port)") }
+                                }.disabled(working)
+                                Text("Setup uses this Mac’s authorized SSH access to sendnix.de.")
+                                    .font(.callout).foregroundStyle(.secondary)
+                            }
                             Text(bridgeStatus == "unreachable" ? "Only if you intend to change this host’s port:" : "Run on the host you want to reach:")
                             Text("xkodr-remote-agentd device-pairing setup --bridge-origin https://sendnix.de:\(port)")
                                 .font(.system(.callout, design: .monospaced)).textSelection(.enabled)
@@ -137,6 +150,25 @@ struct PairDeviceView: View {
         }
     }
 
+    private func setupBridge(origin: String) async {
+        working = true
+        failure = nil
+        do {
+            guard try await localPairing.request(
+                for: connection.url,
+                path: "device/bridge-enroll",
+                body: ["origin": origin]
+            ) != nil else {
+                throw pairingError("Connect using This Mac to set up its bridge.")
+            }
+            working = false
+            await update(create: false)
+        } catch {
+            working = false
+            failure = error.localizedDescription
+        }
+    }
+
     private func update(create: Bool) async {
         working = true
         failure = nil
@@ -170,6 +202,7 @@ struct PairDeviceView: View {
                 else { throw pairingError("Update the host to check bridge port availability.") }
                 try Task.checkCancellation()
                 bridgeStatus = routeStatus
+                bridgeOrigin = setup["origin"] as? String
                 suggestedPort = nil
                 if let text = setup["suggestedOrigin"] as? String,
                    let url = DiscoveredHost.validatedURL(text),

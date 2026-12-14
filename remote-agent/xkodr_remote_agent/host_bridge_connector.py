@@ -46,7 +46,7 @@ def _private_directory(path):
         raise ValueError(f"Bridge directory must be owner-private: {path}")
 
 
-def _credentials(home, ca_path, cert_path, key_path):
+def _credentials(home, ca_path, cert_path, key_path, *, allow_expired_client=False):
     directory = home / "bridge" / "transport"
     sources = (
         ca_path or directory / "bridge-ca.crt",
@@ -81,10 +81,9 @@ def _credentials(home, ca_path, cert_path, key_path):
             not in certificate.extensions.get_extension_for_class(
                 x509.ExtendedKeyUsage
             ).value
-            or any(
-                not item.not_valid_before_utc <= now < item.not_valid_after_utc
-                for item in (ca, certificate)
-            )
+            or not ca.not_valid_before_utc <= now < ca.not_valid_after_utc
+            or now < certificate.not_valid_before_utc
+            or (not allow_expired_client and now >= certificate.not_valid_after_utc)
             or key.public_key().public_bytes(
                 serialization.Encoding.DER,
                 serialization.PublicFormat.SubjectPublicKeyInfo,
@@ -289,7 +288,7 @@ def _owns_service(home, service):
 def setup_connector(
     home, origin=None, ca_path=None, cert_path=None, key_path=None, *,
     ssh_destination=None, ssh_proxy_port=None, disable_ssh_workaround=False,
-    ssh_agent_socket=None, ssh_known_hosts=None, ssh_port=None,
+    ssh_agent_socket=None, ssh_known_hosts=None, ssh_port=None, managed_transport=None,
 ):
     from .host_bridge_service import (
         _definitions, remove_legacy_connector, stop_connector, stop_legacy_connector,
@@ -385,9 +384,22 @@ def setup_connector(
     with bridge_lock(home):
         if not bridge_enabled(home):
             raise ValueError("Bridge access was disabled during setup; connector not started")
+        if managed_transport is not None:
+            from .host_bridge_transaction import install_managed
+
+            names = ("bridge-ca.crt", "host.crt", "host.key")
+            current = tuple(
+                (transport / name).read_bytes() if (transport / name).is_file() else None
+                for name in names
+            )
+            if current != managed_transport:
+                raise ValueError("Bridge credentials changed during enrollment; none were changed")
         stop_connector(home)
-        for name, credential in zip(("bridge-ca.crt", "host.crt", "host.key"), credentials):
-            _write_file(transport / name, credential)
+        if managed_transport is not None:
+            install_managed(transport, current, credentials)
+        else:
+            for name, credential in zip(("bridge-ca.crt", "host.crt", "host.key"), credentials):
+                _write_file(transport / name, credential)
         _write_file(config_path, content)
         _start_service(service, binary, config_path, directory)
         remove_legacy_connector(home, definitions)

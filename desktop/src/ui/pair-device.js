@@ -9,7 +9,7 @@ if (api.platform === "darwin") {
 }
 const model = {
   origin: "", enabled: null, canInvite: false, route: null, supportsRoutes: false,
-  bridgeStatus: "", suggestedPort: null, invitation: "",
+  bridgeStatus: "", bridgeOrigin: null, suggestedPort: null, invitation: "",
   invitationID: "", preview: null, expiresAt: 0, status: "pending", failure: null, working: false,
   scopeChoices: null, scopeMode: "all", scope: { workspaces: [], projects: Object.create(null) }, invitationScope: "",
   agentAccessSupported: false, devices: [],
@@ -168,6 +168,7 @@ async function update(create) {
           throw new Error("Update the host to check bridge port availability.");
         }
         model.bridgeStatus = setup.status;
+        model.bridgeOrigin = typeof setup.origin === "string" ? setup.origin : null;
         model.suggestedPort = setup.status !== "disabled" && typeof setup.suggestedOrigin === "string"
           ? suggestedPort(setup.suggestedOrigin) : null;
         model.canInvite &&= setup.status === "ready";
@@ -293,14 +294,18 @@ function render() {
   }
   $("mismatch").hidden = model.bridgeStatus !== "mismatch";
   $("unreachable").hidden = model.bridgeStatus !== "unreachable";
+  $("remote-repair").hidden = model.agentAccessSupported;
   $("checking-ports").hidden = !working;
-  $("suggested").hidden = working || !model.suggestedPort;
-  $("no-port").hidden = working || Boolean(model.suggestedPort);
+  $("suggested").hidden = working || !model.suggestedPort || Boolean(model.bridgeOrigin);
+  $("no-port").hidden = working || Boolean(model.suggestedPort) || Boolean(model.bridgeOrigin);
   if (model.suggestedPort) {
     $("suggested-port").textContent = `Port ${model.suggestedPort} appears unused on sendnix.de.`;
-    $("suggested-intro").textContent = model.bridgeStatus === "unreachable"
-      ? "Only if you intend to change this host’s port:" : "Run on the host you want to reach:";
-    $("suggested-command").textContent =
+    $("setup-help").textContent = model.agentAccessSupported
+      ? "Set up this host using its configured SSH access to sendnix.de."
+      : "On the host you want to reach, provision its transport credentials and run:";
+    $("setup-command").hidden = model.agentAccessSupported;
+    $("remote-credentials").hidden = model.agentAccessSupported;
+    $("setup-command").textContent =
       `xkodr-remote-agentd device-pairing setup --bridge-origin https://sendnix.de:${model.suggestedPort}`;
   }
   $("failure").hidden = !model.failure;
@@ -310,16 +315,35 @@ function render() {
   $("working").hidden = !working;
   $("action").hidden = completed;
   $("action").disabled = working || (!preview && model.canInvite && scopeEmpty);
-  $("action").textContent = model.canInvite ? (model.invitation ? "New invitation" : "Create invitation") : "Check again";
+  $("action").textContent = model.canInvite ? (model.invitation ? "New invitation" : "Create invitation")
+    : model.agentAccessSupported && model.route === "bridge" && model.bridgeStatus === "unconfigured" && model.suggestedPort ? "Set up bridge"
+      : model.agentAccessSupported && model.route === "bridge" && model.bridgeStatus === "unreachable" && model.bridgeOrigin ? "Repair bridge" : "Check again";
 }
 
 $("copy").addEventListener("click", () => api.invoke("copy", model.invitation));
 $("share").addEventListener("click", () => api.invoke("share", model.invitation));
 $("close").addEventListener("click", () => api.invoke("close"));
-$("action").addEventListener("click", () => {
+$("action").addEventListener("click", async () => {
   if (model.preview) {
     Object.assign(model, { invitation: "", invitationID: "", preview: null, status: "pending", failure: null });
     update(false);
+  } else if (model.agentAccessSupported && model.route === "bridge" && (
+    (model.bridgeStatus === "unconfigured" && model.suggestedPort)
+    || (model.bridgeStatus === "unreachable" && model.bridgeOrigin)
+  )) {
+    model.working = true;
+    model.failure = null;
+    render();
+    try {
+      await request("device/bridge-enroll", {
+        origin: model.bridgeOrigin ?? `https://sendnix.de:${model.suggestedPort}`,
+      });
+      await update(false);
+    } catch (error) {
+      model.failure = error.message;
+      model.working = false;
+      render();
+    }
   } else update(model.canInvite);
 });
 $("scope-mode").addEventListener("change", () => {

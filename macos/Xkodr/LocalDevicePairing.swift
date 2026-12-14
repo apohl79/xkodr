@@ -32,7 +32,7 @@ final class LocalDevicePairing {
 
     private func send(_ origin: URL, path: String, body: [String: String]?) async throws -> [String: Any] {
         var request = URLRequest(url: origin.appendingPathComponent("api/\(path)"))
-        request.timeoutInterval = 15
+        request.timeoutInterval = path == "device/bridge-enroll" ? 180 : 15
         if let body {
             request.httpMethod = "POST"
             request.setValue(HostDevicePairing.origin(origin), forHTTPHeaderField: "Origin")
