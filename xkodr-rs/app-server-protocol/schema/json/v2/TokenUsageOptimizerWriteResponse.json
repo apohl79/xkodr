@@ -1,155 +1,19 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "TokenUsageOptimizerBreakdown": {
-      "properties": {
-        "bytesIn": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "bytesOut": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "costSavedUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "dimension": {
-          "type": "string"
-        },
-        "reductions": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "reruns": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "retrievals": {
-          "format": "int64",
-          "type": "integer"
-        }
-      },
-      "required": [
-        "bytesIn",
-        "bytesOut",
-        "dimension",
-        "reductions",
-        "reruns",
-        "retrievals"
-      ],
-      "type": "object"
-    },
-    "TokenUsageOptimizerInsights": {
-      "properties": {
-        "byKind": {
-          "items": {
-            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
-          },
-          "type": "array"
-        },
-        "byModel": {
-          "items": {
-            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
-          },
-          "type": "array"
-        },
-        "byReducer": {
-          "items": {
-            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
-          },
-          "type": "array"
-        },
-        "byTool": {
-          "items": {
-            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
-          },
-          "type": "array"
-        },
-        "retrievals": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "spilled": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "topReductions": {
-          "items": {
-            "$ref": "#/definitions/TokenUsageOptimizerTopReduction"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "byKind",
-        "byModel",
-        "byReducer",
-        "byTool",
-        "retrievals",
-        "spilled",
-        "topReductions"
-      ],
-      "type": "object"
-    },
-    "TokenUsageOptimizerLevel": {
-      "enum": [
-        "conservative",
-        "balanced",
-        "aggressive"
-      ],
-      "type": "string"
-    },
-    "TokenUsageOptimizerTopReduction": {
-      "properties": {
-        "bytesIn": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "bytesOut": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "callId": {
-          "type": "string"
-        },
-        "costSavedUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "kind": {
-          "type": "string"
-        },
-        "tokensSaved": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "toolName": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "bytesIn",
-        "bytesOut",
-        "callId",
-        "kind",
-        "tokensSaved",
-        "toolName"
-      ],
-      "type": "object"
-    }
-  },
+  "title": "TokenUsageOptimizerWriteResponse",
+  "type": "object",
+  "required": [
+    "costSavedUsd",
+    "enabled",
+    "insights",
+    "level",
+    "reductionCount",
+    "tokensSaved"
+  ],
   "properties": {
     "costSavedUsd": {
-      "format": "double",
-      "type": "number"
+      "type": "number",
+      "format": "double"
     },
     "enabled": {
       "type": "boolean"
@@ -161,22 +25,158 @@
       "$ref": "#/definitions/TokenUsageOptimizerLevel"
     },
     "reductionCount": {
-      "format": "int64",
-      "type": "integer"
+      "type": "integer",
+      "format": "int64"
     },
     "tokensSaved": {
-      "format": "int64",
-      "type": "integer"
+      "type": "integer",
+      "format": "int64"
     }
   },
-  "required": [
-    "costSavedUsd",
-    "enabled",
-    "insights",
-    "level",
-    "reductionCount",
-    "tokensSaved"
-  ],
-  "title": "TokenUsageOptimizerWriteResponse",
-  "type": "object"
+  "definitions": {
+    "TokenUsageOptimizerBreakdown": {
+      "type": "object",
+      "required": [
+        "bytesIn",
+        "bytesOut",
+        "dimension",
+        "reductions",
+        "reruns",
+        "retrievals"
+      ],
+      "properties": {
+        "bytesIn": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "bytesOut": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "costSavedUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "dimension": {
+          "type": "string"
+        },
+        "reductions": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "reruns": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "retrievals": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "TokenUsageOptimizerInsights": {
+      "type": "object",
+      "required": [
+        "byKind",
+        "byModel",
+        "byReducer",
+        "byTool",
+        "retrievals",
+        "spilled",
+        "topReductions"
+      ],
+      "properties": {
+        "byKind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
+          }
+        },
+        "byModel": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
+          }
+        },
+        "byReducer": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
+          }
+        },
+        "byTool": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TokenUsageOptimizerBreakdown"
+          }
+        },
+        "retrievals": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "spilled": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "topReductions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TokenUsageOptimizerTopReduction"
+          }
+        }
+      }
+    },
+    "TokenUsageOptimizerLevel": {
+      "type": "string",
+      "enum": [
+        "conservative",
+        "balanced",
+        "aggressive"
+      ]
+    },
+    "TokenUsageOptimizerTopReduction": {
+      "type": "object",
+      "required": [
+        "bytesIn",
+        "bytesOut",
+        "callId",
+        "kind",
+        "tokensSaved",
+        "toolName"
+      ],
+      "properties": {
+        "bytesIn": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "bytesOut": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "costSavedUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "tokensSaved": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "toolName": {
+          "type": "string"
+        }
+      }
+    }
+  }
 }

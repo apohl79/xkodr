@@ -19,6 +19,8 @@ SESSION_OPERATIONS = frozenset(
         "session/send",
         "session/steer",
         "session/status",
+        "session/goal/status",
+        "session/goal/resume",
         "session/wait",
         "session/cancel",
         "session/detach",
@@ -56,6 +58,11 @@ _SESSION_FIELDS: dict[str, tuple[set[str], set[str]]] = {
         {"threadId", "turnId", "message"},
     ),
     "session/status": ({"threadId"}, {"threadId"}),
+    "session/goal/status": ({"threadId"}, {"threadId"}),
+    "session/goal/resume": (
+        {"threadId", "goalId", "expectedRevision", "resolution", "requestId"},
+        {"threadId", "goalId", "expectedRevision", "resolution", "requestId"},
+    ),
     "session/wait": ({"operationId", "timeoutSeconds"}, {"operationId", "timeoutSeconds"}),
     "session/cancel": ({"threadId", "turnId"}, {"threadId", "turnId"}),
     "session/detach": ({"threadId"}, {"threadId"}),
@@ -100,6 +107,7 @@ def validate_session_params(operation: str, params: Mapping[str, Any]) -> dict[s
         "session/resume",
         "session/attach",
         "session/status",
+        "session/goal/status",
         "session/detach",
     }:
         identifier(value["threadId"])
@@ -108,6 +116,16 @@ def validate_session_params(operation: str, params: Mapping[str, Any]) -> dict[s
         if operation == "session/steer":
             identifier(value["turnId"])
         if not isinstance(value["message"], str) or not value["message"]:
+            raise BrokerError.invalid_request()
+    elif operation == "session/goal/resume":
+        identifier(value["threadId"])
+        identifier(value["goalId"])
+        identifier(value["requestId"])
+        revision = value["expectedRevision"]
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 0:
+            raise BrokerError.invalid_request()
+        resolution = value["resolution"]
+        if not isinstance(resolution, str) or not resolution.strip() or len(resolution) > 1024:
             raise BrokerError.invalid_request()
     elif operation == "session/read":
         identifier(value["threadId"])
@@ -190,6 +208,55 @@ def validate_session_result(
             raise BrokerError.invalid_request()
         if "activeTurnId" in result:
             identifier(result["activeTurnId"])
+        return result
+    if operation == "session/goal/status":
+        allowed = {"threadId", "isRunning", "status", "activeTurnId", "goal"}
+        required = {"threadId", "isRunning", "status", "goal"}
+        if set(result) - allowed or not required.issubset(result):
+            raise BrokerError.invalid_request()
+        identifier(result["threadId"])
+        if not isinstance(result["isRunning"], bool) or not isinstance(result["status"], str):
+            raise BrokerError.invalid_request()
+        if "activeTurnId" in result:
+            identifier(result["activeTurnId"])
+        goal = result["goal"]
+        if goal is not None:
+            if not isinstance(goal, Mapping) or set(goal) != {
+                "goalId", "status", "revision", "blockedReason", "tokenBudget"
+            }:
+                raise BrokerError.invalid_request()
+            identifier(goal["goalId"])
+            if not isinstance(goal["status"], str):
+                raise BrokerError.invalid_request()
+            if not isinstance(goal["revision"], int) or isinstance(goal["revision"], bool):
+                raise BrokerError.invalid_request()
+            if goal["blockedReason"] is not None and not isinstance(goal["blockedReason"], str):
+                raise BrokerError.invalid_request()
+            if goal["tokenBudget"] is not None and (
+                not isinstance(goal["tokenBudget"], int) or isinstance(goal["tokenBudget"], bool)
+            ):
+                raise BrokerError.invalid_request()
+        return result
+    if operation == "session/goal/resume":
+        required = {
+            "requestId", "goalId", "goalActive", "turnDisposition", "goal", "schedulingError"
+        }
+        if set(result) != required:
+            raise BrokerError.invalid_request()
+        for key in ("requestId", "goalId"):
+            identifier(result[key])
+        if not isinstance(result["goalActive"], bool):
+            raise BrokerError.invalid_request()
+        if result["turnDisposition"] not in {
+            "queued", "started", "alreadyRunning", "notScheduled"
+        }:
+            raise BrokerError.invalid_request()
+        if result["schedulingError"] is not None and not isinstance(
+            result["schedulingError"], str
+        ):
+            raise BrokerError.invalid_request()
+        if not isinstance(result["goal"], Mapping):
+            raise BrokerError.invalid_request()
         return result
     _validate_wait_result(result)
     return result

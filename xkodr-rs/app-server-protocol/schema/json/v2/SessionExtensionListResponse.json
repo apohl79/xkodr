@@ -1,8 +1,28 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SessionExtensionListResponse",
+  "description": "Approved slash commands for one loaded root thread.",
+  "type": "object",
+  "required": [
+    "commands"
+  ],
+  "properties": {
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/SessionExtensionCommand"
+      }
+    }
+  },
   "definitions": {
     "SessionExtensionCommand": {
       "description": "One approved plugin extension slash command.",
+      "type": "object",
+      "required": [
+        "description",
+        "extensionId",
+        "name"
+      ],
       "properties": {
         "description": {
           "type": "string"
@@ -13,27 +33,7 @@
         "name": {
           "type": "string"
         }
-      },
-      "required": [
-        "description",
-        "extensionId",
-        "name"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "description": "Approved slash commands for one loaded root thread.",
-  "properties": {
-    "commands": {
-      "items": {
-        "$ref": "#/definitions/SessionExtensionCommand"
-      },
-      "type": "array"
-    }
-  },
-  "required": [
-    "commands"
-  ],
-  "title": "SessionExtensionListResponse",
-  "type": "object"
+  }
 }

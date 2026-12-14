@@ -581,6 +581,75 @@
       }
     },
     {
+      "name": "remote_session_goal_status",
+      "description": "Read the native goal state and session activity separately.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "threadId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remote_session_goal_resume",
+      "description": "Resume the exact blocked native goal and wake its session with a short explanation of what cleared the blocker.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hostId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "threadId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "goalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "threadId",
+          "goalId",
+          "expectedRevision",
+          "resolution",
+          "requestId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "remote_session_wait",
       "description": "Wait for an operation using the selected host broker. Repeat this call with the operationId until stopReason is terminal. Running events may carry bounded activitySummary plus incremental outputDelta with an opaque outputCursor; terminal completed remote_session_send results include bounded assistant and command output in result.outputText.",
       "inputSchema": {

@@ -1,34 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ThreadVoice": {
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "provider": {
-          "$ref": "#/definitions/ThreadVoiceProvider"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "provider"
-      ],
-      "type": "object"
-    },
-    "ThreadVoiceProvider": {
-      "enum": [
-        "local",
-        "live",
-        "deepgram"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ThreadVoiceStatusResponse",
+  "type": "object",
+  "required": [
+    "available",
+    "deepgramAvailable",
+    "liveAvailable",
+    "voices"
+  ],
   "properties": {
     "available": {
       "type": "boolean"
@@ -58,18 +37,39 @@
       ]
     },
     "voices": {
+      "type": "array",
       "items": {
         "$ref": "#/definitions/ThreadVoice"
-      },
-      "type": "array"
+      }
     }
   },
-  "required": [
-    "available",
-    "deepgramAvailable",
-    "liveAvailable",
-    "voices"
-  ],
-  "title": "ThreadVoiceStatusResponse",
-  "type": "object"
+  "definitions": {
+    "ThreadVoice": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "provider"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "$ref": "#/definitions/ThreadVoiceProvider"
+        }
+      }
+    },
+    "ThreadVoiceProvider": {
+      "type": "string",
+      "enum": [
+        "local",
+        "live",
+        "deepgram"
+      ]
+    }
+  }
 }

@@ -1,106 +1,49 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ModelRouterDecisionReason": {
-      "enum": [
-        "classified",
-        "steeringBypass",
-        "lowConfidence",
-        "noClass",
-        "embeddingFailed",
-        "routeUnavailable",
-        "explicitOverride"
-      ],
-      "type": "string"
-    },
-    "ModelRouterDisposition": {
-      "enum": [
-        "applied",
-        "shadow",
-        "fallback"
-      ],
-      "type": "string"
-    },
-    "ModelRouterEffectiveRoute": {
-      "oneOf": [
-        {
-          "properties": {
-            "modelSlug": {
-              "type": "string"
-            },
-            "providerId": {
-              "type": "string"
-            },
-            "reasoningEffort": {
-              "type": "string"
-            },
-            "type": {
-              "enum": [
-                "available"
-              ],
-              "title": "AvailableModelRouterEffectiveRouteType",
-              "type": "string"
-            }
-          },
-          "required": [
-            "modelSlug",
-            "providerId",
-            "reasoningEffort",
-            "type"
-          ],
-          "title": "AvailableModelRouterEffectiveRoute",
-          "type": "object"
-        },
-        {
-          "properties": {
-            "type": {
-              "enum": [
-                "unavailable"
-              ],
-              "title": "UnavailableModelRouterEffectiveRouteType",
-              "type": "string"
-            }
-          },
-          "required": [
-            "type"
-          ],
-          "title": "UnavailableModelRouterEffectiveRoute",
-          "type": "object"
-        }
-      ]
-    },
-    "ModelRouterScope": {
-      "enum": [
-        "root",
-        "subagent"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ModelRouterDecisionNotification",
   "description": "Experimental metadata-only record of one local model-router decision.\n\nThis notification never contains prompt or output text.",
+  "type": "object",
+  "required": [
+    "classifications",
+    "createdAt",
+    "decisionId",
+    "disposition",
+    "effectiveRoute",
+    "policyRevision",
+    "promptOriginalBytes",
+    "promptSha256",
+    "promptTruncated",
+    "proposedModelSlug",
+    "proposedProviderId",
+    "proposedReasoningEffort",
+    "reason",
+    "scope",
+    "threadId",
+    "turnId"
+  ],
   "properties": {
     "classifications": {
+      "type": "object",
       "additionalProperties": {
         "type": "string"
-      },
-      "type": "object"
+      }
     },
     "confidenceMargin": {
-      "default": 0.0,
       "description": "Margin between the selected classifier head and its runner-up.",
-      "format": "double",
-      "type": "number"
+      "default": 0.0,
+      "type": "number",
+      "format": "double"
     },
     "confidenceScore": {
-      "default": 0.0,
       "description": "Classifier confidence score from the task embedding.",
-      "format": "double",
-      "type": "number"
+      "default": 0.0,
+      "type": "number",
+      "format": "double"
     },
     "createdAt": {
       "description": "Unix timestamp in whole seconds when this immutable decision was made.",
-      "format": "int64",
-      "type": "integer"
+      "type": "integer",
+      "format": "int64"
     },
     "decisionId": {
       "type": "string"
@@ -119,17 +62,17 @@
       "$ref": "#/definitions/ModelRouterEffectiveRoute"
     },
     "feedbackVisible": {
-      "default": false,
       "description": "Whether interactive clients should render this decision's feedback.",
+      "default": false,
       "type": "boolean"
     },
     "policyRevision": {
       "type": "string"
     },
     "promptOriginalBytes": {
+      "type": "integer",
       "format": "uint64",
-      "minimum": 0.0,
-      "type": "integer"
+      "minimum": 0.0
     },
     "promptSha256": {
       "type": "string"
@@ -153,12 +96,12 @@
       ]
     },
     "rankingMaximumRank": {
-      "format": "uint16",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint16",
+      "minimum": 0.0
     },
     "rankingMinimumClass": {
       "type": [
@@ -167,36 +110,36 @@
       ]
     },
     "rankingMinimumRank": {
-      "format": "uint16",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint16",
+      "minimum": 0.0
     },
     "rankingScore": {
-      "format": "uint16",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint16",
+      "minimum": 0.0
     },
     "rankingSelectedRank": {
-      "format": "uint16",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint16",
+      "minimum": 0.0
     },
     "rankingTargetRank": {
-      "format": "uint16",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint16",
+      "minimum": 0.0
     },
     "reason": {
       "$ref": "#/definitions/ModelRouterDecisionReason"
@@ -218,24 +161,81 @@
       "type": "string"
     }
   },
-  "required": [
-    "classifications",
-    "createdAt",
-    "decisionId",
-    "disposition",
-    "effectiveRoute",
-    "policyRevision",
-    "promptOriginalBytes",
-    "promptSha256",
-    "promptTruncated",
-    "proposedModelSlug",
-    "proposedProviderId",
-    "proposedReasoningEffort",
-    "reason",
-    "scope",
-    "threadId",
-    "turnId"
-  ],
-  "title": "ModelRouterDecisionNotification",
-  "type": "object"
+  "definitions": {
+    "ModelRouterDecisionReason": {
+      "type": "string",
+      "enum": [
+        "classified",
+        "steeringBypass",
+        "lowConfidence",
+        "noClass",
+        "embeddingFailed",
+        "routeUnavailable",
+        "explicitOverride"
+      ]
+    },
+    "ModelRouterDisposition": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "shadow",
+        "fallback"
+      ]
+    },
+    "ModelRouterEffectiveRoute": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "modelSlug",
+            "providerId",
+            "reasoningEffort",
+            "type"
+          ],
+          "properties": {
+            "modelSlug": {
+              "type": "string"
+            },
+            "providerId": {
+              "type": "string"
+            },
+            "reasoningEffort": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "available"
+              ],
+              "title": "AvailableModelRouterEffectiveRouteType"
+            }
+          },
+          "title": "AvailableModelRouterEffectiveRoute"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "unavailable"
+              ],
+              "title": "UnavailableModelRouterEffectiveRouteType"
+            }
+          },
+          "title": "UnavailableModelRouterEffectiveRoute"
+        }
+      ]
+    },
+    "ModelRouterScope": {
+      "type": "string",
+      "enum": [
+        "root",
+        "subagent"
+      ]
+    }
+  }
 }

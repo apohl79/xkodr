@@ -1,5 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "InputDeliveryReceivedNotification",
+  "type": "object",
+  "required": [
+    "clientUserMessageId",
+    "threadId",
+    "turnId"
+  ],
   "properties": {
     "clientUserMessageId": {
       "type": "string"
@@ -10,12 +17,5 @@
     "turnId": {
       "type": "string"
     }
-  },
-  "required": [
-    "clientUserMessageId",
-    "threadId",
-    "turnId"
-  ],
-  "title": "InputDeliveryReceivedNotification",
-  "type": "object"
+  }
 }

@@ -1,11 +1,295 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ServerRequest",
+  "description": "Request initiated from the server and sent to the client.",
+  "oneOf": [
+    {
+      "description": "NEW APIs Sent when approval is requested for a specific command execution. This request is used for Turns started via turn/start.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "item/commandExecution/requestApproval"
+          ],
+          "title": "Item/commandExecution/requestApprovalRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/CommandExecutionRequestApprovalParams"
+        }
+      },
+      "title": "Item/commandExecution/requestApprovalRequest"
+    },
+    {
+      "description": "Sent when approval is requested for a specific file change. This request is used for Turns started via turn/start.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "item/fileChange/requestApproval"
+          ],
+          "title": "Item/fileChange/requestApprovalRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/FileChangeRequestApprovalParams"
+        }
+      },
+      "title": "Item/fileChange/requestApprovalRequest"
+    },
+    {
+      "description": "EXPERIMENTAL - Request input from the user for a tool call.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "item/tool/requestUserInput"
+          ],
+          "title": "Item/tool/requestUserInputRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ToolRequestUserInputParams"
+        }
+      },
+      "title": "Item/tool/requestUserInputRequest"
+    },
+    {
+      "description": "Request input for an MCP server elicitation.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "mcpServer/elicitation/request"
+          ],
+          "title": "McpServer/elicitation/requestRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/McpServerElicitationRequestParams"
+        }
+      },
+      "title": "McpServer/elicitation/requestRequest"
+    },
+    {
+      "description": "Request a constrained interaction from a scripted extension.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "item/extensionInteraction/request"
+          ],
+          "title": "Item/extensionInteraction/requestRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ExtensionInteractionRequestParams"
+        }
+      },
+      "title": "Item/extensionInteraction/requestRequest"
+    },
+    {
+      "description": "Execute a dynamic tool call on the client.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "item/tool/call"
+          ],
+          "title": "Item/tool/callRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/DynamicToolCallParams"
+        }
+      },
+      "title": "Item/tool/callRequest"
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "account/chatgptAuthTokens/refresh"
+          ],
+          "title": "Account/chatgptAuthTokens/refreshRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ChatgptAuthTokensRefreshParams"
+        }
+      },
+      "title": "Account/chatgptAuthTokens/refreshRequest"
+    },
+    {
+      "description": "Read the current time from an external clock owned by the client.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "currentTime/read"
+          ],
+          "title": "CurrentTime/readRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/CurrentTimeReadParams"
+        }
+      },
+      "title": "CurrentTime/readRequest"
+    },
+    {
+      "description": "Request a fixed remote session operation from the remote-agent extension.",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "remoteSession/control"
+          ],
+          "title": "RemoteSession/controlRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/RemoteSessionControlParams"
+        }
+      },
+      "title": "RemoteSession/controlRequest"
+    },
+    {
+      "description": "DEPRECATED APIs below Request to approve a patch. This request is used for Turns started via the legacy APIs (i.e. SendUserTurn, SendUserMessage).",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "applyPatchApproval"
+          ],
+          "title": "ApplyPatchApprovalRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ApplyPatchApprovalParams"
+        }
+      },
+      "title": "ApplyPatchApprovalRequest"
+    },
+    {
+      "description": "Request to exec a command. This request is used for Turns started via the legacy APIs (i.e. SendUserTurn, SendUserMessage).",
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "execCommandApproval"
+          ],
+          "title": "ExecCommandApprovalRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ExecCommandApprovalParams"
+        }
+      },
+      "title": "ExecCommandApprovalRequest"
+    }
+  ],
   "definitions": {
     "AbsolutePathBuf": {
       "description": "A path that is guaranteed to be absolute and normalized (though it is not guaranteed to be canonicalized or exist on the filesystem).\n\nIMPORTANT: When deserializing an `AbsolutePathBuf`, a base path must be set using [AbsolutePathBufGuard::new]. If no base path is set, the deserialization will fail unless the path being deserialized is already absolute.",
       "type": "string"
     },
     "ApplyPatchApprovalParams": {
+      "type": "object",
+      "required": [
+        "callId",
+        "conversationId",
+        "fileChanges"
+      ],
       "properties": {
         "callId": {
           "description": "Use to correlate this with [xkodr_protocol::protocol::PatchApplyBeginEvent] and [xkodr_protocol::protocol::PatchApplyEndEvent].",
@@ -15,10 +299,10 @@
           "$ref": "#/definitions/ThreadId"
         },
         "fileChanges": {
+          "type": "object",
           "additionalProperties": {
             "$ref": "#/definitions/FileChange"
-          },
-          "type": "object"
+          }
         },
         "grantRoot": {
           "description": "When set, the agent is asking the user to allow writes under this root for the remainder of the session (unclear if this is honored today).",
@@ -34,15 +318,13 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "callId",
-        "conversationId",
-        "fileChanges"
-      ],
-      "type": "object"
+      }
     },
     "ChatgptAuthTokensRefreshParams": {
+      "type": "object",
+      "required": [
+        "reason"
+      ],
       "properties": {
         "previousAccountId": {
           "description": "Workspace/account identifier that Xkodr was previously using.\n\nClients that manage multiple accounts/workspaces can use this as a hint to refresh the token for the correct workspace.\n\nThis may be `null` when the prior auth state did not include a workspace identifier (`chatgpt_account_id`).",
@@ -54,26 +336,29 @@
         "reason": {
           "$ref": "#/definitions/ChatgptAuthTokensRefreshReason"
         }
-      },
-      "required": [
-        "reason"
-      ],
-      "type": "object"
+      }
     },
     "ChatgptAuthTokensRefreshReason": {
       "oneOf": [
         {
           "description": "Xkodr attempted a backend request and received `401 Unauthorized`.",
+          "type": "string",
           "enum": [
             "unauthorized"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
     "CommandAction": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "command",
+            "name",
+            "path",
+            "type"
+          ],
           "properties": {
             "command": {
               "type": "string"
@@ -85,23 +370,21 @@
               "$ref": "#/definitions/AbsolutePathBuf"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "read"
               ],
-              "title": "ReadCommandActionType",
-              "type": "string"
+              "title": "ReadCommandActionType"
             }
           },
-          "required": [
-            "command",
-            "name",
-            "path",
-            "type"
-          ],
-          "title": "ReadCommandAction",
-          "type": "object"
+          "title": "ReadCommandAction"
         },
         {
+          "type": "object",
+          "required": [
+            "command",
+            "type"
+          ],
           "properties": {
             "command": {
               "type": "string"
@@ -113,21 +396,21 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "listFiles"
               ],
-              "title": "ListFilesCommandActionType",
-              "type": "string"
+              "title": "ListFilesCommandActionType"
             }
           },
+          "title": "ListFilesCommandAction"
+        },
+        {
+          "type": "object",
           "required": [
             "command",
             "type"
           ],
-          "title": "ListFilesCommandAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "command": {
               "type": "string"
@@ -145,39 +428,34 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "search"
               ],
-              "title": "SearchCommandActionType",
-              "type": "string"
+              "title": "SearchCommandActionType"
             }
           },
+          "title": "SearchCommandAction"
+        },
+        {
+          "type": "object",
           "required": [
             "command",
             "type"
           ],
-          "title": "SearchCommandAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "command": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "unknown"
               ],
-              "title": "UnknownCommandActionType",
-              "type": "string"
+              "title": "UnknownCommandActionType"
             }
           },
-          "required": [
-            "command",
-            "type"
-          ],
-          "title": "UnknownCommandAction",
-          "type": "object"
+          "title": "UnknownCommandAction"
         }
       ]
     },
@@ -185,60 +463,67 @@
       "oneOf": [
         {
           "description": "User approved the command.",
+          "type": "string",
           "enum": [
             "accept"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "User approved the command and future prompts in the same session-scoped approval cache should run without prompting.",
+          "type": "string",
           "enum": [
             "acceptForSession"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
           "description": "User approved the command, and wants to apply the proposed execpolicy amendment so future matching commands can run without prompting.",
-          "properties": {
-            "acceptWithExecpolicyAmendment": {
-              "properties": {
-                "execpolicy_amendment": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              },
-              "required": [
-                "execpolicy_amendment"
-              ],
-              "type": "object"
-            }
-          },
+          "type": "object",
           "required": [
             "acceptWithExecpolicyAmendment"
           ],
-          "title": "AcceptWithExecpolicyAmendmentCommandExecutionApprovalDecision",
-          "type": "object"
+          "properties": {
+            "acceptWithExecpolicyAmendment": {
+              "type": "object",
+              "required": [
+                "execpolicy_amendment"
+              ],
+              "properties": {
+                "execpolicy_amendment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "additionalProperties": false,
+          "title": "AcceptWithExecpolicyAmendmentCommandExecutionApprovalDecision"
         },
         {
           "description": "User denied the command. The agent will continue the turn.",
+          "type": "string",
           "enum": [
             "decline"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "User denied the command. The turn will also be immediately interrupted.",
+          "type": "string",
           "enum": [
             "cancel"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
     "CommandExecutionRequestApprovalParams": {
+      "type": "object",
+      "required": [
+        "itemId",
+        "startedAtMs",
+        "threadId",
+        "turnId"
+      ],
       "properties": {
         "approvalId": {
           "description": "Unique identifier for this specific approval callback.\n\nFor regular shell/unified_exec approvals, this is null.\n\nFor zsh-exec-bridge subcommand approvals, multiple callbacks can belong to one parent `itemId`, so `approvalId` is a distinct opaque callback id (a UUID) used to disambiguate routing.",
@@ -249,13 +534,13 @@
         },
         "availableDecisions": {
           "description": "Ordered list of decisions the client may present for this prompt.",
-          "items": {
-            "$ref": "#/definitions/CommandExecutionApprovalDecision"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "$ref": "#/definitions/CommandExecutionApprovalDecision"
+          }
         },
         "command": {
           "description": "The command to be executed.",
@@ -266,15 +551,16 @@
         },
         "commandActions": {
           "description": "Best-effort parsed command actions for friendly display.",
-          "items": {
-            "$ref": "#/definitions/CommandAction"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "$ref": "#/definitions/CommandAction"
+          }
         },
         "cwd": {
+          "description": "The command's working directory.",
           "anyOf": [
             {
               "$ref": "#/definitions/LegacyAppPathString"
@@ -282,12 +568,11 @@
             {
               "type": "null"
             }
-          ],
-          "description": "The command's working directory."
+          ]
         },
         "environmentId": {
-          "default": null,
           "description": "Environment in which the command will run.",
+          "default": null,
           "type": [
             "string",
             "null"
@@ -298,13 +583,13 @@
         },
         "proposedExecpolicyAmendment": {
           "description": "Optional proposed execpolicy amendment to allow similar commands without prompting.",
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "reason": {
           "description": "Optional explanatory reason (e.g. request for network access).",
@@ -315,8 +600,8 @@
         },
         "startedAtMs": {
           "description": "Unix timestamp (in milliseconds) when this approval request started.",
-          "format": "int64",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "threadId": {
           "type": "string"
@@ -324,27 +609,28 @@
         "turnId": {
           "type": "string"
         }
-      },
-      "required": [
-        "itemId",
-        "startedAtMs",
-        "threadId",
-        "turnId"
-      ],
-      "type": "object"
+      }
     },
     "CurrentTimeReadParams": {
+      "type": "object",
+      "required": [
+        "threadId"
+      ],
       "properties": {
         "threadId": {
           "type": "string"
         }
-      },
-      "required": [
-        "threadId"
-      ],
-      "type": "object"
+      }
     },
     "DynamicToolCallParams": {
+      "type": "object",
+      "required": [
+        "arguments",
+        "callId",
+        "threadId",
+        "tool",
+        "turnId"
+      ],
       "properties": {
         "arguments": true,
         "callId": {
@@ -365,17 +651,17 @@
         "turnId": {
           "type": "string"
         }
-      },
-      "required": [
-        "arguments",
-        "callId",
-        "threadId",
-        "tool",
-        "turnId"
-      ],
-      "type": "object"
+      }
     },
     "ExecCommandApprovalParams": {
+      "type": "object",
+      "required": [
+        "callId",
+        "command",
+        "conversationId",
+        "cwd",
+        "parsedCmd"
+      ],
       "properties": {
         "approvalId": {
           "description": "Identifier for this specific approval callback.",
@@ -389,10 +675,10 @@
           "type": "string"
         },
         "command": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "conversationId": {
           "$ref": "#/definitions/ThreadId"
@@ -401,10 +687,10 @@
           "type": "string"
         },
         "parsedCmd": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ParsedCommand"
-          },
-          "type": "array"
+          }
         },
         "reason": {
           "type": [
@@ -412,18 +698,15 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "callId",
-        "command",
-        "conversationId",
-        "cwd",
-        "parsedCmd"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionAction": {
       "description": "An opaque action supplied by an extension interaction.",
+      "type": "object",
+      "required": [
+        "id",
+        "keyBindings"
+      ],
       "properties": {
         "context": {
           "type": [
@@ -445,10 +728,10 @@
           "type": "string"
         },
         "keyBindings": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "label": {
           "type": [
@@ -463,15 +746,15 @@
           ]
         },
         "value": true
-      },
-      "required": [
-        "id",
-        "keyBindings"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionDetail": {
       "description": "A visible label/value pair in an extension interaction confirmation.",
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ],
       "properties": {
         "label": {
           "type": "string"
@@ -479,15 +762,16 @@
         "value": {
           "type": "string"
         }
-      },
-      "required": [
-        "label",
-        "value"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionEligibleRoute": {
       "description": "A model route eligible for selection in an extension interaction.",
+      "type": "object",
+      "required": [
+        "model",
+        "providerId",
+        "reasoningEfforts"
+      ],
       "properties": {
         "model": {
           "type": "string"
@@ -496,23 +780,24 @@
           "type": "string"
         },
         "reasoningEfforts": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         }
-      },
-      "required": [
-        "model",
-        "providerId",
-        "reasoningEfforts"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionField": {
       "description": "A field in an extension interaction form.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "id",
+            "label",
+            "options",
+            "type"
+          ],
           "properties": {
             "current": {
               "type": [
@@ -533,10 +818,10 @@
               "type": "string"
             },
             "options": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionOption"
-              },
-              "type": "array"
+              }
             },
             "search": {
               "anyOf": [
@@ -549,11 +834,11 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "select"
               ],
-              "title": "SelectExtensionInteractionFieldType",
-              "type": "string"
+              "title": "SelectExtensionInteractionFieldType"
             },
             "value": {
               "type": [
@@ -562,16 +847,16 @@
               ]
             }
           },
+          "title": "SelectExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
             "id",
             "label",
-            "options",
-            "type"
+            "type",
+            "value"
           ],
-          "title": "SelectExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "description": {
               "type": [
@@ -586,26 +871,27 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "boolean"
               ],
-              "title": "BooleanExtensionInteractionFieldType",
-              "type": "string"
+              "title": "BooleanExtensionInteractionFieldType"
             },
             "value": {
               "type": "boolean"
             }
           },
+          "title": "BooleanExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
             "id",
             "label",
+            "maxBytes",
             "type",
             "value"
           ],
-          "title": "BooleanExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "description": {
               "type": [
@@ -620,36 +906,35 @@
               "type": "string"
             },
             "maxBytes": {
+              "type": "integer",
               "format": "uint32",
-              "minimum": 0.0,
-              "type": "integer"
+              "minimum": 0.0
             },
             "sensitive": {
               "default": false,
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "text"
               ],
-              "title": "TextExtensionInteractionFieldType",
-              "type": "string"
+              "title": "TextExtensionInteractionFieldType"
             },
             "value": {
               "type": "string"
             }
           },
-          "required": [
-            "id",
-            "label",
-            "maxBytes",
-            "type",
-            "value"
-          ],
-          "title": "TextExtensionInteractionField",
-          "type": "object"
+          "title": "TextExtensionInteractionField"
         },
         {
+          "type": "object",
+          "required": [
+            "eligibleRoutes",
+            "id",
+            "label",
+            "type"
+          ],
           "properties": {
             "description": {
               "type": [
@@ -658,10 +943,10 @@
               ]
             },
             "eligibleRoutes": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionEligibleRoute"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": "string"
@@ -670,11 +955,11 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "modelRoute"
               ],
-              "title": "ModelRouteExtensionInteractionFieldType",
-              "type": "string"
+              "title": "ModelRouteExtensionInteractionFieldType"
             },
             "value": {
               "anyOf": [
@@ -687,16 +972,16 @@
               ]
             }
           },
+          "title": "ModelRouteExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
-            "eligibleRoutes",
+            "action",
             "id",
             "label",
             "type"
           ],
-          "title": "ModelRouteExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "action": {
               "$ref": "#/definitions/ExtensionInteractionAction"
@@ -714,26 +999,26 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "action"
               ],
-              "title": "ActionExtensionInteractionFieldType",
-              "type": "string"
+              "title": "ActionExtensionInteractionFieldType"
             }
           },
-          "required": [
-            "action",
-            "id",
-            "label",
-            "type"
-          ],
-          "title": "ActionExtensionInteractionField",
-          "type": "object"
+          "title": "ActionExtensionInteractionField"
         }
       ]
     },
     "ExtensionInteractionForm": {
       "description": "A form in an extension interaction surface.",
+      "type": "object",
+      "required": [
+        "fields",
+        "id",
+        "submit",
+        "title"
+      ],
       "properties": {
         "cancel": {
           "anyOf": [
@@ -746,10 +1031,10 @@
           ]
         },
         "fields": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ExtensionInteractionField"
-          },
-          "type": "array"
+          }
         },
         "id": {
           "type": "string"
@@ -766,17 +1051,16 @@
         "title": {
           "type": "string"
         }
-      },
-      "required": [
-        "fields",
-        "id",
-        "submit",
-        "title"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionMenuItem": {
       "description": "A selectable row in an extension interaction menu.",
+      "type": "object",
+      "required": [
+        "action",
+        "id",
+        "label"
+      ],
       "properties": {
         "action": {
           "$ref": "#/definitions/ExtensionInteractionAction"
@@ -805,26 +1089,25 @@
         "label": {
           "type": "string"
         }
-      },
-      "required": [
-        "action",
-        "id",
-        "label"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionNoticeLevel": {
       "description": "Presentation severity for an extension interaction notice.",
+      "type": "string",
       "enum": [
         "info",
         "success",
         "warning",
         "error"
-      ],
-      "type": "string"
+      ]
     },
     "ExtensionInteractionOption": {
       "description": "An opaque selectable option in an extension interaction form.",
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
       "properties": {
         "description": {
           "type": [
@@ -844,22 +1127,28 @@
         "label": {
           "type": "string"
         }
-      },
-      "required": [
-        "id",
-        "label"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionRequestParams": {
       "description": "A generic constrained interaction requested by an extension script.",
+      "type": "object",
+      "required": [
+        "continuation",
+        "expiresAt",
+        "extensionId",
+        "interactionId",
+        "requestId",
+        "surface",
+        "threadId",
+        "turnId"
+      ],
       "properties": {
         "continuation": {
           "type": "string"
         },
         "expiresAt": {
-          "format": "int64",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "extensionId": {
           "type": "string"
@@ -885,21 +1174,16 @@
         "turnId": {
           "type": "string"
         }
-      },
-      "required": [
-        "continuation",
-        "expiresAt",
-        "extensionId",
-        "interactionId",
-        "requestId",
-        "surface",
-        "threadId",
-        "turnId"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionRoute": {
       "description": "A selected model route in an extension interaction.",
+      "type": "object",
+      "required": [
+        "model",
+        "providerId",
+        "reasoningEffort"
+      ],
       "properties": {
         "model": {
           "type": "string"
@@ -910,40 +1194,38 @@
         "reasoningEffort": {
           "type": "string"
         }
-      },
-      "required": [
-        "model",
-        "providerId",
-        "reasoningEffort"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionRow": {
       "description": "One script-owned confirmation row.",
+      "type": "object",
+      "required": [
+        "text"
+      ],
       "properties": {
         "indent": {
           "default": 0,
+          "type": "integer",
           "format": "uint8",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "text": {
           "type": "string"
         }
-      },
-      "required": [
-        "text"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionSection": {
       "description": "A titled group of script-owned confirmation rows.",
+      "type": "object",
+      "required": [
+        "rows"
+      ],
       "properties": {
         "rows": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ExtensionInteractionRow"
-          },
-          "type": "array"
+          }
         },
         "title": {
           "type": [
@@ -951,14 +1233,11 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "rows"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionSelectSearch": {
       "description": "Script-controlled filtering for a select field.",
+      "type": "object",
       "properties": {
         "placeholder": {
           "type": [
@@ -966,19 +1245,24 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "ExtensionInteractionSurface": {
       "description": "The constrained declarative surface an extension client may render.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "items",
+            "title",
+            "type"
+          ],
           "properties": {
             "items": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionMenuItem"
-              },
-              "type": "array"
+              }
             },
             "subtitle": {
               "type": [
@@ -990,22 +1274,24 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "menu"
               ],
-              "title": "MenuExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "MenuExtensionInteractionSurfaceType"
             }
           },
+          "title": "MenuExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "items",
+            "fields",
+            "id",
+            "submit",
             "title",
             "type"
           ],
-          "title": "MenuExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "cancel": {
               "anyOf": [
@@ -1018,10 +1304,10 @@
               ]
             },
             "fields": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionField"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": "string"
@@ -1039,39 +1325,39 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "form"
               ],
-              "title": "FormExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "FormExtensionInteractionSurfaceType"
             }
           },
+          "title": "FormExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "fields",
-            "id",
-            "submit",
+            "actions",
+            "body",
+            "details",
             "title",
             "type"
           ],
-          "title": "FormExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "actions": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionAction"
-              },
-              "type": "array"
+              }
             },
             "body": {
               "type": "string"
             },
             "details": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionDetail"
-              },
-              "type": "array"
+              }
             },
             "override": {
               "anyOf": [
@@ -1085,33 +1371,32 @@
             },
             "sections": {
               "default": [],
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionSection"
-              },
-              "type": "array"
+              }
             },
             "title": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "confirmation"
               ],
-              "title": "ConfirmationExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "ConfirmationExtensionInteractionSurfaceType"
             }
           },
+          "title": "ConfirmationExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "actions",
             "body",
-            "details",
+            "level",
             "title",
             "type"
           ],
-          "title": "ConfirmationExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "body": {
               "type": "string"
@@ -1123,67 +1408,65 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "notice"
               ],
-              "title": "NoticeExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "NoticeExtensionInteractionSurfaceType"
             }
           },
-          "required": [
-            "body",
-            "level",
-            "title",
-            "type"
-          ],
-          "title": "NoticeExtensionInteractionSurface",
-          "type": "object"
+          "title": "NoticeExtensionInteractionSurface"
         }
       ]
     },
     "FileChange": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "content",
+            "type"
+          ],
           "properties": {
             "content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "add"
               ],
-              "title": "AddFileChangeType",
-              "type": "string"
+              "title": "AddFileChangeType"
             }
           },
+          "title": "AddFileChange"
+        },
+        {
+          "type": "object",
           "required": [
             "content",
             "type"
           ],
-          "title": "AddFileChange",
-          "type": "object"
-        },
-        {
           "properties": {
             "content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "delete"
               ],
-              "title": "DeleteFileChangeType",
-              "type": "string"
+              "title": "DeleteFileChangeType"
             }
           },
-          "required": [
-            "content",
-            "type"
-          ],
-          "title": "DeleteFileChange",
-          "type": "object"
+          "title": "DeleteFileChange"
         },
         {
+          "type": "object",
+          "required": [
+            "type",
+            "unified_diff"
+          ],
           "properties": {
             "move_path": {
               "type": [
@@ -1192,26 +1475,28 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "update"
               ],
-              "title": "UpdateFileChangeType",
-              "type": "string"
+              "title": "UpdateFileChangeType"
             },
             "unified_diff": {
               "type": "string"
             }
           },
-          "required": [
-            "type",
-            "unified_diff"
-          ],
-          "title": "UpdateFileChange",
-          "type": "object"
+          "title": "UpdateFileChange"
         }
       ]
     },
     "FileChangeRequestApprovalParams": {
+      "type": "object",
+      "required": [
+        "itemId",
+        "startedAtMs",
+        "threadId",
+        "turnId"
+      ],
       "properties": {
         "grantRoot": {
           "description": "[UNSTABLE] When set, the agent is asking the user to allow writes under this root for the remainder of the session (unclear if this is honored today).",
@@ -1232,8 +1517,8 @@
         },
         "startedAtMs": {
           "description": "Unix timestamp (in milliseconds) when this approval request started.",
-          "format": "int64",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "threadId": {
           "type": "string"
@@ -1241,26 +1526,22 @@
         "turnId": {
           "type": "string"
         }
-      },
-      "required": [
-        "itemId",
-        "startedAtMs",
-        "threadId",
-        "turnId"
-      ],
-      "type": "object"
+      }
     },
     "LegacyAppPathString": {
       "type": "string"
     },
     "McpElicitationArrayType": {
+      "type": "string",
       "enum": [
         "array"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationBooleanSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ],
       "properties": {
         "default": {
           "type": [
@@ -1284,19 +1565,20 @@
           "$ref": "#/definitions/McpElicitationBooleanType"
         }
       },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationBooleanType": {
+      "type": "string",
       "enum": [
         "boolean"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationConstOption": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "const",
+        "title"
+      ],
       "properties": {
         "const": {
           "type": "string"
@@ -1305,11 +1587,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "const",
-        "title"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationEnumSchema": {
       "anyOf": [
@@ -1325,7 +1603,11 @@
       ]
     },
     "McpElicitationLegacyTitledEnumSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "enum",
+        "type"
+      ],
       "properties": {
         "default": {
           "type": [
@@ -1340,19 +1622,19 @@
           ]
         },
         "enum": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "enumNames": {
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "title": {
           "type": [
@@ -1364,11 +1646,7 @@
           "$ref": "#/definitions/McpElicitationStringType"
         }
       },
-      "required": [
-        "enum",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationMultiSelectEnumSchema": {
       "anyOf": [
@@ -1381,14 +1659,17 @@
       ]
     },
     "McpElicitationNumberSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ],
       "properties": {
         "default": {
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         },
         "description": {
           "type": [
@@ -1397,18 +1678,18 @@
           ]
         },
         "maximum": {
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         },
         "minimum": {
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         },
         "title": {
           "type": [
@@ -1420,23 +1701,20 @@
           "$ref": "#/definitions/McpElicitationNumberType"
         }
       },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationNumberType": {
+      "type": "string",
       "enum": [
         "number",
         "integer"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationObjectType": {
+      "type": "string",
       "enum": [
         "object"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationPrimitiveSchema": {
       "anyOf": [
@@ -1455,8 +1733,12 @@
       ]
     },
     "McpElicitationSchema": {
-      "additionalProperties": false,
       "description": "Typed form schema for MCP `elicitation/create` requests.\n\nThis matches the `requestedSchema` shape from the MCP 2025-11-25 `ElicitRequestFormParams` schema.",
+      "type": "object",
+      "required": [
+        "properties",
+        "type"
+      ],
       "properties": {
         "$schema": {
           "type": [
@@ -1465,29 +1747,25 @@
           ]
         },
         "properties": {
+          "type": "object",
           "additionalProperties": {
             "$ref": "#/definitions/McpElicitationPrimitiveSchema"
-          },
-          "type": "object"
+          }
         },
         "required": {
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "type": {
           "$ref": "#/definitions/McpElicitationObjectType"
         }
       },
-      "required": [
-        "properties",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationSingleSelectEnumSchema": {
       "anyOf": [
@@ -1500,16 +1778,19 @@
       ]
     },
     "McpElicitationStringFormat": {
+      "type": "string",
       "enum": [
         "email",
         "uri",
         "date",
         "date-time"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationStringSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ],
       "properties": {
         "default": {
           "type": [
@@ -1534,20 +1815,20 @@
           ]
         },
         "maxLength": {
-          "format": "uint32",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint32",
+          "minimum": 0.0
         },
         "minLength": {
-          "format": "uint32",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint32",
+          "minimum": 0.0
         },
         "title": {
           "type": [
@@ -1559,43 +1840,44 @@
           "$ref": "#/definitions/McpElicitationStringType"
         }
       },
-      "required": [
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationStringType": {
+      "type": "string",
       "enum": [
         "string"
-      ],
-      "type": "string"
+      ]
     },
     "McpElicitationTitledEnumItems": {
-      "additionalProperties": false,
-      "properties": {
-        "anyOf": {
-          "items": {
-            "$ref": "#/definitions/McpElicitationConstOption"
-          },
-          "type": "array"
-        }
-      },
+      "type": "object",
       "required": [
         "anyOf"
       ],
-      "type": "object"
+      "properties": {
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/McpElicitationConstOption"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "McpElicitationTitledMultiSelectEnumSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "items",
+        "type"
+      ],
       "properties": {
         "default": {
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "description": {
           "type": [
@@ -1607,20 +1889,20 @@
           "$ref": "#/definitions/McpElicitationTitledEnumItems"
         },
         "maxItems": {
-          "format": "uint64",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint64",
+          "minimum": 0.0
         },
         "minItems": {
-          "format": "uint64",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint64",
+          "minimum": 0.0
         },
         "title": {
           "type": [
@@ -1632,14 +1914,14 @@
           "$ref": "#/definitions/McpElicitationArrayType"
         }
       },
-      "required": [
-        "items",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationTitledSingleSelectEnumSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "oneOf",
+        "type"
+      ],
       "properties": {
         "default": {
           "type": [
@@ -1654,10 +1936,10 @@
           ]
         },
         "oneOf": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/McpElicitationConstOption"
-          },
-          "type": "array"
+          }
         },
         "title": {
           "type": [
@@ -1669,42 +1951,42 @@
           "$ref": "#/definitions/McpElicitationStringType"
         }
       },
-      "required": [
-        "oneOf",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationUntitledEnumItems": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "enum",
+        "type"
+      ],
       "properties": {
         "enum": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "type": {
           "$ref": "#/definitions/McpElicitationStringType"
         }
       },
-      "required": [
-        "enum",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationUntitledMultiSelectEnumSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "items",
+        "type"
+      ],
       "properties": {
         "default": {
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "description": {
           "type": [
@@ -1716,20 +1998,20 @@
           "$ref": "#/definitions/McpElicitationUntitledEnumItems"
         },
         "maxItems": {
-          "format": "uint64",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint64",
+          "minimum": 0.0
         },
         "minItems": {
-          "format": "uint64",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint64",
+          "minimum": 0.0
         },
         "title": {
           "type": [
@@ -1741,14 +2023,14 @@
           "$ref": "#/definitions/McpElicitationArrayType"
         }
       },
-      "required": [
-        "items",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpElicitationUntitledSingleSelectEnumSchema": {
-      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "enum",
+        "type"
+      ],
       "properties": {
         "default": {
           "type": [
@@ -1763,10 +2045,10 @@
           ]
         },
         "enum": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "title": {
           "type": [
@@ -1778,59 +2060,63 @@
           "$ref": "#/definitions/McpElicitationStringType"
         }
       },
-      "required": [
-        "enum",
-        "type"
-      ],
-      "type": "object"
+      "additionalProperties": false
     },
     "McpServerElicitationRequestParams": {
+      "type": "object",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "message",
+            "mode",
+            "requestedSchema"
+          ],
           "properties": {
             "_meta": true,
             "message": {
               "type": "string"
             },
             "mode": {
+              "type": "string",
               "enum": [
                 "form"
-              ],
-              "type": "string"
+              ]
             },
             "requestedSchema": {
               "$ref": "#/definitions/McpElicitationSchema"
             }
-          },
+          }
+        },
+        {
+          "type": "object",
           "required": [
             "message",
             "mode",
             "requestedSchema"
           ],
-          "type": "object"
-        },
-        {
           "properties": {
             "_meta": true,
             "message": {
               "type": "string"
             },
             "mode": {
+              "type": "string",
               "enum": [
                 "openai/form"
-              ],
-              "type": "string"
+              ]
             },
             "requestedSchema": true
-          },
-          "required": [
-            "message",
-            "mode",
-            "requestedSchema"
-          ],
-          "type": "object"
+          }
         },
         {
+          "type": "object",
+          "required": [
+            "elicitationId",
+            "message",
+            "mode",
+            "url"
+          ],
           "properties": {
             "_meta": true,
             "elicitationId": {
@@ -1840,23 +2126,20 @@
               "type": "string"
             },
             "mode": {
+              "type": "string",
               "enum": [
                 "url"
-              ],
-              "type": "string"
+              ]
             },
             "url": {
               "type": "string"
             }
-          },
-          "required": [
-            "elicitationId",
-            "message",
-            "mode",
-            "url"
-          ],
-          "type": "object"
+          }
         }
+      ],
+      "required": [
+        "serverName",
+        "threadId"
       ],
       "properties": {
         "serverName": {
@@ -1872,25 +2155,27 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "serverName",
-        "threadId"
-      ],
-      "type": "object"
+      }
     },
     "ModelRouterSettingsHostAction": {
       "description": "Explicit host capabilities available to model-router settings scripts.",
+      "type": "string",
       "enum": [
         "open-report",
         "arm-ab",
         "disable-ab"
-      ],
-      "type": "string"
+      ]
     },
     "ParsedCommand": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "cmd",
+            "name",
+            "path",
+            "type"
+          ],
           "properties": {
             "cmd": {
               "type": "string"
@@ -1903,23 +2188,21 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "read"
               ],
-              "title": "ReadParsedCommandType",
-              "type": "string"
+              "title": "ReadParsedCommandType"
             }
           },
-          "required": [
-            "cmd",
-            "name",
-            "path",
-            "type"
-          ],
-          "title": "ReadParsedCommand",
-          "type": "object"
+          "title": "ReadParsedCommand"
         },
         {
+          "type": "object",
+          "required": [
+            "cmd",
+            "type"
+          ],
           "properties": {
             "cmd": {
               "type": "string"
@@ -1931,21 +2214,21 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "list_files"
               ],
-              "title": "ListFilesParsedCommandType",
-              "type": "string"
+              "title": "ListFilesParsedCommandType"
             }
           },
+          "title": "ListFilesParsedCommand"
+        },
+        {
+          "type": "object",
           "required": [
             "cmd",
             "type"
           ],
-          "title": "ListFilesParsedCommand",
-          "type": "object"
-        },
-        {
           "properties": {
             "cmd": {
               "type": "string"
@@ -1963,44 +2246,40 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "search"
               ],
-              "title": "SearchParsedCommandType",
-              "type": "string"
+              "title": "SearchParsedCommandType"
             }
           },
+          "title": "SearchParsedCommand"
+        },
+        {
+          "type": "object",
           "required": [
             "cmd",
             "type"
           ],
-          "title": "SearchParsedCommand",
-          "type": "object"
-        },
-        {
           "properties": {
             "cmd": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "unknown"
               ],
-              "title": "UnknownParsedCommandType",
-              "type": "string"
+              "title": "UnknownParsedCommandType"
             }
           },
-          "required": [
-            "cmd",
-            "type"
-          ],
-          "title": "UnknownParsedCommand",
-          "type": "object"
+          "title": "UnknownParsedCommand"
         }
       ]
     },
     "RemoteSessionControlAction": {
       "description": "Fixed broker actions permitted through the remote-agent extension.",
+      "type": "string",
       "enum": [
         "attach",
         "read",
@@ -2008,11 +2287,16 @@
         "steer",
         "cancel",
         "detach"
-      ],
-      "type": "string"
+      ]
     },
     "RemoteSessionControlParams": {
       "description": "Requests one broker operation from the remote-agent extension.",
+      "type": "object",
+      "required": [
+        "action",
+        "hostId",
+        "threadId"
+      ],
       "properties": {
         "action": {
           "$ref": "#/definitions/RemoteSessionControlAction"
@@ -2033,12 +2317,12 @@
           "type": "string"
         },
         "limit": {
-          "format": "uint32",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint32",
+          "minimum": 0.0
         },
         "message": {
           "type": [
@@ -2049,13 +2333,7 @@
         "threadId": {
           "type": "string"
         }
-      },
-      "required": [
-        "action",
-        "hostId",
-        "threadId"
-      ],
-      "type": "object"
+      }
     },
     "RequestId": {
       "anyOf": [
@@ -2063,8 +2341,8 @@
           "type": "string"
         },
         {
-          "format": "int64",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         }
       ]
     },
@@ -2073,6 +2351,11 @@
     },
     "ToolRequestUserInputOption": {
       "description": "EXPERIMENTAL. Defines a single selectable option for request_user_input.",
+      "type": "object",
+      "required": [
+        "description",
+        "label"
+      ],
       "properties": {
         "description": {
           "type": "string"
@@ -2080,33 +2363,35 @@
         "label": {
           "type": "string"
         }
-      },
-      "required": [
-        "description",
-        "label"
-      ],
-      "type": "object"
+      }
     },
     "ToolRequestUserInputParams": {
       "description": "EXPERIMENTAL. Params sent with a request_user_input event.",
+      "type": "object",
+      "required": [
+        "itemId",
+        "questions",
+        "threadId",
+        "turnId"
+      ],
       "properties": {
         "autoResolutionMs": {
           "default": null,
-          "format": "uint64",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint64",
+          "minimum": 0.0
         },
         "itemId": {
           "type": "string"
         },
         "questions": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ToolRequestUserInputQuestion"
-          },
-          "type": "array"
+          }
         },
         "threadId": {
           "type": "string"
@@ -2114,17 +2399,16 @@
         "turnId": {
           "type": "string"
         }
-      },
-      "required": [
-        "itemId",
-        "questions",
-        "threadId",
-        "turnId"
-      ],
-      "type": "object"
+      }
     },
     "ToolRequestUserInputQuestion": {
       "description": "EXPERIMENTAL. Represents one request_user_input question and its required options.",
+      "type": "object",
+      "required": [
+        "header",
+        "id",
+        "question"
+      ],
       "properties": {
         "header": {
           "type": "string"
@@ -2141,302 +2425,18 @@
           "type": "boolean"
         },
         "options": {
-          "items": {
-            "$ref": "#/definitions/ToolRequestUserInputOption"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "$ref": "#/definitions/ToolRequestUserInputOption"
+          }
         },
         "question": {
           "type": "string"
         }
-      },
-      "required": [
-        "header",
-        "id",
-        "question"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "description": "Request initiated from the server and sent to the client.",
-  "oneOf": [
-    {
-      "description": "NEW APIs Sent when approval is requested for a specific command execution. This request is used for Turns started via turn/start.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "item/commandExecution/requestApproval"
-          ],
-          "title": "Item/commandExecution/requestApprovalRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/CommandExecutionRequestApprovalParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Item/commandExecution/requestApprovalRequest",
-      "type": "object"
-    },
-    {
-      "description": "Sent when approval is requested for a specific file change. This request is used for Turns started via turn/start.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "item/fileChange/requestApproval"
-          ],
-          "title": "Item/fileChange/requestApprovalRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/FileChangeRequestApprovalParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Item/fileChange/requestApprovalRequest",
-      "type": "object"
-    },
-    {
-      "description": "EXPERIMENTAL - Request input from the user for a tool call.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "item/tool/requestUserInput"
-          ],
-          "title": "Item/tool/requestUserInputRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/ToolRequestUserInputParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Item/tool/requestUserInputRequest",
-      "type": "object"
-    },
-    {
-      "description": "Request input for an MCP server elicitation.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "mcpServer/elicitation/request"
-          ],
-          "title": "McpServer/elicitation/requestRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/McpServerElicitationRequestParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "McpServer/elicitation/requestRequest",
-      "type": "object"
-    },
-    {
-      "description": "Request a constrained interaction from a scripted extension.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "item/extensionInteraction/request"
-          ],
-          "title": "Item/extensionInteraction/requestRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/ExtensionInteractionRequestParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Item/extensionInteraction/requestRequest",
-      "type": "object"
-    },
-    {
-      "description": "Execute a dynamic tool call on the client.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "item/tool/call"
-          ],
-          "title": "Item/tool/callRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/DynamicToolCallParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Item/tool/callRequest",
-      "type": "object"
-    },
-    {
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "account/chatgptAuthTokens/refresh"
-          ],
-          "title": "Account/chatgptAuthTokens/refreshRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/ChatgptAuthTokensRefreshParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "Account/chatgptAuthTokens/refreshRequest",
-      "type": "object"
-    },
-    {
-      "description": "Read the current time from an external clock owned by the client.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "currentTime/read"
-          ],
-          "title": "CurrentTime/readRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/CurrentTimeReadParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "CurrentTime/readRequest",
-      "type": "object"
-    },
-    {
-      "description": "Request a fixed remote session operation from the remote-agent extension.",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "remoteSession/control"
-          ],
-          "title": "RemoteSession/controlRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/RemoteSessionControlParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "RemoteSession/controlRequest",
-      "type": "object"
-    },
-    {
-      "description": "DEPRECATED APIs below Request to approve a patch. This request is used for Turns started via the legacy APIs (i.e. SendUserTurn, SendUserMessage).",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "applyPatchApproval"
-          ],
-          "title": "ApplyPatchApprovalRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/ApplyPatchApprovalParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "ApplyPatchApprovalRequest",
-      "type": "object"
-    },
-    {
-      "description": "Request to exec a command. This request is used for Turns started via the legacy APIs (i.e. SendUserTurn, SendUserMessage).",
-      "properties": {
-        "id": {
-          "$ref": "#/definitions/RequestId"
-        },
-        "method": {
-          "enum": [
-            "execCommandApproval"
-          ],
-          "title": "ExecCommandApprovalRequestMethod",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/definitions/ExecCommandApprovalParams"
-        }
-      },
-      "required": [
-        "id",
-        "method",
-        "params"
-      ],
-      "title": "ExecCommandApprovalRequest",
-      "type": "object"
-    }
-  ],
-  "title": "ServerRequest"
+  }
 }

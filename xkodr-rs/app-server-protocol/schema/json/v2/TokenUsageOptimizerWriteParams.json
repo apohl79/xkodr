@@ -1,15 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "TokenUsageOptimizerLevel": {
-      "enum": [
-        "conservative",
-        "balanced",
-        "aggressive"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "TokenUsageOptimizerWriteParams",
+  "type": "object",
   "properties": {
     "enabled": {
       "type": [
@@ -37,6 +29,14 @@
       "type": "boolean"
     }
   },
-  "title": "TokenUsageOptimizerWriteParams",
-  "type": "object"
+  "definitions": {
+    "TokenUsageOptimizerLevel": {
+      "type": "string",
+      "enum": [
+        "conservative",
+        "balanced",
+        "aggressive"
+      ]
+    }
+  }
 }

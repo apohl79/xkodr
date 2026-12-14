@@ -1,8 +1,34 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SessionScriptUpdatedNotification",
+  "type": "object",
+  "required": [
+    "registrationId",
+    "revision",
+    "session"
+  ],
+  "properties": {
+    "registrationId": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0.0
+    },
+    "session": {
+      "$ref": "#/definitions/SessionScriptSession"
+    }
+  },
   "definitions": {
     "SessionScriptSession": {
       "description": "Stable session fields a script may cache until the next replacement update.",
+      "type": "object",
+      "required": [
+        "cwd",
+        "sessionId",
+        "threadId"
+      ],
       "properties": {
         "cwd": {
           "type": "string"
@@ -31,33 +57,7 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "cwd",
-        "sessionId",
-        "threadId"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "registrationId": {
-      "type": "string"
-    },
-    "revision": {
-      "format": "uint64",
-      "minimum": 0.0,
-      "type": "integer"
-    },
-    "session": {
-      "$ref": "#/definitions/SessionScriptSession"
-    }
-  },
-  "required": [
-    "registrationId",
-    "revision",
-    "session"
-  ],
-  "title": "SessionScriptUpdatedNotification",
-  "type": "object"
+  }
 }

@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadWebUiOpenParams",
   "description": "Opens a loopback browser view of an active TUI session.",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
   "properties": {
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadWebUiOpenParams",
-  "type": "object"
+  }
 }

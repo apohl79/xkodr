@@ -1,14 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SessionExtensionListParams",
   "description": "Reads the approved session-extension commands for one loaded root thread.",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
   "properties": {
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "threadId"
-  ],
-  "title": "SessionExtensionListParams",
-  "type": "object"
+  }
 }

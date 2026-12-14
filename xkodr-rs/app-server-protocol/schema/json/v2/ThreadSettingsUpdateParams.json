@@ -1,5 +1,126 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadSettingsUpdateParams",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
+  "properties": {
+    "approvalPolicy": {
+      "description": "Override the approval policy for subsequent turns.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AskForApproval"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "collaborationMode": {
+      "description": "EXPERIMENTAL - Set a pre-set collaboration mode for subsequent turns.\n\nFor `collaboration_mode.settings.developer_instructions`, `null` means \"use the built-in instructions for the selected mode\".",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/CollaborationMode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cwd": {
+      "description": "Override the working directory for subsequent turns.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effort": {
+      "description": "Override the reasoning effort for subsequent turns.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ReasoningEffort"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "environmentVariables": {
+      "description": "Replace the process environment source for subsequent tool calls in this thread. Omitted leaves the current source unchanged.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "model": {
+      "description": "Override the model for subsequent turns.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modelProvider": {
+      "description": "Override the model provider for subsequent turns. Switching providers changes the API endpoint and auth mechanism used for model inference requests.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "multiAgentMode": {
+      "description": "@deprecated Ignored. Use `effort: \"ultra\"` for proactive multi-agent behavior.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/MultiAgentMode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "permissions": {
+      "description": "Select a named permissions profile id for subsequent turns. Cannot be combined with `sandboxPolicy`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sandboxPolicy": {
+      "description": "Override the sandbox policy for subsequent turns.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SandboxPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "serviceTier": {
+      "description": "Override the service tier for subsequent turns. `null` clears the current service tier; omission leaves it unchanged.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "summary": {
+      "description": "Override the reasoning summary for subsequent turns.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ReasoningSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "threadId": {
+      "type": "string"
+    }
+  },
   "definitions": {
     "AbsolutePathBuf": {
       "description": "A path that is guaranteed to be absolute and normalized (though it is not guaranteed to be canonicalized or exist on the filesystem).\n\nIMPORTANT: When deserializing an `AbsolutePathBuf`, a base path must be set using [AbsolutePathBufGuard::new]. If no base path is set, the deserialization will fail unless the path being deserialized is already absolute.",
@@ -8,17 +129,26 @@
     "AskForApproval": {
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "untrusted",
             "on-request",
             "never"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "granular"
+          ],
           "properties": {
             "granular": {
+              "type": "object",
+              "required": [
+                "mcp_elicitations",
+                "rules",
+                "sandbox_approval"
+              ],
               "properties": {
                 "mcp_elicitations": {
                   "type": "boolean"
@@ -33,25 +163,21 @@
                   "default": false,
                   "type": "boolean"
                 }
-              },
-              "required": [
-                "mcp_elicitations",
-                "rules",
-                "sandbox_approval"
-              ],
-              "type": "object"
+              }
             }
           },
-          "required": [
-            "granular"
-          ],
-          "title": "GranularAskForApproval",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "GranularAskForApproval"
         }
       ]
     },
     "CollaborationMode": {
       "description": "Collaboration mode for a Xkodr session.",
+      "type": "object",
+      "required": [
+        "mode",
+        "settings"
+      ],
       "properties": {
         "mode": {
           "$ref": "#/definitions/ModeKind"
@@ -59,141 +185,140 @@
         "settings": {
           "$ref": "#/definitions/Settings"
         }
-      },
-      "required": [
-        "mode",
-        "settings"
-      ],
-      "type": "object"
+      }
     },
     "ModeKind": {
       "description": "Initial collaboration mode to use when the TUI starts.",
+      "type": "string",
       "enum": [
         "plan",
         "default"
-      ],
-      "type": "string"
+      ]
     },
     "MultiAgentMode": {
       "description": "Controls the effective multi-agent delegation instructions for a turn. `custom` means the configured mode hint defines the policy instead of a built-in policy.",
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "explicitRequestOnly",
             "proactive"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "custom"
+          ],
           "properties": {
             "custom": {
               "type": "string"
             }
           },
-          "required": [
-            "custom"
-          ],
-          "title": "CustomMultiAgentMode",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "CustomMultiAgentMode"
         }
       ]
     },
     "NetworkAccess": {
+      "type": "string",
       "enum": [
         "restricted",
         "enabled"
-      ],
-      "type": "string"
+      ]
     },
     "ReasoningEffort": {
       "description": "A non-empty reasoning effort value advertised by the model.",
-      "minLength": 1,
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ReasoningSummary": {
       "description": "A summary of the reasoning performed by the model. This can be useful for debugging and understanding the model's reasoning process. See https://platform.openai.com/docs/guides/reasoning?api-mode=responses#reasoning-summaries",
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "auto",
             "concise",
             "detailed"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "Option to disable reasoning summaries.",
+          "type": "string",
           "enum": [
             "none"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
     "SandboxPolicy": {
       "oneOf": [
         {
-          "properties": {
-            "type": {
-              "enum": [
-                "dangerFullAccess"
-              ],
-              "title": "DangerFullAccessSandboxPolicyType",
-              "type": "string"
-            }
-          },
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "DangerFullAccessSandboxPolicy",
-          "type": "object"
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "dangerFullAccess"
+              ],
+              "title": "DangerFullAccessSandboxPolicyType"
+            }
+          },
+          "title": "DangerFullAccessSandboxPolicy"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "networkAccess": {
               "default": false,
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "readOnly"
               ],
-              "title": "ReadOnlySandboxPolicyType",
-              "type": "string"
+              "title": "ReadOnlySandboxPolicyType"
             }
           },
+          "title": "ReadOnlySandboxPolicy"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ReadOnlySandboxPolicy",
-          "type": "object"
-        },
-        {
           "properties": {
             "networkAccess": {
+              "default": "restricted",
               "allOf": [
                 {
                   "$ref": "#/definitions/NetworkAccess"
                 }
-              ],
-              "default": "restricted"
+              ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "externalSandbox"
               ],
-              "title": "ExternalSandboxSandboxPolicyType",
-              "type": "string"
+              "title": "ExternalSandboxSandboxPolicyType"
             }
           },
+          "title": "ExternalSandboxSandboxPolicy"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ExternalSandboxSandboxPolicy",
-          "type": "object"
-        },
-        {
           "properties": {
             "excludeSlashTmp": {
               "default": false,
@@ -208,30 +333,30 @@
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "workspaceWrite"
               ],
-              "title": "WorkspaceWriteSandboxPolicyType",
-              "type": "string"
+              "title": "WorkspaceWriteSandboxPolicyType"
             },
             "writableRoots": {
               "default": [],
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/AbsolutePathBuf"
-              },
-              "type": "array"
+              }
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "WorkspaceWriteSandboxPolicy",
-          "type": "object"
+          "title": "WorkspaceWriteSandboxPolicy"
         }
       ]
     },
     "Settings": {
       "description": "Settings for a collaboration mode.",
+      "type": "object",
+      "required": [
+        "model"
+      ],
       "properties": {
         "developer_instructions": {
           "type": [
@@ -252,132 +377,7 @@
             }
           ]
         }
-      },
-      "required": [
-        "model"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "approvalPolicy": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/AskForApproval"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Override the approval policy for subsequent turns."
-    },
-    "collaborationMode": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/CollaborationMode"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "EXPERIMENTAL - Set a pre-set collaboration mode for subsequent turns.\n\nFor `collaboration_mode.settings.developer_instructions`, `null` means \"use the built-in instructions for the selected mode\"."
-    },
-    "cwd": {
-      "description": "Override the working directory for subsequent turns.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "effort": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/ReasoningEffort"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Override the reasoning effort for subsequent turns."
-    },
-    "environmentVariables": {
-      "additionalProperties": {
-        "type": "string"
-      },
-      "description": "Replace the process environment source for subsequent tool calls in this thread. Omitted leaves the current source unchanged.",
-      "type": [
-        "object",
-        "null"
-      ]
-    },
-    "model": {
-      "description": "Override the model for subsequent turns.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "modelProvider": {
-      "description": "Override the model provider for subsequent turns. Switching providers changes the API endpoint and auth mechanism used for model inference requests.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "multiAgentMode": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/MultiAgentMode"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "@deprecated Ignored. Use `effort: \"ultra\"` for proactive multi-agent behavior."
-    },
-    "permissions": {
-      "description": "Select a named permissions profile id for subsequent turns. Cannot be combined with `sandboxPolicy`.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "sandboxPolicy": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/SandboxPolicy"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Override the sandbox policy for subsequent turns."
-    },
-    "serviceTier": {
-      "description": "Override the service tier for subsequent turns. `null` clears the current service tier; omission leaves it unchanged.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "summary": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/ReasoningSummary"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Override the reasoning summary for subsequent turns."
-    },
-    "threadId": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadSettingsUpdateParams",
-  "type": "object"
+  }
 }

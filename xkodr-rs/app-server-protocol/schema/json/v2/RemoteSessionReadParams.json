@@ -1,6 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RemoteSessionReadParams",
   "description": "Reads one locally registered remote session.",
+  "type": "object",
+  "required": [
+    "remoteSessionId",
+    "threadId"
+  ],
   "properties": {
     "cursor": {
       "type": [
@@ -9,12 +15,12 @@
       ]
     },
     "limit": {
-      "format": "uint32",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint32",
+      "minimum": 0.0
     },
     "remoteSessionId": {
       "type": "string"
@@ -22,11 +28,5 @@
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "remoteSessionId",
-    "threadId"
-  ],
-  "title": "RemoteSessionReadParams",
-  "type": "object"
+  }
 }

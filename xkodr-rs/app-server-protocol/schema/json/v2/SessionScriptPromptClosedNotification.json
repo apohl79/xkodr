@@ -1,18 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "SessionScriptPromptClosedReason": {
-      "enum": [
-        "answered",
-        "cancelled",
-        "expired",
-        "turnEnded",
-        "responderDisconnected",
-        "superseded"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "SessionScriptPromptClosedNotification",
+  "type": "object",
+  "required": [
+    "promptId",
+    "reason",
+    "registrationId"
+  ],
   "properties": {
     "promptId": {
       "type": "string"
@@ -24,11 +18,17 @@
       "type": "string"
     }
   },
-  "required": [
-    "promptId",
-    "reason",
-    "registrationId"
-  ],
-  "title": "SessionScriptPromptClosedNotification",
-  "type": "object"
+  "definitions": {
+    "SessionScriptPromptClosedReason": {
+      "type": "string",
+      "enum": [
+        "answered",
+        "cancelled",
+        "expired",
+        "turnEnded",
+        "responderDisconnected",
+        "superseded"
+      ]
+    }
+  }
 }

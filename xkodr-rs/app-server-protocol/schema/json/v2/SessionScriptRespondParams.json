@@ -1,62 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "SessionScriptPromptResponse": {
-      "oneOf": [
-        {
-          "properties": {
-            "answers": {
-              "additionalProperties": {
-                "$ref": "#/definitions/SessionScriptRequestUserInputAnswer"
-              },
-              "type": "object"
-            },
-            "kind": {
-              "enum": [
-                "requestUserInput"
-              ],
-              "type": "string"
-            }
-          },
-          "required": [
-            "answers",
-            "kind"
-          ],
-          "type": "object"
-        },
-        {
-          "properties": {
-            "kind": {
-              "enum": [
-                "approval"
-              ],
-              "type": "string"
-            },
-            "response": true
-          },
-          "required": [
-            "kind",
-            "response"
-          ],
-          "type": "object"
-        }
-      ]
-    },
-    "SessionScriptRequestUserInputAnswer": {
-      "properties": {
-        "answers": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "answers"
-      ],
-      "type": "object"
-    }
-  },
+  "title": "SessionScriptRespondParams",
+  "type": "object",
+  "required": [
+    "promptId",
+    "registrationId",
+    "response",
+    "responseLease"
+  ],
   "properties": {
     "promptId": {
       "type": "string"
@@ -71,12 +22,61 @@
       "type": "string"
     }
   },
-  "required": [
-    "promptId",
-    "registrationId",
-    "response",
-    "responseLease"
-  ],
-  "title": "SessionScriptRespondParams",
-  "type": "object"
+  "definitions": {
+    "SessionScriptPromptResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "answers",
+            "kind"
+          ],
+          "properties": {
+            "answers": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/definitions/SessionScriptRequestUserInputAnswer"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "requestUserInput"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "response"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "approval"
+              ]
+            },
+            "response": true
+          }
+        }
+      ]
+    },
+    "SessionScriptRequestUserInputAnswer": {
+      "type": "object",
+      "required": [
+        "answers"
+      ],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
 }

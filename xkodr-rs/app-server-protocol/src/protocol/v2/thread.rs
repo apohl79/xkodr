@@ -762,8 +762,12 @@ v2_enum_from_core! {
 #[ts(export_to = "v2/")]
 pub struct ThreadGoal {
     pub thread_id: String,
+    pub goal_id: String,
     pub objective: String,
     pub status: ThreadGoalStatus,
+    #[ts(type = "number")]
+    pub revision: i64,
+    pub blocked_reason: Option<String>,
     #[ts(type = "number | null")]
     pub token_budget: Option<i64>,
     #[ts(type = "number")]
@@ -780,8 +784,11 @@ impl From<xkodr_protocol::protocol::ThreadGoal> for ThreadGoal {
     fn from(value: xkodr_protocol::protocol::ThreadGoal) -> Self {
         Self {
             thread_id: value.thread_id.to_string(),
+            goal_id: value.goal_id.unwrap_or_default(),
             objective: value.objective,
             status: value.status.into(),
+            revision: value.updated_at.saturating_mul(1_000),
+            blocked_reason: None,
             token_budget: value.token_budget,
             tokens_used: value.tokens_used,
             time_used_seconds: value.time_used_seconds,
@@ -789,6 +796,55 @@ impl From<xkodr_protocol::protocol::ThreadGoal> for ThreadGoal {
             updated_at: value.updated_at,
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadGoalResumeParams {
+    pub thread_id: String,
+    pub goal_id: String,
+    #[ts(type = "number")]
+    pub expected_revision: i64,
+    pub resolution: String,
+    pub request_id: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadGoalResumeResponse {
+    pub goal_active: bool,
+    pub turn_disposition: ThreadGoalResumeTurnDisposition,
+    pub goal: ThreadGoal,
+    pub scheduling_error: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadGoalResetParams {
+    pub thread_id: String,
+    pub goal_id: String,
+    #[ts(type = "number")]
+    pub expected_revision: i64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadGoalResetResponse {
+    pub goal: ThreadGoal,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub enum ThreadGoalResumeTurnDisposition {
+    Queued,
+    Started,
+    AlreadyRunning,
+    NotScheduled,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, JsonSchema, TS)]

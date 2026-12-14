@@ -1,18 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadVoiceEndOfUtteranceResponse",
+  "type": "object",
+  "required": [
+    "endOfUtterance",
+    "probability"
+  ],
   "properties": {
     "endOfUtterance": {
       "type": "boolean"
     },
     "probability": {
-      "format": "double",
-      "type": "number"
+      "type": "number",
+      "format": "double"
     }
-  },
-  "required": [
-    "endOfUtterance",
-    "probability"
-  ],
-  "title": "ThreadVoiceEndOfUtteranceResponse",
-  "type": "object"
+  }
 }

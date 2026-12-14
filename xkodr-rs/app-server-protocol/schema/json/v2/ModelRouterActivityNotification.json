@@ -1,22 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ModelRouterActivityState": {
-      "enum": [
-        "started",
-        "finished"
-      ],
-      "type": "string"
-    },
-    "ModelRouterScope": {
-      "enum": [
-        "root",
-        "subagent"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ModelRouterActivityNotification",
   "description": "Transient local model-router classification lifecycle update.",
+  "type": "object",
+  "required": [
+    "scope",
+    "state",
+    "threadId",
+    "turnId"
+  ],
   "properties": {
     "scope": {
       "$ref": "#/definitions/ModelRouterScope"
@@ -31,12 +23,20 @@
       "type": "string"
     }
   },
-  "required": [
-    "scope",
-    "state",
-    "threadId",
-    "turnId"
-  ],
-  "title": "ModelRouterActivityNotification",
-  "type": "object"
+  "definitions": {
+    "ModelRouterActivityState": {
+      "type": "string",
+      "enum": [
+        "started",
+        "finished"
+      ]
+    },
+    "ModelRouterScope": {
+      "type": "string",
+      "enum": [
+        "root",
+        "subagent"
+      ]
+    }
+  }
 }

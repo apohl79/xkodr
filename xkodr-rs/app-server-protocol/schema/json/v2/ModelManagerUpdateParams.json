@@ -1,14 +1,16 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ReasoningEffort": {
-      "description": "A non-empty reasoning effort value advertised by the model.",
-      "minLength": 1,
-      "type": "string"
-    }
-  },
+  "title": "ModelManagerUpdateParams",
   "oneOf": [
     {
+      "type": "object",
+      "required": [
+        "default_model",
+        "default_reasoning_effort",
+        "fast_model",
+        "provider_id",
+        "type"
+      ],
       "properties": {
         "default_model": {
           "type": "string"
@@ -23,54 +25,17 @@
           "type": "string"
         },
         "type": {
+          "type": "string",
           "enum": [
             "providerDefaults"
           ],
-          "title": "ProviderDefaultsv2::ModelManagerUpdateParamsType",
-          "type": "string"
+          "title": "ProviderDefaultsv2::ModelManagerUpdateParamsType"
         }
       },
-      "required": [
-        "default_model",
-        "default_reasoning_effort",
-        "fast_model",
-        "provider_id",
-        "type"
-      ],
-      "title": "ProviderDefaultsv2::ModelManagerUpdateParams",
-      "type": "object"
+      "title": "ProviderDefaultsv2::ModelManagerUpdateParams"
     },
     {
-      "properties": {
-        "auto_compact_token_limit": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "base_instructions": {
-          "type": "string"
-        },
-        "context_window": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "max_context_window": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "model_id": {
-          "type": "string"
-        },
-        "provider_id": {
-          "type": "string"
-        },
-        "type": {
-          "enum": [
-            "modelSettings"
-          ],
-          "title": "ModelSettingsv2::ModelManagerUpdateParamsType",
-          "type": "string"
-        }
-      },
+      "type": "object",
       "required": [
         "auto_compact_token_limit",
         "base_instructions",
@@ -80,9 +45,44 @@
         "provider_id",
         "type"
       ],
-      "title": "ModelSettingsv2::ModelManagerUpdateParams",
-      "type": "object"
+      "properties": {
+        "auto_compact_token_limit": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "base_instructions": {
+          "type": "string"
+        },
+        "context_window": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "max_context_window": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "modelSettings"
+          ],
+          "title": "ModelSettingsv2::ModelManagerUpdateParamsType"
+        }
+      },
+      "title": "ModelSettingsv2::ModelManagerUpdateParams"
     }
   ],
-  "title": "ModelManagerUpdateParams"
+  "definitions": {
+    "ReasoningEffort": {
+      "description": "A non-empty reasoning effort value advertised by the model.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
 }

@@ -1,5 +1,11 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadVoiceLiveSessionParams",
+  "type": "object",
+  "required": [
+    "sdp",
+    "threadId"
+  ],
   "properties": {
     "sdp": {
       "type": "string"
@@ -13,11 +19,5 @@
         "null"
       ]
     }
-  },
-  "required": [
-    "sdp",
-    "threadId"
-  ],
-  "title": "ThreadVoiceLiveSessionParams",
-  "type": "object"
+  }
 }

@@ -1,36 +1,21 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModelManagerReadResponse",
+  "type": "object",
+  "required": [
+    "providers"
+  ],
+  "properties": {
+    "providers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ManagedProviderSettings"
+      }
+    }
+  },
   "definitions": {
     "ManagedModelSettings": {
-      "properties": {
-        "autoCompactTokenLimit": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "baseInstructions": {
-          "type": "string"
-        },
-        "contextWindow": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "displayName": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "maxContextWindow": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "supportedReasoningEfforts": {
-          "items": {
-            "$ref": "#/definitions/ReasoningEffort"
-          },
-          "type": "array"
-        }
-      },
+      "type": "object",
       "required": [
         "autoCompactTokenLimit",
         "baseInstructions",
@@ -40,9 +25,49 @@
         "maxContextWindow",
         "supportedReasoningEfforts"
       ],
-      "type": "object"
+      "properties": {
+        "autoCompactTokenLimit": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "baseInstructions": {
+          "type": "string"
+        },
+        "contextWindow": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "maxContextWindow": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "supportedReasoningEfforts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ReasoningEffort"
+          }
+        }
+      }
     },
     "ManagedProviderSettings": {
+      "type": "object",
+      "required": [
+        "apiKeyConfigured",
+        "defaultModel",
+        "defaultReasoningEffort",
+        "displayName",
+        "fastModel",
+        "id",
+        "models",
+        "oauthConfigured",
+        "oauthSupported"
+      ],
       "properties": {
         "apiKeyConfigured": {
           "type": "boolean"
@@ -63,10 +88,10 @@
           "type": "string"
         },
         "models": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ManagedModelSettings"
-          },
-          "type": "array"
+          }
         },
         "oauthConfigured": {
           "type": "boolean"
@@ -74,37 +99,12 @@
         "oauthSupported": {
           "type": "boolean"
         }
-      },
-      "required": [
-        "apiKeyConfigured",
-        "defaultModel",
-        "defaultReasoningEffort",
-        "displayName",
-        "fastModel",
-        "id",
-        "models",
-        "oauthConfigured",
-        "oauthSupported"
-      ],
-      "type": "object"
+      }
     },
     "ReasoningEffort": {
       "description": "A non-empty reasoning effort value advertised by the model.",
-      "minLength": 1,
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     }
-  },
-  "properties": {
-    "providers": {
-      "items": {
-        "$ref": "#/definitions/ManagedProviderSettings"
-      },
-      "type": "array"
-    }
-  },
-  "required": [
-    "providers"
-  ],
-  "title": "ModelManagerReadResponse",
-  "type": "object"
+  }
 }

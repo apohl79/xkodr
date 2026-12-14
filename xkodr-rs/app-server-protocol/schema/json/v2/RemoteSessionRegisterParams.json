@@ -1,6 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RemoteSessionRegisterParams",
   "description": "Registers a remote identity from the host-managed remote-agent extension.",
+  "type": "object",
+  "required": [
+    "hostId",
+    "registrationId",
+    "remoteThreadId"
+  ],
   "properties": {
     "hostId": {
       "type": "string"
@@ -17,12 +24,5 @@
     "remoteThreadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "hostId",
-    "registrationId",
-    "remoteThreadId"
-  ],
-  "title": "RemoteSessionRegisterParams",
-  "type": "object"
+  }
 }

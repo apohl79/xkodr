@@ -356,6 +356,52 @@ class SessionOperations:
             raise BrokerError.limit_exceeded()
         return result
 
+    def goal_status(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        request = validate_session_params("session/goal/status", request)
+        thread_id = self._thread_request(request)
+        thread = self._allowed_thread(thread_id)
+        response = self._controller._thread_goal_get(thread_id)
+        goal = response.get("goal")
+        if goal is not None:
+            if not isinstance(goal, Mapping):
+                raise BrokerError.internal()
+            goal = {
+                "goalId": goal.get("goalId"),
+                "status": goal.get("status"),
+                "revision": goal.get("revision"),
+                "blockedReason": goal.get("blockedReason"),
+                "tokenBudget": goal.get("tokenBudget"),
+            }
+        result: dict[str, Any] = {
+            "threadId": thread_id,
+            "isRunning": _is_running(thread),
+            "status": _status_name(thread),
+            "goal": goal,
+        }
+        if result["isRunning"] and (active_turn_id := _active_turn_id(thread)):
+            result["activeTurnId"] = active_turn_id
+        if _encoded_size(result) > self._max_result_bytes:
+            raise BrokerError.limit_exceeded()
+        return result
+
+    def goal_resume(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        request = validate_session_params("session/goal/resume", request)
+        thread_id = _identifier(request["threadId"])
+        self._allowed_thread(thread_id)
+        ensure = getattr(self._controller, "_thread_goal_resume", None)
+        if not callable(ensure):
+            raise BrokerError.unavailable()
+        result = ensure(
+            thread_id,
+            goal_id=request["goalId"],
+            expected_revision=request["expectedRevision"],
+            resolution=request["resolution"],
+            request_id=request["requestId"],
+        )
+        if _encoded_size(result) > self._max_result_bytes:
+            raise BrokerError.limit_exceeded()
+        return result
+
     def wait(self, request: Mapping[str, Any]) -> dict[str, Any]:
         return self._wait_interruptible(request, None)
 

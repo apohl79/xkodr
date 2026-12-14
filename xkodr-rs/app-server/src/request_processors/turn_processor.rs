@@ -155,6 +155,58 @@ struct ThreadSettingsBuildParams {
 }
 
 impl TurnRequestProcessor {
+    pub(crate) async fn resume_goal_with_resolution(
+        &self,
+        request_id: ConnectionRequestId,
+        thread_id: String,
+        request_idempotency_key: String,
+        resolution: String,
+    ) -> Result<ThreadGoalResumeTurnDisposition, JSONRPCErrorError> {
+        let parsed_thread_id = ThreadId::from_string(&thread_id)
+            .map_err(|err| invalid_request(format!("invalid thread id: {err}")))?;
+        let thread_state = self
+            .thread_state_manager
+            .thread_state(parsed_thread_id)
+            .await;
+        let active_turn = {
+            let thread_state = thread_state.lock().await;
+            thread_state.active_turn_snapshot()
+        };
+        let input = vec![V2UserInput::Text {
+            text: resolution,
+            text_elements: vec![],
+        }];
+        if let Some(active_turn) = active_turn {
+            self.turn_steer(
+                &request_id,
+                TurnSteerParams {
+                    thread_id,
+                    client_user_message_id: Some(request_idempotency_key),
+                    input,
+                    expected_turn_id: active_turn.id,
+                    ..Default::default()
+                },
+            )
+            .await?;
+            Ok(ThreadGoalResumeTurnDisposition::AlreadyRunning)
+        } else {
+            self.turn_start(
+                request_id,
+                TurnStartParams {
+                    thread_id,
+                    client_user_message_id: Some(request_idempotency_key),
+                    input,
+                    ..Default::default()
+                },
+                None,
+                None,
+                /*supports_openai_form_elicitation*/ false,
+            )
+            .await?;
+            Ok(ThreadGoalResumeTurnDisposition::Queued)
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         thread_manager: Arc<ThreadManager>,

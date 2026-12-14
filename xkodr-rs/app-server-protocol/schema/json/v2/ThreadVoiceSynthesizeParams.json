@@ -1,20 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ThreadVoiceProvider": {
-      "enum": [
-        "local",
-        "live",
-        "deepgram"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ThreadVoiceSynthesizeParams",
+  "type": "object",
+  "required": [
+    "locale",
+    "text",
+    "threadId"
+  ],
   "properties": {
     "locale": {
       "type": "string"
     },
     "provider": {
+      "description": "Omit to use local speech synthesis.",
       "anyOf": [
         {
           "$ref": "#/definitions/ThreadVoiceProvider"
@@ -22,8 +20,7 @@
         {
           "type": "null"
         }
-      ],
-      "description": "Omit to use local speech synthesis."
+      ]
     },
     "text": {
       "type": "string"
@@ -39,11 +36,14 @@
       ]
     }
   },
-  "required": [
-    "locale",
-    "text",
-    "threadId"
-  ],
-  "title": "ThreadVoiceSynthesizeParams",
-  "type": "object"
+  "definitions": {
+    "ThreadVoiceProvider": {
+      "type": "string",
+      "enum": [
+        "local",
+        "live",
+        "deepgram"
+      ]
+    }
+  }
 }

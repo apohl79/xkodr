@@ -1,15 +1,33 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadSettingsUpdatedNotification",
+  "type": "object",
+  "required": [
+    "threadId",
+    "threadSettings"
+  ],
+  "properties": {
+    "threadId": {
+      "type": "string"
+    },
+    "threadSettings": {
+      "$ref": "#/definitions/ThreadSettings"
+    }
+  },
   "definitions": {
     "AbsolutePathBuf": {
       "description": "A path that is guaranteed to be absolute and normalized (though it is not guaranteed to be canonicalized or exist on the filesystem).\n\nIMPORTANT: When deserializing an `AbsolutePathBuf`, a base path must be set using [AbsolutePathBufGuard::new]. If no base path is set, the deserialization will fail unless the path being deserialized is already absolute.",
       "type": "string"
     },
     "ActivePermissionProfile": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
       "properties": {
         "extends": {
-          "default": null,
           "description": "Parent profile identifier from the selected permissions profile's `extends` setting, when present.",
+          "default": null,
           "type": [
             "string",
             "null"
@@ -19,26 +37,31 @@
           "description": "Identifier from `default_permissions` or the implicit built-in default, such as `:workspace` or a user-defined `[permissions.<id>]` profile.",
           "type": "string"
         }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
+      }
     },
     "AskForApproval": {
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "untrusted",
             "on-request",
             "never"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "granular"
+          ],
           "properties": {
             "granular": {
+              "type": "object",
+              "required": [
+                "mcp_elicitations",
+                "rules",
+                "sandbox_approval"
+              ],
               "properties": {
                 "mcp_elicitations": {
                   "type": "boolean"
@@ -53,25 +76,21 @@
                   "default": false,
                   "type": "boolean"
                 }
-              },
-              "required": [
-                "mcp_elicitations",
-                "rules",
-                "sandbox_approval"
-              ],
-              "type": "object"
+              }
             }
           },
-          "required": [
-            "granular"
-          ],
-          "title": "GranularAskForApproval",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "GranularAskForApproval"
         }
       ]
     },
     "CollaborationMode": {
       "description": "Collaboration mode for a Xkodr session.",
+      "type": "object",
+      "required": [
+        "mode",
+        "settings"
+      ],
       "properties": {
         "mode": {
           "$ref": "#/definitions/ModeKind"
@@ -79,141 +98,140 @@
         "settings": {
           "$ref": "#/definitions/Settings"
         }
-      },
-      "required": [
-        "mode",
-        "settings"
-      ],
-      "type": "object"
+      }
     },
     "ModeKind": {
       "description": "Initial collaboration mode to use when the TUI starts.",
+      "type": "string",
       "enum": [
         "plan",
         "default"
-      ],
-      "type": "string"
+      ]
     },
     "MultiAgentMode": {
       "description": "Controls the effective multi-agent delegation instructions for a turn. `custom` means the configured mode hint defines the policy instead of a built-in policy.",
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "explicitRequestOnly",
             "proactive"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "custom"
+          ],
           "properties": {
             "custom": {
               "type": "string"
             }
           },
-          "required": [
-            "custom"
-          ],
-          "title": "CustomMultiAgentMode",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "CustomMultiAgentMode"
         }
       ]
     },
     "NetworkAccess": {
+      "type": "string",
       "enum": [
         "restricted",
         "enabled"
-      ],
-      "type": "string"
+      ]
     },
     "ReasoningEffort": {
       "description": "A non-empty reasoning effort value advertised by the model.",
-      "minLength": 1,
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ReasoningSummary": {
       "description": "A summary of the reasoning performed by the model. This can be useful for debugging and understanding the model's reasoning process. See https://platform.openai.com/docs/guides/reasoning?api-mode=responses#reasoning-summaries",
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "auto",
             "concise",
             "detailed"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "Option to disable reasoning summaries.",
+          "type": "string",
           "enum": [
             "none"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
     "SandboxPolicy": {
       "oneOf": [
         {
-          "properties": {
-            "type": {
-              "enum": [
-                "dangerFullAccess"
-              ],
-              "title": "DangerFullAccessSandboxPolicyType",
-              "type": "string"
-            }
-          },
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "DangerFullAccessSandboxPolicy",
-          "type": "object"
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "dangerFullAccess"
+              ],
+              "title": "DangerFullAccessSandboxPolicyType"
+            }
+          },
+          "title": "DangerFullAccessSandboxPolicy"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "networkAccess": {
               "default": false,
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "readOnly"
               ],
-              "title": "ReadOnlySandboxPolicyType",
-              "type": "string"
+              "title": "ReadOnlySandboxPolicyType"
             }
           },
+          "title": "ReadOnlySandboxPolicy"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ReadOnlySandboxPolicy",
-          "type": "object"
-        },
-        {
           "properties": {
             "networkAccess": {
+              "default": "restricted",
               "allOf": [
                 {
                   "$ref": "#/definitions/NetworkAccess"
                 }
-              ],
-              "default": "restricted"
+              ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "externalSandbox"
               ],
-              "title": "ExternalSandboxSandboxPolicyType",
-              "type": "string"
+              "title": "ExternalSandboxSandboxPolicyType"
             }
           },
+          "title": "ExternalSandboxSandboxPolicy"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ExternalSandboxSandboxPolicy",
-          "type": "object"
-        },
-        {
           "properties": {
             "excludeSlashTmp": {
               "default": false,
@@ -228,30 +246,30 @@
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "workspaceWrite"
               ],
-              "title": "WorkspaceWriteSandboxPolicyType",
-              "type": "string"
+              "title": "WorkspaceWriteSandboxPolicyType"
             },
             "writableRoots": {
               "default": [],
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/AbsolutePathBuf"
-              },
-              "type": "array"
+              }
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "WorkspaceWriteSandboxPolicy",
-          "type": "object"
+          "title": "WorkspaceWriteSandboxPolicy"
         }
       ]
     },
     "Settings": {
       "description": "Settings for a collaboration mode.",
+      "type": "object",
+      "required": [
+        "model"
+      ],
       "properties": {
         "developer_instructions": {
           "type": [
@@ -272,13 +290,18 @@
             }
           ]
         }
-      },
-      "required": [
-        "model"
-      ],
-      "type": "object"
+      }
     },
     "ThreadSettings": {
+      "type": "object",
+      "required": [
+        "approvalPolicy",
+        "collaborationMode",
+        "cwd",
+        "model",
+        "modelProvider",
+        "sandboxPolicy"
+      ],
       "properties": {
         "activePermissionProfile": {
           "anyOf": [
@@ -316,13 +339,13 @@
           "type": "string"
         },
         "multiAgentMode": {
+          "description": "@deprecated Always `explicitRequestOnly`. Use `effort` for Ultra behavior.",
+          "default": "explicitRequestOnly",
           "allOf": [
             {
               "$ref": "#/definitions/MultiAgentMode"
             }
-          ],
-          "default": "explicitRequestOnly",
-          "description": "@deprecated Always `explicitRequestOnly`. Use `effort` for Ultra behavior."
+          ]
         },
         "sandboxPolicy": {
           "$ref": "#/definitions/SandboxPolicy"
@@ -343,30 +366,7 @@
             }
           ]
         }
-      },
-      "required": [
-        "approvalPolicy",
-        "collaborationMode",
-        "cwd",
-        "model",
-        "modelProvider",
-        "sandboxPolicy"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "threadId": {
-      "type": "string"
-    },
-    "threadSettings": {
-      "$ref": "#/definitions/ThreadSettings"
-    }
-  },
-  "required": [
-    "threadId",
-    "threadSettings"
-  ],
-  "title": "ThreadSettingsUpdatedNotification",
-  "type": "object"
+  }
 }

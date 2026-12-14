@@ -624,6 +624,16 @@ client_request_definitions! {
         serialization: thread_id(params.thread_id),
         response: v2::ThreadGoalGetResponse,
     },
+    ThreadGoalResume => "thread/goal/resume" {
+        params: v2::ThreadGoalResumeParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::ThreadGoalResumeResponse,
+    },
+    ThreadGoalReset => "thread/goal/reset" {
+        params: v2::ThreadGoalResetParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::ThreadGoalResetResponse,
+    },
     ThreadGoalClear => "thread/goal/clear" {
         params: v2::ThreadGoalClearParams,
         serialization: thread_id(params.thread_id),

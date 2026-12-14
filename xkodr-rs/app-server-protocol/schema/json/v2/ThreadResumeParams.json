@@ -1,5 +1,130 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadResumeParams",
+  "description": "There are three ways to resume a thread: 1. By thread_id: load the thread from disk by thread_id and resume it. 2. By history: instantiate the thread from memory and resume it. 3. By path: load the thread from disk by path and resume it.\n\nFor non-running threads, the precedence is: history > non-empty path > thread_id. If using history or a non-empty path for a non-running thread, the thread_id param will be ignored.\n\nIf thread_id identifies a running thread, app-server rejoins that thread and treats a non-empty path as a consistency check against the active rollout path. Empty string path values are treated as absent.\n\nPrefer using thread_id whenever possible.",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
+  "properties": {
+    "approvalPolicy": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/AskForApproval"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "baseInstructions": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "config": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    },
+    "cwd": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "developerInstructions": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "excludeTurns": {
+      "description": "When true, return only thread metadata and live-resume state without populating `thread.turns`. This is useful when the client plans to call `thread/turns/list` immediately after resuming.",
+      "type": "boolean"
+    },
+    "history": {
+      "description": "[UNSTABLE] FOR XKODR CLOUD - DO NOT USE. If specified, the thread will be resumed with the provided history instead of loaded from disk.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/ResponseItem"
+      }
+    },
+    "initialTurnsPage": {
+      "description": "When present, include a `thread/turns/list` page in the resume response so clients can bootstrap recent turns without a second request.",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ThreadResumeInitialTurnsPageParams"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "model": {
+      "description": "Configuration overrides for the resumed thread, if any.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "modelProvider": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "path": {
+      "description": "[UNSTABLE] Specify the rollout path to resume from. If specified for a non-running thread, the thread_id param will be ignored. If thread_id identifies a running thread, the path must match the active rollout path.",
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "permissions": {
+      "description": "Named profile id for the resumed thread. Cannot be combined with `sandbox`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "runtimeWorkspaceRoots": {
+      "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/definitions/AbsolutePathBuf"
+      }
+    },
+    "sandbox": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SandboxMode"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "serviceTier": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "threadId": {
+      "type": "string"
+    }
+  },
   "definitions": {
     "AbsolutePathBuf": {
       "description": "A path that is guaranteed to be absolute and normalized (though it is not guaranteed to be canonicalized or exist on the filesystem).\n\nIMPORTANT: When deserializing an `AbsolutePathBuf`, a base path must be set using [AbsolutePathBufGuard::new]. If no base path is set, the deserialization will fail unless the path being deserialized is already absolute.",
@@ -8,61 +133,70 @@
     "AgentMessageInputContent": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextAgentMessageInputContentType",
-              "type": "string"
+              "title": "InputTextAgentMessageInputContentType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextAgentMessageInputContent",
-          "type": "object"
+          "title": "InputTextAgentMessageInputContent"
         },
         {
+          "type": "object",
+          "required": [
+            "encrypted_content",
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "encrypted_content"
               ],
-              "title": "EncryptedContentAgentMessageInputContentType",
-              "type": "string"
+              "title": "EncryptedContentAgentMessageInputContentType"
             }
           },
-          "required": [
-            "encrypted_content",
-            "type"
-          ],
-          "title": "EncryptedContentAgentMessageInputContent",
-          "type": "object"
+          "title": "EncryptedContentAgentMessageInputContent"
         }
       ]
     },
     "AskForApproval": {
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "untrusted",
             "on-request",
             "never"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "granular"
+          ],
           "properties": {
             "granular": {
+              "type": "object",
+              "required": [
+                "mcp_elicitations",
+                "rules",
+                "sandbox_approval"
+              ],
               "properties": {
                 "mcp_elicitations": {
                   "type": "boolean"
@@ -77,46 +211,42 @@
                   "default": false,
                   "type": "boolean"
                 }
-              },
-              "required": [
-                "mcp_elicitations",
-                "rules",
-                "sandbox_approval"
-              ],
-              "type": "object"
+              }
             }
           },
-          "required": [
-            "granular"
-          ],
-          "title": "GranularAskForApproval",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "GranularAskForApproval"
         }
       ]
     },
     "ContentItem": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextContentItemType",
-              "type": "string"
+              "title": "InputTextContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextContentItem",
-          "type": "object"
+          "title": "InputTextContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "detail": {
               "anyOf": [
@@ -132,41 +262,41 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_image"
               ],
-              "title": "InputImageContentItemType",
-              "type": "string"
+              "title": "InputImageContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "InputImageContentItem",
-          "type": "object"
+          "title": "InputImageContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "audio_url",
+            "type"
+          ],
           "properties": {
             "audio_url": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_audio"
               ],
-              "title": "InputAudioContentItemType",
-              "type": "string"
+              "title": "InputAudioContentItemType"
             }
           },
-          "required": [
-            "audio_url",
-            "type"
-          ],
-          "title": "InputAudioContentItem",
-          "type": "object"
+          "title": "InputAudioContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "provider_metadata": {
               "anyOf": [
@@ -182,21 +312,21 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "output_text"
               ],
-              "title": "OutputTextContentItemType",
-              "type": "string"
+              "title": "OutputTextContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "OutputTextContentItem",
-          "type": "object"
+          "title": "OutputTextContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "image_url": {
               "type": "string"
@@ -212,19 +342,14 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "output_image"
               ],
-              "title": "OutputImageContentItemType",
-              "type": "string"
+              "title": "OutputImageContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "OutputImageContentItem",
-          "type": "object"
+          "title": "OutputImageContentItem"
         }
       ]
     },
@@ -234,10 +359,10 @@
           "type": "string"
         },
         {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/FunctionCallOutputContentItem"
-          },
-          "type": "array"
+          }
         }
       ]
     },
@@ -245,26 +370,31 @@
       "description": "Responses API compatible content items that can be returned by a tool call. This is a subset of ContentItem with the types we support as function call outputs.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputTextFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputTextFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "detail": {
               "anyOf": [
@@ -280,73 +410,69 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_image"
               ],
-              "title": "InputImageFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputImageFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "InputImageFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputImageFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "audio_url",
+            "type"
+          ],
           "properties": {
             "audio_url": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_audio"
               ],
-              "title": "InputAudioFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputAudioFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "audio_url",
-            "type"
-          ],
-          "title": "InputAudioFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputAudioFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "encrypted_content",
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "encrypted_content"
               ],
-              "title": "EncryptedContentFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "EncryptedContentFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "encrypted_content",
-            "type"
-          ],
-          "title": "EncryptedContentFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "EncryptedContentFunctionCallOutputContentItem"
         }
       ]
     },
     "ImageDetail": {
+      "type": "string",
       "enum": [
         "auto",
         "low",
         "high",
         "original"
-      ],
-      "type": "string"
+      ]
     },
     "InternalChatMessageMetadataPassthrough": {
       "description": "Internal Responses API passthrough metadata copied into underlying chat messages.\n\nResponses API strongly types this payload. Do not modify it without first getting API approval and making the corresponding Responses API change.",
+      "type": "object",
       "properties": {
         "turn_id": {
           "type": [
@@ -354,42 +480,46 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "LocalShellAction": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "command",
+            "type"
+          ],
           "properties": {
             "command": {
+              "type": "array",
               "items": {
                 "type": "string"
-              },
-              "type": "array"
+              }
             },
             "env": {
-              "additionalProperties": {
-                "type": "string"
-              },
               "type": [
                 "object",
                 "null"
-              ]
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
             },
             "timeout_ms": {
-              "format": "uint64",
-              "minimum": 0.0,
               "type": [
                 "integer",
                 "null"
-              ]
+              ],
+              "format": "uint64",
+              "minimum": 0.0
             },
             "type": {
+              "type": "string",
               "enum": [
                 "exec"
               ],
-              "title": "ExecLocalShellActionType",
-              "type": "string"
+              "title": "ExecLocalShellActionType"
             },
             "user": {
               "type": [
@@ -404,39 +534,34 @@
               ]
             }
           },
-          "required": [
-            "command",
-            "type"
-          ],
-          "title": "ExecLocalShellAction",
-          "type": "object"
+          "title": "ExecLocalShellAction"
         }
       ]
     },
     "LocalShellStatus": {
+      "type": "string",
       "enum": [
         "completed",
         "in_progress",
         "incomplete"
-      ],
-      "type": "string"
+      ]
     },
     "MessagePhase": {
       "description": "Classifies an assistant message as interim commentary or final answer text.\n\nProviders do not emit this consistently, so callers must treat `None` as \"phase unknown\" and keep compatibility behavior for legacy models.",
       "oneOf": [
         {
           "description": "Mid-turn assistant text (for example preamble/progress narration).\n\nAdditional tool calls or assistant output may follow before turn completion.",
+          "type": "string",
           "enum": [
             "commentary"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "The assistant's terminal answer text for the current turn.",
+          "type": "string",
           "enum": [
             "final_answer"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
@@ -445,16 +570,22 @@
       "oneOf": [
         {
           "description": "Opaque continuity data issued by an Anthropic Messages API model.",
+          "type": "object",
+          "required": [
+            "model",
+            "provider",
+            "provider_id"
+          ],
           "properties": {
             "model": {
               "description": "Model that issued the thinking signature.",
               "type": "string"
             },
             "provider": {
+              "type": "string",
               "enum": [
                 "anthropic"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
@@ -467,22 +598,21 @@
                 "null"
               ]
             }
-          },
-          "required": [
-            "model",
-            "provider",
-            "provider_id"
-          ],
-          "type": "object"
+          }
         },
         {
           "description": "Metadata required when replaying a Gemini tool call.",
+          "type": "object",
+          "required": [
+            "provider",
+            "thought_signature"
+          ],
           "properties": {
             "provider": {
+              "type": "string",
               "enum": [
                 "gemini"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
@@ -492,112 +622,113 @@
               "description": "Opaque signature returned with the tool call.",
               "type": "string"
             }
-          },
-          "required": [
-            "provider",
-            "thought_signature"
-          ],
-          "type": "object"
+          }
         },
         {
           "description": "Opaque continuity data issued by a Responses-compatible provider.",
+          "type": "object",
+          "required": [
+            "provider",
+            "provider_id"
+          ],
           "properties": {
             "provider": {
+              "type": "string",
               "enum": [
                 "responses"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
               "type": "string"
             }
-          },
-          "required": [
-            "provider",
-            "provider_id"
-          ],
-          "type": "object"
+          }
         }
       ]
     },
     "ReasoningItemContent": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "reasoning_text"
               ],
-              "title": "ReasoningTextReasoningItemContentType",
-              "type": "string"
+              "title": "ReasoningTextReasoningItemContentType"
             }
           },
+          "title": "ReasoningTextReasoningItemContent"
+        },
+        {
+          "type": "object",
           "required": [
             "text",
             "type"
           ],
-          "title": "ReasoningTextReasoningItemContent",
-          "type": "object"
-        },
-        {
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "text"
               ],
-              "title": "TextReasoningItemContentType",
-              "type": "string"
+              "title": "TextReasoningItemContentType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "TextReasoningItemContent",
-          "type": "object"
+          "title": "TextReasoningItemContent"
         }
       ]
     },
     "ReasoningItemReasoningSummary": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "summary_text"
               ],
-              "title": "SummaryTextReasoningItemReasoningSummaryType",
-              "type": "string"
+              "title": "SummaryTextReasoningItemReasoningSummaryType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "SummaryTextReasoningItemReasoningSummary",
-          "type": "object"
+          "title": "SummaryTextReasoningItemReasoningSummary"
         }
       ]
     },
     "ResponseItem": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "content",
+            "role",
+            "type"
+          ],
           "properties": {
             "content": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ContentItem"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": [
@@ -629,31 +760,32 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "message"
               ],
-              "title": "MessageResponseItemType",
-              "type": "string"
+              "title": "MessageResponseItemType"
             }
           },
-          "required": [
-            "content",
-            "role",
-            "type"
-          ],
-          "title": "MessageResponseItem",
-          "type": "object"
+          "title": "MessageResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "author",
+            "content",
+            "recipient",
+            "type"
+          ],
           "properties": {
             "author": {
               "type": "string"
             },
             "content": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/AgentMessageInputContent"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": [
@@ -675,33 +807,31 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "agent_message"
               ],
-              "title": "AgentMessageResponseItemType",
-              "type": "string"
+              "title": "AgentMessageResponseItemType"
             }
           },
-          "required": [
-            "author",
-            "content",
-            "recipient",
-            "type"
-          ],
-          "title": "AgentMessageResponseItem",
-          "type": "object"
+          "title": "AgentMessageResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "summary",
+            "type"
+          ],
           "properties": {
             "content": {
               "default": null,
-              "items": {
-                "$ref": "#/definitions/ReasoningItemContent"
-              },
               "type": [
                 "array",
                 "null"
-              ]
+              ],
+              "items": {
+                "$ref": "#/definitions/ReasoningItemContent"
+              }
             },
             "encrypted_content": {
               "type": [
@@ -736,27 +866,28 @@
               ]
             },
             "summary": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ReasoningItemReasoningSummary"
-              },
-              "type": "array"
+              }
             },
             "type": {
+              "type": "string",
               "enum": [
                 "reasoning"
               ],
-              "title": "ReasoningResponseItemType",
-              "type": "string"
+              "title": "ReasoningResponseItemType"
             }
           },
-          "required": [
-            "summary",
-            "type"
-          ],
-          "title": "ReasoningResponseItem",
-          "type": "object"
+          "title": "ReasoningResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "action",
+            "status",
+            "type"
+          ],
           "properties": {
             "action": {
               "$ref": "#/definitions/LocalShellAction"
@@ -789,22 +920,23 @@
               "$ref": "#/definitions/LocalShellStatus"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "local_shell_call"
               ],
-              "title": "LocalShellCallResponseItemType",
-              "type": "string"
+              "title": "LocalShellCallResponseItemType"
             }
           },
-          "required": [
-            "action",
-            "status",
-            "type"
-          ],
-          "title": "LocalShellCallResponseItem",
-          "type": "object"
+          "title": "LocalShellCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "arguments",
+            "call_id",
+            "name",
+            "type"
+          ],
           "properties": {
             "arguments": {
               "type": "string"
@@ -848,23 +980,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "function_call"
               ],
-              "title": "FunctionCallResponseItemType",
-              "type": "string"
+              "title": "FunctionCallResponseItemType"
             }
           },
-          "required": [
-            "arguments",
-            "call_id",
-            "name",
-            "type"
-          ],
-          "title": "FunctionCallResponseItem",
-          "type": "object"
+          "title": "FunctionCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "arguments",
+            "execution",
+            "type"
+          ],
           "properties": {
             "arguments": true,
             "call_id": {
@@ -899,22 +1030,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "tool_search_call"
               ],
-              "title": "ToolSearchCallResponseItemType",
-              "type": "string"
+              "title": "ToolSearchCallResponseItemType"
             }
           },
-          "required": [
-            "arguments",
-            "execution",
-            "type"
-          ],
-          "title": "ToolSearchCallResponseItem",
-          "type": "object"
+          "title": "ToolSearchCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "output",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -939,22 +1070,23 @@
               "$ref": "#/definitions/FunctionCallOutputBody"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "function_call_output"
               ],
-              "title": "FunctionCallOutputResponseItemType",
-              "type": "string"
+              "title": "FunctionCallOutputResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "output",
-            "type"
-          ],
-          "title": "FunctionCallOutputResponseItem",
-          "type": "object"
+          "title": "FunctionCallOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "input",
+            "name",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -1004,23 +1136,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "custom_tool_call"
               ],
-              "title": "CustomToolCallResponseItemType",
-              "type": "string"
+              "title": "CustomToolCallResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "input",
-            "name",
-            "type"
-          ],
-          "title": "CustomToolCallResponseItem",
-          "type": "object"
+          "title": "CustomToolCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "output",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -1051,22 +1182,23 @@
               "$ref": "#/definitions/FunctionCallOutputBody"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "custom_tool_call_output"
               ],
-              "title": "CustomToolCallOutputResponseItemType",
-              "type": "string"
+              "title": "CustomToolCallOutputResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "output",
-            "type"
-          ],
-          "title": "CustomToolCallOutputResponseItem",
-          "type": "object"
+          "title": "CustomToolCallOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "execution",
+            "status",
+            "tools",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": [
@@ -1097,27 +1229,24 @@
               "type": "string"
             },
             "tools": {
-              "items": true,
-              "type": "array"
+              "type": "array",
+              "items": true
             },
             "type": {
+              "type": "string",
               "enum": [
                 "tool_search_output"
               ],
-              "title": "ToolSearchOutputResponseItemType",
-              "type": "string"
+              "title": "ToolSearchOutputResponseItemType"
             }
           },
-          "required": [
-            "execution",
-            "status",
-            "tools",
-            "type"
-          ],
-          "title": "ToolSearchOutputResponseItem",
-          "type": "object"
+          "title": "ToolSearchOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "action": {
               "anyOf": [
@@ -1152,20 +1281,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "web_search_call"
               ],
-              "title": "WebSearchCallResponseItemType",
-              "type": "string"
+              "title": "WebSearchCallResponseItemType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "WebSearchCallResponseItem",
-          "type": "object"
+          "title": "WebSearchCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "result",
+            "status",
+            "type"
+          ],
           "properties": {
             "id": {
               "type": [
@@ -1196,84 +1327,82 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "image_generation_call"
               ],
-              "title": "ImageGenerationCallResponseItemType",
-              "type": "string"
+              "title": "ImageGenerationCallResponseItemType"
             }
           },
-          "required": [
-            "result",
-            "status",
-            "type"
-          ],
-          "title": "ImageGenerationCallResponseItem",
-          "type": "object"
+          "title": "ImageGenerationCallResponseItem"
         },
         {
-          "properties": {
-            "encrypted_content": {
-              "type": "string"
-            },
-            "id": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "internal_chat_message_metadata_passthrough": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/InternalChatMessageMetadataPassthrough"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "provider_metadata": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/ProviderItemMetadata"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": {
-              "enum": [
-                "compaction"
-              ],
-              "title": "CompactionResponseItemType",
-              "type": "string"
-            }
-          },
+          "type": "object",
           "required": [
             "encrypted_content",
             "type"
           ],
-          "title": "CompactionResponseItem",
-          "type": "object"
-        },
-        {
           "properties": {
-            "type": {
-              "enum": [
-                "compaction_trigger"
-              ],
-              "title": "CompactionTriggerResponseItemType",
+            "encrypted_content": {
               "type": "string"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "internal_chat_message_metadata_passthrough": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/InternalChatMessageMetadataPassthrough"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "provider_metadata": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ProviderItemMetadata"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "compaction"
+              ],
+              "title": "CompactionResponseItemType"
             }
           },
+          "title": "CompactionResponseItem"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "CompactionTriggerResponseItem",
-          "type": "object"
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "compaction_trigger"
+              ],
+              "title": "CompactionTriggerResponseItemType"
+            }
+          },
+          "title": "CompactionTriggerResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": [
@@ -1308,49 +1437,49 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "context_compaction"
               ],
-              "title": "ContextCompactionResponseItemType",
-              "type": "string"
+              "title": "ContextCompactionResponseItemType"
             }
           },
+          "title": "ContextCompactionResponseItem"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ContextCompactionResponseItem",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "other"
               ],
-              "title": "OtherResponseItemType",
-              "type": "string"
+              "title": "OtherResponseItemType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "OtherResponseItem",
-          "type": "object"
+          "title": "OtherResponseItem"
         }
       ]
     },
     "ResponsesApiWebSearchAction": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "queries": {
-              "items": {
-                "type": "string"
-              },
               "type": [
                 "array",
                 "null"
-              ]
+              ],
+              "items": {
+                "type": "string"
+              }
             },
             "query": {
               "type": [
@@ -1359,27 +1488,27 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "search"
               ],
-              "title": "SearchResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "SearchResponsesApiWebSearchActionType"
             }
           },
+          "title": "SearchResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "SearchResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "open_page"
               ],
-              "title": "OpenPageResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "OpenPageResponsesApiWebSearchActionType"
             },
             "url": {
               "type": [
@@ -1388,13 +1517,13 @@
               ]
             }
           },
+          "title": "OpenPageResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "OpenPageResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "pattern": {
               "type": [
@@ -1403,11 +1532,11 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "find_in_page"
               ],
-              "title": "FindInPageResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "FindInPageResponsesApiWebSearchActionType"
             },
             "url": {
               "type": [
@@ -1416,48 +1545,46 @@
               ]
             }
           },
+          "title": "FindInPageResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "FindInPageResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "other"
               ],
-              "title": "OtherResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "OtherResponsesApiWebSearchActionType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "OtherResponsesApiWebSearchAction",
-          "type": "object"
+          "title": "OtherResponsesApiWebSearchAction"
         }
       ]
     },
     "SandboxMode": {
+      "type": "string",
       "enum": [
         "read-only",
         "workspace-write",
         "danger-full-access"
-      ],
-      "type": "string"
+      ]
     },
     "SortDirection": {
+      "type": "string",
       "enum": [
         "asc",
         "desc"
-      ],
-      "type": "string"
+      ]
     },
     "ThreadResumeInitialTurnsPageParams": {
+      "type": "object",
       "properties": {
         "itemsView": {
+          "description": "How much item detail to include for each returned turn; defaults to summary.",
           "anyOf": [
             {
               "$ref": "#/definitions/TurnItemsView"
@@ -1465,19 +1592,19 @@
             {
               "type": "null"
             }
-          ],
-          "description": "How much item detail to include for each returned turn; defaults to summary."
+          ]
         },
         "limit": {
           "description": "Optional turn page size.",
-          "format": "uint32",
-          "minimum": 0.0,
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "uint32",
+          "minimum": 0.0
         },
         "sortDirection": {
+          "description": "Optional turn pagination direction; defaults to descending.",
           "anyOf": [
             {
               "$ref": "#/definitions/SortDirection"
@@ -1485,161 +1612,34 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Optional turn pagination direction; defaults to descending."
+          ]
         }
-      },
-      "type": "object"
+      }
     },
     "TurnItemsView": {
       "oneOf": [
         {
           "description": "`items` was not loaded for this turn. The field is intentionally empty.",
+          "type": "string",
           "enum": [
             "notLoaded"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "`items` contains only a display summary for this turn.",
+          "type": "string",
           "enum": [
             "summary"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "`items` contains every ThreadItem available from persisted app-server history for this turn.",
+          "type": "string",
           "enum": [
             "full"
-          ],
-          "type": "string"
+          ]
         }
       ]
     }
-  },
-  "description": "There are three ways to resume a thread: 1. By thread_id: load the thread from disk by thread_id and resume it. 2. By history: instantiate the thread from memory and resume it. 3. By path: load the thread from disk by path and resume it.\n\nFor non-running threads, the precedence is: history > non-empty path > thread_id. If using history or a non-empty path for a non-running thread, the thread_id param will be ignored.\n\nIf thread_id identifies a running thread, app-server rejoins that thread and treats a non-empty path as a consistency check against the active rollout path. Empty string path values are treated as absent.\n\nPrefer using thread_id whenever possible.",
-  "properties": {
-    "approvalPolicy": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/AskForApproval"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "baseInstructions": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "config": {
-      "additionalProperties": true,
-      "type": [
-        "object",
-        "null"
-      ]
-    },
-    "cwd": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "developerInstructions": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "excludeTurns": {
-      "description": "When true, return only thread metadata and live-resume state without populating `thread.turns`. This is useful when the client plans to call `thread/turns/list` immediately after resuming.",
-      "type": "boolean"
-    },
-    "history": {
-      "description": "[UNSTABLE] FOR XKODR CLOUD - DO NOT USE. If specified, the thread will be resumed with the provided history instead of loaded from disk.",
-      "items": {
-        "$ref": "#/definitions/ResponseItem"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "initialTurnsPage": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/ThreadResumeInitialTurnsPageParams"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "When present, include a `thread/turns/list` page in the resume response so clients can bootstrap recent turns without a second request."
-    },
-    "model": {
-      "description": "Configuration overrides for the resumed thread, if any.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "modelProvider": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "path": {
-      "default": null,
-      "description": "[UNSTABLE] Specify the rollout path to resume from. If specified for a non-running thread, the thread_id param will be ignored. If thread_id identifies a running thread, the path must match the active rollout path.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "permissions": {
-      "description": "Named profile id for the resumed thread. Cannot be combined with `sandbox`.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "runtimeWorkspaceRoots": {
-      "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
-      "items": {
-        "$ref": "#/definitions/AbsolutePathBuf"
-      },
-      "type": [
-        "array",
-        "null"
-      ]
-    },
-    "sandbox": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/SandboxMode"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "serviceTier": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "threadId": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadResumeParams",
-  "type": "object"
+  }
 }

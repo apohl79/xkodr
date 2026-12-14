@@ -1,73 +1,96 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RawResponseItemCompletedNotification",
+  "type": "object",
+  "required": [
+    "item",
+    "threadId",
+    "turnId"
+  ],
+  "properties": {
+    "item": {
+      "$ref": "#/definitions/ResponseItem"
+    },
+    "threadId": {
+      "type": "string"
+    },
+    "turnId": {
+      "type": "string"
+    }
+  },
   "definitions": {
     "AgentMessageInputContent": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextAgentMessageInputContentType",
-              "type": "string"
+              "title": "InputTextAgentMessageInputContentType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextAgentMessageInputContent",
-          "type": "object"
+          "title": "InputTextAgentMessageInputContent"
         },
         {
+          "type": "object",
+          "required": [
+            "encrypted_content",
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "encrypted_content"
               ],
-              "title": "EncryptedContentAgentMessageInputContentType",
-              "type": "string"
+              "title": "EncryptedContentAgentMessageInputContentType"
             }
           },
-          "required": [
-            "encrypted_content",
-            "type"
-          ],
-          "title": "EncryptedContentAgentMessageInputContent",
-          "type": "object"
+          "title": "EncryptedContentAgentMessageInputContent"
         }
       ]
     },
     "ContentItem": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextContentItemType",
-              "type": "string"
+              "title": "InputTextContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextContentItem",
-          "type": "object"
+          "title": "InputTextContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "detail": {
               "anyOf": [
@@ -83,41 +106,41 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_image"
               ],
-              "title": "InputImageContentItemType",
-              "type": "string"
+              "title": "InputImageContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "InputImageContentItem",
-          "type": "object"
+          "title": "InputImageContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "audio_url",
+            "type"
+          ],
           "properties": {
             "audio_url": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_audio"
               ],
-              "title": "InputAudioContentItemType",
-              "type": "string"
+              "title": "InputAudioContentItemType"
             }
           },
-          "required": [
-            "audio_url",
-            "type"
-          ],
-          "title": "InputAudioContentItem",
-          "type": "object"
+          "title": "InputAudioContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "provider_metadata": {
               "anyOf": [
@@ -133,21 +156,21 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "output_text"
               ],
-              "title": "OutputTextContentItemType",
-              "type": "string"
+              "title": "OutputTextContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "OutputTextContentItem",
-          "type": "object"
+          "title": "OutputTextContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "image_url": {
               "type": "string"
@@ -163,19 +186,14 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "output_image"
               ],
-              "title": "OutputImageContentItemType",
-              "type": "string"
+              "title": "OutputImageContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "OutputImageContentItem",
-          "type": "object"
+          "title": "OutputImageContentItem"
         }
       ]
     },
@@ -185,10 +203,10 @@
           "type": "string"
         },
         {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/FunctionCallOutputContentItem"
-          },
-          "type": "array"
+          }
         }
       ]
     },
@@ -196,26 +214,31 @@
       "description": "Responses API compatible content items that can be returned by a tool call. This is a subset of ContentItem with the types we support as function call outputs.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_text"
               ],
-              "title": "InputTextFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputTextFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "InputTextFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputTextFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "image_url",
+            "type"
+          ],
           "properties": {
             "detail": {
               "anyOf": [
@@ -231,73 +254,69 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_image"
               ],
-              "title": "InputImageFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputImageFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "image_url",
-            "type"
-          ],
-          "title": "InputImageFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputImageFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "audio_url",
+            "type"
+          ],
           "properties": {
             "audio_url": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "input_audio"
               ],
-              "title": "InputAudioFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "InputAudioFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "audio_url",
-            "type"
-          ],
-          "title": "InputAudioFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "InputAudioFunctionCallOutputContentItem"
         },
         {
+          "type": "object",
+          "required": [
+            "encrypted_content",
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "encrypted_content"
               ],
-              "title": "EncryptedContentFunctionCallOutputContentItemType",
-              "type": "string"
+              "title": "EncryptedContentFunctionCallOutputContentItemType"
             }
           },
-          "required": [
-            "encrypted_content",
-            "type"
-          ],
-          "title": "EncryptedContentFunctionCallOutputContentItem",
-          "type": "object"
+          "title": "EncryptedContentFunctionCallOutputContentItem"
         }
       ]
     },
     "ImageDetail": {
+      "type": "string",
       "enum": [
         "auto",
         "low",
         "high",
         "original"
-      ],
-      "type": "string"
+      ]
     },
     "InternalChatMessageMetadataPassthrough": {
       "description": "Internal Responses API passthrough metadata copied into underlying chat messages.\n\nResponses API strongly types this payload. Do not modify it without first getting API approval and making the corresponding Responses API change.",
+      "type": "object",
       "properties": {
         "turn_id": {
           "type": [
@@ -305,42 +324,46 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "LocalShellAction": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "command",
+            "type"
+          ],
           "properties": {
             "command": {
+              "type": "array",
               "items": {
                 "type": "string"
-              },
-              "type": "array"
+              }
             },
             "env": {
-              "additionalProperties": {
-                "type": "string"
-              },
               "type": [
                 "object",
                 "null"
-              ]
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
             },
             "timeout_ms": {
-              "format": "uint64",
-              "minimum": 0.0,
               "type": [
                 "integer",
                 "null"
-              ]
+              ],
+              "format": "uint64",
+              "minimum": 0.0
             },
             "type": {
+              "type": "string",
               "enum": [
                 "exec"
               ],
-              "title": "ExecLocalShellActionType",
-              "type": "string"
+              "title": "ExecLocalShellActionType"
             },
             "user": {
               "type": [
@@ -355,39 +378,34 @@
               ]
             }
           },
-          "required": [
-            "command",
-            "type"
-          ],
-          "title": "ExecLocalShellAction",
-          "type": "object"
+          "title": "ExecLocalShellAction"
         }
       ]
     },
     "LocalShellStatus": {
+      "type": "string",
       "enum": [
         "completed",
         "in_progress",
         "incomplete"
-      ],
-      "type": "string"
+      ]
     },
     "MessagePhase": {
       "description": "Classifies an assistant message as interim commentary or final answer text.\n\nProviders do not emit this consistently, so callers must treat `None` as \"phase unknown\" and keep compatibility behavior for legacy models.",
       "oneOf": [
         {
           "description": "Mid-turn assistant text (for example preamble/progress narration).\n\nAdditional tool calls or assistant output may follow before turn completion.",
+          "type": "string",
           "enum": [
             "commentary"
-          ],
-          "type": "string"
+          ]
         },
         {
           "description": "The assistant's terminal answer text for the current turn.",
+          "type": "string",
           "enum": [
             "final_answer"
-          ],
-          "type": "string"
+          ]
         }
       ]
     },
@@ -396,16 +414,22 @@
       "oneOf": [
         {
           "description": "Opaque continuity data issued by an Anthropic Messages API model.",
+          "type": "object",
+          "required": [
+            "model",
+            "provider",
+            "provider_id"
+          ],
           "properties": {
             "model": {
               "description": "Model that issued the thinking signature.",
               "type": "string"
             },
             "provider": {
+              "type": "string",
               "enum": [
                 "anthropic"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
@@ -418,22 +442,21 @@
                 "null"
               ]
             }
-          },
-          "required": [
-            "model",
-            "provider",
-            "provider_id"
-          ],
-          "type": "object"
+          }
         },
         {
           "description": "Metadata required when replaying a Gemini tool call.",
+          "type": "object",
+          "required": [
+            "provider",
+            "thought_signature"
+          ],
           "properties": {
             "provider": {
+              "type": "string",
               "enum": [
                 "gemini"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
@@ -443,112 +466,113 @@
               "description": "Opaque signature returned with the tool call.",
               "type": "string"
             }
-          },
-          "required": [
-            "provider",
-            "thought_signature"
-          ],
-          "type": "object"
+          }
         },
         {
           "description": "Opaque continuity data issued by a Responses-compatible provider.",
+          "type": "object",
+          "required": [
+            "provider",
+            "provider_id"
+          ],
           "properties": {
             "provider": {
+              "type": "string",
               "enum": [
                 "responses"
-              ],
-              "type": "string"
+              ]
             },
             "provider_id": {
               "description": "Configured provider identifier that issued the item.",
               "type": "string"
             }
-          },
-          "required": [
-            "provider",
-            "provider_id"
-          ],
-          "type": "object"
+          }
         }
       ]
     },
     "ReasoningItemContent": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "reasoning_text"
               ],
-              "title": "ReasoningTextReasoningItemContentType",
-              "type": "string"
+              "title": "ReasoningTextReasoningItemContentType"
             }
           },
+          "title": "ReasoningTextReasoningItemContent"
+        },
+        {
+          "type": "object",
           "required": [
             "text",
             "type"
           ],
-          "title": "ReasoningTextReasoningItemContent",
-          "type": "object"
-        },
-        {
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "text"
               ],
-              "title": "TextReasoningItemContentType",
-              "type": "string"
+              "title": "TextReasoningItemContentType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "TextReasoningItemContent",
-          "type": "object"
+          "title": "TextReasoningItemContent"
         }
       ]
     },
     "ReasoningItemReasoningSummary": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "text",
+            "type"
+          ],
           "properties": {
             "text": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "summary_text"
               ],
-              "title": "SummaryTextReasoningItemReasoningSummaryType",
-              "type": "string"
+              "title": "SummaryTextReasoningItemReasoningSummaryType"
             }
           },
-          "required": [
-            "text",
-            "type"
-          ],
-          "title": "SummaryTextReasoningItemReasoningSummary",
-          "type": "object"
+          "title": "SummaryTextReasoningItemReasoningSummary"
         }
       ]
     },
     "ResponseItem": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "content",
+            "role",
+            "type"
+          ],
           "properties": {
             "content": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ContentItem"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": [
@@ -580,31 +604,32 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "message"
               ],
-              "title": "MessageResponseItemType",
-              "type": "string"
+              "title": "MessageResponseItemType"
             }
           },
-          "required": [
-            "content",
-            "role",
-            "type"
-          ],
-          "title": "MessageResponseItem",
-          "type": "object"
+          "title": "MessageResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "author",
+            "content",
+            "recipient",
+            "type"
+          ],
           "properties": {
             "author": {
               "type": "string"
             },
             "content": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/AgentMessageInputContent"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": [
@@ -626,33 +651,31 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "agent_message"
               ],
-              "title": "AgentMessageResponseItemType",
-              "type": "string"
+              "title": "AgentMessageResponseItemType"
             }
           },
-          "required": [
-            "author",
-            "content",
-            "recipient",
-            "type"
-          ],
-          "title": "AgentMessageResponseItem",
-          "type": "object"
+          "title": "AgentMessageResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "summary",
+            "type"
+          ],
           "properties": {
             "content": {
               "default": null,
-              "items": {
-                "$ref": "#/definitions/ReasoningItemContent"
-              },
               "type": [
                 "array",
                 "null"
-              ]
+              ],
+              "items": {
+                "$ref": "#/definitions/ReasoningItemContent"
+              }
             },
             "encrypted_content": {
               "type": [
@@ -687,27 +710,28 @@
               ]
             },
             "summary": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ReasoningItemReasoningSummary"
-              },
-              "type": "array"
+              }
             },
             "type": {
+              "type": "string",
               "enum": [
                 "reasoning"
               ],
-              "title": "ReasoningResponseItemType",
-              "type": "string"
+              "title": "ReasoningResponseItemType"
             }
           },
-          "required": [
-            "summary",
-            "type"
-          ],
-          "title": "ReasoningResponseItem",
-          "type": "object"
+          "title": "ReasoningResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "action",
+            "status",
+            "type"
+          ],
           "properties": {
             "action": {
               "$ref": "#/definitions/LocalShellAction"
@@ -740,22 +764,23 @@
               "$ref": "#/definitions/LocalShellStatus"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "local_shell_call"
               ],
-              "title": "LocalShellCallResponseItemType",
-              "type": "string"
+              "title": "LocalShellCallResponseItemType"
             }
           },
-          "required": [
-            "action",
-            "status",
-            "type"
-          ],
-          "title": "LocalShellCallResponseItem",
-          "type": "object"
+          "title": "LocalShellCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "arguments",
+            "call_id",
+            "name",
+            "type"
+          ],
           "properties": {
             "arguments": {
               "type": "string"
@@ -799,23 +824,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "function_call"
               ],
-              "title": "FunctionCallResponseItemType",
-              "type": "string"
+              "title": "FunctionCallResponseItemType"
             }
           },
-          "required": [
-            "arguments",
-            "call_id",
-            "name",
-            "type"
-          ],
-          "title": "FunctionCallResponseItem",
-          "type": "object"
+          "title": "FunctionCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "arguments",
+            "execution",
+            "type"
+          ],
           "properties": {
             "arguments": true,
             "call_id": {
@@ -850,22 +874,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "tool_search_call"
               ],
-              "title": "ToolSearchCallResponseItemType",
-              "type": "string"
+              "title": "ToolSearchCallResponseItemType"
             }
           },
-          "required": [
-            "arguments",
-            "execution",
-            "type"
-          ],
-          "title": "ToolSearchCallResponseItem",
-          "type": "object"
+          "title": "ToolSearchCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "output",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -890,22 +914,23 @@
               "$ref": "#/definitions/FunctionCallOutputBody"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "function_call_output"
               ],
-              "title": "FunctionCallOutputResponseItemType",
-              "type": "string"
+              "title": "FunctionCallOutputResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "output",
-            "type"
-          ],
-          "title": "FunctionCallOutputResponseItem",
-          "type": "object"
+          "title": "FunctionCallOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "input",
+            "name",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -955,23 +980,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "custom_tool_call"
               ],
-              "title": "CustomToolCallResponseItemType",
-              "type": "string"
+              "title": "CustomToolCallResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "input",
-            "name",
-            "type"
-          ],
-          "title": "CustomToolCallResponseItem",
-          "type": "object"
+          "title": "CustomToolCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "call_id",
+            "output",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": "string"
@@ -1002,22 +1026,23 @@
               "$ref": "#/definitions/FunctionCallOutputBody"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "custom_tool_call_output"
               ],
-              "title": "CustomToolCallOutputResponseItemType",
-              "type": "string"
+              "title": "CustomToolCallOutputResponseItemType"
             }
           },
-          "required": [
-            "call_id",
-            "output",
-            "type"
-          ],
-          "title": "CustomToolCallOutputResponseItem",
-          "type": "object"
+          "title": "CustomToolCallOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "execution",
+            "status",
+            "tools",
+            "type"
+          ],
           "properties": {
             "call_id": {
               "type": [
@@ -1048,27 +1073,24 @@
               "type": "string"
             },
             "tools": {
-              "items": true,
-              "type": "array"
+              "type": "array",
+              "items": true
             },
             "type": {
+              "type": "string",
               "enum": [
                 "tool_search_output"
               ],
-              "title": "ToolSearchOutputResponseItemType",
-              "type": "string"
+              "title": "ToolSearchOutputResponseItemType"
             }
           },
-          "required": [
-            "execution",
-            "status",
-            "tools",
-            "type"
-          ],
-          "title": "ToolSearchOutputResponseItem",
-          "type": "object"
+          "title": "ToolSearchOutputResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "action": {
               "anyOf": [
@@ -1103,20 +1125,22 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "web_search_call"
               ],
-              "title": "WebSearchCallResponseItemType",
-              "type": "string"
+              "title": "WebSearchCallResponseItemType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "WebSearchCallResponseItem",
-          "type": "object"
+          "title": "WebSearchCallResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "result",
+            "status",
+            "type"
+          ],
           "properties": {
             "id": {
               "type": [
@@ -1147,84 +1171,82 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "image_generation_call"
               ],
-              "title": "ImageGenerationCallResponseItemType",
-              "type": "string"
+              "title": "ImageGenerationCallResponseItemType"
             }
           },
-          "required": [
-            "result",
-            "status",
-            "type"
-          ],
-          "title": "ImageGenerationCallResponseItem",
-          "type": "object"
+          "title": "ImageGenerationCallResponseItem"
         },
         {
-          "properties": {
-            "encrypted_content": {
-              "type": "string"
-            },
-            "id": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "internal_chat_message_metadata_passthrough": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/InternalChatMessageMetadataPassthrough"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "provider_metadata": {
-              "anyOf": [
-                {
-                  "$ref": "#/definitions/ProviderItemMetadata"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": {
-              "enum": [
-                "compaction"
-              ],
-              "title": "CompactionResponseItemType",
-              "type": "string"
-            }
-          },
+          "type": "object",
           "required": [
             "encrypted_content",
             "type"
           ],
-          "title": "CompactionResponseItem",
-          "type": "object"
-        },
-        {
           "properties": {
-            "type": {
-              "enum": [
-                "compaction_trigger"
-              ],
-              "title": "CompactionTriggerResponseItemType",
+            "encrypted_content": {
               "type": "string"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "internal_chat_message_metadata_passthrough": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/InternalChatMessageMetadataPassthrough"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "provider_metadata": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ProviderItemMetadata"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "compaction"
+              ],
+              "title": "CompactionResponseItemType"
             }
           },
+          "title": "CompactionResponseItem"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "CompactionTriggerResponseItem",
-          "type": "object"
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "compaction_trigger"
+              ],
+              "title": "CompactionTriggerResponseItemType"
+            }
+          },
+          "title": "CompactionTriggerResponseItem"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "encrypted_content": {
               "type": [
@@ -1259,49 +1281,49 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "context_compaction"
               ],
-              "title": "ContextCompactionResponseItemType",
-              "type": "string"
+              "title": "ContextCompactionResponseItemType"
             }
           },
+          "title": "ContextCompactionResponseItem"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "ContextCompactionResponseItem",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "other"
               ],
-              "title": "OtherResponseItemType",
-              "type": "string"
+              "title": "OtherResponseItemType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "OtherResponseItem",
-          "type": "object"
+          "title": "OtherResponseItem"
         }
       ]
     },
     "ResponsesApiWebSearchAction": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "queries": {
-              "items": {
-                "type": "string"
-              },
               "type": [
                 "array",
                 "null"
-              ]
+              ],
+              "items": {
+                "type": "string"
+              }
             },
             "query": {
               "type": [
@@ -1310,27 +1332,27 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "search"
               ],
-              "title": "SearchResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "SearchResponsesApiWebSearchActionType"
             }
           },
+          "title": "SearchResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "SearchResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "open_page"
               ],
-              "title": "OpenPageResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "OpenPageResponsesApiWebSearchActionType"
             },
             "url": {
               "type": [
@@ -1339,13 +1361,13 @@
               ]
             }
           },
+          "title": "OpenPageResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "OpenPageResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "pattern": {
               "type": [
@@ -1354,11 +1376,11 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "find_in_page"
               ],
-              "title": "FindInPageResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "FindInPageResponsesApiWebSearchActionType"
             },
             "url": {
               "type": [
@@ -1367,47 +1389,25 @@
               ]
             }
           },
+          "title": "FindInPageResponsesApiWebSearchAction"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "FindInPageResponsesApiWebSearchAction",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "other"
               ],
-              "title": "OtherResponsesApiWebSearchActionType",
-              "type": "string"
+              "title": "OtherResponsesApiWebSearchActionType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "OtherResponsesApiWebSearchAction",
-          "type": "object"
+          "title": "OtherResponsesApiWebSearchAction"
         }
       ]
     }
-  },
-  "properties": {
-    "item": {
-      "$ref": "#/definitions/ResponseItem"
-    },
-    "threadId": {
-      "type": "string"
-    },
-    "turnId": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "item",
-    "threadId",
-    "turnId"
-  ],
-  "title": "RawResponseItemCompletedNotification",
-  "type": "object"
+  }
 }

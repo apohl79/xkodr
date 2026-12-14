@@ -75,6 +75,11 @@ _SESSION_OPERATION_FIELDS: dict[str, tuple[set[str], set[str]]] = {
         {"threadId", "turnId", "message"},
     ),
     "session/status": ({"hostId", "threadId"}, {"threadId"}),
+    "session/goal/status": ({"hostId", "threadId"}, {"threadId"}),
+    "session/goal/resume": (
+        {"hostId", "threadId", "goalId", "expectedRevision", "resolution", "requestId"},
+        {"threadId", "goalId", "expectedRevision", "resolution", "requestId"},
+    ),
     "session/wait": (
         {"hostId", "operationId", "timeoutSeconds"},
         {"operationId", "timeoutSeconds"},
@@ -93,6 +98,7 @@ _SESSION_WORK_METHODS = {
     "session/steer",
     "session/cancel",
     "session/detach",
+    "session/goal/resume",
     "session/message",
 }
 
@@ -745,7 +751,7 @@ class LocalIpcServer:
 
     def _session_or_local(self, method: str, params: Mapping[str, Any]) -> Any:
         host_id = params.get("hostId")
-        operation = method.removeprefix("session/")
+        operation = method.removeprefix("session/").replace("/", "_")
         peer_params = {key: value for key, value in params.items() if key != "hostId"}
         if host_id is None or host_id == self.host_id:
             handler = getattr(self._operations, operation, None)

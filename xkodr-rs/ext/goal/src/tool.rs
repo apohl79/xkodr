@@ -429,6 +429,7 @@ pub(crate) async fn fill_empty_thread_preview_if_possible(
 pub(crate) fn protocol_goal_from_state(goal: xkodr_state::ThreadGoal) -> ThreadGoal {
     ThreadGoal {
         thread_id: goal.thread_id,
+        goal_id: Some(goal.goal_id),
         objective: goal.objective,
         status: protocol_status_from_state(goal.status),
         token_budget: goal.token_budget,

@@ -1,17 +1,47 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModelRouterSettingsRespondParams",
+  "type": "object",
+  "required": [
+    "response"
+  ],
+  "properties": {
+    "jevApiKey": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "response": {
+      "$ref": "#/definitions/ExtensionInteractionRequestResponse"
+    },
+    "threadId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
   "definitions": {
     "ExtensionInteractionOutcome": {
       "description": "How the client concluded an extension interaction.",
+      "type": "string",
       "enum": [
         "accepted",
         "cancelled",
         "dismissed"
-      ],
-      "type": "string"
+      ]
     },
     "ExtensionInteractionRequestResponse": {
       "description": "A response to a generic scripted extension interaction.",
+      "type": "object",
+      "required": [
+        "continuation",
+        "extensionId",
+        "interactionId",
+        "outcome",
+        "values"
+      ],
       "properties": {
         "action": {
           "anyOf": [
@@ -42,49 +72,19 @@
           ]
         },
         "values": true
-      },
-      "required": [
-        "continuation",
-        "extensionId",
-        "interactionId",
-        "outcome",
-        "values"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionSelectedAction": {
       "description": "An opaque action selected by the client.",
+      "type": "object",
+      "required": [
+        "id"
+      ],
       "properties": {
         "id": {
           "type": "string"
         }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "jevApiKey": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "response": {
-      "$ref": "#/definitions/ExtensionInteractionRequestResponse"
-    },
-    "threadId": {
-      "type": [
-        "string",
-        "null"
-      ]
-    }
-  },
-  "required": [
-    "response"
-  ],
-  "title": "ModelRouterSettingsRespondParams",
-  "type": "object"
+  }
 }

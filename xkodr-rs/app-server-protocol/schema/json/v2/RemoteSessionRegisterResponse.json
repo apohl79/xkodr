@@ -1,16 +1,28 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RemoteSessionRegisterResponse",
+  "description": "Returns the opaque local session ID for a registered remote identity.",
+  "type": "object",
+  "required": [
+    "remoteSession"
+  ],
+  "properties": {
+    "remoteSession": {
+      "$ref": "#/definitions/RemoteSessionSummary"
+    }
+  },
   "definitions": {
     "RemoteSessionHostRole": {
       "description": "Role advertised by a remote host.",
+      "type": "string",
       "enum": [
         "coordinator",
         "managed"
-      ],
-      "type": "string"
+      ]
     },
     "RemoteSessionStatus": {
       "description": "Lifecycle state reported for a remote session.",
+      "type": "string",
       "enum": [
         "idle",
         "running",
@@ -19,11 +31,17 @@
         "cancelled",
         "expired",
         "detached"
-      ],
-      "type": "string"
+      ]
     },
     "RemoteSessionSummary": {
       "description": "Root-thread scoped projection of a remote session.",
+      "type": "object",
+      "required": [
+        "hostId",
+        "remoteSessionId",
+        "remoteThreadId",
+        "status"
+      ],
       "properties": {
         "activeTurnId": {
           "type": [
@@ -77,25 +95,7 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "hostId",
-        "remoteSessionId",
-        "remoteThreadId",
-        "status"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "description": "Returns the opaque local session ID for a registered remote identity.",
-  "properties": {
-    "remoteSession": {
-      "$ref": "#/definitions/RemoteSessionSummary"
-    }
-  },
-  "required": [
-    "remoteSession"
-  ],
-  "title": "RemoteSessionRegisterResponse",
-  "type": "object"
+  }
 }

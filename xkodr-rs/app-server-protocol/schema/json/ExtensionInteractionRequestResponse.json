@@ -1,29 +1,15 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ExtensionInteractionOutcome": {
-      "description": "How the client concluded an extension interaction.",
-      "enum": [
-        "accepted",
-        "cancelled",
-        "dismissed"
-      ],
-      "type": "string"
-    },
-    "ExtensionInteractionSelectedAction": {
-      "description": "An opaque action selected by the client.",
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    }
-  },
+  "title": "ExtensionInteractionRequestResponse",
   "description": "A response to a generic scripted extension interaction.",
+  "type": "object",
+  "required": [
+    "continuation",
+    "extensionId",
+    "interactionId",
+    "outcome",
+    "values"
+  ],
   "properties": {
     "action": {
       "anyOf": [
@@ -55,13 +41,27 @@
     },
     "values": true
   },
-  "required": [
-    "continuation",
-    "extensionId",
-    "interactionId",
-    "outcome",
-    "values"
-  ],
-  "title": "ExtensionInteractionRequestResponse",
-  "type": "object"
+  "definitions": {
+    "ExtensionInteractionOutcome": {
+      "description": "How the client concluded an extension interaction.",
+      "type": "string",
+      "enum": [
+        "accepted",
+        "cancelled",
+        "dismissed"
+      ]
+    },
+    "ExtensionInteractionSelectedAction": {
+      "description": "An opaque action selected by the client.",
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    }
+  }
 }

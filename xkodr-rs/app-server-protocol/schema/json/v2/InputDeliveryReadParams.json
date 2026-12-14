@@ -1,5 +1,11 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "InputDeliveryReadParams",
+  "type": "object",
+  "required": [
+    "clientUserMessageId",
+    "threadId"
+  ],
   "properties": {
     "clientUserMessageId": {
       "type": "string"
@@ -7,11 +13,5 @@
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "clientUserMessageId",
-    "threadId"
-  ],
-  "title": "InputDeliveryReadParams",
-  "type": "object"
+  }
 }

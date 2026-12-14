@@ -1,5 +1,10 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadReadParams",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
   "properties": {
     "includeTurns": {
       "description": "When true, include turns and their items from rollout history.",
@@ -8,10 +13,5 @@
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadReadParams",
-  "type": "object"
+  }
 }

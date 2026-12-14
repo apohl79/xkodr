@@ -1,6 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RemoteSessionCancelParams",
   "description": "Cancels the active turn of a registered remote session.",
+  "type": "object",
+  "required": [
+    "remoteSessionId",
+    "threadId"
+  ],
   "properties": {
     "expectedTurnId": {
       "type": [
@@ -14,11 +20,5 @@
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "remoteSessionId",
-    "threadId"
-  ],
-  "title": "RemoteSessionCancelParams",
-  "type": "object"
+  }
 }

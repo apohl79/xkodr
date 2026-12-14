@@ -64,6 +64,10 @@ pub struct GoalSetOutcome {
 }
 
 impl GoalSetOutcome {
+    pub fn state_goal_snapshot(&self) -> xkodr_state::ThreadGoal {
+        self.state_goal.clone()
+    }
+
     pub fn thread_goal_updated_item(&self) -> RolloutItem {
         RolloutItem::EventMsg(EventMsg::ThreadGoalUpdated(ThreadGoalUpdatedEvent {
             thread_id: self.goal.thread_id,
@@ -138,6 +142,140 @@ impl GoalService {
             .await
             .map(|goal| goal.map(protocol_goal_from_state))
             .map_err(|err| GoalServiceError::Internal(format!("failed to read thread goal: {err}")))
+    }
+
+    pub async fn resume_blocked_thread_goal(
+        &self,
+        state_db: &xkodr_state::StateRuntime,
+        thread_id: ThreadId,
+        goal_id: &str,
+        expected_revision: i64,
+    ) -> Result<GoalSetOutcome, GoalServiceError> {
+        let runtime = self.runtime_for_thread(thread_id);
+        let _goal_state_permit = match runtime.as_ref() {
+            Some(runtime) => Some(
+                runtime
+                    .goal_state_permit()
+                    .await
+                    .map_err(GoalServiceError::Internal)?,
+            ),
+            None => None,
+        };
+        if let Some(runtime) = runtime.as_ref()
+            && let Err(err) = runtime.prepare_external_goal_mutation().await
+        {
+            tracing::warn!("failed to prepare external goal resume: {err}");
+        }
+
+        let existing_goal = state_db
+            .thread_goals()
+            .get_thread_goal(thread_id)
+            .await
+            .map_err(|err| {
+                GoalServiceError::Internal(format!("failed to read thread goal: {err}"))
+            })?
+            .ok_or_else(|| {
+                GoalServiceError::InvalidRequest(format!(
+                    "cannot resume goal for thread {thread_id}: no goal exists"
+                ))
+            })?;
+        if existing_goal.goal_id != goal_id
+            || existing_goal.updated_at.timestamp_millis() != expected_revision
+        {
+            return Err(GoalServiceError::InvalidRequest(
+                "goal id or revision changed before resume".to_string(),
+            ));
+        }
+        if existing_goal.status == xkodr_state::ThreadGoalStatus::Complete {
+            return Err(GoalServiceError::InvalidRequest(
+                "completed goals cannot be resumed".to_string(),
+            ));
+        }
+        if existing_goal.status != xkodr_state::ThreadGoalStatus::Blocked {
+            return Err(GoalServiceError::InvalidRequest(format!(
+                "goal cannot be resumed from status {}",
+                existing_goal.status.as_str()
+            )));
+        }
+        let previous_goal = PreviousGoalSnapshot::from(&existing_goal);
+        let state_goal = state_db
+            .thread_goals()
+            .resume_blocked_thread_goal(thread_id, goal_id, expected_revision)
+            .await
+            .map_err(|err| {
+                GoalServiceError::Internal(format!("failed to resume thread goal: {err}"))
+            })?
+            .ok_or_else(|| {
+                GoalServiceError::InvalidRequest(
+                    "goal changed before it could be resumed".to_string(),
+                )
+            })?;
+        let goal = protocol_goal_from_state(state_goal.clone());
+        Ok(GoalSetOutcome {
+            goal,
+            state_goal,
+            previous_goal: Some(previous_goal),
+        })
+    }
+
+    pub async fn reset_thread_goal(
+        &self,
+        state_db: &xkodr_state::StateRuntime,
+        thread_id: ThreadId,
+        goal_id: &str,
+        expected_revision: i64,
+    ) -> Result<GoalSetOutcome, GoalServiceError> {
+        let runtime = self.runtime_for_thread(thread_id);
+        let _goal_state_permit = match runtime.as_ref() {
+            Some(runtime) => Some(
+                runtime
+                    .goal_state_permit()
+                    .await
+                    .map_err(GoalServiceError::Internal)?,
+            ),
+            None => None,
+        };
+        if let Some(runtime) = runtime.as_ref()
+            && let Err(err) = runtime.prepare_external_goal_mutation().await
+        {
+            tracing::warn!("failed to prepare external goal reset: {err}");
+        }
+
+        let existing_goal = state_db
+            .thread_goals()
+            .get_thread_goal(thread_id)
+            .await
+            .map_err(|err| {
+                GoalServiceError::Internal(format!("failed to read thread goal: {err}"))
+            })?
+            .ok_or_else(|| {
+                GoalServiceError::InvalidRequest(format!(
+                    "cannot reset goal for thread {thread_id}: no goal exists"
+                ))
+            })?;
+        if existing_goal.goal_id != goal_id
+            || existing_goal.updated_at.timestamp_millis() != expected_revision
+        {
+            return Err(GoalServiceError::InvalidRequest(
+                "goal id or revision changed before reset".to_string(),
+            ));
+        }
+        let previous_goal = PreviousGoalSnapshot::from(&existing_goal);
+        let state_goal = state_db
+            .thread_goals()
+            .reset_thread_goal(thread_id, goal_id, expected_revision)
+            .await
+            .map_err(|err| {
+                GoalServiceError::Internal(format!("failed to reset thread goal: {err}"))
+            })?
+            .ok_or_else(|| {
+                GoalServiceError::InvalidRequest("goal changed before it could be reset".into())
+            })?;
+        Ok(GoalSetOutcome {
+            goal: protocol_goal_from_state(state_goal.clone()),
+            state_goal,
+            previous_goal: Some(previous_goal),
+        })
     }
 
     pub async fn set_thread_goal(

@@ -250,6 +250,31 @@ class _ControllerConnection:
             self._live_items.apply(thread_id, thread)
         return response
 
+    def _thread_goal_get(self, thread_id: str) -> dict[str, Any]:
+        return self._request("thread/goal/get", {"threadId": thread_id})
+
+    def _thread_goal_resume(
+        self,
+        thread_id: str,
+        *,
+        goal_id: str,
+        expected_revision: int,
+        resolution: str,
+        request_id: str,
+    ) -> dict[str, Any]:
+        result = self._request(
+            "thread/goal/resume",
+            {
+                "threadId": thread_id,
+                "goalId": goal_id,
+                "expectedRevision": expected_revision,
+                "resolution": resolution,
+                "requestId": request_id,
+            },
+        )
+        result["requestId"] = request_id
+        return result
+
     def _latest_active_turn_id(self, thread_id: str) -> str | None:
         page = self._request(
             "thread/turns/list",

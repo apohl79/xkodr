@@ -1,6 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CompactionProgressNotification",
   "description": "Transient status update for a compaction run.",
+  "type": "object",
+  "required": [
+    "stage",
+    "threadId"
+  ],
   "properties": {
     "stage": {
       "description": "Current compaction lifecycle stage.",
@@ -10,11 +16,5 @@
       "description": "Thread whose compaction run produced this update.",
       "type": "string"
     }
-  },
-  "required": [
-    "stage",
-    "threadId"
-  ],
-  "title": "CompactionProgressNotification",
-  "type": "object"
+  }
 }

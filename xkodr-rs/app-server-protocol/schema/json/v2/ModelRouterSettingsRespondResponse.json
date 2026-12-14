@@ -1,8 +1,33 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModelRouterSettingsRespondResponse",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "interaction": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ModelRouterSettingsInteraction"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
   "definitions": {
     "ExtensionInteractionAction": {
       "description": "An opaque action supplied by an extension interaction.",
+      "type": "object",
+      "required": [
+        "id",
+        "keyBindings"
+      ],
       "properties": {
         "context": {
           "type": [
@@ -24,10 +49,10 @@
           "type": "string"
         },
         "keyBindings": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "label": {
           "type": [
@@ -42,15 +67,15 @@
           ]
         },
         "value": true
-      },
-      "required": [
-        "id",
-        "keyBindings"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionDetail": {
       "description": "A visible label/value pair in an extension interaction confirmation.",
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ],
       "properties": {
         "label": {
           "type": "string"
@@ -58,15 +83,16 @@
         "value": {
           "type": "string"
         }
-      },
-      "required": [
-        "label",
-        "value"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionEligibleRoute": {
       "description": "A model route eligible for selection in an extension interaction.",
+      "type": "object",
+      "required": [
+        "model",
+        "providerId",
+        "reasoningEfforts"
+      ],
       "properties": {
         "model": {
           "type": "string"
@@ -75,23 +101,24 @@
           "type": "string"
         },
         "reasoningEfforts": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         }
-      },
-      "required": [
-        "model",
-        "providerId",
-        "reasoningEfforts"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionField": {
       "description": "A field in an extension interaction form.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "id",
+            "label",
+            "options",
+            "type"
+          ],
           "properties": {
             "current": {
               "type": [
@@ -112,10 +139,10 @@
               "type": "string"
             },
             "options": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionOption"
-              },
-              "type": "array"
+              }
             },
             "search": {
               "anyOf": [
@@ -128,11 +155,11 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "select"
               ],
-              "title": "SelectExtensionInteractionFieldType",
-              "type": "string"
+              "title": "SelectExtensionInteractionFieldType"
             },
             "value": {
               "type": [
@@ -141,16 +168,16 @@
               ]
             }
           },
+          "title": "SelectExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
             "id",
             "label",
-            "options",
-            "type"
+            "type",
+            "value"
           ],
-          "title": "SelectExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "description": {
               "type": [
@@ -165,26 +192,27 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "boolean"
               ],
-              "title": "BooleanExtensionInteractionFieldType",
-              "type": "string"
+              "title": "BooleanExtensionInteractionFieldType"
             },
             "value": {
               "type": "boolean"
             }
           },
+          "title": "BooleanExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
             "id",
             "label",
+            "maxBytes",
             "type",
             "value"
           ],
-          "title": "BooleanExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "description": {
               "type": [
@@ -199,36 +227,35 @@
               "type": "string"
             },
             "maxBytes": {
+              "type": "integer",
               "format": "uint32",
-              "minimum": 0.0,
-              "type": "integer"
+              "minimum": 0.0
             },
             "sensitive": {
               "default": false,
               "type": "boolean"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "text"
               ],
-              "title": "TextExtensionInteractionFieldType",
-              "type": "string"
+              "title": "TextExtensionInteractionFieldType"
             },
             "value": {
               "type": "string"
             }
           },
-          "required": [
-            "id",
-            "label",
-            "maxBytes",
-            "type",
-            "value"
-          ],
-          "title": "TextExtensionInteractionField",
-          "type": "object"
+          "title": "TextExtensionInteractionField"
         },
         {
+          "type": "object",
+          "required": [
+            "eligibleRoutes",
+            "id",
+            "label",
+            "type"
+          ],
           "properties": {
             "description": {
               "type": [
@@ -237,10 +264,10 @@
               ]
             },
             "eligibleRoutes": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionEligibleRoute"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": "string"
@@ -249,11 +276,11 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "modelRoute"
               ],
-              "title": "ModelRouteExtensionInteractionFieldType",
-              "type": "string"
+              "title": "ModelRouteExtensionInteractionFieldType"
             },
             "value": {
               "anyOf": [
@@ -266,16 +293,16 @@
               ]
             }
           },
+          "title": "ModelRouteExtensionInteractionField"
+        },
+        {
+          "type": "object",
           "required": [
-            "eligibleRoutes",
+            "action",
             "id",
             "label",
             "type"
           ],
-          "title": "ModelRouteExtensionInteractionField",
-          "type": "object"
-        },
-        {
           "properties": {
             "action": {
               "$ref": "#/definitions/ExtensionInteractionAction"
@@ -293,26 +320,26 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "action"
               ],
-              "title": "ActionExtensionInteractionFieldType",
-              "type": "string"
+              "title": "ActionExtensionInteractionFieldType"
             }
           },
-          "required": [
-            "action",
-            "id",
-            "label",
-            "type"
-          ],
-          "title": "ActionExtensionInteractionField",
-          "type": "object"
+          "title": "ActionExtensionInteractionField"
         }
       ]
     },
     "ExtensionInteractionForm": {
       "description": "A form in an extension interaction surface.",
+      "type": "object",
+      "required": [
+        "fields",
+        "id",
+        "submit",
+        "title"
+      ],
       "properties": {
         "cancel": {
           "anyOf": [
@@ -325,10 +352,10 @@
           ]
         },
         "fields": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ExtensionInteractionField"
-          },
-          "type": "array"
+          }
         },
         "id": {
           "type": "string"
@@ -345,17 +372,16 @@
         "title": {
           "type": "string"
         }
-      },
-      "required": [
-        "fields",
-        "id",
-        "submit",
-        "title"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionMenuItem": {
       "description": "A selectable row in an extension interaction menu.",
+      "type": "object",
+      "required": [
+        "action",
+        "id",
+        "label"
+      ],
       "properties": {
         "action": {
           "$ref": "#/definitions/ExtensionInteractionAction"
@@ -384,26 +410,25 @@
         "label": {
           "type": "string"
         }
-      },
-      "required": [
-        "action",
-        "id",
-        "label"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionNoticeLevel": {
       "description": "Presentation severity for an extension interaction notice.",
+      "type": "string",
       "enum": [
         "info",
         "success",
         "warning",
         "error"
-      ],
-      "type": "string"
+      ]
     },
     "ExtensionInteractionOption": {
       "description": "An opaque selectable option in an extension interaction form.",
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
       "properties": {
         "description": {
           "type": [
@@ -423,15 +448,16 @@
         "label": {
           "type": "string"
         }
-      },
-      "required": [
-        "id",
-        "label"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionRoute": {
       "description": "A selected model route in an extension interaction.",
+      "type": "object",
+      "required": [
+        "model",
+        "providerId",
+        "reasoningEffort"
+      ],
       "properties": {
         "model": {
           "type": "string"
@@ -442,40 +468,38 @@
         "reasoningEffort": {
           "type": "string"
         }
-      },
-      "required": [
-        "model",
-        "providerId",
-        "reasoningEffort"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionRow": {
       "description": "One script-owned confirmation row.",
+      "type": "object",
+      "required": [
+        "text"
+      ],
       "properties": {
         "indent": {
           "default": 0,
+          "type": "integer",
           "format": "uint8",
-          "minimum": 0.0,
-          "type": "integer"
+          "minimum": 0.0
         },
         "text": {
           "type": "string"
         }
-      },
-      "required": [
-        "text"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionSection": {
       "description": "A titled group of script-owned confirmation rows.",
+      "type": "object",
+      "required": [
+        "rows"
+      ],
       "properties": {
         "rows": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ExtensionInteractionRow"
-          },
-          "type": "array"
+          }
         },
         "title": {
           "type": [
@@ -483,14 +507,11 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "rows"
-      ],
-      "type": "object"
+      }
     },
     "ExtensionInteractionSelectSearch": {
       "description": "Script-controlled filtering for a select field.",
+      "type": "object",
       "properties": {
         "placeholder": {
           "type": [
@@ -498,19 +519,24 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "ExtensionInteractionSurface": {
       "description": "The constrained declarative surface an extension client may render.",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "items",
+            "title",
+            "type"
+          ],
           "properties": {
             "items": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionMenuItem"
-              },
-              "type": "array"
+              }
             },
             "subtitle": {
               "type": [
@@ -522,22 +548,24 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "menu"
               ],
-              "title": "MenuExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "MenuExtensionInteractionSurfaceType"
             }
           },
+          "title": "MenuExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "items",
+            "fields",
+            "id",
+            "submit",
             "title",
             "type"
           ],
-          "title": "MenuExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "cancel": {
               "anyOf": [
@@ -550,10 +578,10 @@
               ]
             },
             "fields": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionField"
-              },
-              "type": "array"
+              }
             },
             "id": {
               "type": "string"
@@ -571,39 +599,39 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "form"
               ],
-              "title": "FormExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "FormExtensionInteractionSurfaceType"
             }
           },
+          "title": "FormExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "fields",
-            "id",
-            "submit",
+            "actions",
+            "body",
+            "details",
             "title",
             "type"
           ],
-          "title": "FormExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "actions": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionAction"
-              },
-              "type": "array"
+              }
             },
             "body": {
               "type": "string"
             },
             "details": {
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionDetail"
-              },
-              "type": "array"
+              }
             },
             "override": {
               "anyOf": [
@@ -617,33 +645,32 @@
             },
             "sections": {
               "default": [],
+              "type": "array",
               "items": {
                 "$ref": "#/definitions/ExtensionInteractionSection"
-              },
-              "type": "array"
+              }
             },
             "title": {
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "confirmation"
               ],
-              "title": "ConfirmationExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "ConfirmationExtensionInteractionSurfaceType"
             }
           },
+          "title": "ConfirmationExtensionInteractionSurface"
+        },
+        {
+          "type": "object",
           "required": [
-            "actions",
             "body",
-            "details",
+            "level",
             "title",
             "type"
           ],
-          "title": "ConfirmationExtensionInteractionSurface",
-          "type": "object"
-        },
-        {
           "properties": {
             "body": {
               "type": "string"
@@ -655,34 +682,34 @@
               "type": "string"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "notice"
               ],
-              "title": "NoticeExtensionInteractionSurfaceType",
-              "type": "string"
+              "title": "NoticeExtensionInteractionSurfaceType"
             }
           },
-          "required": [
-            "body",
-            "level",
-            "title",
-            "type"
-          ],
-          "title": "NoticeExtensionInteractionSurface",
-          "type": "object"
+          "title": "NoticeExtensionInteractionSurface"
         }
       ]
     },
     "ModelRouterSettingsHostAction": {
       "description": "Explicit host capabilities available to model-router settings scripts.",
+      "type": "string",
       "enum": [
         "open-report",
         "arm-ab",
         "disable-ab"
-      ],
-      "type": "string"
+      ]
     },
     "ModelRouterSettingsInteraction": {
+      "type": "object",
+      "required": [
+        "continuation",
+        "interactionId",
+        "stateRevision",
+        "surface"
+      ],
       "properties": {
         "continuation": {
           "type": "string"
@@ -696,34 +723,7 @@
         "surface": {
           "$ref": "#/definitions/ExtensionInteractionSurface"
         }
-      },
-      "required": [
-        "continuation",
-        "interactionId",
-        "stateRevision",
-        "surface"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "error": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "interaction": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/ModelRouterSettingsInteraction"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    }
-  },
-  "title": "ModelRouterSettingsRespondResponse",
-  "type": "object"
+  }
 }

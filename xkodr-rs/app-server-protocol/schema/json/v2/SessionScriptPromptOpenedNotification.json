@@ -1,33 +1,16 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "SessionScriptPromptKind": {
-      "description": "A prompt class that a session script may observe.",
-      "enum": [
-        "requestUserInput",
-        "extensionInteraction",
-        "commandExecutionApproval",
-        "fileChangeApproval",
-        "mcpElicitation"
-      ],
-      "type": "string"
-    },
-    "SessionScriptPromptRequest": {
-      "description": "Preserves the existing v2 request shape without making it actionable for observers.",
-      "properties": {
-        "method": {
-          "type": "string"
-        },
-        "params": true
-      },
-      "required": [
-        "method",
-        "params"
-      ],
-      "type": "object"
-    }
-  },
+  "title": "SessionScriptPromptOpenedNotification",
   "description": "A bounded projection of a prompt that is open for this script's thread.",
+  "type": "object",
+  "required": [
+    "canRespond",
+    "kind",
+    "promptId",
+    "registrationId",
+    "request",
+    "threadId"
+  ],
   "properties": {
     "canRespond": {
       "type": "boolean"
@@ -66,14 +49,31 @@
       ]
     }
   },
-  "required": [
-    "canRespond",
-    "kind",
-    "promptId",
-    "registrationId",
-    "request",
-    "threadId"
-  ],
-  "title": "SessionScriptPromptOpenedNotification",
-  "type": "object"
+  "definitions": {
+    "SessionScriptPromptKind": {
+      "description": "A prompt class that a session script may observe.",
+      "type": "string",
+      "enum": [
+        "requestUserInput",
+        "extensionInteraction",
+        "commandExecutionApproval",
+        "fileChangeApproval",
+        "mcpElicitation"
+      ]
+    },
+    "SessionScriptPromptRequest": {
+      "description": "Preserves the existing v2 request shape without making it actionable for observers.",
+      "type": "object",
+      "required": [
+        "method",
+        "params"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "params": true
+      }
+    }
+  }
 }

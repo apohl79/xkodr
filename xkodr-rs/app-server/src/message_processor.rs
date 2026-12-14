@@ -1,8 +1,10 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::OnceLock;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 use crate::config_manager::ConfigManager;
 use crate::connection_rpc_gate::ConnectionRpcGate;
@@ -66,6 +68,9 @@ use xkodr_app_server_protocol::JSONRPCNotification;
 use xkodr_app_server_protocol::JSONRPCRequest;
 use xkodr_app_server_protocol::JSONRPCResponse;
 use xkodr_app_server_protocol::SessionScriptCapability;
+use xkodr_app_server_protocol::ThreadGoalResumeParams;
+use xkodr_app_server_protocol::ThreadGoalResumeResponse;
+use xkodr_app_server_protocol::ThreadGoalResumeTurnDisposition;
 use xkodr_app_server_protocol::experimental_required_message;
 use xkodr_arg0::Arg0DispatchPaths;
 use xkodr_core::ThreadManager;
@@ -177,6 +182,10 @@ pub(crate) struct MessageProcessor {
     voice_processor: VoiceRequestProcessor,
     session_extension_manager: SessionExtensionManager,
     request_serialization_queues: RequestSerializationQueues,
+    goal_resume_lock: Mutex<()>,
+    goal_resume_receipts: Mutex<
+        HashMap<(String, String), (ThreadGoalResumeParams, ThreadGoalResumeResponse, Instant)>,
+    >,
 }
 
 #[derive(Debug)]
@@ -554,6 +563,8 @@ impl MessageProcessor {
             voice_processor,
             session_extension_manager,
             request_serialization_queues,
+            goal_resume_lock: Mutex::new(()),
+            goal_resume_receipts: Mutex::new(HashMap::new()),
         }
     }
 
@@ -1270,6 +1281,15 @@ impl MessageProcessor {
             ClientRequest::ThreadGoalGet { params, .. } => {
                 self.thread_goal_processor.thread_goal_get(params).await
             }
+            ClientRequest::ThreadGoalResume { params, .. } => self
+                .thread_goal_resume(request_id.clone(), params)
+                .await
+                .map(|response| Some(response.into())),
+            ClientRequest::ThreadGoalReset { params, .. } => {
+                self.thread_goal_processor
+                    .thread_goal_reset(request_id.clone(), params)
+                    .await
+            }
             ClientRequest::ThreadGoalClear { params, .. } => {
                 self.thread_goal_processor
                     .thread_goal_clear(request_id.clone(), params)
@@ -1578,5 +1598,71 @@ impl MessageProcessor {
             }
         }
         Ok(())
+    }
+
+    async fn thread_goal_resume(
+        &self,
+        request_id: ConnectionRequestId,
+        params: ThreadGoalResumeParams,
+    ) -> Result<ThreadGoalResumeResponse, JSONRPCErrorError> {
+        if params.request_id.is_empty() || params.request_id.len() > 128 {
+            return Err(invalid_request("requestId must contain 1 to 128 bytes"));
+        }
+        if params.resolution.trim().is_empty() || params.resolution.chars().count() > 2_000 {
+            return Err(invalid_request(
+                "resolution must contain 1 to 2000 characters",
+            ));
+        }
+
+        let _resume_guard = self.goal_resume_lock.lock().await;
+        let receipt_key = (params.thread_id.clone(), params.request_id.clone());
+        let mut receipts = self.goal_resume_receipts.lock().await;
+        receipts.retain(|_, (_, _, created_at)| created_at.elapsed() < Duration::from_secs(86_400));
+        if let Some((previous_params, response, _)) = receipts.get(&receipt_key) {
+            if previous_params != &params {
+                return Err(invalid_request(
+                    "requestId was already used with different resume parameters",
+                ));
+            }
+            return Ok(response.clone());
+        }
+        if receipts.len() >= 1_024 {
+            return Err(invalid_request(
+                "goal resume receipt capacity is full; retry after an existing receipt expires",
+            ));
+        }
+        drop(receipts);
+
+        let goal = self
+            .thread_goal_processor
+            .resume_blocked_goal(&params)
+            .await?;
+        let (turn_disposition, scheduling_error) = match self
+            .turn_processor
+            .resume_goal_with_resolution(
+                request_id,
+                params.thread_id.clone(),
+                params.request_id.clone(),
+                params.resolution.clone(),
+            )
+            .await
+        {
+            Ok(disposition) => (disposition, None),
+            Err(error) => (
+                ThreadGoalResumeTurnDisposition::NotScheduled,
+                Some(error.message),
+            ),
+        };
+        let response = ThreadGoalResumeResponse {
+            goal_active: true,
+            turn_disposition,
+            goal,
+            scheduling_error,
+        };
+        self.goal_resume_receipts
+            .lock()
+            .await
+            .insert(receipt_key, (params, response.clone(), Instant::now()));
+        Ok(response)
     }
 }

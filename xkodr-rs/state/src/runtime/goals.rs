@@ -38,6 +38,76 @@ pub enum GoalAccountingMode {
 }
 
 impl GoalStore {
+    pub async fn resume_blocked_thread_goal(
+        &self,
+        thread_id: ThreadId,
+        goal_id: &str,
+        expected_revision: i64,
+    ) -> anyhow::Result<Option<crate::ThreadGoal>> {
+        let now_ms = datetime_to_epoch_millis(Utc::now());
+        let result = sqlx::query(
+            r#"
+UPDATE thread_goals
+SET
+    status = 'active',
+    updated_at_ms = MAX(?, updated_at_ms + 1)
+WHERE thread_id = ?
+  AND goal_id = ?
+  AND updated_at_ms = ?
+  AND status = 'blocked'
+            "#,
+        )
+        .bind(now_ms)
+        .bind(thread_id.to_string())
+        .bind(goal_id)
+        .bind(expected_revision)
+        .execute(self.pool.as_ref())
+        .await?;
+        if result.rows_affected() == 0 {
+            return Ok(None);
+        }
+
+        self.get_thread_goal(thread_id).await
+    }
+
+    pub async fn reset_thread_goal(
+        &self,
+        thread_id: ThreadId,
+        goal_id: &str,
+        expected_revision: i64,
+    ) -> anyhow::Result<Option<crate::ThreadGoal>> {
+        let now_ms = datetime_to_epoch_millis(Utc::now());
+        let new_goal_id = Uuid::new_v4().to_string();
+        let result = sqlx::query(
+            r#"
+UPDATE thread_goals
+SET
+    goal_id = ?,
+    status = 'active',
+    tokens_used = 0,
+    time_used_seconds = 0,
+    created_at_ms = ?,
+    updated_at_ms = MAX(?, updated_at_ms + 1)
+WHERE thread_id = ?
+  AND goal_id = ?
+  AND updated_at_ms = ?
+            "#,
+        )
+        .bind(new_goal_id)
+        .bind(now_ms)
+        .bind(now_ms)
+        .bind(thread_id.to_string())
+        .bind(goal_id)
+        .bind(expected_revision)
+        .execute(self.pool.as_ref())
+        .await?;
+        if result.rows_affected() == 0 {
+            return Ok(None);
+        }
+
+        self.get_thread_goal(thread_id).await
+    }
+
     pub async fn get_thread_goal(
         &self,
         thread_id: ThreadId,
@@ -295,7 +365,7 @@ SET
         ELSE ?
     END,
     token_budget = ?,
-    updated_at_ms = ?
+    updated_at_ms = MAX(?, updated_at_ms + 1)
 WHERE thread_id = ?
   AND (? IS NULL OR goal_id = ?)
             "#,
@@ -329,7 +399,7 @@ SET
         WHEN ? = 'active' AND token_budget IS NOT NULL AND tokens_used >= token_budget THEN ?
         ELSE ?
     END,
-    updated_at_ms = ?
+    updated_at_ms = MAX(?, updated_at_ms + 1)
 WHERE thread_id = ?
   AND (? IS NULL OR goal_id = ?)
             "#,
@@ -360,7 +430,7 @@ SET
         WHEN status = 'active' AND ? IS NOT NULL AND tokens_used >= ? THEN ?
         ELSE status
     END,
-    updated_at_ms = ?
+    updated_at_ms = MAX(?, updated_at_ms + 1)
 WHERE thread_id = ?
   AND (? IS NULL OR goal_id = ?)
             "#,
@@ -384,7 +454,7 @@ WHERE thread_id = ?
 UPDATE thread_goals
 SET
     objective = ?,
-    updated_at_ms = ?
+    updated_at_ms = MAX(?, updated_at_ms + 1)
 WHERE thread_id = ?
   AND (? IS NULL OR goal_id = ?)
             "#,
@@ -444,7 +514,7 @@ WHERE thread_id = ?
 UPDATE thread_goals
 SET
     status = ?,
-    updated_at_ms = ?
+    updated_at_ms = MAX(?, updated_at_ms + 1)
 WHERE thread_id = ?
   AND (
       status = 'active'
@@ -568,12 +638,14 @@ SET
             r#"
         ELSE status
     END,
-    updated_at_ms =
+    updated_at_ms = MAX(
             "#,
         );
         builder.push_bind(now_ms);
         builder.push(
             r#"
+        , updated_at_ms + 1
+    )
 WHERE thread_id =
             "#,
         );

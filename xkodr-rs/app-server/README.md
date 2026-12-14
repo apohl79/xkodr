@@ -304,6 +304,7 @@ Example with notification opt-out:
 - `thread/settings/update` — experimental; queue a partial update to a loaded thread’s next-turn settings without starting a turn or adding transcript items. Omitted fields leave settings unchanged; `serviceTier: null` clears the tier; deprecated `multiAgentMode` is ignored, while Ultra reasoning effort enables proactive multi-agent behavior; `sandboxPolicy` and `permissions` cannot be combined. Experimental `environmentVariables` replaces the in-memory source environment for subsequent tool calls; it is filtered by the thread’s shell-environment policy and is never persisted or echoed in notifications. Returns `{}` when the update is accepted and emits `thread/settings/updated` with the full effective settings only if they actually change. `turn/start` settings overrides emit the same notification when they change the stored settings.
 - `thread/goal/set` — create or update the single persisted goal for a materialized thread; returns the current goal and emits `thread/goal/updated`.
 - `thread/goal/get` — fetch the current persisted goal for a materialized thread; returns `goal: null` when no goal exists.
+- `thread/goal/reset` — reset a goal's status and usage counters while retaining its objective and budget; requires the current `goalId` and `expectedRevision`, creates a new goal ID, and emits `thread/goal/updated`.
 - `thread/goal/clear` — clear the current persisted goal for a materialized thread; returns whether a goal was removed and emits `thread/goal/cleared` when state changes.
 - `thread/goal/updated` — notification emitted whenever a thread goal changes; includes the full current goal.
 - `thread/goal/cleared` — notification emitted whenever a thread goal is removed.
@@ -853,6 +854,36 @@ Use `thread/goal/get` to read the current goal without changing it.
 ```json
 { "method": "thread/goal/get", "id": 29, "params": { "threadId": "thr_123" } }
 { "id": 29, "result": { "goal": null } }
+```
+
+Use `thread/goal/reset` to restart tracking for the current goal. The request must include its current `goalId` and millisecond `expectedRevision`; a stale snapshot is rejected. Reset retains the objective and token budget, sets status to `active`, clears usage counters, and creates a new goal ID and revision.
+
+```json
+{ "method": "thread/goal/reset", "id": 31, "params": {
+    "threadId": "thr_123",
+    "goalId": "goal_abc",
+    "expectedRevision": 1776272460000
+} }
+{ "id": 31, "result": { "goal": {
+    "threadId": "thr_123",
+    "goalId": "goal_def",
+    "objective": "Keep improving the benchmark until p95 latency is under 120ms",
+    "status": "active",
+    "revision": 1776272460001,
+    "blockedReason": null,
+    "tokenBudget": 200000,
+    "tokensUsed": 0,
+    "timeUsedSeconds": 0,
+    "createdAt": 1776272460,
+    "updatedAt": 1776272460
+} } }
+{ "method": "thread/goal/updated", "params": { "threadId": "thr_123", "goal": {
+    "goalId": "goal_def",
+    "objective": "Keep improving the benchmark until p95 latency is under 120ms",
+    "status": "active",
+    "tokensUsed": 0,
+    "timeUsedSeconds": 0
+} } }
 ```
 
 Use `thread/goal/clear` to remove the current goal.

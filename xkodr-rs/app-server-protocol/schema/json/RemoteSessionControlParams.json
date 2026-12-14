@@ -1,20 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "RemoteSessionControlAction": {
-      "description": "Fixed broker actions permitted through the remote-agent extension.",
-      "enum": [
-        "attach",
-        "read",
-        "send",
-        "steer",
-        "cancel",
-        "detach"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "RemoteSessionControlParams",
   "description": "Requests one broker operation from the remote-agent extension.",
+  "type": "object",
+  "required": [
+    "action",
+    "hostId",
+    "threadId"
+  ],
   "properties": {
     "action": {
       "$ref": "#/definitions/RemoteSessionControlAction"
@@ -35,12 +28,12 @@
       "type": "string"
     },
     "limit": {
-      "format": "uint32",
-      "minimum": 0.0,
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "uint32",
+      "minimum": 0.0
     },
     "message": {
       "type": [
@@ -52,11 +45,18 @@
       "type": "string"
     }
   },
-  "required": [
-    "action",
-    "hostId",
-    "threadId"
-  ],
-  "title": "RemoteSessionControlParams",
-  "type": "object"
+  "definitions": {
+    "RemoteSessionControlAction": {
+      "description": "Fixed broker actions permitted through the remote-agent extension.",
+      "type": "string",
+      "enum": [
+        "attach",
+        "read",
+        "send",
+        "steer",
+        "cancel",
+        "detach"
+      ]
+    }
+  }
 }

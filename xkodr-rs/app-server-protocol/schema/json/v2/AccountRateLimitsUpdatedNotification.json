@@ -1,7 +1,23 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AccountRateLimitsUpdatedNotification",
+  "description": "Sparse rolling rate-limit update.\n\nClients should merge available values into the most recent `account/rateLimits/read` response or refetch that snapshot. Nullable account metadata may be unavailable in a rolling update and does not clear a previously observed value.",
+  "type": "object",
+  "required": [
+    "rateLimits"
+  ],
+  "properties": {
+    "rateLimits": {
+      "$ref": "#/definitions/RateLimitSnapshot"
+    }
+  },
   "definitions": {
     "CreditsSnapshot": {
+      "type": "object",
+      "required": [
+        "hasCredits",
+        "unlimited"
+      ],
       "properties": {
         "balance": {
           "type": [
@@ -15,14 +31,10 @@
         "unlimited": {
           "type": "boolean"
         }
-      },
-      "required": [
-        "hasCredits",
-        "unlimited"
-      ],
-      "type": "object"
+      }
     },
     "PlanType": {
+      "type": "string",
       "enum": [
         "free",
         "go",
@@ -36,20 +48,20 @@
         "enterprise",
         "edu",
         "unknown"
-      ],
-      "type": "string"
+      ]
     },
     "RateLimitReachedType": {
+      "type": "string",
       "enum": [
         "rate_limit_reached",
         "workspace_owner_credits_depleted",
         "workspace_member_credits_depleted",
         "workspace_owner_usage_limit_reached",
         "workspace_member_usage_limit_reached"
-      ],
-      "type": "string"
+      ]
     },
     "RateLimitSnapshot": {
+      "type": "object",
       "properties": {
         "credits": {
           "anyOf": [
@@ -130,70 +142,58 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "RateLimitWindow": {
-      "properties": {
-        "resetsAt": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "usedPercent": {
-          "format": "int32",
-          "type": "integer"
-        },
-        "windowDurationMins": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        }
-      },
+      "type": "object",
       "required": [
         "usedPercent"
       ],
-      "type": "object"
+      "properties": {
+        "resetsAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "usedPercent": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "windowDurationMins": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      }
     },
     "SpendControlLimitSnapshot": {
-      "properties": {
-        "limit": {
-          "type": "string"
-        },
-        "remainingPercent": {
-          "format": "int32",
-          "type": "integer"
-        },
-        "resetsAt": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "used": {
-          "type": "string"
-        }
-      },
+      "type": "object",
       "required": [
         "limit",
         "remainingPercent",
         "resetsAt",
         "used"
       ],
-      "type": "object"
+      "properties": {
+        "limit": {
+          "type": "string"
+        },
+        "remainingPercent": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "resetsAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "used": {
+          "type": "string"
+        }
+      }
     }
-  },
-  "description": "Sparse rolling rate-limit update.\n\nClients should merge available values into the most recent `account/rateLimits/read` response or refetch that snapshot. Nullable account metadata may be unavailable in a rolling update and does not clear a previously observed value.",
-  "properties": {
-    "rateLimits": {
-      "$ref": "#/definitions/RateLimitSnapshot"
-    }
-  },
-  "required": [
-    "rateLimits"
-  ],
-  "title": "AccountRateLimitsUpdatedNotification",
-  "type": "object"
+  }
 }

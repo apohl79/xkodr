@@ -1,16 +1,10 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "InputDeliveryStatus": {
-      "enum": [
-        "pending",
-        "received",
-        "rejected",
-        "unknown"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "InputDeliveryReadResponse",
+  "type": "object",
+  "required": [
+    "status"
+  ],
   "properties": {
     "status": {
       "$ref": "#/definitions/InputDeliveryStatus"
@@ -22,9 +16,15 @@
       ]
     }
   },
-  "required": [
-    "status"
-  ],
-  "title": "InputDeliveryReadResponse",
-  "type": "object"
+  "definitions": {
+    "InputDeliveryStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "received",
+        "rejected",
+        "unknown"
+      ]
+    }
+  }
 }

@@ -1,11 +1,32 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PluginListResponse",
+  "type": "object",
+  "required": [
+    "marketplaces"
+  ],
+  "properties": {
+    "marketplaceLoadErrors": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/MarketplaceLoadErrorInfo"
+      }
+    },
+    "marketplaces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PluginMarketplaceEntry"
+      }
+    }
+  },
   "definitions": {
     "AbsolutePathBuf": {
       "description": "A path that is guaranteed to be absolute and normalized (though it is not guaranteed to be canonicalized or exist on the filesystem).\n\nIMPORTANT: When deserializing an `AbsolutePathBuf`, a base path must be set using [AbsolutePathBufGuard::new]. If no base path is set, the deserialization will fail unless the path being deserialized is already absolute.",
       "type": "string"
     },
     "MarketplaceInterface": {
+      "type": "object",
       "properties": {
         "displayName": {
           "type": [
@@ -13,10 +34,14 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "MarketplaceLoadErrorInfo": {
+      "type": "object",
+      "required": [
+        "marketplacePath",
+        "message"
+      ],
       "properties": {
         "marketplacePath": {
           "$ref": "#/definitions/AbsolutePathBuf"
@@ -24,29 +49,29 @@
         "message": {
           "type": "string"
         }
-      },
-      "required": [
-        "marketplacePath",
-        "message"
-      ],
-      "type": "object"
+      }
     },
     "PluginAuthPolicy": {
+      "type": "string",
       "enum": [
         "ON_INSTALL",
         "ON_USE"
-      ],
-      "type": "string"
+      ]
     },
     "PluginInstallPolicy": {
+      "type": "string",
       "enum": [
         "NOT_AVAILABLE",
         "AVAILABLE",
         "INSTALLED_BY_DEFAULT"
-      ],
-      "type": "string"
+      ]
     },
     "PluginInterface": {
+      "type": "object",
+      "required": [
+        "capabilities",
+        "screenshots"
+      ],
       "properties": {
         "brandColor": {
           "type": [
@@ -55,10 +80,10 @@
           ]
         },
         "capabilities": {
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "category": {
           "type": [
@@ -67,6 +92,7 @@
           ]
         },
         "composerIcon": {
+          "description": "Local composer icon path, resolved from the installed plugin package.",
           "anyOf": [
             {
               "$ref": "#/definitions/AbsolutePathBuf"
@@ -74,18 +100,17 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Local composer icon path, resolved from the installed plugin package."
+          ]
         },
         "defaultPrompt": {
           "description": "Starter prompts for the plugin. Capped at 3 entries with a maximum of 128 characters per entry.",
-          "items": {
-            "type": "string"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "type": "string"
+          }
         },
         "developerName": {
           "type": [
@@ -100,6 +125,7 @@
           ]
         },
         "logo": {
+          "description": "Local logo path, resolved from the installed plugin package.",
           "anyOf": [
             {
               "$ref": "#/definitions/AbsolutePathBuf"
@@ -107,10 +133,10 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Local logo path, resolved from the installed plugin package."
+          ]
         },
         "logoDark": {
+          "description": "Local dark-mode logo path, resolved from the installed plugin package.",
           "anyOf": [
             {
               "$ref": "#/definitions/AbsolutePathBuf"
@@ -118,8 +144,7 @@
             {
               "type": "null"
             }
-          ],
-          "description": "Local dark-mode logo path, resolved from the installed plugin package."
+          ]
         },
         "longDescription": {
           "type": [
@@ -135,10 +160,10 @@
         },
         "screenshots": {
           "description": "Local screenshot paths, resolved from the installed plugin package.",
+          "type": "array",
           "items": {
             "$ref": "#/definitions/AbsolutePathBuf"
-          },
-          "type": "array"
+          }
         },
         "shortDescription": {
           "type": [
@@ -158,14 +183,14 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "capabilities",
-        "screenshots"
-      ],
-      "type": "object"
+      }
     },
     "PluginMarketplaceEntry": {
+      "type": "object",
+      "required": [
+        "name",
+        "plugins"
+      ],
       "properties": {
         "interface": {
           "anyOf": [
@@ -191,41 +216,41 @@
           ]
         },
         "plugins": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/PluginSummary"
-          },
-          "type": "array"
+          }
         }
-      },
-      "required": [
-        "name",
-        "plugins"
-      ],
-      "type": "object"
+      }
     },
     "PluginSource": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "path",
+            "type"
+          ],
           "properties": {
             "path": {
               "$ref": "#/definitions/AbsolutePathBuf"
             },
             "type": {
+              "type": "string",
               "enum": [
                 "local"
               ],
-              "title": "LocalPluginSourceType",
-              "type": "string"
+              "title": "LocalPluginSourceType"
             }
           },
-          "required": [
-            "path",
-            "type"
-          ],
-          "title": "LocalPluginSource",
-          "type": "object"
+          "title": "LocalPluginSource"
         },
         {
+          "type": "object",
+          "required": [
+            "type",
+            "url"
+          ],
           "properties": {
             "path": {
               "type": [
@@ -246,24 +271,24 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "git"
               ],
-              "title": "GitPluginSourceType",
-              "type": "string"
+              "title": "GitPluginSourceType"
             },
             "url": {
               "type": "string"
             }
           },
-          "required": [
-            "type",
-            "url"
-          ],
-          "title": "GitPluginSource",
-          "type": "object"
+          "title": "GitPluginSource"
         },
         {
+          "type": "object",
+          "required": [
+            "package",
+            "type"
+          ],
           "properties": {
             "package": {
               "type": "string"
@@ -276,11 +301,11 @@
               ]
             },
             "type": {
+              "type": "string",
               "enum": [
                 "npm"
               ],
-              "title": "NpmPluginSourceType",
-              "type": "string"
+              "title": "NpmPluginSourceType"
             },
             "version": {
               "description": "Optional npm version or version range.",
@@ -290,16 +315,21 @@
               ]
             }
           },
-          "required": [
-            "package",
-            "type"
-          ],
-          "title": "NpmPluginSource",
-          "type": "object"
+          "title": "NpmPluginSource"
         }
       ]
     },
     "PluginSummary": {
+      "type": "object",
+      "required": [
+        "authPolicy",
+        "enabled",
+        "id",
+        "installPolicy",
+        "installed",
+        "name",
+        "source"
+      ],
       "properties": {
         "authPolicy": {
           "$ref": "#/definitions/PluginAuthPolicy"
@@ -328,14 +358,14 @@
         },
         "keywords": {
           "default": [],
+          "type": "array",
           "items": {
             "type": "string"
-          },
-          "type": "array"
+          }
         },
         "localVersion": {
-          "default": null,
           "description": "Version of the locally materialized plugin package when available.",
+          "default": null,
           "type": [
             "string",
             "null"
@@ -347,37 +377,7 @@
         "source": {
           "$ref": "#/definitions/PluginSource"
         }
-      },
-      "required": [
-        "authPolicy",
-        "enabled",
-        "id",
-        "installPolicy",
-        "installed",
-        "name",
-        "source"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "properties": {
-    "marketplaceLoadErrors": {
-      "default": [],
-      "items": {
-        "$ref": "#/definitions/MarketplaceLoadErrorInfo"
-      },
-      "type": "array"
-    },
-    "marketplaces": {
-      "items": {
-        "$ref": "#/definitions/PluginMarketplaceEntry"
-      },
-      "type": "array"
-    }
-  },
-  "required": [
-    "marketplaces"
-  ],
-  "title": "PluginListResponse",
-  "type": "object"
+  }
 }

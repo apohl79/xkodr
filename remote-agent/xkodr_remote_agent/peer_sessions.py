@@ -118,6 +118,8 @@ class PeerSessionOperations:
             "_resume_session",
             "_attach_session",
             "_read_session",
+            "_thread_goal_get",
+            "_thread_goal_resume",
             "_latest_active_turn_id",
             "_start_turn",
             "_steer_turn",
@@ -220,6 +222,10 @@ class PeerSessionOperations:
                 return self._steer(peer_host_id, params, policy, ensure_authorized)
             if operation == "session/status":
                 return self._status(peer_host_id, params, policy, ensure_authorized)
+            if operation == "session/goal/status":
+                return self._goal_status(peer_host_id, params, policy, ensure_authorized)
+            if operation == "session/goal/resume":
+                return self._goal_resume(peer_host_id, params, policy, ensure_authorized)
             if operation == "session/wait":
                 return self._wait(peer_host_id, params, policy, ensure_authorized)
             if operation == "session/cancel":
@@ -594,6 +600,65 @@ class PeerSessionOperations:
             relay = self._relays.get(thread_id)
             if relay is not None:
                 self._sync_relay_locked(relay, thread)
+        if _encoded_size(result) > self._max_result_bytes:
+            raise BrokerError.limit_exceeded()
+        return result
+
+    def _goal_status(
+        self,
+        peer_host_id: str,
+        params: Mapping[str, Any],
+        policy: GrantPolicy,
+        ensure_authorized: Callable[[], None],
+    ) -> dict[str, Any]:
+        thread_id = _identifier(params["threadId"])
+        thread, _workspace_id = self._resolve_thread(
+            thread_id, policy, ensure_authorized, include_turns=True
+        )
+        ensure_authorized()
+        response = self._controller._thread_goal_get(thread_id)
+        goal = response.get("goal")
+        if goal is not None:
+            if not isinstance(goal, Mapping):
+                raise BrokerError.internal()
+            goal = {
+                "goalId": goal.get("goalId"),
+                "status": goal.get("status"),
+                "revision": goal.get("revision"),
+                "blockedReason": goal.get("blockedReason"),
+                "tokenBudget": goal.get("tokenBudget"),
+            }
+        result: dict[str, Any] = {
+            "threadId": thread_id,
+            "isRunning": _is_running(thread),
+            "status": _status_name(thread),
+            "goal": goal,
+        }
+        if result["isRunning"] and (active_turn_id := _active_turn_id(thread)):
+            result["activeTurnId"] = active_turn_id
+        if _encoded_size(result) > self._max_result_bytes:
+            raise BrokerError.limit_exceeded()
+        return result
+
+    def _goal_resume(
+        self,
+        peer_host_id: str,
+        params: Mapping[str, Any],
+        policy: GrantPolicy,
+        ensure_authorized: Callable[[], None],
+    ) -> dict[str, Any]:
+        thread_id = _identifier(params["threadId"])
+        self._resolve_thread(
+            thread_id, policy, ensure_authorized, include_turns=False
+        )
+        ensure_authorized()
+        result = self._controller._thread_goal_resume(
+            thread_id,
+            goal_id=params["goalId"],
+            expected_revision=params["expectedRevision"],
+            resolution=params["resolution"],
+            request_id=params["requestId"],
+        )
         if _encoded_size(result) > self._max_result_bytes:
             raise BrokerError.limit_exceeded()
         return result

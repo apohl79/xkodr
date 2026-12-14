@@ -1,22 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ThreadNameUpdateSource": {
-      "enum": [
-        "user",
-        "generated"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ThreadNameUpdatedNotification",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
   "properties": {
     "source": {
+      "default": "user",
       "allOf": [
         {
           "$ref": "#/definitions/ThreadNameUpdateSource"
         }
-      ],
-      "default": "user"
+      ]
     },
     "threadId": {
       "type": "string"
@@ -28,9 +24,13 @@
       ]
     }
   },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadNameUpdatedNotification",
-  "type": "object"
+  "definitions": {
+    "ThreadNameUpdateSource": {
+      "type": "string",
+      "enum": [
+        "user",
+        "generated"
+      ]
+    }
+  }
 }

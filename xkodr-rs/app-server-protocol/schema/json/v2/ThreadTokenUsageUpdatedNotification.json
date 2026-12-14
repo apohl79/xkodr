@@ -1,25 +1,48 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadTokenUsageUpdatedNotification",
+  "type": "object",
+  "required": [
+    "threadId",
+    "tokenUsage",
+    "turnId"
+  ],
+  "properties": {
+    "threadId": {
+      "type": "string"
+    },
+    "tokenUsage": {
+      "$ref": "#/definitions/ThreadTokenUsage"
+    },
+    "turnId": {
+      "type": "string"
+    }
+  },
   "definitions": {
     "ThreadTokenUsage": {
+      "type": "object",
+      "required": [
+        "last",
+        "total"
+      ],
       "properties": {
         "last": {
           "$ref": "#/definitions/TokenUsageBreakdown"
         },
         "modelContextWindow": {
-          "format": "int64",
           "type": [
             "integer",
             "null"
-          ]
+          ],
+          "format": "int64"
         },
         "sessionCostUsd": {
           "description": "Accumulated session cost in USD. `None` when no pricing is configured.",
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         },
         "tokenOptimizer": {
           "anyOf": [
@@ -34,63 +57,32 @@
         "total": {
           "$ref": "#/definitions/TokenUsageBreakdown"
         }
-      },
-      "required": [
-        "last",
-        "total"
-      ],
-      "type": "object"
+      }
     },
     "TokenOptimizerSessionStats": {
-      "properties": {
-        "cost_saved_usd": {
-          "format": "double",
-          "type": "number"
-        },
-        "reductions": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "tokens_saved": {
-          "format": "int64",
-          "type": "integer"
-        }
-      },
+      "type": "object",
       "required": [
         "cost_saved_usd",
         "reductions",
         "tokens_saved"
       ],
-      "type": "object"
+      "properties": {
+        "cost_saved_usd": {
+          "type": "number",
+          "format": "double"
+        },
+        "reductions": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "tokens_saved": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
     },
     "TokenUsageBreakdown": {
-      "properties": {
-        "cacheWriteInputTokens": {
-          "default": 0,
-          "format": "int64",
-          "type": "integer"
-        },
-        "cachedInputTokens": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "inputTokens": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "outputTokens": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "reasoningOutputTokens": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "totalTokens": {
-          "format": "int64",
-          "type": "integer"
-        }
-      },
+      "type": "object",
       "required": [
         "cachedInputTokens",
         "inputTokens",
@@ -98,25 +90,33 @@
         "reasoningOutputTokens",
         "totalTokens"
       ],
-      "type": "object"
+      "properties": {
+        "cacheWriteInputTokens": {
+          "default": 0,
+          "type": "integer",
+          "format": "int64"
+        },
+        "cachedInputTokens": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "inputTokens": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "outputTokens": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "reasoningOutputTokens": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "totalTokens": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
     }
-  },
-  "properties": {
-    "threadId": {
-      "type": "string"
-    },
-    "tokenUsage": {
-      "$ref": "#/definitions/ThreadTokenUsage"
-    },
-    "turnId": {
-      "type": "string"
-    }
-  },
-  "required": [
-    "threadId",
-    "tokenUsage",
-    "turnId"
-  ],
-  "title": "ThreadTokenUsageUpdatedNotification",
-  "type": "object"
+  }
 }

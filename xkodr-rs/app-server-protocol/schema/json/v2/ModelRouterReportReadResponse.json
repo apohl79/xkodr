@@ -1,136 +1,47 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ModelRouterReportReadResponse",
+  "description": "Bounded report assembled from local model-router state.",
+  "type": "object",
+  "required": [
+    "days",
+    "daysTruncated",
+    "fromDay",
+    "recentDecisions",
+    "throughDay"
+  ],
+  "properties": {
+    "days": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ModelRouterReportDay"
+      }
+    },
+    "daysTruncated": {
+      "description": "Whether aggregate rows exceeded the report's fixed response limit.",
+      "type": "boolean"
+    },
+    "fromDay": {
+      "description": "Inclusive UTC-day start used for `days`.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "recentDecisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ModelRouterReportDecision"
+      }
+    },
+    "throughDay": {
+      "description": "Inclusive UTC-day end used for `days`.",
+      "type": "integer",
+      "format": "int64"
+    }
+  },
   "definitions": {
     "ModelRouterReportDay": {
       "description": "One persisted UTC-day aggregate for the local model router.",
-      "properties": {
-        "abExperimentOverheadUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "attributedInvocations": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "averageMargin": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "averageScore": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "cacheWriteInputTokens": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "cachedInputTokens": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "classifiedDecisions": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "day": {
-          "description": "UTC midnight as whole Unix seconds.",
-          "format": "int64",
-          "type": "integer"
-        },
-        "decisions": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "estimatedSavingsUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "fallbackDecisions": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "inputTokens": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "invocations": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "missingUsageInvocations": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "modelSlug": {
-          "type": "string"
-        },
-        "normalizedBaselineUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "outputTokens": {
-          "format": "int64",
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "providerId": {
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "scope": {
-          "type": "string"
-        },
-        "totalCostUsd": {
-          "format": "double",
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "unattributedInvocations": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "unknownBaselinePriceInvocations": {
-          "format": "int64",
-          "type": "integer"
-        },
-        "unknownPriceInvocations": {
-          "format": "int64",
-          "type": "integer"
-        }
-      },
+      "type": "object",
       "required": [
         "attributedInvocations",
         "classifiedDecisions",
@@ -146,10 +57,147 @@
         "unknownBaselinePriceInvocations",
         "unknownPriceInvocations"
       ],
-      "type": "object"
+      "properties": {
+        "abExperimentOverheadUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "attributedInvocations": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "averageMargin": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "averageScore": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "cacheWriteInputTokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "cachedInputTokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "classifiedDecisions": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "day": {
+          "description": "UTC midnight as whole Unix seconds.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "decisions": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "estimatedSavingsUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "fallbackDecisions": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "inputTokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "invocations": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "missingUsageInvocations": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "modelSlug": {
+          "type": "string"
+        },
+        "normalizedBaselineUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "outputTokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        },
+        "totalCostUsd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "unattributedInvocations": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "unknownBaselinePriceInvocations": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "unknownPriceInvocations": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
     },
     "ModelRouterReportDecision": {
       "description": "Metadata-only view of one recent local model-router decision.",
+      "type": "object",
+      "required": [
+        "createdAt",
+        "decisionId",
+        "disposition",
+        "fallback",
+        "policyRevision",
+        "reason",
+        "scope"
+      ],
       "properties": {
         "classId": {
           "type": [
@@ -159,8 +207,8 @@
         },
         "createdAt": {
           "description": "Creation time as whole Unix seconds.",
-          "format": "int64",
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "decisionId": {
           "type": "string"
@@ -190,11 +238,11 @@
           "type": "boolean"
         },
         "margin": {
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         },
         "policyRevision": {
           "type": "string"
@@ -224,61 +272,13 @@
           "type": "string"
         },
         "score": {
-          "format": "double",
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "format": "double"
         }
-      },
-      "required": [
-        "createdAt",
-        "decisionId",
-        "disposition",
-        "fallback",
-        "policyRevision",
-        "reason",
-        "scope"
-      ],
-      "type": "object"
+      }
     }
-  },
-  "description": "Bounded report assembled from local model-router state.",
-  "properties": {
-    "days": {
-      "items": {
-        "$ref": "#/definitions/ModelRouterReportDay"
-      },
-      "type": "array"
-    },
-    "daysTruncated": {
-      "description": "Whether aggregate rows exceeded the report's fixed response limit.",
-      "type": "boolean"
-    },
-    "fromDay": {
-      "description": "Inclusive UTC-day start used for `days`.",
-      "format": "int64",
-      "type": "integer"
-    },
-    "recentDecisions": {
-      "items": {
-        "$ref": "#/definitions/ModelRouterReportDecision"
-      },
-      "type": "array"
-    },
-    "throughDay": {
-      "description": "Inclusive UTC-day end used for `days`.",
-      "format": "int64",
-      "type": "integer"
-    }
-  },
-  "required": [
-    "days",
-    "daysTruncated",
-    "fromDay",
-    "recentDecisions",
-    "throughDay"
-  ],
-  "title": "ModelRouterReportReadResponse",
-  "type": "object"
+  }
 }

@@ -1145,6 +1145,7 @@ class PeerService:
                     "session/attach",
                     "session/read",
                     "session/status",
+                    "session/goal/status",
                     "session/wait",
                 }:
                     admission = self.state.admit_read(
@@ -1849,6 +1850,7 @@ def _request_scope(request: Mapping[str, Any]) -> str | None:
         "session/attach",
         "session/read",
         "session/status",
+        "session/goal/status",
         "session/wait",
     }:
         return "sessionRead"

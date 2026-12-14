@@ -1,20 +1,44 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ConfigRequirementsReadResponse",
+  "type": "object",
+  "properties": {
+    "requirements": {
+      "description": "Null if no requirements are configured (e.g. no requirements.toml/MDM entries).",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/ConfigRequirements"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
   "definitions": {
     "AskForApproval": {
       "oneOf": [
         {
+          "type": "string",
           "enum": [
             "untrusted",
             "on-request",
             "never"
-          ],
-          "type": "string"
+          ]
         },
         {
-          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "granular"
+          ],
           "properties": {
             "granular": {
+              "type": "object",
+              "required": [
+                "mcp_elicitations",
+                "rules",
+                "sandbox_approval"
+              ],
               "properties": {
                 "mcp_elicitations": {
                   "type": "boolean"
@@ -29,24 +53,16 @@
                   "default": false,
                   "type": "boolean"
                 }
-              },
-              "required": [
-                "mcp_elicitations",
-                "rules",
-                "sandbox_approval"
-              ],
-              "type": "object"
+              }
             }
           },
-          "required": [
-            "granular"
-          ],
-          "title": "GranularAskForApproval",
-          "type": "object"
+          "additionalProperties": false,
+          "title": "GranularAskForApproval"
         }
       ]
     },
     "ComputerUseRequirements": {
+      "type": "object",
       "properties": {
         "allowLockedComputerUse": {
           "type": [
@@ -54,10 +70,10 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "ConfigRequirements": {
+      "type": "object",
       "properties": {
         "allowAppshots": {
           "type": [
@@ -72,40 +88,40 @@
           ]
         },
         "allowedApprovalPolicies": {
-          "items": {
-            "$ref": "#/definitions/AskForApproval"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "$ref": "#/definitions/AskForApproval"
+          }
         },
         "allowedPermissionProfiles": {
-          "additionalProperties": {
-            "type": "boolean"
-          },
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "additionalProperties": {
+            "type": "boolean"
+          }
         },
         "allowedSandboxModes": {
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "$ref": "#/definitions/SandboxMode"
-          },
-          "type": [
-            "array",
-            "null"
-          ]
+          }
         },
         "allowedWebSearchModes": {
-          "items": {
-            "$ref": "#/definitions/WebSearchMode"
-          },
           "type": [
             "array",
             "null"
-          ]
+          ],
+          "items": {
+            "$ref": "#/definitions/WebSearchMode"
+          }
         },
         "computerUse": {
           "anyOf": [
@@ -134,13 +150,13 @@
           ]
         },
         "featureRequirements": {
-          "additionalProperties": {
-            "type": "boolean"
-          },
           "type": [
             "object",
             "null"
-          ]
+          ],
+          "additionalProperties": {
+            "type": "boolean"
+          }
         },
         "hooks": {
           "anyOf": [
@@ -162,21 +178,26 @@
             }
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "ConfiguredHookHandler": {
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "async",
+            "command",
+            "type"
+          ],
           "properties": {
             "additionalContextLimit": {
               "description": "Approximate token threshold for spilling this hook's `additionalContext` to disk. `null` uses 2,500 tokens; `0` disables spilling for this hook. The threshold is evaluated against the original context; a spilled preview also includes recovery metadata.",
-              "format": "uint",
-              "minimum": 0.0,
               "type": [
                 "integer",
                 "null"
-              ]
+              ],
+              "format": "uint",
+              "minimum": 0.0
             },
             "async": {
               "type": "boolean"
@@ -197,70 +218,68 @@
               ]
             },
             "timeoutSec": {
-              "format": "uint64",
-              "minimum": 0.0,
               "type": [
                 "integer",
                 "null"
-              ]
+              ],
+              "format": "uint64",
+              "minimum": 0.0
             },
             "type": {
+              "type": "string",
               "enum": [
                 "command"
               ],
-              "title": "CommandConfiguredHookHandlerType",
-              "type": "string"
+              "title": "CommandConfiguredHookHandlerType"
             }
           },
-          "required": [
-            "async",
-            "command",
-            "type"
-          ],
-          "title": "CommandConfiguredHookHandler",
-          "type": "object"
+          "title": "CommandConfiguredHookHandler"
         },
         {
+          "type": "object",
+          "required": [
+            "type"
+          ],
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "prompt"
               ],
-              "title": "PromptConfiguredHookHandlerType",
-              "type": "string"
+              "title": "PromptConfiguredHookHandlerType"
             }
           },
+          "title": "PromptConfiguredHookHandler"
+        },
+        {
+          "type": "object",
           "required": [
             "type"
           ],
-          "title": "PromptConfiguredHookHandler",
-          "type": "object"
-        },
-        {
           "properties": {
             "type": {
+              "type": "string",
               "enum": [
                 "agent"
               ],
-              "title": "AgentConfiguredHookHandlerType",
-              "type": "string"
+              "title": "AgentConfiguredHookHandlerType"
             }
           },
-          "required": [
-            "type"
-          ],
-          "title": "AgentConfiguredHookHandler",
-          "type": "object"
+          "title": "AgentConfiguredHookHandler"
         }
       ]
     },
     "ConfiguredHookMatcherGroup": {
+      "type": "object",
+      "required": [
+        "hooks"
+      ],
       "properties": {
         "hooks": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookHandler"
-          },
-          "type": "array"
+          }
         },
         "matcher": {
           "type": [
@@ -268,80 +287,89 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "hooks"
-      ],
-      "type": "object"
+      }
     },
     "ManagedHooksRequirements": {
+      "type": "object",
+      "required": [
+        "PermissionRequest",
+        "PostCompact",
+        "PostToolUse",
+        "PreCompact",
+        "PreToolUse",
+        "SessionStart",
+        "Stop",
+        "SubagentStart",
+        "SubagentStop",
+        "UserPromptSubmit"
+      ],
       "properties": {
         "PermissionRequest": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "PostCompact": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "PostToolUse": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "PreCompact": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "PreToolUse": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "SessionEnd": {
           "default": [],
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "SessionStart": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "Stop": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "SubagentStart": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "SubagentStop": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "UserPromptSubmit": {
+          "type": "array",
           "items": {
             "$ref": "#/definitions/ConfiguredHookMatcherGroup"
-          },
-          "type": "array"
+          }
         },
         "managedDir": {
           "type": [
@@ -355,22 +383,10 @@
             "null"
           ]
         }
-      },
-      "required": [
-        "PermissionRequest",
-        "PostCompact",
-        "PostToolUse",
-        "PreCompact",
-        "PreToolUse",
-        "SessionStart",
-        "Stop",
-        "SubagentStart",
-        "SubagentStop",
-        "UserPromptSubmit"
-      ],
-      "type": "object"
+      }
     },
     "ModelsRequirements": {
+      "type": "object",
       "properties": {
         "newThread": {
           "anyOf": [
@@ -382,10 +398,10 @@
             }
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "NewThreadModelDefaults": {
+      "type": "object",
       "properties": {
         "model": {
           "type": [
@@ -409,51 +425,35 @@
             "null"
           ]
         }
-      },
-      "type": "object"
+      }
     },
     "ReasoningEffort": {
       "description": "A non-empty reasoning effort value advertised by the model.",
-      "minLength": 1,
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "ResidencyRequirement": {
+      "type": "string",
       "enum": [
         "us"
-      ],
-      "type": "string"
+      ]
     },
     "SandboxMode": {
+      "type": "string",
       "enum": [
         "read-only",
         "workspace-write",
         "danger-full-access"
-      ],
-      "type": "string"
+      ]
     },
     "WebSearchMode": {
+      "type": "string",
       "enum": [
         "disabled",
         "cached",
         "indexed",
         "live"
-      ],
-      "type": "string"
+      ]
     }
-  },
-  "properties": {
-    "requirements": {
-      "anyOf": [
-        {
-          "$ref": "#/definitions/ConfigRequirements"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Null if no requirements are configured (e.g. no requirements.toml/MDM entries)."
-    }
-  },
-  "title": "ConfigRequirementsReadResponse",
-  "type": "object"
+  }
 }

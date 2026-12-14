@@ -1,25 +1,25 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadVoiceEndOfUtteranceParams",
+  "type": "object",
+  "required": [
+    "audioBase64",
+    "threadId"
+  ],
   "properties": {
     "audioBase64": {
       "type": "string"
     },
     "confidenceThreshold": {
       "description": "Completion probability required to end the turn; defaults to 0.95.",
-      "format": "double",
       "type": [
         "number",
         "null"
-      ]
+      ],
+      "format": "double"
     },
     "threadId": {
       "type": "string"
     }
-  },
-  "required": [
-    "audioBase64",
-    "threadId"
-  ],
-  "title": "ThreadVoiceEndOfUtteranceParams",
-  "type": "object"
+  }
 }

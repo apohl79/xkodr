@@ -70,6 +70,8 @@ const EXPECTED_TOOL_NAMES: &[&str] = &[
     "remote_session_steer",
     "remote_session_message",
     "remote_session_status",
+    "remote_session_goal_status",
+    "remote_session_goal_resume",
     "remote_session_wait",
     "remote_session_cancel",
     "remote_session_detach",

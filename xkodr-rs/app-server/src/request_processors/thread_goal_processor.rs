@@ -53,6 +53,38 @@ impl ThreadGoalRequestProcessor {
             .map(|response| Some(response.into()))
     }
 
+    pub(crate) async fn resume_blocked_goal(
+        &self,
+        params: &ThreadGoalResumeParams,
+    ) -> Result<ThreadGoal, JSONRPCErrorError> {
+        if !self.config.features.enabled(Feature::Goals) {
+            return Err(invalid_request("goals feature is disabled"));
+        }
+
+        let thread_id = parse_thread_id_for_request(params.thread_id.as_str())?;
+        let state_db = self.state_db_for_materialized_thread(thread_id).await?;
+        let outcome = self
+            .goal_service
+            .resume_blocked_thread_goal(
+                &state_db,
+                thread_id,
+                &params.goal_id,
+                params.expected_revision,
+            )
+            .await
+            .map_err(goal_service_error)?;
+        let goal = api_thread_goal_from_state(outcome.state_goal_snapshot());
+        let listener_command_tx = {
+            let thread_state = self.thread_state_manager.thread_state(thread_id).await;
+            let thread_state = thread_state.lock().await;
+            thread_state.listener_command_tx()
+        };
+        self.emit_thread_goal_updated_ordered(thread_id, goal.clone(), listener_command_tx)
+            .await;
+        outcome.apply_runtime_effects(&self.goal_service).await;
+        Ok(goal)
+    }
+
     pub(crate) async fn thread_goal_clear(
         &self,
         request_id: ConnectionRequestId,
@@ -61,6 +93,57 @@ impl ThreadGoalRequestProcessor {
         self.thread_goal_clear_inner(request_id, params)
             .await
             .map(|()| None)
+    }
+
+    pub(crate) async fn thread_goal_reset(
+        &self,
+        request_id: ConnectionRequestId,
+        params: ThreadGoalResetParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        if !self.config.features.enabled(Feature::Goals) {
+            return Err(invalid_request("goals feature is disabled"));
+        }
+
+        let thread_id = parse_thread_id_for_request(params.thread_id.as_str())?;
+        let state_db = self.state_db_for_materialized_thread(thread_id).await?;
+        self.reconcile_thread_goal_rollout(thread_id, &state_db)
+            .await?;
+        let listener_command_tx = {
+            let thread_state = self.thread_state_manager.thread_state(thread_id).await;
+            let thread_state = thread_state.lock().await;
+            thread_state.listener_command_tx()
+        };
+        let outcome = self
+            .goal_service
+            .reset_thread_goal(
+                &state_db,
+                thread_id,
+                &params.goal_id,
+                params.expected_revision,
+            )
+            .await
+            .map_err(goal_service_error)?;
+        let goal = api_thread_goal_from_state(outcome.state_goal_snapshot());
+
+        let persist_result = match self.thread_manager.get_thread(thread_id).await {
+            Ok(thread) => {
+                thread
+                    .append_rollout_items(&[outcome.thread_goal_updated_item()])
+                    .await
+            }
+            Err(_) => Ok(()),
+        };
+        if let Err(err) = persist_result {
+            warn!("failed to persist goal reset for live thread {thread_id}: {err}");
+        }
+
+        self.outgoing
+            .send_response(request_id, ThreadGoalResetResponse { goal: goal.clone() })
+            .await;
+        self.emit_thread_goal_updated_ordered(thread_id, goal, listener_command_tx)
+            .await;
+        outcome.apply_runtime_effects(&self.goal_service).await;
+        Ok(None)
     }
 
     pub(crate) async fn emit_resume_goal_snapshot_and_continue(
@@ -154,7 +237,7 @@ impl ThreadGoalRequestProcessor {
             )
             .await
             .map_err(goal_service_error)?;
-        let goal = ThreadGoal::from(outcome.goal.clone());
+        let goal = api_thread_goal_from_state(outcome.state_goal_snapshot());
 
         let persist_result = match self.thread_manager.get_thread(thread_id).await {
             Ok(thread) => {
@@ -192,12 +275,12 @@ impl ThreadGoalRequestProcessor {
 
         let thread_id = parse_thread_id_for_request(params.thread_id.as_str())?;
         let state_db = self.state_db_for_materialized_thread(thread_id).await?;
-        let goal = self
-            .goal_service
-            .get_thread_goal(&state_db, thread_id)
+        let goal = state_db
+            .thread_goals()
+            .get_thread_goal(thread_id)
             .await
-            .map_err(goal_service_error)?
-            .map(ThreadGoal::from);
+            .map_err(|err| internal_error(format!("failed to read thread goal: {err}")))?
+            .map(api_thread_goal_from_state);
         Ok(ThreadGoalGetResponse { goal })
     }
 
@@ -388,8 +471,11 @@ impl ThreadGoalRequestProcessor {
 pub(super) fn api_thread_goal_from_state(goal: xkodr_state::ThreadGoal) -> ThreadGoal {
     ThreadGoal {
         thread_id: goal.thread_id.to_string(),
+        goal_id: goal.goal_id,
         objective: goal.objective,
         status: api_thread_goal_status_from_state(goal.status),
+        revision: goal.updated_at.timestamp_millis(),
+        blocked_reason: None,
         token_budget: goal.token_budget,
         tokens_used: goal.tokens_used,
         time_used_seconds: goal.time_used_seconds,

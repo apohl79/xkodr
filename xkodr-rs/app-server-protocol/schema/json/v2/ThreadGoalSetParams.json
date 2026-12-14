@@ -1,18 +1,10 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "definitions": {
-    "ThreadGoalStatus": {
-      "enum": [
-        "active",
-        "paused",
-        "blocked",
-        "usageLimited",
-        "budgetLimited",
-        "complete"
-      ],
-      "type": "string"
-    }
-  },
+  "title": "ThreadGoalSetParams",
+  "type": "object",
+  "required": [
+    "threadId"
+  ],
   "properties": {
     "objective": {
       "type": [
@@ -34,16 +26,24 @@
       "type": "string"
     },
     "tokenBudget": {
-      "format": "int64",
       "type": [
         "integer",
         "null"
-      ]
+      ],
+      "format": "int64"
     }
   },
-  "required": [
-    "threadId"
-  ],
-  "title": "ThreadGoalSetParams",
-  "type": "object"
+  "definitions": {
+    "ThreadGoalStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "blocked",
+        "usageLimited",
+        "budgetLimited",
+        "complete"
+      ]
+    }
+  }
 }

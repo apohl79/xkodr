@@ -28,6 +28,7 @@ _MAX_IDENTIFIER_LENGTH = 128
 _MAX_WAIT_SECONDS = 3_600
 _WAIT_TIMEOUT_BUFFER_SECONDS = 5.0
 _SESSION_START_TIMEOUT_SECONDS = 30.0
+_SESSION_GOAL_RESUME_TIMEOUT_SECONDS = 60.0
 _SESSION_CATALOG_TIMEOUT_SECONDS = 35.0
 _REMOTE_SESSION_WATCH_POLL_SECONDS = 1.0
 _REMOTE_SESSION_UPDATE_BYTES = 4_096
@@ -61,6 +62,8 @@ _LOCAL_METHODS = {
     "session_steer": "session/steer",
     "session_message": "session/message",
     "session_status": "session/status",
+    "session_goal_status": "session/goal/status",
+    "session_goal_resume": "session/goal/resume",
     "session_wait": "session/wait",
     "session_cancel": "session/cancel",
     "session_detach": "session/detach",
@@ -264,7 +267,11 @@ class RemoteAgentExtension:
             result = self._broker.call(
                 method,
                 arguments,
-                timeout_seconds=_broker_timeout(tool, arguments),
+                timeout_seconds=(
+                    _SESSION_GOAL_RESUME_TIMEOUT_SECONDS
+                    if tool == "session_goal_resume"
+                    else _broker_timeout(tool, arguments)
+                ),
                 extension_lease=source_lease,
             )
             self._remember_host_metadata(tool, result)
@@ -530,13 +537,21 @@ class RemoteAgentExtension:
         host_name = _optional_hostname(result.get("hostName"))
         thread_id = _optional_identifier(arguments.get("threadId"))
         operation_id = _optional_identifier(result.get("operationId"))
-        if tool in {"session_resume", "session_attach", "session_send", "session_steer"}:
+        if tool in {
+            "session_resume",
+            "session_attach",
+            "session_send",
+            "session_steer",
+        }:
             if thread_id is None:
                 return
             remote_session_id = self._register_remote_session(
                 host_id, thread_id, host_name
             )
-            if tool in {"session_send", "session_steer"} and remote_session_id:
+            if tool in {
+                "session_send",
+                "session_steer",
+            } and remote_session_id:
                 self._publish_remote_session_update(
                     remote_session_id,
                     {
