@@ -61,7 +61,7 @@ function hostNativeScript(isMac) {
     `) + `
       #session-workspace > .tab-strip > *, #sidebar .sidebar-brand button { -webkit-app-region: no-drag; }
       #session-workspace > .tab-strip #session-menu-button {
-        width: 21px; height: 21px; font-size: 17.5px;
+        width: auto; height: auto; padding: 2px 7px; font-size: inherit;
       }
       #sidebar .sidebar-brand { -webkit-app-region: drag; }
       #notice:not([hidden]) { padding-right: max(12px, var(--xkodr-controls-width)); }

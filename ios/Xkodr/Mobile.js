@@ -52,6 +52,7 @@
       .session-tabs { min-height: 48px; }
       .session-tab { padding: 9px 12px; font-size: 15px; }
       .entry-footer, .status-row, #quote-selection { font-size: 11px; }
+      html.ios-device:not(.ios-phone) .entry-footer { font-size: 12px; }
       * { touch-action: pan-y !important; overscroll-behavior-x: none !important; }
       .remote-panel-screen { touch-action: none !important; }
       html, body, #session, #activity, #live, .session-tabs,
