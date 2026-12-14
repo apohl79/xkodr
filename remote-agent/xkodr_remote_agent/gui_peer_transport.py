@@ -199,7 +199,12 @@ class GuiPeerTransport:
         if "boundDevice" in record:
             pairing = HostDevicePairing(self.home)
             certificate = _der(record["boundDevice"])
-            return pairing.allowed(certificate) and record.get("reverseAgentAccess") is True
+            fingerprint = hashlib.sha256(certificate).hexdigest()
+            return (
+                pairing.allowed(certificate)
+                and pairing.agent_access_for_fingerprint(fingerprint)
+                and record.get("reverseAgentAccess", True)
+            )
         return record.get("reverseAgentAccess") is True
 
     def authorize_device(self, certificate):
