@@ -21,9 +21,10 @@ Never terminate the native app's host TLS or add proxy-protocol headers.
 The outer connector mTLS may terminate at the restricted nginx route below;
 the native app's inner TLS remains opaque.
 
-## Transport certificates (trusted offline machine)
+## Transport certificates
 
-Use OpenSSL 3. Keep the signing key off sendnix. These certificates are only
+The manual offline option uses OpenSSL 3. Keep its signing key off sendnix.
+These certificates are only
 for bridge transport, not Host GUI TLS or device enrollment.
 The `server.crt`/`server.key` steps are needed only for direct relay mTLS;
 nginx uses its existing public HTTPS certificate.
@@ -55,14 +56,52 @@ Possession of any admitted connector certificate permits claiming any free port
 in the allowed range; this is not per-host port authorization. Endpoint pinning
 prevents a substituted host from impersonating the paired host.
 
+### SSH certificate issuer
+
+Automatic host provisioning can instead use `issue-client-cert.py` as an SSH
+forced command. This deliberately changes the trust boundary: the issuer's CA
+private key lives on sendnix, and compromise of that server permits issuance
+of connector credentials. The app's pinned end-to-end TLS and device
+authorization remain independent. Do not copy Host GUI keys or invitations.
+
+Use a dedicated unprivileged account with no shell access except this forced
+command. Install the script in a root-owned, non-writable location, and make
+the transport CA certificate and key readable only as needed by that account.
+The host generates its own key and sends only a PEM CSR on standard input.
+The issuer returns JSON containing `ca` and `certificate` PEM strings; errors
+return a nonzero status. It signs only a fixed clientAuth profile for 90 days,
+does not copy requested extensions, and never returns the CA key.
+
+Configure each authorized SSH key with a forced command and restrictions, for
+example (substitute the actual key and absolute paths):
+
+```text
+restrict,command="/usr/bin/python3 /opt/xkodr-bridge/issue-client-cert.py --ca-cert /etc/xkodr-issuer/bridge-ca.crt --ca-key /etc/xkodr-issuer/bridge-ca.key" ssh-ed25519 AAAA... host
+```
+
+The issuer account must have no other unrestricted authorized keys, trusted
+SSH certificates, password or keyboard-interactive login, or other way to
+execute commands. Protect the SSH host key verification on each client, and
+revoke an enrollment key when that host must no longer issue certificates.
+Revoking SSH access does not revoke already issued transport certificates.
+OpenSSL and Python 3 must be installed on the issuer.
+
+If reusing the existing transport CA, securely transfer its key to the issuer;
+do not replace nginx's trusted certificate. If creating a new issuer CA,
+install its public certificate in nginx's `ssl_client_certificate` bundle
+alongside the existing CA so existing connectors continue to work. Validate
+the nginx configuration before reloading. Trusting multiple CAs does not
+revoke either CA or its previously issued certificates.
+
 ## Relay deployment
 
 The production compose configuration shares the existing nginx listener on
 443; it does not bind or replace that listener or other websites. Copy
 `compose.yaml`, `Dockerfile`, and `relay.py` to the relay deployment directory.
-Copy only the public transport CA to
-`/etc/nginx/certs/xkodr-bridge-ca.crt`. Never copy `bridge-ca.key`, `host.key`,
-Host GUI TLS keys, app identity keys or pairing invites to sendnix.
+Copy the public transport CA to
+`/etc/nginx/certs/xkodr-bridge-ca.crt`. The optional SSH issuer above is the
+only component on sendnix that needs a transport CA private key. Never copy
+`host.key`, Host GUI TLS keys, app identity keys or pairing invites to sendnix.
 The relay container needs no certificates or private keys in this mode.
 
 The existing nginx container must have its host paths `/etc/nginx/vhost.d`
@@ -119,7 +158,7 @@ On macOS or Linux, provision the host's **own** transport certificate and key
 and the public bridge CA through a trusted channel. The default paths are
 `$XKODR_HOME/bridge/transport/host.crt`, `host.key`, and `bridge-ca.crt`
 (`XKODR_HOME` defaults to `~/.xkodr`). Keep the transport CA signing key off the
-host and relay. Do not reuse another host's private key.
+host and relay container. Do not reuse another host's private key.
 
 Run setup on the host:
 
