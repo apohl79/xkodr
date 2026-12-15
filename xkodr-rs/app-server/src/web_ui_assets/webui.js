@@ -1526,6 +1526,9 @@
       innerHeight - height - 8))}px`;
   }
   document.addEventListener("selectionchange", updateQuoteSelection);
+  document.addEventListener("pointerup", (event) => {
+    if (!quoteSelection.contains(event.target)) requestAnimationFrame(updateQuoteSelection);
+  });
   history.addEventListener("scroll", () => { quoteSelection.hidden = true; });
   window.addEventListener("resize", () => {
     quoteSelection.hidden = true;
