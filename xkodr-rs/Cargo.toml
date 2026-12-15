@@ -167,7 +167,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "2.6.0"
+version = "2.7.0"
 # Track the edition for all workspace crates in one place. Individual
 # crates can still override this value, but keeping it here means new
 # crates created with `cargo new -w ...` automatically inherit the 2024
@@ -178,6 +178,7 @@ license = "Apache-2.0"
 [workspace.dependencies]
 # Internal
 app_test_support = { path = "app-server/tests/common" }
+agent-client-protocol = { version = "5.9.0", features = ["stdio"] }
 xkodr-agent-graph-store = { path = "agent-graph-store" }
 xkodr-agent-identity = { path = "agent-identity" }
 xkodr-ansi-escape = { path = "ansi-escape" }
