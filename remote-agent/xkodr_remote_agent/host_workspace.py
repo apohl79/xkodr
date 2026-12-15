@@ -1089,6 +1089,7 @@ class HostWorkspaces:
                 if not isinstance(turn, dict):
                     continue
                 turn["items"] = []
+                turn["itemActivityAt"] = {}
                 item_cursor = None
                 item_limit = _WEB_ITEM_LIMIT
                 while len(turn["items"]) < _WEB_ITEM_LIMIT:
@@ -1117,6 +1118,14 @@ class HostWorkspaces:
                         if isinstance(entry, dict)
                         and isinstance(entry.get("item"), dict)
                     )
+                    for entry in entries:
+                        if (
+                            isinstance(entry, dict)
+                            and isinstance(entry.get("item"), dict)
+                            and isinstance(entry["item"].get("id"), str)
+                            and type(entry.get("activityAt")) is int
+                        ):
+                            turn["itemActivityAt"][entry["item"]["id"]] = entry["activityAt"]
                     next_cursor = item_page.get("nextCursor")
                     if not entries or not next_cursor or next_cursor == item_cursor:
                         break

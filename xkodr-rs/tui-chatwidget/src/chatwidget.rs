@@ -974,6 +974,7 @@ impl ChatWidget {
     }
 
     fn flush_active_cell(&mut self) {
+        let activity_at = self.transcript.active_activity_at.take();
         if let Some(active) = self.transcript.active_cell.take() {
             if active
                 .as_any()
@@ -984,7 +985,11 @@ impl ChatWidget {
                 return;
             }
             self.transcript.needs_final_message_separator = true;
-            self.app_event_tx.send(AppEvent::InsertHistoryCell(active));
+            self.app_event_tx.send(AppEvent::InsertTimedHistoryCell {
+                cell: active,
+                activity_at,
+                pending_id: None,
+            });
         }
     }
 
@@ -993,6 +998,14 @@ impl ChatWidget {
     }
 
     fn add_boxed_history(&mut self, cell: Box<dyn HistoryCell>) {
+        self.add_boxed_history_with_pending_id(cell, /*pending_id*/ None);
+    }
+
+    fn add_boxed_history_with_pending_id(
+        &mut self,
+        cell: Box<dyn HistoryCell>,
+        pending_id: Option<String>,
+    ) {
         // Keep the placeholder session header as the active cell until real session info arrives,
         // so we can merge headers instead of committing a duplicate box to history.
         let keep_placeholder_header_active = !self.is_session_configured()
@@ -1009,7 +1022,18 @@ impl ChatWidget {
             }
             self.transcript.needs_final_message_separator = true;
         }
-        self.app_event_tx.send(AppEvent::InsertHistoryCell(cell));
+        let activity_at = if cell.as_any().is::<history_cell::AgentMessageCell>() {
+            self.transcript.assistant_activity_at
+        } else if cell.as_any().is::<history_cell::ProposedPlanStreamCell>() {
+            self.transcript.plan_activity_at
+        } else {
+            self.transcript.current_activity_at
+        };
+        self.app_event_tx.send(AppEvent::InsertTimedHistoryCell {
+            cell,
+            activity_at,
+            pending_id,
+        });
     }
 
     fn enter_review_mode_with_hint(&mut self, hint: String, from_replay: bool) {
@@ -1039,6 +1063,20 @@ impl ChatWidget {
 
     fn on_committed_user_message(&mut self, items: &[UserInput], from_replay: bool) {
         let display = Self::user_message_display_from_inputs(items);
+        if !from_replay
+            && let Some(index) = self
+                .transcript
+                .pending_user_cells
+                .iter()
+                .position(|(pending, _)| pending == &display)
+            && let Some((_, pending_id)) = self.transcript.pending_user_cells.remove(index)
+            && let Some(activity_at) = self.transcript.current_activity_at
+        {
+            self.app_event_tx.send(AppEvent::UpdateHistoryCellActivity {
+                pending_id,
+                activity_at,
+            });
+        }
         if from_replay {
             if self.review.is_review_mode {
                 return;
@@ -1082,18 +1120,40 @@ impl ChatWidget {
     }
 
     fn on_user_message_display(&mut self, display: UserMessageDisplay) {
+        self.on_user_message_display_with_pending_id(display, /*pending_id*/ None);
+    }
+
+    fn on_pending_user_message_display(&mut self, display: UserMessageDisplay) {
+        let pending_id = uuid::Uuid::new_v4().to_string();
+        if self.transcript.pending_user_cells.len() >= 256 {
+            self.transcript.pending_user_cells.pop_front();
+        }
+        self.transcript
+            .pending_user_cells
+            .push_back((display.clone(), pending_id.clone()));
+        self.on_user_message_display_with_pending_id(display, Some(pending_id));
+    }
+
+    fn on_user_message_display_with_pending_id(
+        &mut self,
+        display: UserMessageDisplay,
+        pending_id: Option<String>,
+    ) {
         self.last_rendered_user_message_display = Some(display.clone());
         if !display.message.trim().is_empty()
             || !display.text_elements.is_empty()
             || !display.local_images.is_empty()
             || !display.remote_image_urls.is_empty()
         {
-            self.add_to_history(history_cell::new_user_prompt(
-                display.message,
-                display.text_elements,
-                display.local_images,
-                display.remote_image_urls,
-            ));
+            self.add_boxed_history_with_pending_id(
+                Box::new(history_cell::new_user_prompt(
+                    display.message,
+                    display.text_elements,
+                    display.local_images,
+                    display.remote_image_urls,
+                )),
+                pending_id,
+            );
         }
 
         // User messages reset separator state so the next agent response doesn't add a stray break.

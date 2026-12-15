@@ -10,6 +10,7 @@ const MAX_LABEL_CHARS: usize = 80;
 pub(super) struct ToolCallSummaryState {
     cell: history_cell::ToolCallSummaryCell,
     persisted_stats: history_cell::ToolCallSummaryStats,
+    activity_at: Option<i64>,
 }
 
 impl ToolCallSummaryState {
@@ -180,9 +181,15 @@ impl ChatWidget {
         label: String,
         preview: Option<history_cell::ToolCallSummaryPreview>,
     ) {
-        self.tool_call_summary
-            .get_or_insert_with(ToolCallSummaryState::new)
-            .start(id, label, preview);
+        let summary = self
+            .tool_call_summary
+            .get_or_insert_with(ToolCallSummaryState::new);
+        summary.activity_at = summary
+            .activity_at
+            .into_iter()
+            .chain(self.transcript.current_activity_at)
+            .min();
+        summary.start(id, label, preview);
         self.bump_active_cell_revision();
         self.request_redraw();
     }
@@ -212,9 +219,15 @@ impl ChatWidget {
         outcome: history_cell::ToolCallSummaryOutcome,
         preview: Option<history_cell::ToolCallSummaryPreview>,
     ) {
-        self.tool_call_summary
-            .get_or_insert_with(ToolCallSummaryState::new)
-            .complete(id, label, outcome, preview);
+        let summary = self
+            .tool_call_summary
+            .get_or_insert_with(ToolCallSummaryState::new);
+        summary.activity_at = summary
+            .activity_at
+            .into_iter()
+            .chain(self.transcript.current_activity_at)
+            .min();
+        summary.complete(id, label, outcome, preview);
         self.bump_active_cell_revision();
         self.request_redraw();
     }
@@ -258,14 +271,21 @@ impl ChatWidget {
         if stats.files_edited == 0 && stats.web_searches == 0 && stats.web_pages_fetched == 0 {
             return false;
         }
+        let previous = self.transcript.current_activity_at;
+        self.transcript.current_activity_at = self
+            .tool_call_summary
+            .as_ref()
+            .and_then(|summary| summary.activity_at);
         self.add_boxed_history(Box::new(history_cell::ToolCallCountSummaryCell::new(
             stats,
             self.config.cwd.clone().to_path_buf(),
         )));
+        self.transcript.current_activity_at = previous;
         self.transcript.needs_final_message_separator = false;
         self.transcript.had_work_activity = true;
         if let Some(summary) = self.tool_call_summary.as_mut() {
             summary.mark_history_summary_emitted();
+            summary.activity_at = None;
         }
         true
     }

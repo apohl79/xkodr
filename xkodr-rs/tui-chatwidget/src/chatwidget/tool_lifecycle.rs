@@ -143,6 +143,7 @@ impl ChatWidget {
         }
         self.flush_answer_stream_with_separator();
         self.flush_active_cell();
+        self.transcript.active_activity_at = self.transcript.current_activity_at;
         self.transcript.active_cell = Some(Box::new(history_cell::new_active_web_search_call(
             call_id,
             String::new(),
@@ -285,6 +286,7 @@ impl ChatWidget {
         };
         self.flush_answer_stream_with_separator();
         self.flush_active_cell();
+        self.transcript.active_activity_at = self.transcript.current_activity_at;
         self.transcript.active_cell = Some(Box::new(history_cell::new_active_mcp_tool_call(
             id,
             McpInvocation {
@@ -350,6 +352,7 @@ impl ChatWidget {
                 let mut cell =
                     history_cell::new_active_mcp_tool_call(id, invocation, self.config.animations);
                 let extra_cell = cell.complete(duration, result);
+                self.transcript.active_activity_at = self.transcript.current_activity_at;
                 self.transcript.active_cell = Some(Box::new(cell));
                 extra_cell
             }
@@ -364,25 +367,27 @@ impl ChatWidget {
     }
 
     pub fn handle_queued_item_started_now(&mut self, item: ThreadItem) {
-        match item {
+        let item_id = item.id().to_string();
+        self.with_item_activity(&item_id, |chat| match item {
             item @ ThreadItem::CommandExecution { .. } => {
-                self.handle_command_execution_started_now(item);
+                chat.handle_command_execution_started_now(item);
             }
             item @ ThreadItem::McpToolCall { .. } => {
-                self.handle_mcp_tool_call_started_now(item);
+                chat.handle_mcp_tool_call_started_now(item);
             }
             _ => {}
-        }
+        });
     }
 
     pub fn handle_queued_item_completed_now(&mut self, item: ThreadItem) {
-        match item {
+        let item_id = item.id().to_string();
+        self.with_item_activity(&item_id, |chat| match item {
             item @ ThreadItem::CommandExecution { .. } => {
-                self.handle_command_execution_completed_now(item);
+                chat.handle_command_execution_completed_now(item);
             }
-            item @ ThreadItem::FileChange { .. } => self.handle_file_change_completed_now(item),
-            item @ ThreadItem::McpToolCall { .. } => self.handle_mcp_tool_call_completed_now(item),
+            item @ ThreadItem::FileChange { .. } => chat.handle_file_change_completed_now(item),
+            item @ ThreadItem::McpToolCall { .. } => chat.handle_mcp_tool_call_completed_now(item),
             _ => {}
-        }
+        });
     }
 }

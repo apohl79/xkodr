@@ -314,7 +314,7 @@ impl ChatWidget {
         let render_before_submit =
             render_in_history && matches!(&self.xkodr_op_target, XkodrOpTarget::AppEvent);
         if render_before_submit {
-            self.on_user_message_display(user_message_display_for_history(
+            self.on_pending_user_message_display(user_message_display_for_history(
                 submitted_message.clone(),
                 &history_record,
             ));
@@ -365,7 +365,7 @@ impl ChatWidget {
         if render_in_history {
             self.safety_buffering_prompt = Some(submitted_message.clone());
             if !render_before_submit {
-                self.on_user_message_display(user_message_display_for_history(
+                self.on_pending_user_message_display(user_message_display_for_history(
                     submitted_message,
                     &history_record,
                 ));

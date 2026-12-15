@@ -297,6 +297,7 @@ impl App {
         Some(Turn {
             id: active_turn_id,
             items: Vec::new(),
+            item_activity_at: Default::default(),
             items_view: TurnItemsView::NotLoaded,
             status: TurnStatus::Interrupted,
             error: None,

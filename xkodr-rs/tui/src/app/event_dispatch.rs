@@ -289,7 +289,30 @@ impl App {
                 self.begin_thread_switch_history_replay_buffer();
             }
             AppEvent::InsertHistoryCell(cell) => {
-                self.insert_history_cell(tui, cell);
+                self.insert_history_cell(
+                    tui, cell, /*activity_at*/ None, /*pending_id*/ None,
+                );
+            }
+            AppEvent::InsertTimedHistoryCell {
+                cell,
+                activity_at,
+                pending_id,
+            } => {
+                self.insert_history_cell(tui, cell, activity_at, pending_id);
+            }
+            AppEvent::UpdateHistoryCellActivity {
+                pending_id,
+                activity_at,
+            } => {
+                if let Some((time, id)) = self
+                    .transcript_cell_activity
+                    .iter_mut()
+                    .find(|(_, id)| id.as_deref() == Some(pending_id.as_str()))
+                {
+                    *time = Some(activity_at);
+                    *id = None;
+                    tui.frame_requester().schedule_frame();
+                }
             }
             AppEvent::EndInitialHistoryReplayBuffer => {
                 self.finish_initial_history_replay_buffer(tui);
@@ -300,6 +323,7 @@ impl App {
                 inline_visualization_context,
                 scrollback_reflow,
                 deferred_history_cell,
+                activity_at,
             } => {
                 self.handle_consolidate_agent_message(
                     tui,
@@ -308,9 +332,13 @@ impl App {
                     inline_visualization_context,
                     scrollback_reflow,
                     deferred_history_cell,
+                    activity_at,
                 )?;
             }
-            AppEvent::ConsolidateProposedPlan(source) => {
+            AppEvent::ConsolidateProposedPlan {
+                source,
+                activity_at,
+            } => {
                 let end = self.transcript_cells.len();
                 let start = trailing_run_start::<history_cell::ProposedPlanStreamCell>(
                     &self.transcript_cells,
@@ -319,8 +347,15 @@ impl App {
                     Arc::new(history_cell::new_proposed_plan(source, &self.config.cwd));
 
                 if start < end {
+                    let activity_at = self.transcript_cell_activity[start..end]
+                        .iter()
+                        .filter_map(|(time, _)| *time)
+                        .chain(activity_at)
+                        .min();
                     self.transcript_cells
                         .splice(start..end, std::iter::once(consolidated.clone()));
+                    self.transcript_cell_activity
+                        .splice(start..end, std::iter::once((activity_at, None)));
 
                     if let Some(Overlay::Transcript(t)) = &mut self.overlay {
                         t.consolidate_cells(start..end, consolidated.clone());
@@ -330,6 +365,7 @@ impl App {
                     self.finish_required_stream_reflow(tui)?;
                 } else {
                     self.transcript_cells.push(consolidated.clone());
+                    self.transcript_cell_activity.push((activity_at, None));
                     if let Some(Overlay::Transcript(t)) = &mut self.overlay {
                         t.insert_cell(consolidated.clone());
                         tui.frame_requester().schedule_frame();

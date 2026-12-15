@@ -1228,8 +1228,10 @@ def _turn_entries(turn: Mapping[str, Any]) -> list[dict[str, Any]]:
     items = turn.get("items")
     if not isinstance(items, list):
         return []
+    activity = turn.get("itemActivityAt")
+    activity = activity if isinstance(activity, Mapping) else {}
     entries = (
-        project_entry(turn_id, item)
+        project_entry(turn_id, item, activity.get(item.get("id")))
         for item in items
         if isinstance(item, Mapping) and is_final(item)
     )

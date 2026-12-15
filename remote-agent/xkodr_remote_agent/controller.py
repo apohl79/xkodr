@@ -47,6 +47,7 @@ class _LiveTurn:
 
     def __init__(self) -> None:
         self.items: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        self.activity_at: dict[str, int] = {}
         self.completed = False
 
 
@@ -99,6 +100,11 @@ class _LiveTurnItems:
             if item["id"] not in live.items and len(live.items) >= _MAX_LIVE_ITEMS_PER_TURN:
                 return
             live.items[item["id"]] = _bounded_live_value(dict(item))
+            timestamp_ms = params.get(
+                "startedAtMs" if method == "item/started" else "completedAtMs"
+            )
+            if type(timestamp_ms) is int and timestamp_ms > 0:
+                live.activity_at.setdefault(item["id"], timestamp_ms // 1000)
 
     def apply(self, thread_id: str, thread: Mapping[str, Any]) -> None:
         """Swap in the observed item list for turns whose live record is complete."""
@@ -118,6 +124,7 @@ class _LiveTurnItems:
                 if turn.get("status") != "inProgress" and not live.completed:
                     continue
                 turn["items"] = [dict(item) for item in live.items.values()]
+                turn["itemActivityAt"] = dict(live.activity_at)
 
 
 class _ControllerConnection:

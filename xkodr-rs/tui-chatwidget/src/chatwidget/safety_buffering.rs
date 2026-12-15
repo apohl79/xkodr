@@ -148,7 +148,7 @@ impl ChatWidget {
     }
 
     pub fn commit_safety_buffered_retry_submission(&mut self, display: UserMessageDisplay) {
-        self.on_user_message_display(display);
+        self.on_pending_user_message_display(display);
     }
 
     pub fn cancel_safety_buffered_retry_submission(&mut self) {

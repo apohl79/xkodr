@@ -22,6 +22,7 @@ impl ChatWidget {
                 id: turn_id,
                 items_view: _,
                 items,
+                item_activity_at,
                 status,
                 error,
                 started_at,
@@ -37,7 +38,8 @@ impl ChatWidget {
                 if hidden_nested_review_turn && matches!(item, ThreadItem::UserMessage { .. }) {
                     continue;
                 }
-                self.replay_thread_item(item, turn_id.clone(), replay_kind);
+                let activity_at = item_activity_at.get(item.id()).copied();
+                self.replay_timed_thread_item(item, turn_id.clone(), replay_kind, activity_at);
             }
             let status = if hidden_nested_review_turn {
                 TurnStatus::Completed
@@ -55,6 +57,7 @@ impl ChatWidget {
                             id: turn_id,
                             items_view: xkodr_app_server_protocol::TurnItemsView::NotLoaded,
                             items: Vec::new(),
+                            item_activity_at: Default::default(),
                             status,
                             error,
                             started_at,
@@ -74,7 +77,27 @@ impl ChatWidget {
         turn_id: String,
         replay_kind: ReplayKind,
     ) {
-        self.handle_thread_item(item, turn_id, ThreadItemRenderSource::Replay(replay_kind));
+        self.replay_timed_thread_item(item, turn_id, replay_kind, /*activity_at*/ None);
+    }
+
+    pub fn replay_timed_thread_item(
+        &mut self,
+        item: ThreadItem,
+        turn_id: String,
+        replay_kind: ReplayKind,
+        activity_at: Option<i64>,
+    ) {
+        let item_id = item.id().to_string();
+        if let Some(activity_at) = activity_at {
+            self.transcript
+                .item_activity_at
+                .insert(item_id.clone(), activity_at);
+        } else {
+            self.transcript.item_activity_at.remove(&item_id);
+        }
+        self.with_item_activity(&item_id, |chat| {
+            chat.handle_thread_item(item, turn_id, ThreadItemRenderSource::Replay(replay_kind));
+        });
     }
 
     pub(super) fn handle_thread_item(

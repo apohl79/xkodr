@@ -101,7 +101,10 @@ pub fn should_persist_event_msg(ev: &EventMsg, history_mode: ThreadHistoryMode) 
         | EventMsg::McpToolCallEnd(_)
         | EventMsg::WebSearchEnd(_)
         | EventMsg::ImageGenerationEnd(_)
-        | EventMsg::SubAgentActivity(_) => matches!(history_mode, ThreadHistoryMode::Legacy),
+        | EventMsg::SubAgentActivity(_)
+        | EventMsg::HistoryItemTimestamp { .. } => {
+            matches!(history_mode, ThreadHistoryMode::Legacy)
+        }
 
         // Transient, non-durable events.
         EventMsg::Error(_)

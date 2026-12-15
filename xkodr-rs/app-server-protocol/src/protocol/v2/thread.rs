@@ -1559,6 +1559,10 @@ pub struct ThreadItemEntry {
     /// Turn containing this item.
     pub turn_id: String,
     pub item: ThreadItem,
+    /// First known wall-clock time for the item, in Unix seconds.
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub activity_at: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]

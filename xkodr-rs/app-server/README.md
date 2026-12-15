@@ -716,6 +716,8 @@ Use `thread/turns/list` with `capabilities.experimentalApi = true` to page a sto
 Every returned `Turn` includes `itemsView`, which tells clients whether the `items` array was omitted intentionally (`notLoaded`), contains only summary items (`summary`), or contains every item available from persisted app-server history (`full`). Pass `itemsView` to choose the returned detail level; omitted `itemsView` defaults to `"summary"`.
 
 Paginated threads support the same views. Their `full` view is materialized from the paginated item projection before app-server returns the turn page.
+When known, `itemActivityAt` maps item IDs in the returned view to their first recorded wall-clock time in Unix seconds. Older rollouts may only have the time when the item was recorded. Entries absent from the map have no known timestamp.
+For `thread/items/list`, each entry carries the equivalent nullable `activityAt` timestamp.
 
 ```json
 { "method": "thread/turns/list", "id": 24, "params": {

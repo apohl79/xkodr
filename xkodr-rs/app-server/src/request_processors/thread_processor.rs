@@ -2851,9 +2851,17 @@ impl ThreadRequestProcessor {
         for turn in page.turns {
             let mut turn = stored_turn_to_api_turn(turn, items_view)?;
             if matches!(items_view, TurnItemsView::Full) {
-                turn.items = self
+                let items = self
                     .paginated_turn_full_items(thread_id, turn.id.as_str())
                     .await?;
+                turn.item_activity_at = items
+                    .iter()
+                    .map(|item| (item.item_id.clone(), item.created_at_ms.div_euclid(1000)))
+                    .collect();
+                turn.items = items
+                    .into_iter()
+                    .map(deserialize_stored_thread_item)
+                    .collect::<Result<Vec<_>, _>>()?;
             }
             turns.push(turn);
         }
@@ -2868,6 +2876,16 @@ impl ThreadRequestProcessor {
                 .position(|turn| turn.id == active_turn.id)
                 .or(reserve_active_turn_slot.then_some(0))
         {
+            if active_turn_index < turns.len() && turns[active_turn_index].id == active_turn.id {
+                for (id, activity_at) in &turns[active_turn_index].item_activity_at {
+                    if active_turn.items.iter().any(|item| item.id() == id) {
+                        active_turn
+                            .item_activity_at
+                            .entry(id.clone())
+                            .or_insert(*activity_at);
+                    }
+                }
+            }
             apply_thread_turns_items_view(std::slice::from_mut(&mut active_turn), items_view);
             if active_turn_index < turns.len() {
                 turns[active_turn_index] = active_turn;
@@ -2888,7 +2906,7 @@ impl ThreadRequestProcessor {
         &self,
         thread_id: ThreadId,
         turn_id: &str,
-    ) -> Result<Vec<ThreadItem>, JSONRPCErrorError> {
+    ) -> Result<Vec<xkodr_thread_store::StoredThreadItem>, JSONRPCErrorError> {
         let mut cursor = None;
         let mut items = Vec::new();
         loop {
@@ -2904,9 +2922,7 @@ impl ThreadRequestProcessor {
                 })
                 .await
                 .map_err(paginated_history_list_error)?;
-            for item in page.items {
-                items.push(deserialize_stored_thread_item(item)?);
-            }
+            items.extend(page.items);
             let Some(next_cursor) = page.next_cursor else {
                 return Ok(items);
             };
@@ -3067,8 +3083,13 @@ impl ThreadRequestProcessor {
             .into_iter()
             .map(|stored_item| {
                 let turn_id = stored_item.turn_id.clone();
+                let activity_at = Some(stored_item.created_at_ms.div_euclid(1000));
                 let item = deserialize_stored_thread_item(stored_item)?;
-                Ok(ThreadItemEntry { turn_id, item })
+                Ok(ThreadItemEntry {
+                    turn_id,
+                    item,
+                    activity_at,
+                })
             })
             .collect::<Result<Vec<_>, _>>()?;
 
@@ -4898,6 +4919,7 @@ pub(super) fn apply_thread_turns_items_view(turns: &mut [Turn], items_view: Turn
         match items_view {
             TurnItemsView::NotLoaded => {
                 turn.items.clear();
+                turn.item_activity_at.clear();
                 turn.items_view = TurnItemsView::NotLoaded;
             }
             TurnItemsView::Summary => {
@@ -4953,6 +4975,8 @@ pub(super) fn apply_thread_turns_items_view(turns: &mut [Turn], items_view: Turn
                             .then_some(item)
                     })
                     .collect();
+                turn.item_activity_at
+                    .retain(|id, _| turn.items.iter().any(|item| item.id() == id));
                 turn.items_view = TurnItemsView::Summary;
             }
             TurnItemsView::Full => {
@@ -5042,6 +5066,11 @@ fn stored_turn_to_api_turn(
         xkodr_error_info: error.xkodr_error_info,
         additional_details: error.additional_details,
     });
+    let item_activity_at = turn
+        .items
+        .iter()
+        .map(|item| (item.item_id.clone(), item.created_at_ms.div_euclid(1000)))
+        .collect();
     let items = turn
         .items
         .into_iter()
@@ -5050,6 +5079,7 @@ fn stored_turn_to_api_turn(
     Ok(Turn {
         id: turn.turn_id,
         items,
+        item_activity_at,
         items_view,
         status,
         error,

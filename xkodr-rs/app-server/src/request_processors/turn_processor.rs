@@ -605,6 +605,7 @@ impl TurnRequestProcessor {
         let turn = Turn {
             id: turn_id,
             items: vec![],
+            item_activity_at: Default::default(),
             items_view: TurnItemsView::NotLoaded,
             error: None,
             status: TurnStatus::InProgress,
@@ -1052,6 +1053,7 @@ impl TurnRequestProcessor {
         Turn {
             id: turn_id,
             items,
+            item_activity_at: Default::default(),
             items_view: TurnItemsView::NotLoaded,
             error: None,
             status: TurnStatus::InProgress,

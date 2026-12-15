@@ -629,6 +629,16 @@ pub enum AppEvent {
 
     InsertHistoryCell(Box<dyn HistoryCell>),
 
+    InsertTimedHistoryCell {
+        cell: Box<dyn HistoryCell>,
+        activity_at: Option<i64>,
+        pending_id: Option<String>,
+    },
+    UpdateHistoryCellActivity {
+        pending_id: String,
+        activity_at: i64,
+    },
+
     /// Finish buffering initial resume replay after all replay events have been queued.
     EndInitialHistoryReplayBuffer,
 
@@ -650,6 +660,7 @@ pub enum AppEvent {
         inline_visualization_context: Option<InlineVisualizationContext>,
         scrollback_reflow: ConsolidationScrollbackReflow,
         deferred_history_cell: Option<Box<dyn HistoryCell>>,
+        activity_at: Option<i64>,
     },
 
     /// Replace the contiguous run of streaming `ProposedPlanStreamCell`s at the
@@ -657,7 +668,10 @@ pub enum AppEvent {
     ///
     /// Emitted by `ChatWidget::on_plan_item_completed` after plan stream
     /// finalization.
-    ConsolidateProposedPlan(String),
+    ConsolidateProposedPlan {
+        source: String,
+        activity_at: Option<i64>,
+    },
 
     StartCommitAnimation,
     StopCommitAnimation,

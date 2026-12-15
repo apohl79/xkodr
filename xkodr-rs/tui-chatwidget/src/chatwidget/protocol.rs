@@ -78,6 +78,7 @@ impl ChatWidget {
                 self.on_thread_settings_updated(notification);
             }
             ServerNotification::TurnStarted(notification) => {
+                self.transcript.item_activity_at.clear();
                 self.turn_lifecycle.last_turn_id = Some(notification.turn.id);
                 self.last_non_retry_error = None;
                 if !matches!(replay_kind, Some(ReplayKind::ResumeInitialMessages)) {
@@ -94,15 +95,25 @@ impl ChatWidget {
                 self.handle_item_completed_notification(notification, replay_kind);
             }
             ServerNotification::AgentMessageDelta(notification) => {
-                self.on_agent_message_delta(notification.delta);
+                self.with_item_activity(&notification.item_id, |chat| {
+                    chat.on_agent_message_delta(notification.delta);
+                });
             }
-            ServerNotification::PlanDelta(notification) => self.on_plan_delta(notification.delta),
+            ServerNotification::PlanDelta(notification) => {
+                self.with_item_activity(&notification.item_id, |chat| {
+                    chat.on_plan_delta(notification.delta);
+                });
+            }
             ServerNotification::ReasoningSummaryTextDelta(notification) => {
-                self.on_agent_reasoning_delta(notification.delta);
+                self.with_item_activity(&notification.item_id, |chat| {
+                    chat.on_agent_reasoning_delta(notification.delta);
+                });
             }
             ServerNotification::ReasoningTextDelta(notification) => {
                 if self.config.show_raw_agent_reasoning {
-                    self.on_agent_reasoning_delta(notification.delta);
+                    self.with_item_activity(&notification.item_id, |chat| {
+                        chat.on_agent_reasoning_delta(notification.delta);
+                    });
                 }
             }
             ServerNotification::ReasoningSummaryPartAdded(_) => self.on_reasoning_section_break(),
@@ -301,6 +312,16 @@ impl ChatWidget {
         notification: ItemStartedNotification,
         from_replay: bool,
     ) {
+        let item_id = notification.item.id().to_string();
+        if notification.started_at_ms > 0 {
+            self.transcript
+                .item_activity_at
+                .entry(item_id.clone())
+                .or_insert(notification.started_at_ms.div_euclid(1000));
+        }
+        let previous = self.transcript.current_activity_at;
+        self.transcript.current_activity_at =
+            self.transcript.item_activity_at.get(&item_id).copied();
         match notification.item {
             item @ ThreadItem::CommandExecution { .. } => self.on_command_execution_started(item),
             item @ ThreadItem::FileChange { .. } => {
@@ -359,6 +380,7 @@ impl ChatWidget {
             }
             _ => {}
         }
+        self.transcript.current_activity_at = previous;
     }
 
     fn handle_item_completed_notification(
@@ -366,10 +388,29 @@ impl ChatWidget {
         notification: ItemCompletedNotification,
         replay_kind: Option<ReplayKind>,
     ) {
+        let item_id = notification.item.id().to_string();
+        if notification.completed_at_ms > 0 {
+            self.transcript
+                .item_activity_at
+                .entry(item_id.clone())
+                .or_insert(notification.completed_at_ms.div_euclid(1000));
+        }
+        let previous = self.transcript.current_activity_at;
+        self.transcript.current_activity_at =
+            self.transcript.item_activity_at.get(&item_id).copied();
         self.handle_thread_item(
             notification.item,
             notification.turn_id,
             replay_kind.map_or(ThreadItemRenderSource::Live, ThreadItemRenderSource::Replay),
         );
+        self.transcript.current_activity_at = previous;
+    }
+
+    pub(super) fn with_item_activity(&mut self, item_id: &str, handle: impl FnOnce(&mut Self)) {
+        let previous = self.transcript.current_activity_at;
+        self.transcript.current_activity_at =
+            self.transcript.item_activity_at.get(item_id).copied();
+        handle(self);
+        self.transcript.current_activity_at = previous;
     }
 }

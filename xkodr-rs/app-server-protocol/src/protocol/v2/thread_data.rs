@@ -7,6 +7,7 @@ use schemars::r#gen::SchemaGenerator;
 use schemars::schema::Schema;
 use serde::Deserialize;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use thiserror::Error;
 use ts_rs::TS;
@@ -237,6 +238,10 @@ pub struct Turn {
     pub id: String,
     /// Thread items currently included in this turn payload.
     pub items: Vec<ThreadItem>,
+    /// Unix timestamps in seconds for items whose wall-clock time is known, keyed by item ID.
+    #[serde(default)]
+    #[ts(type = "{ [key: string]: number }")]
+    pub item_activity_at: HashMap<String, i64>,
     /// Describes how much of `items` has been loaded for this turn.
     #[serde(default)]
     pub items_view: TurnItemsView,

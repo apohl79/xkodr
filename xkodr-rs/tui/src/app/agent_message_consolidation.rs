@@ -30,6 +30,7 @@ impl App {
         inline_visualization_context: Option<InlineVisualizationContext>,
         scrollback_reflow: ConsolidationScrollbackReflow,
         deferred_history_cell: Option<Box<dyn HistoryCell>>,
+        activity_at: Option<i64>,
     ) -> Result<()> {
         // Some finalize paths must preserve a last provisional stream cell long
         // enough for queue ordering, then fold it into the canonical
@@ -40,6 +41,7 @@ impl App {
                 t.insert_cell(cell.clone());
             }
             self.transcript_cells.push(cell);
+            self.transcript_cell_activity.push((activity_at, None));
         }
 
         // Walk backward to find the contiguous run of streaming AgentMessageCells that
@@ -51,6 +53,11 @@ impl App {
         );
         let start = trailing_run_start::<history_cell::AgentMessageCell>(&self.transcript_cells);
         if start < end {
+            let activity_at = self.transcript_cell_activity[start..end]
+                .iter()
+                .filter_map(|(time, _)| *time)
+                .chain(activity_at)
+                .min();
             tracing::debug!(
                 "ConsolidateAgentMessage: replacing cells [{start}..{end}] with AgentMarkdownCell"
             );
@@ -63,6 +70,8 @@ impl App {
             );
             self.transcript_cells
                 .splice(start..end, std::iter::once(consolidated.clone()));
+            self.transcript_cell_activity
+                .splice(start..end, std::iter::once((activity_at, None)));
 
             if let Some(Overlay::Transcript(t)) = &mut self.overlay {
                 t.consolidate_cells(start..end, consolidated.clone());

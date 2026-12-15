@@ -39,8 +39,10 @@ _MAX_DEPTH = 6
 _TAIL_KEYS = frozenset({"aggregatedOutput", "diff"})
 
 
-def project_entry(turn_id: str, item: Any) -> dict[str, Any] | None:
-    """Return a bounded ``{"turnId", "item"}`` entry, or None for an unsupported item."""
+def project_entry(
+    turn_id: str, item: Any, activity_at: int | None = None
+) -> dict[str, Any] | None:
+    """Return a bounded transcript entry, or None for an unsupported item."""
 
     if not isinstance(item, Mapping) or item.get("type") not in ITEM_TYPES:
         return None
@@ -48,6 +50,8 @@ def project_entry(turn_id: str, item: Any) -> dict[str, Any] | None:
         return None
     for limit in _STRING_LIMITS:
         entry = {"turnId": turn_id, "item": _bound(dict(item), limit, None, 0)}
+        if type(activity_at) is int and -(2**63) <= activity_at < 2**63:
+            entry["item"]["xkodrActivityAt"] = activity_at
         if _encoded_size(entry) <= MAX_ITEM_BYTES:
             return entry
     return None
@@ -122,6 +126,14 @@ def validate_entries(value: Any) -> list[dict[str, Any]]:
         if (
             not isinstance(entry, Mapping)
             or set(entry) != {"turnId", "item"}
+            or (
+                isinstance(entry.get("item"), Mapping)
+                and "xkodrActivityAt" in entry["item"]
+                and (
+                    type(entry["item"]["xkodrActivityAt"]) is not int
+                    or not -(2**63) <= entry["item"]["xkodrActivityAt"] < 2**63
+                )
+            )
             or not _is_identifier(entry["turnId"])
             or not isinstance(entry["item"], Mapping)
             or entry["item"].get("type") not in ITEM_TYPES

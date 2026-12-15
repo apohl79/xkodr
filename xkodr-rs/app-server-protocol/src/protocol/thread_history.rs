@@ -569,10 +569,34 @@ impl ThreadHistoryBuilder {
 
     fn handle_item_started(&mut self, payload: &ItemStartedEvent) {
         self.handle_materialized_item_lifecycle(&payload.turn_id, &payload.item);
+        self.record_item_activity(&payload.turn_id, &payload.item.id(), payload.started_at_ms);
     }
 
     fn handle_item_completed(&mut self, payload: &ItemCompletedEvent) {
         self.handle_materialized_item_lifecycle(&payload.turn_id, &payload.item);
+        self.record_item_activity(
+            &payload.turn_id,
+            &payload.item.id(),
+            payload.started_at_ms.unwrap_or(payload.completed_at_ms),
+        );
+    }
+
+    fn record_item_activity(&mut self, turn_id: &str, item_id: &str, activity_at_ms: i64) {
+        if activity_at_ms <= 0 {
+            return;
+        }
+        let activity_at = activity_at_ms.div_euclid(1000);
+        if let Some(turn) = self.current_turn.as_mut()
+            && turn.id == turn_id
+        {
+            turn.item_activity_at
+                .entry(item_id.to_string())
+                .or_insert(activity_at);
+        } else if let Some(turn) = self.turns.iter_mut().find(|turn| turn.id == turn_id) {
+            turn.item_activity_at
+                .entry(item_id.to_string())
+                .or_insert(activity_at);
+        }
     }
 
     fn handle_materialized_item_lifecycle(
@@ -1342,6 +1366,7 @@ impl ThreadHistoryBuilder {
         PendingTurn {
             id,
             items: Vec::new(),
+            item_activity_at: HashMap::new(),
             error: None,
             status: TurnStatus::Completed,
             started_at: None,
@@ -1537,6 +1562,7 @@ fn upsert_turn_item(items: &mut Vec<ThreadItem>, item: ThreadItem) -> &ThreadIte
 struct PendingTurn {
     id: String,
     items: Vec<ThreadItem>,
+    item_activity_at: HashMap<String, i64>,
     error: Option<TurnError>,
     status: TurnStatus,
     started_at: Option<i64>,
@@ -1570,10 +1596,14 @@ impl PendingTurn {
 }
 
 impl From<PendingTurn> for Turn {
-    fn from(value: PendingTurn) -> Self {
+    fn from(mut value: PendingTurn) -> Self {
+        value
+            .item_activity_at
+            .retain(|id, _| value.items.iter().any(|item| item.id() == id));
         Self {
             id: value.id,
             items: value.items,
+            item_activity_at: value.item_activity_at,
             items_view: TurnItemsView::Full,
             error: value.error,
             status: value.status,
@@ -1586,9 +1616,12 @@ impl From<PendingTurn> for Turn {
 
 impl From<&PendingTurn> for Turn {
     fn from(value: &PendingTurn) -> Self {
+        let mut item_activity_at = value.item_activity_at.clone();
+        item_activity_at.retain(|id, _| value.items.iter().any(|item| item.id() == id));
         Self {
             id: value.id.clone(),
             items: value.items.clone(),
+            item_activity_at,
             items_view: TurnItemsView::Full,
             error: value.error.clone(),
             status: value.status.clone(),

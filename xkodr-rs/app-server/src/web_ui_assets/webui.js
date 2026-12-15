@@ -874,9 +874,26 @@
         cells.set(cell.id, element);
       }
       element.hidden = !!cell.hidden;
+      const timestamp = Number.isFinite(cell.timestampMs) ? new Date(cell.timestampMs) : null;
+      let time = element.querySelector(":scope > .history-timestamp");
+      if (timestamp && !Number.isNaN(timestamp.getTime())) {
+        if (!time) {
+          time = document.createElement("time");
+          time.className = "history-timestamp";
+          element.append(time);
+        }
+        time.dateTime = timestamp.toISOString();
+        time.textContent = timestamp.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+        time.title = timestamp.toLocaleString();
+        time.setAttribute("aria-label", time.title);
+        element.classList.add("has-timestamp");
+      } else {
+        time?.remove();
+        element.classList.remove("has-timestamp");
+      }
       let stored = htmlById.get(cell.id);
       if (!stored || stored.total !== cell.rowTotal) {
-        element.replaceChildren();
+        element.replaceChildren(...(time && timestamp && !Number.isNaN(timestamp.getTime()) ? [time] : []));
         stored = { total: cell.rowTotal, chunks: new Map() };
         htmlById.set(cell.id, stored);
       }

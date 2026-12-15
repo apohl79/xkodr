@@ -516,6 +516,7 @@ impl App {
                 "id": format!("{}-{index}", active_thread.map(|id| id.to_string()).unwrap_or_default()),
                 "html": cached.html, "rowStart": cached.row_start,
                 "rowEnd": cached.row_end, "rowTotal": cached.row_total, "hidden": hidden,
+                "timestampMs": self.transcript_cell_activity[index].0.and_then(|time| time.checked_mul(1000)),
             });
             bytes = bytes.saturating_add(fragment.to_string().len());
             if bytes > HISTORY_BYTES {

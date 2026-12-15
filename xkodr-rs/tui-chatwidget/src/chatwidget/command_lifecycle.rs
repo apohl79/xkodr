@@ -312,10 +312,17 @@ impl ChatWidget {
                 /*interaction_input*/ None,
             )
         {
+            self.transcript.active_activity_at = self
+                .transcript
+                .active_activity_at
+                .into_iter()
+                .chain(self.transcript.current_activity_at)
+                .min();
             self.bump_active_cell_revision();
         } else {
             self.flush_active_cell();
 
+            self.transcript.active_activity_at = self.transcript.current_activity_at;
             self.transcript.active_cell = Some(Box::new(new_active_exec_command(
                 id,
                 command,
@@ -435,8 +442,11 @@ impl ChatWidget {
                 let completed = orphan.complete_call(&id, output, duration);
                 debug_assert!(completed, "new orphan exec cell should contain {id}");
                 self.transcript.needs_final_message_separator = true;
-                self.app_event_tx
-                    .send(AppEvent::InsertHistoryCell(Box::new(orphan)));
+                self.app_event_tx.send(AppEvent::InsertTimedHistoryCell {
+                    cell: Box::new(orphan),
+                    activity_at: self.transcript.current_activity_at,
+                    pending_id: None,
+                });
                 self.request_redraw();
             }
             ExecEndTarget::NewCell => {
@@ -454,6 +464,7 @@ impl ChatWidget {
                 if cell.should_flush() {
                     self.add_to_history(cell);
                 } else {
+                    self.transcript.active_activity_at = self.transcript.current_activity_at;
                     self.transcript.active_cell = Some(Box::new(cell));
                     self.bump_active_cell_revision();
                     self.request_redraw();

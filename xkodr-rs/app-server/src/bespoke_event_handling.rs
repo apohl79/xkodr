@@ -157,6 +157,7 @@ pub(crate) async fn apply_bespoke_event_handling(
                 let mut turn = state.active_turn_snapshot().unwrap_or_else(|| Turn {
                     id: payload.turn_id.clone(),
                     items: Vec::new(),
+                    item_activity_at: Default::default(),
                     items_view: TurnItemsView::NotLoaded,
                     error: None,
                     status: TurnStatus::InProgress,
@@ -1473,6 +1474,7 @@ async fn emit_turn_completed_with_status(
         turn: Turn {
             id: event_turn_id,
             items: vec![],
+            item_activity_at: Default::default(),
             items_view: TurnItemsView::NotLoaded,
             error: turn_completion_metadata.error,
             status: turn_completion_metadata.status,

@@ -135,10 +135,13 @@ impl ChatWidget {
                 self.add_boxed_history(cell);
             }
             if let Some(source) = source {
-                self.app_event_tx
-                    .send(AppEvent::ConsolidateProposedPlan(source));
+                self.app_event_tx.send(AppEvent::ConsolidateProposedPlan {
+                    source,
+                    activity_at: self.transcript.plan_activity_at,
+                });
             }
         }
+        self.transcript.plan_activity_at = None;
         if !self.optimized_tool_call_rendering() {
             self.flush_unified_exec_wait_streak();
         }

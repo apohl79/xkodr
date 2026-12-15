@@ -1,11 +1,21 @@
 //! Transcript and active-cell bookkeeping for `ChatWidget`.
 
+use std::collections::HashMap;
+use std::collections::VecDeque;
+
 use super::HistoryCell;
+use super::UserMessageDisplay;
 use xkodr_protocol::plan_tool::PlanItemArg;
 
 #[derive(Default)]
 pub(super) struct TranscriptState {
     pub(super) active_cell: Option<Box<dyn HistoryCell>>,
+    pub(super) active_activity_at: Option<i64>,
+    pub(super) current_activity_at: Option<i64>,
+    pub(super) assistant_activity_at: Option<i64>,
+    pub(super) plan_activity_at: Option<i64>,
+    pub(super) item_activity_at: HashMap<String, i64>,
+    pub(super) pending_user_cells: VecDeque<(UserMessageDisplay, String)>,
     /// Monotonic-ish counter used to invalidate transcript overlay caching.
     pub(super) active_cell_revision: u64,
     /// Raw markdown of the most recently completed agent response.

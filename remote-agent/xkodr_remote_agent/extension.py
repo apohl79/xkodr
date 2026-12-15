@@ -847,7 +847,16 @@ class RemoteAgentExtension:
             params["outputCursor"] = _bounded_identifier(output_cursor)
         items = event.get("items")
         if isinstance(items, list) and items:
-            params["items"] = items
+            params["items"] = []
+            for entry in items:
+                if not isinstance(entry, Mapping) or not isinstance(entry.get("item"), Mapping):
+                    params["items"].append(entry)
+                    continue
+                item = dict(entry["item"])
+                activity_at = item.pop("xkodrActivityAt", None)
+                if type(activity_at) is not int or not -(2**63) <= activity_at < 2**63:
+                    activity_at = None
+                params["items"].append({**entry, "item": item, "activityAt": activity_at})
             forwarded = self._forwarded_items.setdefault(remote_session_id, set())
             for entry in items:
                 if len(forwarded) < _MAX_FORWARDED_ITEMS and isinstance(entry, Mapping):

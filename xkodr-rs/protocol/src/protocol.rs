@@ -1202,6 +1202,10 @@ pub enum EventMsg {
 
     ItemStarted(ItemStartedEvent),
     ItemCompleted(ItemCompletedEvent),
+    /// Rollout-only timestamp for the immediately preceding legacy history event.
+    HistoryItemTimestamp {
+        activity_at_ms: i64,
+    },
     HookStarted(HookStartedEvent),
     HookCompleted(HookCompletedEvent),
 
@@ -1550,6 +1554,9 @@ pub struct ItemCompletedEvent {
     pub thread_id: ThreadId,
     pub turn_id: String,
     pub item: TurnItem,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | null", optional)]
+    pub started_at_ms: Option<i64>,
     // Old rollout files may contain ItemCompleted events for PlanItem without
     // this field. Default to 0 so those persisted rollouts still deserialize
     // after tightening the core event contract.
@@ -2504,6 +2511,7 @@ impl InitialHistory {
                     .history
                     .iter()
                     .filter_map(|ri| match ri {
+                        RolloutItem::EventMsg(EventMsg::HistoryItemTimestamp { .. }) => None,
                         RolloutItem::EventMsg(ev) => Some(ev.clone()),
                         _ => None,
                     })
@@ -2513,6 +2521,7 @@ impl InitialHistory {
                 items
                     .iter()
                     .filter_map(|ri| match ri {
+                        RolloutItem::EventMsg(EventMsg::HistoryItemTimestamp { .. }) => None,
                         RolloutItem::EventMsg(ev) => Some(ev.clone()),
                         _ => None,
                     })

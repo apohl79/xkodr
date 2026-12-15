@@ -553,10 +553,45 @@ pub(crate) use self::thread_summary::thread_settings_from_core_snapshot;
 
 pub(crate) fn build_legacy_api_turns_from_rollout_items(items: &[RolloutItem]) -> Vec<Turn> {
     let mut builder = ThreadHistoryBuilder::new();
+    let mut previous_changes: Option<Vec<xkodr_app_server_protocol::ThreadHistoryItemChange>> = None;
+    let mut item_activity: std::collections::HashMap<(String, String), i64> =
+        std::collections::HashMap::new();
     for item in items {
+        if let RolloutItem::EventMsg(EventMsg::HistoryItemTimestamp { activity_at_ms }) = item {
+            if let Some(changes) = previous_changes.take() {
+                for change in changes {
+                    item_activity
+                        .entry((change.turn_id, change.item.id().to_string()))
+                        .or_insert(activity_at_ms.div_euclid(1000));
+                }
+            }
+            continue;
+        }
+        previous_changes = None;
         if is_persisted_rollout_item(item, xkodr_protocol::protocol::ThreadHistoryMode::Legacy) {
-            builder.handle_rollout_item(item);
+            let changes = builder.handle_rollout_item_with_changes(item);
+            if let RolloutItem::EventMsg(EventMsg::ItemCompleted(event)) = item
+                && let Some(activity_at_ms) = event.started_at_ms
+                && activity_at_ms > 0
+            {
+                for change in &changes.changed_items {
+                    item_activity
+                        .entry((change.turn_id.clone(), change.item.id().to_string()))
+                        .or_insert(activity_at_ms.div_euclid(1000));
+                }
+            }
+            previous_changes = Some(changes.changed_items);
         }
     }
-    builder.finish()
+    let mut turns = builder.finish();
+    for turn in &mut turns {
+        for item in &turn.items {
+            if let Some(activity_at) = item_activity.get(&(turn.id.clone(), item.id().to_string()))
+            {
+                turn.item_activity_at
+                    .insert(item.id().to_string(), *activity_at);
+            }
+        }
+    }
+    turns
 }

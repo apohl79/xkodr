@@ -33,9 +33,18 @@ pub(super) async fn materialize_to_sqlite(
     let projections = lines
         .iter()
         .map(|line| {
-            let created_at_ms = DateTime::parse_from_rfc3339(line.timestamp.as_str())
+            let rollout_timestamp_ms = DateTime::parse_from_rfc3339(line.timestamp.as_str())
                 .map(|timestamp| timestamp.timestamp_millis())
                 .map_err(thread_history_error)?;
+            let created_at_ms = match &line.item {
+                xkodr_protocol::protocol::RolloutItem::EventMsg(
+                    xkodr_protocol::protocol::EventMsg::ItemCompleted(event),
+                ) => event
+                    .started_at_ms
+                    .filter(|timestamp| *timestamp > 0)
+                    .unwrap_or(rollout_timestamp_ms),
+                _ => rollout_timestamp_ms,
+            };
             let changes = if line.ordinal.is_some_and(|ordinal| {
                 subagent_history_start_ordinal.is_some_and(|start| ordinal < start)
             }) {

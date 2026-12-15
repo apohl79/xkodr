@@ -49,6 +49,7 @@ pub(crate) struct Session {
     pub(crate) model_router_ab: Mutex<crate::session::ab_pairs::AbPairRuntime>,
     pub(crate) model_router_script_cancellation_token: Mutex<CancellationToken>,
     pub(crate) model_router_decision_ids: Mutex<HashMap<String, String>>,
+    pub(crate) item_started_at_ms: Mutex<HashMap<(String, String), i64>>,
     pub(crate) pending_scripted_interactions: Mutex<HashMap<String, PendingScriptedInteraction>>,
     pub(crate) scripted_interaction_responses:
         Mutex<HashMap<String, PendingScriptedInteractionResponse>>,
@@ -1131,6 +1132,7 @@ impl Session {
                 model_router_ab: Mutex::new(crate::session::ab_pairs::AbPairRuntime::default()),
                 model_router_script_cancellation_token: Mutex::new(CancellationToken::new()),
                 model_router_decision_ids: Mutex::new(HashMap::new()),
+                item_started_at_ms: Mutex::new(HashMap::new()),
                 pending_scripted_interactions: Mutex::new(HashMap::new()),
                 scripted_interaction_responses: Mutex::new(HashMap::new()),
                 sub_agent_change_totals: Mutex::new(Default::default()),

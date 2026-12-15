@@ -13,6 +13,9 @@ use ts_rs::TS;
 pub struct RemoteSessionItem {
     pub turn_id: String,
     pub item: ThreadItem,
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub activity_at: Option<i64>,
 }
 
 /// Root-thread scoped projection of a remote session.

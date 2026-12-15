@@ -1808,7 +1808,30 @@ impl Session {
                 id: turn_context.sub_id.clone(),
                 msg: legacy,
             };
-            self.send_event_raw(legacy_event).await;
+            let activity_at_ms = match &legacy_source {
+                EventMsg::ItemCompleted(event)
+                    if turn_context.history_mode == ThreadHistoryMode::Legacy =>
+                {
+                    Some(event.started_at_ms.unwrap_or(event.completed_at_ms))
+                }
+                _ => None,
+            };
+            let rollout_item = RolloutItem::EventMsg(legacy_event.msg.clone());
+            if let Some(activity_at_ms) = activity_at_ms.filter(|time| *time > 0)
+                && xkodr_rollout::is_persisted_rollout_item(
+                    &rollout_item,
+                    ThreadHistoryMode::Legacy,
+                )
+            {
+                self.persist_rollout_items(&[
+                    rollout_item,
+                    RolloutItem::EventMsg(EventMsg::HistoryItemTimestamp { activity_at_ms }),
+                ])
+                .await;
+                self.deliver_event_raw(legacy_event).await;
+            } else {
+                self.send_event_raw(legacy_event).await;
+            }
         }
     }
 
@@ -1972,6 +1995,15 @@ impl Session {
     }
 
     async fn send_event_raw_with_persistence(&self, event: Event, persist: bool) {
+        if matches!(
+            event.msg,
+            EventMsg::TurnComplete(_) | EventMsg::TurnAborted(_)
+        ) {
+            self.item_started_at_ms
+                .lock()
+                .await
+                .retain(|(turn_id, _), _| turn_id != &event.id);
+        }
         // Persist the event into rollout storage; the store applies its persistence policy.
         if persist {
             let rollout_items = vec![RolloutItem::EventMsg(event.msg.clone())];
@@ -1991,13 +2023,19 @@ impl Session {
     }
 
     pub(crate) async fn emit_turn_item_started(&self, turn_context: &TurnContext, item: &TurnItem) {
+        let started_at_ms = now_unix_timestamp_ms();
+        self.item_started_at_ms
+            .lock()
+            .await
+            .entry((turn_context.sub_id.clone(), item.id()))
+            .or_insert(started_at_ms);
         self.send_event(
             turn_context,
             EventMsg::ItemStarted(ItemStartedEvent {
                 thread_id: self.thread_id,
                 turn_id: turn_context.sub_id.clone(),
                 item: item.clone(),
-                started_at_ms: now_unix_timestamp_ms(),
+                started_at_ms,
             }),
         )
         .await;
@@ -2034,12 +2072,18 @@ impl Session {
             }
         }
         record_turn_ttfm_metric(turn_context, &item).await;
+        let started_at_ms = self
+            .item_started_at_ms
+            .lock()
+            .await
+            .remove(&(turn_context.sub_id.clone(), item.id()));
         self.send_event(
             turn_context,
             EventMsg::ItemCompleted(ItemCompletedEvent {
                 thread_id: self.thread_id,
                 turn_id: turn_context.sub_id.clone(),
                 item,
+                started_at_ms,
                 completed_at_ms: now_unix_timestamp_ms(),
             }),
         )
