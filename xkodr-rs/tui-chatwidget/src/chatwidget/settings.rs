@@ -484,8 +484,20 @@ impl ChatWidget {
     }
 
     pub(super) fn set_effective_collaboration_mode(&mut self, mode: CollaborationMode) {
-        let mode_kind = mode.mode;
-        let settings = mode.settings;
+        // A thread may still carry a mode the TUI no longer offers, such as Plan; reset it
+        // to Default without mode instructions and tell the server.
+        let reset_to_default = !mode.mode.is_tui_visible();
+        let (mode_kind, settings) = if reset_to_default {
+            (
+                ModeKind::Default,
+                Settings {
+                    developer_instructions: None,
+                    ..mode.settings
+                },
+            )
+        } else {
+            (mode.mode, mode.settings)
+        };
         if mode_kind == ModeKind::Default {
             self.current_collaboration_mode = CollaborationMode {
                 mode: ModeKind::Default,
@@ -502,6 +514,9 @@ impl ChatWidget {
         self.update_collaboration_mode_indicator();
         self.refresh_plan_mode_nudge();
         self.refresh_model_dependent_surfaces();
+        if reset_to_default {
+            self.submit_collaboration_mode_settings_update();
+        }
     }
 
     pub(super) fn model_display_name(&self) -> &str {

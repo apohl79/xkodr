@@ -1,11 +1,11 @@
 use xkodr_features::Feature;
 use xkodr_features::Features;
 use xkodr_protocol::config_types::ModeKind;
-use xkodr_protocol::config_types::TUI_VISIBLE_COLLABORATION_MODES;
 use xkodr_protocol::openai_models::ConfigShellToolType;
 use xkodr_protocol::openai_models::ModelInfo;
 pub fn request_user_input_available_modes(features: &Features) -> Vec<ModeKind> {
-    TUI_VISIBLE_COLLABORATION_MODES
+    // Plan is no longer offered in the TUI, but app-server clients may still request it.
+    [ModeKind::Default, ModeKind::Plan]
         .into_iter()
         .filter(|mode| {
             mode.allows_request_user_input()
