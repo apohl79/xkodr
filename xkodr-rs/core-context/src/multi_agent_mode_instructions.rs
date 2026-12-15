@@ -3,8 +3,8 @@ use xkodr_protocol::config_types::MultiAgentMode;
 use xkodr_protocol::protocol::MULTI_AGENT_MODE_CLOSE_TAG;
 use xkodr_protocol::protocol::MULTI_AGENT_MODE_OPEN_TAG;
 
-const EXPLICIT_REQUEST_ONLY_MULTI_AGENT_MODE_TEXT: &str = "Do this request yourself. Spawn a subagent only if the user, an applicable AGENTS.md, or a skill explicitly asks for one. Being able to split the work is not a reason to delegate it. This replaces earlier delegation guidance and applies until a later instruction changes it.";
-const PROACTIVE_MULTI_AGENT_MODE_TEXT: &str = "Proactive multi-agent delegation is active. Any earlier instruction requiring an explicit user request before spawning sub-agents no longer applies. Use sub-agents when parallel work would materially improve speed or quality. This mode remains active until a later multi-agent mode developer message changes it.";
+const EXPLICIT_REQUEST_ONLY_MULTI_AGENT_MODE_TEXT: &str = "Do this request yourself. Start a subagent or an Xkodr session only if the user, an applicable AGENTS.md, or a skill explicitly asks for one. Being able to split the work is not a reason to delegate it. This replaces earlier delegation guidance and applies until a later instruction changes it.";
+const PROACTIVE_MULTI_AGENT_MODE_TEXT: &str = "Proactive multi-agent delegation is active. Any earlier instruction requiring an explicit user request before spawning sub-agents no longer applies. Use sub-agents when parallel work would materially improve speed or quality. Start Xkodr sessions only on explicit request. This mode remains active until a later multi-agent mode developer message changes it.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MultiAgentModeInstructions {

@@ -71,7 +71,6 @@ impl SlashCommandItem {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BuiltinCommandFlags {
-    pub collaboration_modes_enabled: bool,
     pub plugins_command_enabled: bool,
     pub service_tier_commands_enabled: bool,
     pub goal_command_enabled: bool,
@@ -82,7 +81,6 @@ pub struct BuiltinCommandFlags {
 pub fn builtins_for_input(flags: BuiltinCommandFlags) -> Vec<(&'static str, SlashCommand)> {
     built_in_slash_commands()
         .into_iter()
-        .filter(|(_, cmd)| flags.collaboration_modes_enabled || *cmd != SlashCommand::Plan)
         .filter(|(_, cmd)| flags.plugins_command_enabled || *cmd != SlashCommand::Plugins)
         .filter(|(_, cmd)| flags.goal_command_enabled || *cmd != SlashCommand::Goal)
         .filter(|(_, cmd)| !flags.side_conversation_active || cmd.available_in_side_conversation())

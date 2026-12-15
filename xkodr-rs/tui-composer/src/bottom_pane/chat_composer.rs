@@ -599,7 +599,6 @@ impl ChatComposer {
 
     fn builtin_command_flags(&self) -> BuiltinCommandFlags {
         BuiltinCommandFlags {
-            collaboration_modes_enabled: self.collaboration_modes_enabled,
             plugins_command_enabled: self.plugins_command_enabled,
             service_tier_commands_enabled: self.service_tier_commands_enabled,
             goal_command_enabled: self.goal_command_enabled,

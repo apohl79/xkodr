@@ -13,8 +13,6 @@ xkodr_rust_crate(
         ],
     ) + [
         "//xkodr-rs:Cargo.toml",
-        "//xkodr-rs/collaboration-mode-templates:templates/default.md",
-        "//xkodr-rs/collaboration-mode-templates:templates/plan.md",
     ],
     crate_name = "xkodr_tui",
     extra_binaries = [

@@ -20,7 +20,6 @@ members = [
     "xkodr-home",
     "cli",
     "cli-runtime",
-    "collaboration-mode-templates",
     "config",
     "context-fragments",
     "shell-command",
@@ -168,7 +167,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "2.5.1"
+version = "2.6.0"
 # Track the edition for all workspace crates in one place. Individual
 # crates can still override this value, but keeping it here means new
 # crates created with `cargo new -w ...` automatically inherit the 2024
@@ -197,7 +196,6 @@ xkodr-async-utils = { path = "async-utils" }
 xkodr-cli = { path = "cli" }
 xkodr-cli-runtime = { path = "cli-runtime" }
 xkodr-client = { path = "xkodr-client" }
-xkodr-collaboration-mode-templates = { path = "collaboration-mode-templates" }
 xkodr-home = { path = "xkodr-home" }
 xkodr-http-client = { path = "http-client" }
 xkodr-websocket-client = { path = "websocket-client" }

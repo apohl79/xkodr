@@ -28,7 +28,6 @@ pub enum SlashCommand {
     Fork,
     Init,
     Compact,
-    Plan,
     Goal,
     #[strum(serialize = "agent", serialize = "agents")]
     Agent,
@@ -97,7 +96,6 @@ impl SlashCommand {
             }
             SlashCommand::ModelRouter => "inspect routing or set its mode",
             SlashCommand::TokenUsageOptimizer => "toggle and configure token usage optimization",
-            SlashCommand::Plan => "switch to Plan mode",
             SlashCommand::Goal => "set or view the goal for a long-running task",
             SlashCommand::Agent | SlashCommand::MultiAgents => "switch the active agent thread",
             SlashCommand::Side | SlashCommand::Btw => {
@@ -124,7 +122,6 @@ impl SlashCommand {
             self,
             SlashCommand::Review
                 | SlashCommand::Rename
-                | SlashCommand::Plan
                 | SlashCommand::Goal
                 | SlashCommand::Keymap
                 | SlashCommand::Mcp
@@ -164,7 +161,6 @@ impl SlashCommand {
             | SlashCommand::ModelManager
             | SlashCommand::Keymap
             | SlashCommand::Review
-            | SlashCommand::Plan
             | SlashCommand::Clear => false,
             SlashCommand::Diff
             | SlashCommand::WebUi

@@ -553,7 +553,8 @@ pub(crate) use self::thread_summary::thread_settings_from_core_snapshot;
 
 pub(crate) fn build_legacy_api_turns_from_rollout_items(items: &[RolloutItem]) -> Vec<Turn> {
     let mut builder = ThreadHistoryBuilder::new();
-    let mut previous_changes: Option<Vec<xkodr_app_server_protocol::ThreadHistoryItemChange>> = None;
+    let mut previous_changes: Option<Vec<xkodr_app_server_protocol::ThreadHistoryItemChange>> =
+        None;
     let mut item_activity: std::collections::HashMap<(String, String), i64> =
         std::collections::HashMap::new();
     for item in items {

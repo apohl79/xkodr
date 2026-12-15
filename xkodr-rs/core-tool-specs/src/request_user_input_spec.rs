@@ -136,23 +136,8 @@ pub fn normalize_request_user_input_args(
     Ok(args)
 }
 
-pub fn request_user_input_tool_description(available_modes: &[ModeKind]) -> String {
-    let allowed_modes = format_allowed_modes(available_modes);
+pub fn request_user_input_tool_description() -> String {
     format!(
-        "Request user input for one to six short questions and wait for the response. Set autoResolutionMs, from {MIN_AUTO_RESOLUTION_MS} to {MAX_AUTO_RESOLUTION_MS} milliseconds, only when the question is useful but non-blocking and continuing with best judgment is acceptable if the user does not answer; omit it when explicit user input is required. This tool is only available in {allowed_modes}."
+        "Ask the user one to six short questions and wait for the answers. When you need user input, call this instead of asking in plain text, even when a skill says only \"ask the user\". Use plain text only if the question does not fit choices plus the free-form \"Other\", or the user asks to answer conversationally. Put related questions in one call; include an \"all\" choice when selecting several options together is likely. Set autoResolutionMs, from {MIN_AUTO_RESOLUTION_MS} to {MAX_AUTO_RESOLUTION_MS} milliseconds, only when the question is useful but non-blocking and continuing with best judgment is acceptable if the user does not answer; omit it when explicit user input is required."
     )
-}
-
-fn format_allowed_modes(available_modes: &[ModeKind]) -> String {
-    let mode_names: Vec<&str> = available_modes
-        .iter()
-        .map(|mode| mode.display_name())
-        .collect();
-
-    match mode_names.as_slice() {
-        [] => "no modes".to_string(),
-        [mode] => format!("{mode} mode"),
-        [first, second] => format!("{first} or {second} mode"),
-        [..] => format!("modes: {}", mode_names.join(",")),
-    }
 }

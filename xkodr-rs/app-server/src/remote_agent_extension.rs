@@ -530,15 +530,22 @@ fn remote_tools(namespace_tools: bool) -> Result<Vec<DynamicToolSpec>, String> {
     let tools = package
         .tools
         .iter()
-        .map(|tool| {
+        .enumerate()
+        .map(|(index, tool)| {
             let display_name = if namespace_tools {
                 tool.name.strip_prefix("remote_").unwrap_or(&tool.name)
             } else {
                 &tool.name
             };
+            // The contract digest appears once: on the namespace, or on the first flat tool.
+            let description = if !namespace_tools && index == 0 {
+                format!("{} (contract {digest})", tool.description)
+            } else {
+                tool.description.clone()
+            };
             DynamicToolFunctionSpec {
                 name: display_name.to_string(),
-                description: format!("{} (contract {digest})", tool.description),
+                description,
                 input_schema: tool.input_schema.clone(),
                 defer_loading: false,
             }

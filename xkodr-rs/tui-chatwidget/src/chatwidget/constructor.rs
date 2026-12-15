@@ -222,9 +222,10 @@ impl ChatWidget {
         widget
             .bottom_pane
             .set_status_line_enabled(widget.status_line_is_configured());
+        // Default is the only collaboration mode, so the composer offers no mode switch.
         widget
             .bottom_pane
-            .set_collaboration_modes_enabled(/*enabled*/ true);
+            .set_collaboration_modes_enabled(/*enabled*/ false);
         widget.sync_service_tier_commands();
         widget.sync_plugins_command_enabled();
         widget.sync_goal_command_enabled();

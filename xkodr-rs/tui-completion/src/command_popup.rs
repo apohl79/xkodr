@@ -43,7 +43,6 @@ pub struct CommandPopup {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CommandPopupFlags {
-    pub collaboration_modes_enabled: bool,
     pub plugins_command_enabled: bool,
     pub service_tier_commands_enabled: bool,
     pub goal_command_enabled: bool,
@@ -53,7 +52,6 @@ pub struct CommandPopupFlags {
 impl From<CommandPopupFlags> for BuiltinCommandFlags {
     fn from(value: CommandPopupFlags) -> Self {
         Self {
-            collaboration_modes_enabled: value.collaboration_modes_enabled,
             plugins_command_enabled: value.plugins_command_enabled,
             service_tier_commands_enabled: value.service_tier_commands_enabled,
             goal_command_enabled: value.goal_command_enabled,

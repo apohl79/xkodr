@@ -52,7 +52,7 @@ where
     }
 
     fn spec(&self) -> ToolSpec {
-        create_request_user_input_tool(request_user_input_tool_description(&self.available_modes))
+        create_request_user_input_tool(request_user_input_tool_description())
     }
 
     fn handle(&self, invocation: ToolInvocation<S, C>) -> xkodr_tools::ToolExecutorFuture<'_> {
