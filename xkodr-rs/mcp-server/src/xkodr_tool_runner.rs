@@ -263,7 +263,8 @@ async fn run_xkodr_tool_session_inner(
                     EventMsg::Warning(_)
                     | EventMsg::ModelVerification(_)
                     | EventMsg::SafetyBuffering(_)
-                    | EventMsg::TurnModerationMetadata(_) => {
+                    | EventMsg::TurnModerationMetadata(_)
+                    | EventMsg::HistoryItemTimestamp { .. } => {
                         continue;
                     }
                     EventMsg::ElicitationRequest(_) => {
