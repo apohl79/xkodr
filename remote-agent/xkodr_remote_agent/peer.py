@@ -485,24 +485,27 @@ class PeerService:
             target: tuple[Relationship | None, StaticPeer],
         ) -> tuple[Relationship | None, DiscoveredPeer | None]:
             relationship, peer = target
-            destinations = (
-                self._relocation.targets(relationship)
-                if relationship is not None
-                else (peer,)
-            )
-            for destination in destinations:
-                try:
-                    response = self._client.operation(
-                        destination,
-                        "host/describe",
-                        {},
-                        timeout_seconds=_HOST_REFRESH_TIMEOUT_SECONDS,
-                    )
-                    candidate = _discovered_peer(response, destination)
-                    return relationship, candidate
-                except BrokerError:
-                    continue
-            return relationship, None
+
+            def reach(destinations: tuple[StaticPeer, ...]) -> DiscoveredPeer | None:
+                for destination in destinations:
+                    try:
+                        response = self._client.operation(
+                            destination,
+                            "host/describe",
+                            {},
+                            timeout_seconds=_HOST_REFRESH_TIMEOUT_SECONDS,
+                        )
+                        return _discovered_peer(response, destination)
+                    except BrokerError:
+                        continue
+                return None
+
+            if relationship is None:
+                return relationship, reach((peer,))
+            candidate = reach(self._relocation.targets(relationship))
+            if candidate is None:
+                candidate = reach(self._relocation.probe_targets(relationship))
+            return relationship, candidate
 
         with ThreadPoolExecutor(max_workers=_HOST_REFRESH_WORKERS) as pool:
             for relationship, candidate in pool.map(describe, targets):

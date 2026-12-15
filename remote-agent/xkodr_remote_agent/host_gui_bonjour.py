@@ -81,10 +81,9 @@ class HostGuiBonjour:
         port = urlsplit(self.origin).port or 443
         instance = self.hostname.rstrip(".").replace(".", "-")[:48]
         name = f"{instance}-{port}.{SERVICE_TYPE}"
-        server = self.hostname.rstrip(".")
-        if "." not in server:
-            server = f"{server}.local"
-        server = f"{server}."
+        # Never claim the machine's own `<hostname>.local`: mDNSResponder owns it
+        # and answers a conflicting record by renaming the Mac to `<hostname>-N`.
+        server = f"xkodr-{instance}-{port}.local."
         warned = False
         while not self._stopping.is_set():
             try:
