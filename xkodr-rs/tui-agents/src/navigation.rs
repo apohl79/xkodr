@@ -63,8 +63,8 @@ pub enum AgentNavigationTarget {
 pub struct RemoteAgentPickerEntry {
     /// Human-readable remote host name.
     pub hostname: String,
-    /// Workspace selected on the remote host.
-    pub workspace_id: String,
+    /// Human-readable name of the remote thread.
+    pub session_name: String,
     /// Whether the remote session is currently executing.
     pub is_running: bool,
     /// Whether the remote session has finished and is view-only.

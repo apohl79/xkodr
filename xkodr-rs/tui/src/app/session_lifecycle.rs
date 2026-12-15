@@ -70,17 +70,21 @@ impl App {
                 | xkodr_app_server_protocol::RemoteSessionStatus::Expired
                 | xkodr_app_server_protocol::RemoteSessionStatus::Detached
         );
+        let Some(hostname) = remote_session.host_name.filter(|name| {
+            !name.trim().is_empty() && name.as_str() != remote_session.host_id.as_str()
+        }) else {
+            return;
+        };
+        let Some(session_name) = remote_session.session_name.filter(|name| {
+            !name.trim().is_empty() && name.as_str() != remote_session.remote_thread_id.as_str()
+        }) else {
+            return;
+        };
         self.agent_navigation.upsert_remote_session(
             remote_session_id,
             RemoteAgentPickerEntry {
-                hostname: remote_session
-                    .host_name
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or(remote_session.host_id),
-                workspace_id: remote_session
-                    .workspace_id
-                    .filter(|workspace| !workspace.trim().is_empty())
-                    .unwrap_or_else(|| "default".to_string()),
+                hostname,
+                session_name,
                 is_running,
                 is_closed,
                 active_turn_id: remote_session.active_turn_id,
@@ -136,7 +140,7 @@ impl App {
             self.chat_widget.add_info_message(
                 format!(
                     "Remote session: {} · {}",
-                    entry.hostname, entry.workspace_id
+                    entry.hostname, entry.session_name
                 ),
                 Some("Messages are sent to the paired host.".to_string()),
             );
@@ -393,7 +397,7 @@ impl App {
                     if self.active_remote_session.as_ref() == Some(&remote_session_id) {
                         initial_selected_idx = Some(idx);
                     }
-                    let name = format!("{} · {}", entry.hostname, entry.workspace_id);
+                    let name = format!("{} · {}", entry.hostname, entry.session_name);
                     let id = remote_session_id.as_str().to_string();
                     let status = if entry.is_closed {
                         "completed"
@@ -558,7 +562,7 @@ impl App {
                 .entry(remote_session_id)
                 .or_insert(now);
             agents.push(ActiveAgentEntry {
-                name: format!("{} · {}", entry.hostname, entry.workspace_id),
+                name: format!("{} · {}", entry.hostname, entry.session_name),
                 started_at,
                 provider_model: Some("remote".to_string()),
                 total_tokens: None,

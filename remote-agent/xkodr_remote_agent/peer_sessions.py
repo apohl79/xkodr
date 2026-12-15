@@ -311,7 +311,11 @@ class PeerSessionOperations:
             self._complete(
                 stored,
                 thread_id=thread_id,
-                result={"threadId": thread_id, "workspaceId": workspace_id},
+                result={
+                    "threadId": thread_id,
+                    "workspaceId": workspace_id,
+                    **_session_name_field(thread),
+                },
             )
         except BaseException as error:
             self._fail(stored, error)
@@ -345,7 +349,11 @@ class PeerSessionOperations:
             self._complete(
                 stored,
                 thread_id=thread_id,
-                result={"threadId": thread_id, "workspaceId": workspace_id},
+                result={
+                    "threadId": thread_id,
+                    "workspaceId": workspace_id,
+                    **_session_name_field(thread),
+                },
             )
         except BaseException as error:
             self._fail(stored, error)
@@ -359,7 +367,7 @@ class PeerSessionOperations:
         ensure_authorized: Callable[[], None],
     ) -> dict[str, Any]:
         thread_id = _identifier(params["threadId"])
-        _, workspace_id = self._resolve_thread(
+        thread, workspace_id = self._resolve_thread(
             thread_id, policy, ensure_authorized, include_turns=False
         )
         stored = self._create(peer_host_id, "session/attach", workspace_id)
@@ -372,7 +380,11 @@ class PeerSessionOperations:
                     self._complete(
                         stored,
                         thread_id=thread_id,
-                        result={"threadId": thread_id, "workspaceId": workspace_id},
+                        result={
+                            "threadId": thread_id,
+                            "workspaceId": workspace_id,
+                            **_session_name_field(thread),
+                        },
                     )
                     return _operation_handle(stored)
                 if thread_id in self._detaching:
@@ -409,7 +421,11 @@ class PeerSessionOperations:
             self._complete(
                 stored,
                 thread_id=thread_id,
-                result={"threadId": thread_id, "workspaceId": workspace_id},
+                result={
+                    "threadId": thread_id,
+                    "workspaceId": workspace_id,
+                    **_session_name_field(thread),
+                },
             )
         except BaseException as error:
             with self._lock:
@@ -463,7 +479,11 @@ class PeerSessionOperations:
                     OperationState.RUNNING,
                     thread_id=thread_id,
                     turn_id=turn_id,
-                    result={"threadId": thread_id, "turnId": turn_id},
+                    result={
+                        "threadId": thread_id,
+                        "turnId": turn_id,
+                        **_session_name_field(thread),
+                    },
                 )
         except BaseException as error:
             with self._lock:
@@ -486,7 +506,7 @@ class PeerSessionOperations:
         message = params["message"]
         if len(message.encode("utf-8")) > self._max_message_bytes:
             raise BrokerError.limit_exceeded()
-        _, workspace_id = self._resolve_thread(
+        thread, workspace_id = self._resolve_thread(
             thread_id, policy, ensure_authorized, include_turns=False
         )
         stored = self._create(peer_host_id, "session/steer", workspace_id)
@@ -512,7 +532,11 @@ class PeerSessionOperations:
                 stored,
                 thread_id=thread_id,
                 turn_id=turn_id,
-                result={"threadId": thread_id, "turnId": turn_id},
+                result={
+                    "threadId": thread_id,
+                    "turnId": turn_id,
+                    **_session_name_field(thread),
+                },
             )
         except BaseException as error:
             self._fail(stored, error)
@@ -559,6 +583,7 @@ class PeerSessionOperations:
             "isRunning": _is_running(thread),
             "status": _status_name(thread),
             "nextCursor": next_cursor,
+            **_session_name_field(thread),
         }
         if output_text:
             result["outputText"] = output_text
@@ -588,6 +613,7 @@ class PeerSessionOperations:
             "workspaceId": workspace_id,
             "isRunning": _is_running(thread),
             "status": _status_name(thread),
+            **_session_name_field(thread),
         }
         with self._lock:
             active = self._active_turns.get(thread_id)
@@ -1083,6 +1109,13 @@ def _thread(response: Any) -> Mapping[str, Any]:
 
 def _thread_id(thread: Mapping[str, Any]) -> str:
     return _identifier(thread.get("id", thread.get("threadId")))
+
+
+def _session_name_field(thread: Mapping[str, Any]) -> dict[str, str]:
+    name = thread.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return {}
+    return {"sessionName": name.strip()[:128]}
 
 
 def _turn_id(response: Any) -> str:

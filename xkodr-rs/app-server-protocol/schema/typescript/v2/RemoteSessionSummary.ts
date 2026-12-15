@@ -7,4 +7,4 @@ import type { RemoteSessionStatus } from "./RemoteSessionStatus";
 /**
  * Root-thread scoped projection of a remote session.
  */
-export type RemoteSessionSummary = { remoteSessionId: string, hostId: string, remoteThreadId: string, workspaceId: string | null, hostName: string | null, hostRole: RemoteSessionHostRole | null, status: RemoteSessionStatus, activeTurnId: string | null, activitySummary: string | null, outputCursor: string | null, };
+export type RemoteSessionSummary = { remoteSessionId: string, hostId: string, remoteThreadId: string, workspaceId: string | null, hostName: string | null, sessionName: string | null, hostRole: RemoteSessionHostRole | null, status: RemoteSessionStatus, activeTurnId: string | null, activitySummary: string | null, outputCursor: string | null, };

@@ -8,4 +8,4 @@ import type { RemoteSessionStatus } from "./RemoteSessionStatus";
 /**
  * Updates a remote session from the host-managed remote-agent extension.
  */
-export type RemoteSessionUpdateParams = { registrationId: string, remoteSessionId: string, status: RemoteSessionStatus, activitySummary?: string | null, outputDelta?: string | null, outputCursor?: string | null, items?: Array<RemoteSessionItem> | null, remoteTurnId?: string | null, workspaceId?: string | null, hostName?: string | null, hostRole?: RemoteSessionHostRole | null, };
+export type RemoteSessionUpdateParams = { registrationId: string, remoteSessionId: string, status: RemoteSessionStatus, activitySummary?: string | null, outputDelta?: string | null, outputCursor?: string | null, items?: Array<RemoteSessionItem> | null, remoteTurnId?: string | null, workspaceId?: string | null, hostName?: string | null, sessionName?: string | null, hostRole?: RemoteSessionHostRole | null, };

@@ -170,13 +170,14 @@ def validate_session_result(
         raise BrokerError.limit_exceeded()
     _reject_sensitive(without_items(result))
     if operation == "session/send":
-        allowed = {"operationId", "threadId", "turnId"}
+        allowed = {"operationId", "threadId", "turnId", "sessionName"}
         if set(result) - allowed or "operationId" not in result:
             raise BrokerError.invalid_request()
         identifier(result["operationId"])
         for key in ("threadId", "turnId"):
             if key in result:
                 identifier(result[key])
+        _validate_session_name(result.get("sessionName"))
         if ("threadId" in result) != ("turnId" in result):
             raise BrokerError.invalid_request()
         return result
@@ -196,7 +197,14 @@ def validate_session_result(
         _validate_read_result(result)
         return result
     if operation == "session/status":
-        allowed = {"threadId", "workspaceId", "isRunning", "status", "activeTurnId"}
+        allowed = {
+            "threadId",
+            "workspaceId",
+            "isRunning",
+            "status",
+            "activeTurnId",
+            "sessionName",
+        }
         required = {"threadId", "workspaceId", "isRunning", "status"}
         if set(result) - allowed or not required.issubset(result):
             raise BrokerError.invalid_request()
@@ -208,6 +216,7 @@ def validate_session_result(
             raise BrokerError.invalid_request()
         if "activeTurnId" in result:
             identifier(result["activeTurnId"])
+        _validate_session_name(result.get("sessionName"))
         return result
     if operation == "session/goal/status":
         allowed = {"threadId", "isRunning", "status", "activeTurnId", "goal"}
@@ -275,6 +284,16 @@ def identifier(value: Any) -> str:
     return value
 
 
+def _validate_session_name(value: Any) -> None:
+    if value is not None and (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 128
+        or any(ord(character) < 32 for character in value)
+    ):
+        raise BrokerError.invalid_request()
+
+
 def encoded_size(value: Any) -> int:
     """Return the canonical response size without allowing non-finite values."""
 
@@ -340,6 +359,7 @@ def _validate_read_result(value: Mapping[str, Any]) -> None:
         "workspaceId",
         "isRunning",
         "status",
+        "sessionName",
         "activeTurnId",
         "events",
         "nextCursor",
@@ -358,6 +378,7 @@ def _validate_read_result(value: Mapping[str, Any]) -> None:
         raise BrokerError.invalid_request()
     identifier(value["threadId"])
     identifier(value["workspaceId"])
+    _validate_session_name(value.get("sessionName"))
     if not isinstance(value["isRunning"], bool):
         raise BrokerError.invalid_request()
     status = value["status"]
@@ -459,12 +480,12 @@ def _validate_wait_operation_result(
 ) -> None:
     result = dict(result)
     result_fields = {
-        "session/start": {"threadId", "workspaceId"},
-        "session/resume": {"threadId", "workspaceId"},
-        "session/attach": {"threadId", "workspaceId"},
-        "session/send": {"threadId", "turnId", "status", "outputText"},
-        "session/steer": {"threadId", "turnId"},
-        "session/cancel": {"threadId", "turnId"},
+        "session/start": {"threadId", "workspaceId", "sessionName"},
+        "session/resume": {"threadId", "workspaceId", "sessionName"},
+        "session/attach": {"threadId", "workspaceId", "sessionName"},
+        "session/send": {"threadId", "turnId", "status", "outputText", "sessionName"},
+        "session/steer": {"threadId", "turnId", "sessionName"},
+        "session/cancel": {"threadId", "turnId", "sessionName"},
         "session/detach": {"threadId"},
     }
     allowed = result_fields.get(operation)
@@ -473,6 +494,7 @@ def _validate_wait_operation_result(
     for key in ("threadId", "turnId", "workspaceId"):
         if key in result:
             identifier(result[key])
+    _validate_session_name(result.get("sessionName"))
     if operation == "session/send":
         if "status" in result and result["status"] not in {
             "completed",

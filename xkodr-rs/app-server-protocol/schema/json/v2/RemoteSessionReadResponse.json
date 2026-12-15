@@ -665,6 +665,12 @@
         "remoteThreadId": {
           "type": "string"
         },
+        "sessionName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "status": {
           "$ref": "#/definitions/RemoteSessionStatus"
         },

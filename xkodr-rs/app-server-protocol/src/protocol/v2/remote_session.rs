@@ -25,6 +25,7 @@ pub struct RemoteSessionSummary {
     pub remote_thread_id: String,
     pub workspace_id: Option<String>,
     pub host_name: Option<String>,
+    pub session_name: Option<String>,
     pub host_role: Option<RemoteSessionHostRole>,
     pub status: RemoteSessionStatus,
     pub active_turn_id: Option<String>,
@@ -185,6 +186,8 @@ pub struct RemoteSessionRegisterParams {
     pub remote_thread_id: String,
     #[ts(optional = nullable)]
     pub host_name: Option<String>,
+    #[ts(optional = nullable)]
+    pub session_name: Option<String>,
 }
 
 /// Returns the opaque local session ID for a registered remote identity.
@@ -217,6 +220,8 @@ pub struct RemoteSessionUpdateParams {
     pub workspace_id: Option<String>,
     #[ts(optional = nullable)]
     pub host_name: Option<String>,
+    #[ts(optional = nullable)]
+    pub session_name: Option<String>,
     #[ts(optional = nullable)]
     pub host_role: Option<RemoteSessionHostRole>,
 }

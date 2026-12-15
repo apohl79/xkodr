@@ -9040,6 +9040,12 @@
           },
           "remoteThreadId": {
             "type": "string"
+          },
+          "sessionName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -10917,6 +10923,12 @@
             "type": "string"
           },
           "remoteTurnId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionName": {
             "type": [
               "string",
               "null"
@@ -15877,6 +15889,12 @@
           },
           "remoteThreadId": {
             "type": "string"
+          },
+          "sessionName": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "status": {
             "$ref": "#/definitions/v2/RemoteSessionStatus"

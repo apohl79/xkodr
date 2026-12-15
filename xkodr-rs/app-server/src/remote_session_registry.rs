@@ -81,11 +81,15 @@ impl RemoteSessionRegistry {
         host_id: String,
         remote_thread_id: String,
         host_name: Option<String>,
+        session_name: Option<String>,
     ) -> Result<RemoteSessionSummary, String> {
         validate_identifier("host id", &host_id)?;
         validate_identifier("remote thread id", &remote_thread_id)?;
         if let Some(host_name) = host_name.as_deref() {
             validate_identifier("host name", host_name)?;
+        }
+        if let Some(session_name) = session_name.as_deref() {
+            validate_session_name(session_name)?;
         }
         let mut state = self.state.lock().await;
         let identity = (root_thread_id, host_id.clone(), remote_thread_id.clone());
@@ -100,6 +104,9 @@ impl RemoteSessionRegistry {
             if entry.summary.host_name.is_none() {
                 entry.summary.host_name = host_name;
             }
+            if session_name.is_some() {
+                entry.summary.session_name = session_name;
+            }
             return Ok(entry.summary.clone());
         }
         let remote_session_id = Uuid::now_v7().to_string();
@@ -109,6 +116,7 @@ impl RemoteSessionRegistry {
             remote_thread_id,
             workspace_id: None,
             host_name,
+            session_name,
             host_role: None,
             status: RemoteSessionStatus::Idle,
             active_turn_id: None,
@@ -217,6 +225,10 @@ impl RemoteSessionRegistry {
         }
         if let Some(host_name) = params.host_name {
             entry.summary.host_name = Some(host_name);
+        }
+        if let Some(session_name) = params.session_name {
+            validate_session_name(&session_name)?;
+            entry.summary.session_name = Some(session_name);
         }
         if let Some(host_role) = params.host_role {
             entry.summary.host_role = Some(host_role);
@@ -477,6 +489,9 @@ fn validate_update(params: &RemoteSessionUpdateParams) -> Result<(), String> {
             validate_identifier(field, value)?;
         }
     }
+    if let Some(session_name) = params.session_name.as_deref() {
+        validate_session_name(session_name)?;
+    }
     if let Some(activity_summary) = params.activity_summary.as_deref() {
         validate_activity_summary(activity_summary)?;
     }
@@ -512,6 +527,24 @@ fn validate_activity_summary(value: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_session_name(value: &str) -> Result<(), String> {
+    if value.trim().is_empty() || value.chars().count() > MAX_IDENTIFIER_CHARS {
+        return Err("session name is invalid".to_string());
+    }
+    Ok(())
+}
+
+fn optional_session_name(value: Option<&JsonValue>) -> Result<Option<String>, String> {
+    match value {
+        None | Some(JsonValue::Null) => Ok(None),
+        Some(JsonValue::String(value)) => {
+            validate_session_name(value)?;
+            Ok(Some(value.clone()))
+        }
+        Some(_) => Err("session name is invalid".to_string()),
+    }
+}
+
 fn apply_broker_result(
     entry: &mut RemoteSessionEntry,
     object: &serde_json::Map<String, JsonValue>,
@@ -522,6 +555,9 @@ fn apply_broker_result(
     }
     if let Some(host_name) = optional_identifier(object.get("hostName"), "host name")? {
         entry.summary.host_name = Some(host_name);
+    }
+    if let Some(session_name) = optional_session_name(object.get("sessionName"))? {
+        entry.summary.session_name = Some(session_name);
     }
     let remote_turn_id = optional_identifier(
         object.get("activeTurnId").or_else(|| object.get("turnId")),

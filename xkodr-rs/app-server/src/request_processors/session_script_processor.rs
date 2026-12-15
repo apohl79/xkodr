@@ -263,6 +263,7 @@ impl ThreadRequestProcessor {
                 params.host_id,
                 params.remote_thread_id,
                 params.host_name,
+                params.session_name,
             )
             .await
             .map_err(invalid_request)?;

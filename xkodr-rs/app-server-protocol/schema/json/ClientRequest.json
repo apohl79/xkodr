@@ -6408,6 +6408,12 @@
         },
         "remoteThreadId": {
           "type": "string"
+        },
+        "sessionName": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -6483,6 +6489,12 @@
           "type": "string"
         },
         "remoteTurnId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sessionName": {
           "type": [
             "string",
             "null"

@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any, Callable, Mapping, Sequence
 
-from .errors import BrokerError
+from .errors import BrokerError, ErrorCode
 from .ipc import PROTOCOL
 from .ipc import PROTOCOL_VERSION
 from .ipc import LocalIpcClient
@@ -31,6 +31,7 @@ _SESSION_START_TIMEOUT_SECONDS = 30.0
 _SESSION_GOAL_RESUME_TIMEOUT_SECONDS = 60.0
 _SESSION_CATALOG_TIMEOUT_SECONDS = 35.0
 _REMOTE_SESSION_WATCH_POLL_SECONDS = 1.0
+_REMOTE_SESSION_STATUS_POLL_SECONDS = 30.0
 _REMOTE_SESSION_UPDATE_BYTES = 4_096
 _MAX_FORWARDED_ITEMS = 4_096
 _REMOTE_NAMESPACE = "remote"
@@ -429,6 +430,9 @@ class RemoteAgentExtension:
             "hostId": host_id,
             "operationId": operation_id,
         }
+        identity = self._operation_sessions.get(operation_id)
+        next_status_check = time.monotonic()
+        consecutive_status_failures = 0
         try:
             while True:
                 result = self._wait_for_control_operation(
@@ -438,6 +442,36 @@ class RemoteAgentExtension:
                 if result.get("stopReason") == "terminal":
                     self._project_terminal_output(host_id, operation_id, result)
                     return
+                if (
+                    identity is not None
+                    and identity[1] is not None
+                    and time.monotonic() >= next_status_check
+                ):
+                    next_status_check = (
+                        time.monotonic() + _REMOTE_SESSION_STATUS_POLL_SECONDS
+                    )
+                    try:
+                        status = self._broker.call(
+                            "session/status",
+                            {"hostId": host_id, "threadId": identity[1]},
+                            timeout_seconds=_REMOTE_SESSION_WATCH_POLL_SECONDS
+                            + _WAIT_TIMEOUT_BUFFER_SECONDS,
+                        )
+                    except BrokerError as error:
+                        if error.code == ErrorCode.UNAVAILABLE:
+                            consecutive_status_failures += 1
+                            if consecutive_status_failures >= 3:
+                                self._mark_remote_session_failed(operation_id)
+                                return
+                        else:
+                            consecutive_status_failures = 0
+                    else:
+                        consecutive_status_failures = 0
+                        self._update_tool_remote_session(
+                            "session_status",
+                            {"hostId": host_id, "threadId": identity[1]},
+                            status,
+                        )
         except BrokerError:
             self._mark_remote_session_failed(operation_id)
 
@@ -546,7 +580,10 @@ class RemoteAgentExtension:
             if thread_id is None:
                 return
             remote_session_id = self._register_remote_session(
-                host_id, thread_id, host_name
+                host_id,
+                thread_id,
+                host_name,
+                _optional_session_name(result.get("sessionName")),
             )
             if tool in {
                 "session_send",
@@ -568,6 +605,39 @@ class RemoteAgentExtension:
     def _update_tool_remote_session(
         self, tool: str, arguments: Mapping[str, Any], result: Mapping[str, Any]
     ) -> None:
+        if tool in {"session_read", "session_status"}:
+            host_id = _optional_identifier(arguments.get("hostId"))
+            thread_id = _optional_identifier(arguments.get("threadId"))
+            if host_id is None or thread_id is None:
+                return
+            session_name = _optional_session_name(result.get("sessionName"))
+            host_name = _optional_hostname(result.get("hostName"))
+            if host_name is None:
+                host_name = self._remote_hostnames.get(host_id)
+            if host_name is None:
+                host_name = self._lookup_remote_hostname(host_id)
+            if session_name is None:
+                session_name = self._lookup_remote_session_name(host_id, thread_id)
+            remote_session_id = self._register_remote_session(
+                host_id,
+                thread_id,
+                host_name,
+                session_name,
+            )
+            status = _remote_session_status(result)
+            if remote_session_id is not None and status is not None and (
+                session_name is not None or host_name is not None
+            ):
+                self._publish_remote_session_update(
+                    remote_session_id,
+                    {
+                        "status": status,
+                        "sessionName": session_name,
+                        "hostName": host_name,
+                    },
+                    _optional_identifier(result.get("activeTurnId")),
+                )
+            return
         if tool != "session_wait":
             return
         operation_id = _optional_identifier(arguments.get("operationId"))
@@ -596,7 +666,17 @@ class RemoteAgentExtension:
             operation_id,
         }:
             return
-        remote_session_id = self._register_remote_session(host_id, thread_id, host_name)
+        nested_session_name = (
+            _optional_session_name(nested_result.get("sessionName"))
+            if isinstance(nested_result, Mapping)
+            else None
+        )
+        session_name = nested_session_name or _optional_session_name(
+            result.get("sessionName")
+        )
+        remote_session_id = self._register_remote_session(
+            host_id, thread_id, host_name, session_name
+        )
         if remote_session_id is None:
             return
         self._operation_sessions[operation_id] = (host_id, thread_id, host_name)
@@ -607,11 +687,31 @@ class RemoteAgentExtension:
         if isinstance(events, list):
             for event in events:
                 if isinstance(event, Mapping):
+                    if session_name is not None:
+                        event = {**event, "sessionName": session_name}
                     self._publish_remote_session_update(
                         remote_session_id,
                         event,
                         turn_id,
                     )
+        state = result.get("state")
+        if session_name is not None and state in {
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired",
+            "detached",
+        }:
+            self._publish_remote_session_update(
+                remote_session_id,
+                {
+                    "status": state,
+                    "sessionName": session_name,
+                    "hostName": host_name,
+                },
+                turn_id,
+            )
         if result.get("stopReason") == "terminal":
             self._publish_remote_session_update(
                 remote_session_id,
@@ -634,7 +734,11 @@ class RemoteAgentExtension:
                 self._remote_hostnames[host_id] = hostname
 
     def _register_remote_session(
-        self, host_id: str, thread_id: str, host_name: str | None = None
+        self,
+        host_id: str,
+        thread_id: str,
+        host_name: str | None = None,
+        session_name: str | None = None,
     ) -> str | None:
         if self._app_server_request is None or self._script_registration_id is None:
             return None
@@ -644,6 +748,10 @@ class RemoteAgentExtension:
             return existing
         if host_name is None:
             host_name = self._remote_hostnames.get(host_id)
+        if host_name is None:
+            host_name = self._lookup_remote_hostname(host_id)
+        if session_name is None:
+            session_name = self._lookup_remote_session_name(host_id, thread_id)
         response = self._app_server_request(
             _REMOTE_SESSION_REGISTER_METHOD,
             {
@@ -651,6 +759,7 @@ class RemoteAgentExtension:
                 "hostId": host_id,
                 "remoteThreadId": thread_id,
                 "hostName": host_name,
+                "sessionName": session_name,
             },
         )
         remote_session = response.get("remoteSession")
@@ -663,6 +772,42 @@ class RemoteAgentExtension:
         self._remote_sessions[identity] = remote_session_id
         return remote_session_id
 
+    def _lookup_remote_hostname(self, host_id: str) -> str | None:
+        try:
+            result = self._broker.call("host/list", {"query": host_id})
+        except BrokerError:
+            return None
+        self._remember_host_metadata("hosts_list", result)
+        return self._remote_hostnames.get(host_id)
+
+    def _lookup_remote_session_name(
+        self, host_id: str, thread_id: str
+    ) -> str | None:
+        cursor = None
+        for _ in range(10):
+            params: dict[str, Any] = {"hostId": host_id, "limit": 100}
+            if cursor is not None:
+                params["cursor"] = cursor
+            try:
+                result = self._broker.call("session/list", params)
+            except BrokerError:
+                return None
+            for session in _result_data(result):
+                if (
+                    not isinstance(session, Mapping)
+                    or session.get("threadId") != thread_id
+                ):
+                    continue
+                summary = session.get("summary")
+                if isinstance(summary, Mapping):
+                    session_name = _optional_session_name(summary.get("title"))
+                    return session_name if session_name != thread_id else None
+                return None
+            cursor = result.get("nextCursor")
+            if not isinstance(cursor, str) or not cursor:
+                return None
+        return None
+
     def _publish_remote_session_update(
         self,
         remote_session_id: str,
@@ -672,7 +817,14 @@ class RemoteAgentExtension:
         if self._app_server_request is None or self._script_registration_id is None:
             return
         status = event.get("status")
-        if status not in {"running", "completed", "failed", "cancelled", "expired"}:
+        if status not in {
+            "idle",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "expired",
+        }:
             return
         params: dict[str, Any] = {
             "registrationId": self._script_registration_id,
@@ -682,6 +834,12 @@ class RemoteAgentExtension:
         summary = event.get("activitySummary")
         if isinstance(summary, str) and summary:
             params["activitySummary"] = summary[:64]
+        host_name = _optional_hostname(event.get("hostName"))
+        if host_name is not None:
+            params["hostName"] = host_name
+        session_name = _optional_session_name(event.get("sessionName"))
+        if session_name is not None:
+            params["sessionName"] = session_name
         output_delta = event.get("outputDelta")
         output_cursor = event.get("outputCursor")
         if isinstance(output_delta, str) and isinstance(output_cursor, str):
@@ -748,6 +906,30 @@ def _optional_hostname(value: Any) -> str | None:
     ):
         return value
     return None
+
+
+def _optional_session_name(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    name = value.strip()
+    if not name or any(ord(character) < 32 for character in name):
+        return None
+    return name[:128]
+
+
+def _remote_session_status(result: Mapping[str, Any]) -> str | None:
+    if result.get("isRunning") is True:
+        return "running"
+    status = result.get("status")
+    if status in {"completed", "failed", "cancelled", "expired", "detached"}:
+        return status
+    if status in {"active", "inProgress"}:
+        return "running"
+    if status in {"interrupted", "aborted"}:
+        return "cancelled"
+    if status in {"error", "systemError"}:
+        return "failed"
+    return "idle" if result.get("isRunning") is False else None
 
 
 def _broker_timeout(tool: str, arguments: Mapping[str, Any]) -> float | None:
