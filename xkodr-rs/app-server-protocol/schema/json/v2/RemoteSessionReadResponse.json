@@ -591,6 +591,14 @@
         "turnId"
       ],
       "properties": {
+        "activityAt": {
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
         "item": {
           "$ref": "#/definitions/ThreadItem"
         },

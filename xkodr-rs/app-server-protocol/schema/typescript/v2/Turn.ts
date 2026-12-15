@@ -16,6 +16,10 @@ id: string,
  */
 items: Array<ThreadItem>,
 /**
+ * Unix timestamps in seconds for items whose wall-clock time is known, keyed by item ID.
+ */
+itemActivityAt: { [key: string]: number },
+/**
  * Describes how much of `items` has been loaded for this turn.
  */
 itemsView: TurnItemsView, status: TurnStatus,

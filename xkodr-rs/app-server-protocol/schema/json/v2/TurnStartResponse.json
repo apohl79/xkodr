@@ -1723,6 +1723,15 @@
           "description": "Identifier for this turn. Xkodr-generated turn IDs are UUIDv7.",
           "type": "string"
         },
+        "itemActivityAt": {
+          "description": "Unix timestamps in seconds for items whose wall-clock time is known, keyed by item ID.",
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
         "items": {
           "description": "Thread items currently included in this turn payload.",
           "type": "array",

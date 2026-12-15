@@ -1563,6 +1563,15 @@
         "turnId"
       ],
       "properties": {
+        "activityAt": {
+          "description": "First known wall-clock time for the item, in Unix seconds.",
+          "default": null,
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
         "item": {
           "$ref": "#/definitions/ThreadItem"
         },

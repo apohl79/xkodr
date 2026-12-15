@@ -7,4 +7,4 @@ import type { ThreadItem } from "./ThreadItem";
  * One transcript item of a remote session, in the remote host's own thread-item shape so a
  * client renders it like an item of a local thread.
  */
-export type RemoteSessionItem = { turnId: string, item: ThreadItem, };
+export type RemoteSessionItem = { turnId: string, item: ThreadItem, activityAt: number | null, };

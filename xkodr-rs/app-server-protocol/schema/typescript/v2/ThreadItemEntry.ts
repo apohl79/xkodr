@@ -7,4 +7,8 @@ export type ThreadItemEntry = {
 /**
  * Turn containing this item.
  */
-turnId: string, item: ThreadItem, };
+turnId: string, item: ThreadItem,
+/**
+ * First known wall-clock time for the item, in Unix seconds.
+ */
+activityAt: number | null, };

@@ -9580,6 +9580,14 @@
           "turnId"
         ],
         "properties": {
+          "activityAt": {
+            "default": null,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "item": {
             "$ref": "#/definitions/v2/ThreadItem"
           },
@@ -15209,6 +15217,15 @@
             "description": "Identifier for this turn. Xkodr-generated turn IDs are UUIDv7.",
             "type": "string"
           },
+          "itemActivityAt": {
+            "description": "Unix timestamps in seconds for items whose wall-clock time is known, keyed by item ID.",
+            "default": {},
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
           "items": {
             "description": "Thread items currently included in this turn payload.",
             "type": "array",
@@ -16760,6 +16777,15 @@
           "turnId"
         ],
         "properties": {
+          "activityAt": {
+            "description": "First known wall-clock time for the item, in Unix seconds.",
+            "default": null,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "item": {
             "$ref": "#/definitions/v2/ThreadItem"
           },
