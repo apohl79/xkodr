@@ -57,8 +57,9 @@ final class MobileNotifications: NSObject, ObservableObject, UNUserNotificationC
         await PushSubscription.shared.permissionChanged()
     }
 
-    func receive(_ body: Any, host: URL, hostname: String) {
+    func receive(_ body: Any, host: URL, verifiedHostname: String?) {
         guard !PushSubscription.shared.usesRemotePush, PushSubscription.shared.isSelected(host),
+              let hostname = verifiedHostname, !hostname.isEmpty,
               let event = body as? [String: Any],
               let kind = event["kind"] as? String,
               ["turnFinished", "inputNeeded"].contains(kind),

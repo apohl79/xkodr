@@ -5,6 +5,7 @@ struct XkodrApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var notifications = MobileNotifications.shared
     @State private var selectedHost: DiscoveredHost?
+    @State private var selectedNotificationHostname: String?
     @State private var sessionRoute: MobileSessionRoute?
     @State private var selectionError: String?
     @State private var changingHost = false
@@ -13,7 +14,11 @@ struct XkodrApp: App {
         WindowGroup {
             NavigationStack {
                 if let host = selectedHost {
-                    HostScreen(host: host, route: sessionRoute, onRouteHandled: {
+                    HostScreen(
+                        host: host,
+                        notificationHostname: selectedNotificationHostname,
+                        route: sessionRoute,
+                        onRouteHandled: {
                         succeeded in
                         if succeeded {
                             if let sessionRoute { notifications.clearPendingRoute(sessionRoute) }
@@ -44,8 +49,16 @@ struct XkodrApp: App {
         Task {
             defer { changingHost = false }
             do {
+                var selectedHost = host
+                var notificationHostname: String?
+                if let host,
+                   case .available(let verifiedHost) = await HostDevicePairing.availableHost(host) {
+                    selectedHost = verifiedHost
+                    notificationHostname = verifiedHost.hostname
+                }
                 try await PushSubscription.shared.select(host?.url)
-                selectedHost = host
+                self.selectedHost = selectedHost
+                selectedNotificationHostname = notificationHostname
             } catch {
                 selectionError = error.localizedDescription
             }
@@ -137,6 +150,7 @@ private struct HostSelector: View {
 
 private struct HostScreen: View {
     let host: DiscoveredHost
+    let notificationHostname: String?
     let route: MobileSessionRoute?
     let onRouteHandled: (Bool) -> Void
     let disconnect: () -> Void
@@ -148,7 +162,8 @@ private struct HostScreen: View {
 
     var body: some View {
         HostWebView(
-            url: host.url, hostname: host.displayName, reload: reload, error: $error, route: route,
+            url: host.url, notificationHostname: notificationHostname, reload: reload,
+            error: $error, route: route,
             onRouteHandled: onRouteHandled, disconnect: disconnect
         )
             .task { await MobileNotifications.shared.requestPermission() }

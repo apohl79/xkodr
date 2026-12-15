@@ -20,7 +20,7 @@ enum HostLoadError {
 
 struct HostWebView: UIViewRepresentable {
     let url: URL
-    let hostname: String
+    let notificationHostname: String?
     let reload: Int
     @Binding var error: HostLoadError?
     let route: MobileSessionRoute?
@@ -238,7 +238,7 @@ struct HostWebView: UIViewRepresentable {
                 MobileNotifications.shared.receive(
                     body,
                     host: parent.url,
-                    hostname: parent.hostname
+                    verifiedHostname: parent.notificationHostname
                 )
             }
         }
