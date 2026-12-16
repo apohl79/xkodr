@@ -746,6 +746,7 @@ window.XkodrPluginPanels = class {
       this.tabs.append(add);
     }
     this.container.hidden = !visible.length;
+    this.tabs.hidden = !foreground.length;
     this.backgroundTabs.hidden = !visible.some((entry) => entry.presentation === "background");
     this.container.classList.toggle("background-only", visible.length > 0 && !foreground.length);
     this.frames.hidden = !foreground.length;
