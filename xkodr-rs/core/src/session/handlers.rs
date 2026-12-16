@@ -322,6 +322,11 @@ pub(super) async fn user_input_or_turn_inner(
                 .session_configuration
                 .model_was_explicitly_selected;
             if !model_was_explicitly_selected
+                && turn_context
+                    .config
+                    .required_model_provider_pin
+                    .snapshot()
+                    .is_none()
                 && let Some(script_host) =
                     crate::model_router_script_host::ModelRouterScriptHost::from_config(
                         turn_context.config.as_ref(),
@@ -414,6 +419,11 @@ pub(super) async fn user_input_or_turn_inner(
                 .session_configuration
                 .model_was_explicitly_selected;
             if !model_was_explicitly_selected
+                && current_context
+                    .config
+                    .required_model_provider_pin
+                    .snapshot()
+                    .is_none()
                 && !current_context.session_source.is_non_root_agent()
                 && let Some(orchestrator_route) =
                     crate::model_router::current_script_route(current_context.config.as_ref())
@@ -431,6 +441,10 @@ pub(super) async fn user_input_or_turn_inner(
             };
             let mut routing_mode_revision_for_turn = None;
             if !model_was_explicitly_selected
+                && routing_config
+                    .required_model_provider_pin
+                    .snapshot()
+                    .is_none()
                 && let Some(script_host) =
                     crate::model_router_script_host::ModelRouterScriptHost::from_config(
                         &routing_config,

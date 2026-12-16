@@ -57,6 +57,17 @@ pub(crate) async fn apply_script_route_to_config(
     models_manager: &SharedModelsManager,
     route: &ScriptRoute,
 ) -> bool {
+    if config
+        .required_model_provider_pin
+        .snapshot()
+        .is_some_and(|required| {
+            required.model != route.model.as_str()
+                || required.provider != route.provider_id.as_str()
+        })
+    {
+        return false;
+    }
+
     let Some(provider) = config
         .model_providers
         .get(route.provider_id.as_str())

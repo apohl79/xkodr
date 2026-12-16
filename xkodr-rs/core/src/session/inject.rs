@@ -119,6 +119,11 @@ impl Session {
             .session_configuration
             .model_was_explicitly_selected;
         if !model_was_explicitly_selected
+            && turn_context
+                .config
+                .required_model_provider_pin
+                .snapshot()
+                .is_none()
             && let Some(script_host) =
                 ModelRouterScriptHost::from_config(turn_context.config.as_ref())
             && let Some(baseline_route) =
