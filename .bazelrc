@@ -92,7 +92,8 @@ common:remote --jobs=800
 common:xkodr-release --compilation_mode=opt
 common:xkodr-release --strip=never
 common:xkodr-release --linkopt=-s
-common:xkodr-release --remote_download_toplevel
+# Remote actions can miss inputs sourced only from the local disk cache.
+common:xkodr-release --remote_download_outputs=all
 common:xkodr-release --@rules_rust//rust/settings:lto=thin
 common:xkodr-release --@rules_rust//rust/settings:codegen_units=4
 common:xkodr-release --@rules_rust//rust/settings:extra_rustc_flag=-Cdebuginfo=line-tables-only
