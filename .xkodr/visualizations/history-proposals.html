@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xkodr · History timestamps</title>
+  <link rel="stylesheet" href="/webui.css">
+  <style>
+    @font-face { font-family: "Iosevka Aile"; src: url("/XkodrAile-Regular.woff2"); }
+    body { background: #141a20; }
+    .proposal-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 18px; border-bottom:1px solid #394957; background:#222b33; }
+    .proposal-bar strong { margin-right:12px; color:#d5e0e9; font-weight:500; }
+    .proposal-bar button { padding:5px 12px; border:1px solid #56697a; }
+    .proposal-bar button[aria-pressed="true"] { background:#485b6c; color:#fff; }
+    .proposal-bar .description { color:#91a5b5; margin-left:auto; }
+    .preview { max-width:1100px; margin:auto; }
+    #session { height:calc(100dvh - 58px); min-height:520px; padding:20px 24px 16px; }
+    #history { padding:8px 0; }
+    .history-cell { position:relative; }
+    .history-cell time { color:#8195a5; font:12px/1.5 var(--sans); white-space:nowrap; }
+    .history-cell .history-markdown { padding-right:8px; }
+    .variant-right .history-cell { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; column-gap:16px; }
+    .variant-right .history-cell time { padding:2px 8px; }
+    .variant-right .history-cell:has(.history-user) time { padding-top:14px; }
+    .variant-gutter .history-cell { display:grid; grid-template-columns:46px minmax(0,1fr); align-items:start; column-gap:4px; }
+    .variant-gutter .history-cell time { grid-column:1; grid-row:1; padding-top:2px; }
+    .variant-gutter .history-cell:has(.history-user) time { padding:14px 0 0 8px; }
+    .variant-gutter .history-cell > div { grid-column:2; grid-row:1; }
+    .variant-bottom .history-cell time { display:block; text-align:right; padding:3px 8px 0; }
+    .variant-bottom .history-cell { margin-bottom:12px; }
+    .preview #entry { min-height:92px; }
+    .preview .editor-row { padding-top:12px; }
+    .preview #input { min-height:34px; }
+    .preview .entry-footer { color:var(--fg-dim); }
+    @media(max-width:600px) {
+      .proposal-bar .description { flex-basis:100%; margin-left:0; }
+      #session { padding:12px 8px; height:calc(100dvh - 94px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="proposal-bar" role="group" aria-label="Timestamp placement">
+    <strong>Timestamp proposals</strong>
+    <button type="button" data-choice="right" aria-pressed="true">Right aligned</button>
+    <button type="button" data-choice="gutter" aria-pressed="false">Left gutter</button>
+    <button type="button" data-choice="bottom" aria-pressed="false">Below entry</button>
+    <span class="description">Local time · full date and seconds on hover</span>
+  </div>
+  <div class="preview">
+    <main id="session" aria-label="Session preview">
+      <div id="history" class="variant-right" aria-label="Conversation history">
+        <div class="history-cell"><div class="history-user"><div><div class="prompt-markdown">Find where session history is loaded and explain how it survives a restart.</div></div></div><time datetime="2026-12-15T14:32:18" title="15 December 2026, 14:32:18">14:32</time></div>
+        <div class="history-cell"><div class="history-markdown"><p>I’ll trace the history path from the app-server through to the session rollout.</p></div><time datetime="2026-12-15T14:32:24" title="15 December 2026, 14:32:24">14:32</time></div>
+        <div class="history-cell"><div class="history-tool history-command"><div>• Explored</div><div>  └ Search rollout history</div><div>    Read thread_history.rs, recorder.rs</div></div><time datetime="2026-12-15T14:33:03" title="15 December 2026, 14:33:03">14:33</time></div>
+        <div class="history-cell"><div class="history-markdown"><p>The app-server rebuilds session history from the rollout. Each rollout record has a wall-clock timestamp, which can be used to reconstruct the time after a restart.</p><p>Some older entries may not have enough information for an exact time.</p></div><time datetime="2026-12-15T14:34:11" title="15 December 2026, 14:34:11">14:34</time></div>
+        <div class="history-cell"><div class="history-user"><div><div class="prompt-markdown">Show me the smallest change that would expose it.</div></div></div><time datetime="2026-12-15T14:36:09" title="15 December 2026, 14:36:09">14:36</time></div>
+      </div>
+      <section id="composer" aria-label="Session controls">
+        <div id="entry"><div class="editor-row"><span class="prompt-marker" aria-hidden="true">❯</span><div id="input" class="prompt-markdown" role="textbox" aria-label="Message" contenteditable="true" data-placeholder="Message Xkodr…"></div></div><div class="entry-footer"><span>＋</span><span id="session-name">History timestamp proposals</span><span style="margin-left:auto">⚙ &nbsp; ↑</span></div></div>
+        <div class="status-row"><span>Ready</span><span></span></div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const history = document.getElementById("history");
+    for (const button of document.querySelectorAll("[data-choice]")) {
+      button.addEventListener("click", () => {
+        history.className = `variant-${button.dataset.choice}`;
+        for (const option of document.querySelectorAll("[data-choice]")) {
+          option.setAttribute("aria-pressed", String(option === button));
+        }
+      });
+    }
+  </script>
+</body>
+</html>

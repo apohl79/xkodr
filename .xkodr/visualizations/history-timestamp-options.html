@@ -1,0 +1,55 @@
+<div id="timestamp-proposals" class="viz-carousel viz-dotted-background" aria-label="History timestamp design options">
+  <section data-variant="Right aligned" aria-label="Always visible right-aligned timestamps">
+    <div class="mock right">
+      <div class="user cell"><span class="marker">❯</span><span>Find where session history is loaded.</span><time>14:32</time></div>
+      <div class="cell prose"><span>I’ll trace the rollout and the history projection.</span><time>14:32</time></div>
+      <div class="cell tool"><span>• Explored <span class="subtle">3 files</span></span><time>14:33</time></div>
+      <div class="cell prose"><span>History is rebuilt from the session rollout when the thread resumes.</span><time>14:34</time></div>
+    </div>
+  </section>
+  <section data-variant="Left gutter" aria-label="Timestamps in the left gutter">
+    <div class="mock gutter">
+      <div class="cell"><time>14:32</time><div class="user"><span class="marker">❯</span><span>Find where session history is loaded.</span></div></div>
+      <div class="cell"><time>14:32</time><div class="prose">I’ll trace the rollout and the history projection.</div></div>
+      <div class="cell"><time>14:33</time><div class="tool">• Explored <span class="subtle">3 files</span></div></div>
+      <div class="cell"><time>14:34</time><div class="prose">History is rebuilt from the session rollout when the thread resumes.</div></div>
+    </div>
+  </section>
+  <section data-variant="Below each entry" aria-label="Timestamps below each entry">
+    <div class="mock below">
+      <div class="cell"><div class="user"><span class="marker">❯</span><span>Find where session history is loaded.</span></div><time>14:32</time></div>
+      <div class="cell"><div class="prose">I’ll trace the rollout and the history projection.</div><time>14:32</time></div>
+      <div class="cell"><div class="tool">• Explored <span class="subtle">3 files</span></div><time>14:33</time></div>
+      <div class="cell"><div class="prose">History is rebuilt from the session rollout when the thread resumes.</div><time>14:34</time></div>
+    </div>
+  </section>
+  <style>
+    #timestamp-proposals { padding: 18px; }
+    #timestamp-proposals section { min-height: 330px; }
+    #timestamp-proposals .mock {
+      box-sizing: border-box; padding: 24px 20px 12px; min-height: 312px;
+      color: #c5d3de; background: #1a2128; border: 1px solid #35424c;
+      border-radius: 6px; font: 15px/1.5 system-ui, sans-serif;
+    }
+    #timestamp-proposals .cell { margin-bottom: 22px; min-width: 0; }
+    #timestamp-proposals .user { background: #26323b; border-radius: 6px; padding: 14px 12px; display: flex; gap: 10px; }
+    #timestamp-proposals .marker { color: #00a8b5; font-weight: 500; }
+    #timestamp-proposals .prose { padding-left: 26px; }
+    #timestamp-proposals .tool { padding-left: 26px; font-family: ui-monospace, monospace; }
+    #timestamp-proposals .subtle, #timestamp-proposals time { color: #8d9da9; }
+    #timestamp-proposals time { font: 12px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #timestamp-proposals .right .cell { display: flex; justify-content: space-between; gap: 16px; }
+    #timestamp-proposals .right .user > span:nth-child(2) { flex: 1; }
+    #timestamp-proposals .gutter .cell { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 8px; }
+    #timestamp-proposals .gutter time { padding-top: 2px; }
+    #timestamp-proposals .gutter .cell:first-child time { padding-top: 16px; }
+    #timestamp-proposals .below time { display: block; text-align: right; padding: 3px 8px 0; }
+    #timestamp-proposals .below .cell { margin-bottom: 12px; }
+    @media (max-width: 440px) {
+      #timestamp-proposals { padding: 8px; }
+      #timestamp-proposals section { min-height: 370px; }
+      #timestamp-proposals .mock { padding: 16px 10px 8px; min-height: 350px; }
+      #timestamp-proposals .gutter .cell { grid-template-columns: 38px minmax(0, 1fr); gap: 3px; }
+    }
+  </style>
+</div>
