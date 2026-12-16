@@ -301,8 +301,7 @@ These guidelines apply to app-server protocol work in `xkodr-rs`, especially:
   `#[serde(tag = "type", ...)]` and `#[ts(tag = "type", ...)]`.
 - Prefer plain `String` IDs at the API boundary (do UUID parsing/conversion internally if needed).
 - Timestamps should be integer Unix seconds (`i64`) and named `*_at` (for example, `created_at`, `updated_at`, `resets_at`).
-- For experimental API surface area:
-  use `#[experimental("method/or/field")]`, derive `ExperimentalApi` when field-level gating is needed, and use `inspect_params: true` in `common.rs` when only some fields of a method are experimental.
+- Never mark a newly added feature or API as experimental. Do not add `#[experimental(...)]` or equivalent experimental-API gating to new fields, methods, CLI options, config keys, or schema entries. Publish new app-server API surface in the normal v2 schema. Leave existing experimental surface unchanged unless explicitly asked to change it.
 
 ### Client->server request payloads (`*Params`)
 
