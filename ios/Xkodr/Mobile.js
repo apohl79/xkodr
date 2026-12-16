@@ -51,8 +51,21 @@
       .tab-strip { min-height: 48px; }
       .session-tabs { min-height: 48px; }
       .session-tab { padding: 9px 12px; font-size: 15px; }
+      html.ios-device:not(.ios-phone) #session-menu-button {
+        width: 48px; height: 48px;
+      }
+      html.ios-device:not(.ios-phone) #sessions .session-tab:has(.close-tab) {
+        position: relative; padding-right: 48px;
+      }
+      html.ios-device:not(.ios-phone) #sessions .session-tab .close-tab {
+        position: absolute; top: calc(100% - 48px); right: 0;
+        display: grid; place-items: center;
+        width: 48px; height: 48px; margin: 0; padding: 0;
+      }
       .entry-footer, .status-row, #quote-selection { font-size: 11px; }
       html.ios-device:not(.ios-phone) .entry-footer { font-size: 12px; }
+      html.ios-device:not(.ios-phone) #session-name,
+      html.ios-device:not(.ios-phone) #turn-timer { font-size: 16px; }
       * { touch-action: pan-y !important; overscroll-behavior-x: none !important; }
       .remote-panel-screen { touch-action: none !important; }
       html, body, #session, #activity, #live, .session-tabs,
