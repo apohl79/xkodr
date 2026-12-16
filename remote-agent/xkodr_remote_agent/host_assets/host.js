@@ -1252,6 +1252,34 @@
     return true;
   };
 
+  window.xkodrOpenSessionById = async (threadId) => {
+    if (typeof threadId !== "string" || !threadId || threadId.length > 128) {
+      throw new Error("Invalid session ID.");
+    }
+    const username = state?.account?.username;
+    if (!username) throw new Error("Sign in to the local host first.");
+    for (const workspace of state.workspaces) {
+      const { projects = [] } = await api(query("projects", { workspaceId: workspace.workspaceId }));
+      for (const project of projects) {
+        const history = await api(query("project/sessions", {
+          workspaceId: workspace.workspaceId,
+          projectName: project.name,
+          includeHistory: "1",
+        }));
+        const session = history.sessions?.find((item) => item.threadId === threadId);
+        if (session) {
+          return window.xkodrOpenSession({
+            username,
+            workspaceId: workspace.workspaceId,
+            projectName: project.name,
+            threadId,
+          });
+        }
+      }
+    }
+    throw new Error(`Session ${threadId} is not available on the local host.`);
+  };
+
   async function closeSession(threadId) {
     const workspaceId = selectedWorkspace;
     const projectName = selectedProject;

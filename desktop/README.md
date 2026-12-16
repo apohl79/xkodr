@@ -41,6 +41,11 @@ legacy Swift app, preserving existing Electron settings. It does not import
 cookies, device keys or certificates. Pair remote hosts again; same-machine
 Host GUI access still requires neither login nor pairing.
 
+Open a local session from another app with `xkodr://session/<threadId>`. For
+example, `open "xkodr://session/019abc..."` opens that session in the local
+Host GUI, whether Xkodr is already running or needs to launch. The equivalent
+command-line form is `xkodr-desktop --open-session <threadId>`.
+
 Pair Device… stores the device key in the app’s user data directory
 (`paired-hosts.json`). The key is encrypted with the OS keystore (`safeStorage`)
 when available; otherwise it is stored unencrypted with mode `0600`. Paired

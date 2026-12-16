@@ -1,7 +1,7 @@
 "use strict";
 
 // Port of XkodrApp.swift (DesktopAppDelegate): host windows, the Hosts window, and remembered hosts.
-const { app, BrowserWindow, ipcMain, Menu, powerMonitor, session } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session } = require("electron");
 const notifications = require("./notifications");
 const pairing = require("./pairing");
 const state = require("./state");
@@ -12,15 +12,19 @@ const { registerUI, uiWebPreferences, uiPage, autosaveBounds } = require("./ui-b
 const { validatedHostURL, sameOrigin } = require("./urls");
 const { installZoom, zoomMenu, sizeDialog } = require("./zoom");
 const extensions = require("./website-extensions");
+const { sessionFromArguments, sessionLaunchDecision } = require("./session-deep-link");
 
 const background = "#12171c";
 const connections = new Map();
 let selector = null;
 let quitting = false;
+let pendingSessionId = sessionFromArguments(process.argv);
 
 if (!app.requestSingleInstanceLock()) {
   app.exit(0);
 }
+
+if (process.platform === "win32") app.setAsDefaultProtocolClient("xkodr");
 
 installZoom();
 
@@ -153,7 +157,7 @@ function showHosts() {
   selector = window;
 }
 
-function openHost(text, { route = null, restoring = false } = {}) {
+function openHost(text, { route = null, sessionId = null, restoring = false } = {}) {
   const parsed = validatedHostURL(text);
   if (!parsed) return;
   const url = parsed.href;
@@ -166,6 +170,7 @@ function openHost(text, { route = null, restoring = false } = {}) {
   if (current) {
     current.show();
     if (route) current.navigate(route);
+    if (sessionId) current.openSessionById(sessionId);
     return;
   }
   const connection = new HostConnection(url, {
@@ -197,6 +202,7 @@ function openHost(text, { route = null, restoring = false } = {}) {
   connections.set(key, connection);
   if (!restoring) connection.show();
   if (route) connection.navigate(route);
+  if (sessionId) connection.openSessionById(sessionId);
   connection.load();
 }
 
@@ -277,7 +283,34 @@ app.on("select-client-certificate", (event, contents, hostAndPort, _certificates
   callback();
 });
 
-app.on("second-instance", () => showHosts());
+function openSessionById(threadId) {
+  const appReady = app.isReady();
+  const decision = sessionLaunchDecision(threadId, {
+    appReady,
+    localHost: appReady ? readLocalHost() : null,
+  });
+  if (decision.kind === "queue") {
+    pendingSessionId = decision.threadId;
+    return;
+  }
+  if (decision.kind === "error") {
+    showHosts();
+    dialog.showErrorBox("Cannot open session", decision.message);
+    return;
+  }
+  if (decision.kind === "open") openHost(decision.host, { sessionId: decision.sessionId });
+}
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  const threadId = sessionFromArguments([url]);
+  if (threadId) openSessionById(threadId);
+});
+app.on("second-instance", (_event, commandLine) => {
+  const threadId = sessionFromArguments(commandLine);
+  if (threadId) openSessionById(threadId);
+  else showHosts();
+});
 app.on("activate", () => {
   if (!BrowserWindow.getAllWindows().some((window) => window.isVisible())) showHosts();
 });
@@ -333,6 +366,10 @@ app.whenReady().then(async () => {
     quitting = true;
   });
   notifications.onOpenSession((route) => openHost(route.host, { route }));
+  if (pendingSessionId) {
+    openSessionById(pendingSessionId);
+    pendingSessionId = null;
+  }
   const remembered = state.stringArray("connectedHosts").map(validatedHostURL).filter(Boolean)
     .map((url) => url.href);
   const local = readLocalHost();

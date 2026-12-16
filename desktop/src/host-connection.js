@@ -94,6 +94,7 @@ class HostConnection {
     this.certificateError = false;
     this.username = null;
     this.pendingRoute = null;
+    this.pendingSessionId = null;
     this.localAccessToken = null;
     this.retryLocalConnection = false;
     this.closed = false;
@@ -302,6 +303,7 @@ class HostConnection {
         this.username = name;
         if (changed) this.authenticationChanged(true);
         if (this.pendingRoute) this.navigate(this.pendingRoute);
+        if (this.pendingSessionId) this.openSessionById(this.pendingSessionId);
         break;
       }
       case "signedOut": {
@@ -406,6 +408,21 @@ class HostConnection {
   openSessionMenu() {
     this.contents.focus();
     this.contents.executeJavaScript("window.xkodrOpenSessionMenu?.()", true).catch(() => {});
+  }
+
+  openSessionById(threadId) {
+    if (!this.isLocalHost || typeof threadId !== "string" || !threadId || threadId.length > 128) return;
+    if (!this.username) {
+      this.pendingSessionId = threadId;
+      return;
+    }
+    this.pendingSessionId = null;
+    this.contents.executeJavaScript(
+      `window.xkodrOpenSessionById(${JSON.stringify(threadId)})`,
+      true,
+    ).catch((error) => {
+      this.setError(`Could not open session ${threadId}: ${error.message}`);
+    });
   }
 
   receiveWebsiteCommand(event) {

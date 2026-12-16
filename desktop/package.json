@@ -11,6 +11,7 @@
   "desktopName": "xkodr-desktop.desktop",
   "scripts": {
     "start": "node scripts/prepare-onepassword.cjs && node scripts/build-macos-helper.cjs && electron .",
+    "test": "node --test",
     "dist:mac": "electron-builder --mac --universal",
     "dist:linux": "electron-builder --linux",
     "dist:win": "electron-builder --win"
@@ -72,6 +73,10 @@
       "maintainer": "apohl79 <1129160+apohl79@users.noreply.github.com>",
       "syncDesktopName": true
     },
+    "protocols": [{
+      "name": "Xkodr session",
+      "schemes": ["xkodr"]
+    }],
     "deb": {
       "packageName": "xkodr-desktop",
       "depends": [
