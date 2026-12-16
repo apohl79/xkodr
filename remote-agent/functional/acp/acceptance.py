@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""End-to-end ACP acceptance against an isolated shared app-server and fake model.
+
+usage: acceptance.py XKODR_BINARY ACP_PAYLOAD_PYZ WORKDIR
+Starts its own app-server (isolated XKODR_HOME) and a localhost fake model; never
+touches an existing server, credentials or a real model.
+"""
+
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+binary, pyz, work = sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve()
+sys.path.insert(0, pyz)
+from xkodr_remote_agent.acp.appserver import AppServerClient  # noqa: E402
+
+work.mkdir(parents=True, exist_ok=True)
+home, repo = work / "home", work / "repo"
+home.mkdir(exist_ok=True)
+repo.mkdir(exist_ok=True)
+subprocess.run(["git", "init", "-q", str(repo)], check=True)
+env = {**os.environ, "XKODR_HOME": str(home), "FAKE_KEY": "not-a-secret"}
+procs = []
+
+
+def spawn(*cmd, **kw):
+    p = subprocess.Popen(cmd, env=env, **kw)
+    procs.append(p)
+    return p
+
+
+results = []
+
+
+def check(name, condition, detail=""):
+    results.append((name, bool(condition)))
+    print(("PASS " if condition else "FAIL ") + name + (f"  [{detail}]" if detail and not condition else ""))
+
+
+# ---- fixtures --------------------------------------------------------------
+port_file, model_log = work / "port", work / "model.jsonl"
+spawn(sys.executable, str(HERE / "fake_model.py"), "--port-file", str(port_file), "--log", str(model_log))
+while not port_file.exists() or not port_file.read_text():
+    time.sleep(0.05)
+port = port_file.read_text()
+(home / "config.toml").write_text(f'''model = "fake-model"
+model_provider = "fake"
+approval_policy = "never"
+sandbox_mode = "read-only"
+[model_providers.fake]
+name = "fake"
+base_url = "http://127.0.0.1:{port}/v1"
+env_key = "FAKE_KEY"
+wire_api = "responses"
+supports_websockets = false
+[projects."{repo}"]
+trust_level = "trusted"
+''')
+sock = work / "s.sock"
+spawn(binary, "app-server", "--listen", f"unix://{sock}", stdout=subprocess.DEVNULL, stderr=open(work / "server.log", "w"))
+for _ in range(200):
+    if sock.exists():
+        break
+    time.sleep(0.1)
+check("isolated shared app-server listening", sock.exists())
+
+
+class AcpClient:
+    def __init__(self, *flags):
+        self.proc = subprocess.Popen(
+            [sys.executable, pyz, "acp", "--socket", str(sock), *flags],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(work / "acp.err", "a"),
+            text=True, env=env)
+        procs.append(self.proc)
+        self.updates, self.inbox, self.next_id = [], {}, 1
+        self.permission_handler = lambda req: {"outcome": {"outcome": "selected", "optionId": "allow-once"}}
+        self.cond = threading.Condition()
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.proc.stdout:
+            m = json.loads(line)
+            with self.cond:
+                if m.get("method") == "session/update":
+                    self.updates.append(m["params"]["update"])
+                elif m.get("method") == "session/request_permission":
+                    self._write({"id": m["id"], "result": self.permission_handler(m["params"])})
+                elif "id" in m:
+                    self.inbox[m["id"]] = m
+                self.cond.notify_all()
+
+    def _write(self, m):
+        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", **m}) + "\n")
+        self.proc.stdin.flush()
+
+    def send(self, method, params):
+        rid = self.next_id
+        self.next_id += 1
+        self._write({"id": rid, "method": method, "params": params})
+        return rid
+
+    def wait(self, rid, timeout=60):
+        with self.cond:
+            self.cond.wait_for(lambda: rid in self.inbox, timeout)
+            return self.inbox.get(rid, {"error": {"message": "timeout"}})
+
+    def call(self, method, params, timeout=60):
+        return self.wait(self.send(method, params), timeout)
+
+    def wait_update(self, pred, timeout=30):
+        with self.cond:
+            return self.cond.wait_for(lambda: any(pred(u) for u in self.updates), timeout)
+
+    def close(self):
+        self.proc.stdin.close()
+        self.proc.wait(10)
+
+
+flags = ["--model", "fake-model", "--model-provider", "fake",
+         "--ask-for-approval", "never", "--sandbox", "workspace-write"]
+mcp = [{"name": "mcptest", "command": sys.executable, "args": [str(HERE / "mcp_echo_server.py")], "env": []}]
+
+# ---- ACP client 1: new session, MCP tool call, cancel ----------------------
+c1 = AcpClient(*flags)
+init = c1.call("initialize", {"protocolVersion": 1, "clientCapabilities": {"plan": {}}})["result"]
+caps = init["agentCapabilities"]
+check("initialize: loadSession + http MCP + identity",
+      caps["loadSession"] and caps["mcpCapabilities"]["http"]
+      and caps["_meta"]["xkodr/sessionIdentity"]["transport"] == "shared-app-server")
+new = c1.call("session/new", {"cwd": str(repo), "mcpServers": mcp})
+check("session/new succeeds", "result" in new, str(new))
+sid = new["result"]["sessionId"]
+meta = new["result"]["_meta"]
+check("sessionId is native thread id", meta["xkodr/nativeThread"]["threadId"] == sid)
+check("authority reflects --sandbox/--ask-for-approval flags",
+      meta["xkodr/authority"]["approvalPolicy"] == "never"
+      and meta["xkodr/authority"]["sandbox"].get("type") == "workspaceWrite", str(meta["xkodr/authority"]))
+opts = {o["id"]: o["currentValue"] for o in new["result"]["configOptions"]}
+check("configOptions report enforced model+provider", opts == {"model": "fake-model", "provider": "fake"}, str(opts))
+
+r = c1.call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": "ACP_CALL_MCP use the tool"}]})
+check("prompt end_turn", r.get("result", {}).get("stopReason") == "end_turn", str(r))
+kinds = [u["sessionUpdate"] for u in c1.updates]
+check("streamed tool_call + tool_call_update + message + usage",
+      {"tool_call", "tool_call_update", "agent_message_chunk", "usage_update"} <= set(kinds), str(kinds))
+done = [u for u in c1.updates if u["sessionUpdate"] == "tool_call_update" and u["status"] == "completed"]
+check("MCP tool really executed (ECHO:hello-mcp)", any("ECHO:hello-mcp" in json.dumps(u.get("rawOutput")) for u in done), str(done))
+
+c1.updates.clear()
+rid = c1.send("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": "ACP_HOLD"}]})
+c1.wait_update(lambda u: u["sessionUpdate"] == "agent_message_chunk")
+c1._write({"method": "session/cancel", "params": {"sessionId": sid}})
+r = c1.wait(rid)
+check("cancel -> stopReason cancelled", r.get("result", {}).get("stopReason") == "cancelled", str(r))
+bad = c1.call("session/set_config_option", {"sessionId": sid, "configId": "provider", "value": "nope"})
+check("unknown provider option rejected", "error" in bad)
+c1.close()
+
+# ---- native client on the same shared daemon ------------------------------
+native = AppServerClient.connect(socket_path=sock, url=None, client_version="native-test")
+native_events = queue.Queue()
+native.on_notification = native_events.put
+listed = native.request("thread/list", {})
+check("native client sees ACP thread (resumable)", any(t["id"] == sid for t in listed["data"]))
+loaded = native.request("thread/loaded/list", {})
+check("thread still loaded in the shared server", sid in loaded["data"])
+native.request("thread/resume", {"threadId": sid})
+native.request("turn/start", {"threadId": sid, "input": [{"type": "text", "text": "ACP_HOLD native", "text_elements": []}]})
+time.sleep(1.5)
+c2 = AcpClient(*flags)
+c2.call("initialize", {"protocolVersion": 1})
+ld = c2.call("session/load", {"sessionId": sid, "cwd": str(repo), "mcpServers": mcp})
+check("session/load of a GUI-loaded thread with same MCP verified", "result" in ld, str(ld))
+check("history replayed as session/update",
+      {"user_message_chunk", "agent_message_chunk"} <= {u["sessionUpdate"] for u in c2.updates}, str([u["sessionUpdate"] for u in c2.updates]))
+busy = c2.call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": "intrude"}]})
+check("ACP prompt rejected during native turn", "error" in busy and "active turn" in busy["error"]["message"], str(busy))
+active = native.request("thread/read", {"threadId": sid, "includeTurns": True})["thread"]
+native_turn = next(t for t in active["turns"] if t["status"] == "inProgress")
+native.request("turn/interrupt", {"threadId": sid, "turnId": native_turn["id"]})
+time.sleep(1.0)
+check("native turn unharmed by ACP rejection (interrupted cleanly, not corrupted)",
+      native.request("thread/read", {"threadId": sid, "includeTurns": True})["thread"]["turns"][-1]["status"] == "interrupted")
+miss = c2.call("session/load", {"sessionId": sid, "cwd": str(repo),
+                                "mcpServers": [{**mcp[0], "name": "other"}]})
+check("loading with MCP the live thread lacks fails closed", "error" in miss and "MCP" in miss["error"]["message"], str(miss))
+
+# ---- continue in a fresh ACP process on same id ---------------------------
+c2.updates.clear()
+r = c2.call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": "continue please"}]})
+check("fresh ACP process continues same thread", r.get("result", {}).get("stopReason") == "end_turn", str(r))
+c2.close()
+thread = native.request("thread/read", {"threadId": sid, "includeTurns": True})["thread"]
+texts = json.dumps(thread["turns"])
+check("same native thread holds ACP + native + continued turns",
+      "ECHO:hello-mcp" in texts and "continue please" in texts and "ACP_HOLD native" in texts)
+
+# ---- fail closed on route mismatch ----------------------------------------
+c3 = AcpClient("--model", "other-model", "--model-provider", "no-such-provider")
+c3.call("initialize", {"protocolVersion": 1})
+mm = c3.call("session/load", {"sessionId": sid, "cwd": str(repo), "mcpServers": []})
+check("unavailable provider fails closed on load", "error" in mm, str(mm))
+c3.close()
+models = [json.loads(line)["model"] for line in model_log.read_text().splitlines()]
+check("every model request used the pinned model", set(models) == {"fake-model"}, str(set(models)))
+
+c4 = AcpClient(*flags[:4])
+c4.call("initialize", {"protocolVersion": 1})
+sandbox_probe = c4.call("session/load", {"sessionId": sid, "cwd": str(repo), "mcpServers": []})
+check("session without MCP request loads", "result" in sandbox_probe, str(sandbox_probe))
+c4.close()
+
+native.close()
+for p in procs:
+    p.kill()
+failed = [n for n, ok in results if not ok]
+print(f"\n{len(results) - len(failed)}/{len(results)} passed; thread id {sid}")
+sys.exit(1 if failed else 0)

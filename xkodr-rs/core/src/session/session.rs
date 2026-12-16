@@ -329,7 +329,7 @@ impl SessionConfiguration {
             {
                 return Err(xkodr_core_config::config::ConstraintError::EmptyField {
                     field_name: format!(
-                        "model provider `{model_provider_id}` does not match required ACP provider `{}`",
+                        "model provider `{model_provider_id}` does not match required provider `{}`",
                         required.provider
                     ),
                 });

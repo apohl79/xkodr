@@ -7,7 +7,7 @@ import sys
 
 def main() -> int:
     if len(sys.argv) < 2:
-        print("usage: remote-agent.pyz {extension|daemon} [args...]", file=sys.stderr)
+        print("usage: remote-agent.pyz {extension|daemon|acp} [args...]", file=sys.stderr)
         return 2
     role, *arguments = sys.argv[1:]
     if role == "extension":
@@ -18,6 +18,10 @@ def main() -> int:
         from xkodr_remote_agent.main import main as daemon_main
 
         return daemon_main(arguments or ["serve"])
+    if role == "acp":
+        from xkodr_remote_agent.acp.main import main as acp_main
+
+        return acp_main(arguments)
     print(f"unknown remote-agent role: {role}", file=sys.stderr)
     return 2
 

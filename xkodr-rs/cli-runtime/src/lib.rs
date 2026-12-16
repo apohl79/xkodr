@@ -28,7 +28,6 @@ use xkodr_utils_cli::CliConfigOverrides;
 use xkodr_utils_cli::ProfileV2Name;
 use xkodr_utils_cli::SharedCliOptions;
 
-mod acp;
 mod commands;
 pub(crate) mod debug_sandbox;
 mod exec_server_telemetry;
@@ -138,12 +137,6 @@ enum Subcommand {
     /// Start Xkodr as an MCP server (stdio).
     McpServer(McpServerCommand),
 
-    /// Start Xkodr as an Agent Client Protocol agent (stdio).
-    #[command(
-        after_long_help = "ACP sessions expose model and provider config options. The selected pair is required for every Xkodr model request; a different resolved route fails instead of sending the request. Set the initial model with --model and the provider with -c 'model_provider=\"...\"'.\n\nACP initialize advertises agentCapabilities._meta[\"xkodr/sessionIdentity\"]: session IDs are native thread IDs, and the process reports its executable path and Xkodr home. Session new/load _meta[\"xkodr/nativeThread\"] reports the thread ID, ephemeral flag, rollout path and whether that file exists at response time. These fields are self-reported, not executable, configuration or storage attestation; rolloutPresent is an observation, not a durability guarantee."
-    )]
-    Acp(AcpCommand),
-
     /// [experimental] Run the app server or related tooling.
     AppServer(AppServerCommand),
 
@@ -194,22 +187,6 @@ enum Subcommand {
 
     /// Report durable token savings by day and model.
     ReportTokenSavings(ReportTokenSavingsCommand),
-}
-
-#[derive(Debug, Args)]
-struct AcpCommand {
-    #[clap(flatten)]
-    shared: SharedCliOptions,
-
-    /// Configure when the model requires human approval before executing a command.
-    #[arg(long = "ask-for-approval", short = 'a')]
-    approval_policy: Option<xkodr_utils_cli::ApprovalModeCliArg>,
-
-    #[arg(long)]
-    strict_config: bool,
-
-    #[clap(flatten)]
-    config_overrides: CliConfigOverrides,
 }
 
 #[derive(Debug, Args)]
@@ -1084,26 +1061,6 @@ async fn cli_main(arg0_paths: Arg0DispatchPaths) -> anyhow::Result<()> {
             )
             .await?;
         }
-        Some(Subcommand::Acp(mut acp_cli)) => {
-            reject_remote_mode_for_subcommand(
-                root_remote.as_deref(),
-                root_remote_auth_token_env.as_deref(),
-                "acp",
-            )?;
-            acp_cli
-                .shared
-                .inherit_exec_root_options(&interactive.shared);
-            acp_cli.strict_config |= root_strict_config;
-            if acp_cli.approval_policy.is_none() {
-                acp_cli.approval_policy = interactive.approval_policy;
-            }
-            acp_cli
-                .config_overrides
-                .prepend_root_overrides(root_config_overrides);
-            let loader_overrides =
-                loader_overrides_for_profile(acp_cli.shared.config_profile_v2.as_ref())?;
-            acp::run(acp_cli, arg0_paths.clone(), loader_overrides).await?;
-        }
         Some(Subcommand::Mcp(mut mcp_cli)) => {
             reject_remote_mode_for_subcommand(
                 root_remote.as_deref(),
@@ -1665,7 +1622,6 @@ fn profile_v2_for_subcommand<'a>(
         Subcommand::Exec(_)
         | Subcommand::Review(_)
         | Subcommand::Resume(_)
-        | Subcommand::Acp(_)
         | Subcommand::Archive(_)
         | Subcommand::Delete(_)
         | Subcommand::Unarchive(_)
@@ -2204,7 +2160,6 @@ fn unsupported_subcommand_name_for_strict_config(
         | Some(Subcommand::Review(_))
         | Some(Subcommand::McpServer(_))
         | Some(Subcommand::ExecServer(_))
-        | Some(Subcommand::Acp(_))
         | Some(Subcommand::Resume(_))
         | Some(Subcommand::Archive(_))
         | Some(Subcommand::Delete(_))

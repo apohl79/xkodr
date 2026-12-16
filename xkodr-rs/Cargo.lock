@@ -143,50 +143,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-client-protocol"
-version = "5.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "850c00c4b4b8c11da040463d1ccffa079e2714e19179c3d859a4fdb9c662e186"
-dependencies = [
- "agent-client-protocol-derive",
- "agent-client-protocol-schema",
- "anyhow",
- "blocking",
- "futures",
- "futures-concurrency",
- "rustc-hash 2.1.1",
- "serde",
- "serde_json",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "agent-client-protocol-derive"
-version = "5.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4449c5848f8e9145d027ec92f4bd88dd37c4861dce46c873cb693a9acdfa1669"
-dependencies = [
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
-name = "agent-client-protocol-schema"
-version = "1.25.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8da5b5b7c498fc876f75aa003443fb4b54874685079833a92917e99815ffafb7"
-dependencies = [
- "anyhow",
- "derive_more 2.1.1",
- "indexmap 2.14.0",
- "serde",
- "serde_json",
- "serde_with",
- "strum 0.28.0",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -326,7 +282,7 @@ checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
 name = "app_test_support"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1922,7 +1878,7 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "core_test_support"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -2550,7 +2506,6 @@ dependencies = [
  "quote",
  "rustc_version",
  "syn 2.0.117",
- "unicode-xid",
 ]
 
 [[package]]
@@ -3371,19 +3326,6 @@ checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
  "futures-sink",
-]
-
-[[package]]
-name = "futures-concurrency"
-version = "7.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "175cd8cca9e1d45b87f18ffa75088f2099e3c4fe5e2f83e42de112560bea8ea6"
-dependencies = [
- "fixedbitset",
- "futures-core",
- "futures-lite",
- "pin-project",
- "smallvec",
 ]
 
 [[package]]
@@ -5912,7 +5854,7 @@ dependencies = [
 
 [[package]]
 name = "mcp_test_support"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "core_test_support",
@@ -9488,15 +9430,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "strum"
-version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9628de9b8791db39ceda2b119bbe13134770b56c138ec1d3af810d045c04f9bd"
-dependencies = [
- "strum_macros 0.28.0",
-]
-
-[[package]]
 name = "strum_macros"
 version = "0.26.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11816,7 +11749,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-agent-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "core_test_support",
@@ -11828,7 +11761,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-agent-graph-store"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde",
  "thiserror 2.0.18",
@@ -11838,7 +11771,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-agent-identity"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -11856,7 +11789,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-ansi-escape"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "ansi-to-tui",
  "ratatui",
@@ -11865,7 +11798,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-api"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "assert_matches",
@@ -11899,7 +11832,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "app_test_support",
@@ -11988,7 +11921,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "futures",
  "serde",
@@ -12012,7 +11945,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-daemon"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "futures",
@@ -12034,7 +11967,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-jsonrpc"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "futures",
  "serde_json",
@@ -12049,7 +11982,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-protocol"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -12078,7 +12011,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-test-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -12099,7 +12032,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server-transport"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -12131,7 +12064,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-apply-patch"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -12151,7 +12084,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-arg0"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "dotenvy",
@@ -12169,7 +12102,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-async-utils"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
  "tokio-util",
@@ -12177,7 +12110,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-aws-auth"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "aws-config",
  "aws-credential-types",
@@ -12190,7 +12123,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-bwrap"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "cc",
  "libc",
@@ -12199,7 +12132,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-cli"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "app_test_support",
@@ -12226,9 +12159,8 @@ dependencies = [
 
 [[package]]
 name = "xkodr-cli-runtime"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
- "agent-client-protocol",
  "anyhow",
  "chrono",
  "clap",
@@ -12284,7 +12216,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "eventsource-stream",
  "futures",
@@ -12296,7 +12228,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-config"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -12343,7 +12275,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-context-fragments"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-protocol",
  "xkodr-utils-string",
@@ -12351,7 +12283,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -12503,7 +12435,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-agent-registry"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "rand 0.9.3",
  "xkodr-otel",
@@ -12512,7 +12444,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-agent-role"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "tokio",
@@ -12525,7 +12457,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-api"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-app-server-protocol",
  "xkodr-arg0",
@@ -12545,7 +12477,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-approval-policy"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "rmcp",
  "serde",
@@ -12564,7 +12496,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-auto-compact-window"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "uuid",
  "xkodr-protocol",
@@ -12572,7 +12504,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "eventsource-stream",
@@ -12602,7 +12534,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-config"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -12645,7 +12577,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-config-runtime"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tracing",
  "xkodr-config",
@@ -12658,7 +12590,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-context"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "indexmap 2.14.0",
@@ -12680,7 +12612,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-context-manager"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -12699,14 +12631,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-elicitation"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
 ]
 
 [[package]]
 name = "xkodr-core-environment"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -12729,7 +12661,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-exec"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "arc-swap",
  "async-channel",
@@ -12758,7 +12690,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-mcp-runtime"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tracing",
@@ -12778,7 +12710,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-mcp-skill-dependency"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tracing",
  "xkodr-config",
@@ -12787,7 +12719,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-plugin-context"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-core-config",
  "xkodr-core-context",
@@ -12801,7 +12733,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-plugin-marketplace"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -12834,7 +12766,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-plugins"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -12872,7 +12804,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-project-docs"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "futures",
  "tokio",
@@ -12892,7 +12824,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-response-items"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tracing",
  "uuid",
@@ -12904,7 +12836,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-rollout-reconstruction"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tracing",
@@ -12917,7 +12849,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-rollout-truncation"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-app-server-protocol",
  "xkodr-core-context-manager",
@@ -12927,7 +12859,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-session-name"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-model-provider-info",
  "xkodr-protocol",
@@ -12935,7 +12867,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-skills"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -12968,14 +12900,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-subagent-activity"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-protocol",
 ]
 
 [[package]]
 name = "xkodr-core-time"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -12987,7 +12919,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-tool-output"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13002,7 +12934,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-tool-runtime"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "bm25",
  "futures",
@@ -13023,7 +12955,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-tool-specs"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tracing",
@@ -13033,7 +12965,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-turn-context"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -13058,7 +12990,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-turn-diff"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "sha1 0.10.6",
  "similar",
@@ -13067,7 +12999,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-turn-metadata"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -13080,7 +13012,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-turn-timing"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
  "xkodr-core-client",
@@ -13089,7 +13021,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core-utils"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "rand 0.9.3",
  "tracing",
@@ -13097,7 +13029,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-exec"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -13141,7 +13073,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-exec-server"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -13192,7 +13124,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-exec-server-protocol"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "serde",
@@ -13205,7 +13137,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-execpolicy"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -13223,7 +13155,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-experimental-api-macros"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -13232,7 +13164,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-extension-api"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "pretty_assertions",
  "serde_json",
@@ -13247,7 +13179,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-extension-items"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "schemars 0.8.22",
  "serde",
@@ -13258,7 +13190,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-features"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "schemars 0.8.22",
  "serde",
@@ -13270,7 +13202,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-file-search"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -13284,7 +13216,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-file-system"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "bytes",
  "futures",
@@ -13296,7 +13228,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-file-watcher"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "notify",
  "tokio",
@@ -13305,7 +13237,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-git-utils"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -13329,7 +13261,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-goal-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -13350,7 +13282,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-home"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
  "xkodr-extension-api",
@@ -13359,7 +13291,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-hooks"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -13380,7 +13312,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-http-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "bytes",
  "futures",
@@ -13411,7 +13343,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-image-generation-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "http 1.4.0",
@@ -13436,7 +13368,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-install-context"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-utils-absolute-path",
  "xkodr-utils-home-dir",
@@ -13444,7 +13376,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-installation-id"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
  "uuid",
@@ -13453,7 +13385,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-keyring-store"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "keyring",
  "tracing",
@@ -13461,7 +13393,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-linux-sandbox"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "clap",
  "globset",
@@ -13483,7 +13415,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-lmstudio"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "reqwest 0.12.28",
  "serde_json",
@@ -13496,7 +13428,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-login"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -13539,7 +13471,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-mcp"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -13571,7 +13503,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-mcp-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "pretty_assertions",
  "serde_json",
@@ -13594,7 +13526,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-mcp-server"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "core_test_support",
@@ -13628,7 +13560,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-message-history"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "memchr",
  "serde",
@@ -13640,7 +13572,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-model-provider"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "http 1.4.0",
  "sha2 0.10.9",
@@ -13663,7 +13595,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-model-provider-info"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "http 1.4.0",
  "schemars 0.8.22",
@@ -13674,7 +13606,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-models-manager"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "serde",
@@ -13691,7 +13623,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-ollama"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "async-stream",
  "bytes",
@@ -13709,7 +13641,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-otel"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "eventsource-stream",
@@ -13740,7 +13672,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-plugin"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "thiserror 2.0.18",
  "xkodr-config",
@@ -13752,14 +13684,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-process-hardening"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "xkodr-prompts"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "xkodr-context-fragments",
@@ -13772,7 +13704,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-protocol"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chardetng",
  "chrono",
@@ -13809,7 +13741,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-provider-anthropic"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -13835,7 +13767,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-provider-e2e"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "pretty_assertions",
@@ -13857,7 +13789,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-provider-gemini"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "eventsource-stream",
  "futures",
@@ -13873,7 +13805,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-response-debug-context"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "http 1.4.0",
@@ -13883,7 +13815,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-responses-api-proxy"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -13899,7 +13831,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-rmcp-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -13940,7 +13872,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-rollout"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -13965,7 +13897,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-sandboxing"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "dunce",
@@ -13983,7 +13915,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-script-protocol"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -13996,7 +13928,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-secrets"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "age",
  "anyhow",
@@ -14014,7 +13946,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-shell-command"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "libc",
@@ -14033,7 +13965,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-shell-escalation"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -14051,7 +13983,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-skills"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "include_dir",
  "thiserror 2.0.18",
@@ -14062,7 +13994,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-skills-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "pretty_assertions",
  "schemars 0.8.22",
@@ -14086,7 +14018,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-state"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -14112,7 +14044,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-stdio-to-uds"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "pretty_assertions",
@@ -14124,14 +14056,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-terminal-detection"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tracing",
 ]
 
 [[package]]
 name = "xkodr-test-binary-support"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tempfile",
  "xkodr-arg0",
@@ -14139,7 +14071,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-thread-manager-sample"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -14151,7 +14083,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-thread-store"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "futures",
@@ -14174,7 +14106,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tool-output-reduce"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "sha2 0.10.9",
@@ -14186,7 +14118,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tools"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "jsonptr",
  "pretty_assertions",
@@ -14209,7 +14141,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "app_test_support",
@@ -14333,7 +14265,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-agents"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -14346,7 +14278,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-app-server-session"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "app_test_support",
  "base64 0.22.1",
@@ -14380,7 +14312,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-bottom-pane"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "insta",
@@ -14408,7 +14340,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-chatwidget"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "assert_matches",
@@ -14491,7 +14423,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-completion"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -14510,7 +14442,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-composer"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "dirs",
@@ -14539,7 +14471,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-debug"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "ratatui",
  "toml 0.9.11+spec-1.1.0",
@@ -14552,7 +14484,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-events"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "ratatui",
@@ -14578,14 +14510,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-frame"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "tokio",
 ]
 
 [[package]]
 name = "xkodr-tui-hooks"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "color-eyre",
  "crossterm",
@@ -14608,7 +14540,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-input"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "arboard",
  "crossterm",
@@ -14631,7 +14563,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-markdown"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "dirs",
  "pulldown-cmark",
@@ -14646,7 +14578,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-overlays"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "itertools 0.14.0",
@@ -14675,7 +14607,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-platform"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -14689,7 +14621,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-render"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "diffy",
@@ -14713,7 +14645,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-session-picker"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "color-eyre",
@@ -14740,7 +14672,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-settings"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -14760,7 +14692,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-status"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "chrono",
  "crossterm",
@@ -14795,7 +14727,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-test-support"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -14810,7 +14742,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-thread-state"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "tokio",
@@ -14824,7 +14756,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-transcript"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -14880,7 +14812,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui-workspace"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "libc",
  "serde",
@@ -14898,7 +14830,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-uds"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "async-io",
  "tokio",
@@ -14908,7 +14840,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-absolute-path"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "dirs",
  "dunce",
@@ -14919,14 +14851,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-approval-presets"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-protocol",
 ]
 
 [[package]]
 name = "xkodr-utils-cache"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "lru 0.16.3",
  "sha1 0.10.6",
@@ -14935,7 +14867,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-cargo-bin"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "assert_cmd",
  "runfiles",
@@ -14944,7 +14876,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-cli"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "clap",
  "serde",
@@ -14955,15 +14887,15 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-elapsed"
-version = "2.7.1"
+version = "2.8.0"
 
 [[package]]
 name = "xkodr-utils-fuzzy-match"
-version = "2.7.1"
+version = "2.8.0"
 
 [[package]]
 name = "xkodr-utils-home-dir"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "dirs",
  "xkodr-utils-absolute-path",
@@ -14971,7 +14903,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-image"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "divan",
@@ -14984,7 +14916,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-json-to-toml"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde_json",
  "toml 0.9.11+spec-1.1.0",
@@ -14992,7 +14924,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-oss"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-core",
  "xkodr-lmstudio",
@@ -15002,7 +14934,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-output-truncation"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-protocol",
  "xkodr-utils-string",
@@ -15010,7 +14942,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-path"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "dunce",
  "tempfile",
@@ -15019,7 +14951,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-path-uri"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "schemars 0.8.22",
@@ -15033,7 +14965,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-plugins"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -15045,7 +14977,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-pty"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "anyhow",
  "filedescriptor",
@@ -15060,7 +14992,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-readiness"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "thiserror 2.0.18",
  "time",
@@ -15069,14 +15001,14 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-rustls-provider"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "rustls",
 ]
 
 [[package]]
 name = "xkodr-utils-sandbox-summary"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "xkodr-protocol",
  "xkodr-utils-absolute-path",
@@ -15084,7 +15016,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-sleep-inhibitor"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "core-foundation 0.9.4",
  "libc",
@@ -15094,11 +15026,11 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-stream-parser"
-version = "2.7.1"
+version = "2.8.0"
 
 [[package]]
 name = "xkodr-utils-string"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "regex-lite",
  "serde",
@@ -15107,11 +15039,11 @@ dependencies = [
 
 [[package]]
 name = "xkodr-utils-template"
-version = "2.7.1"
+version = "2.8.0"
 
 [[package]]
 name = "xkodr-web-search-extension"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "futures",
  "http 1.4.0",
@@ -15138,7 +15070,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-websocket-client"
-version = "2.7.1"
+version = "2.8.0"
 dependencies = [
  "futures",
  "rustls",

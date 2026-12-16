@@ -58,6 +58,7 @@ MODEL_CATALOG_SOURCE = (
 )
 MODEL_CATALOG_PATH = Path("model-router") / "model-catalog.json"
 REMOTE_AGENT_LAUNCHER_NAME = "xkodr-remote-agentd"
+ACP_LAUNCHER_NAME = "xkodr-acp"
 
 
 def prepare_package_dir(package_dir: Path, *, force: bool) -> None:
@@ -178,6 +179,12 @@ def build_package_dir(
     copy_executable(
         launcher_source,
         bin_dir / launcher_name,
+        is_windows=spec.is_windows,
+    )
+    acp_launcher_name = _acp_launcher_name(spec)
+    copy_executable(
+        REMOTE_AGENT_SOURCE / acp_launcher_name,
+        bin_dir / acp_launcher_name,
         is_windows=spec.is_windows,
     )
     remote_agent_metadata = {
@@ -362,9 +369,16 @@ def validate_package_dir(
             Path("xkodr-resources") / MANIFEST_PATH,
             remote_agent_interpreter,
             remote_agent_launcher,
+            Path("bin") / _acp_launcher_name(spec),
         ]
     )
-    executable_files.extend([remote_agent_interpreter, remote_agent_launcher])
+    executable_files.extend(
+        [
+            remote_agent_interpreter,
+            remote_agent_launcher,
+            Path("bin") / _acp_launcher_name(spec),
+        ]
+    )
 
     for relative_file in required_files:
         path = package_dir / relative_file
@@ -424,6 +438,10 @@ def write_json(path: Path, value: object) -> None:
 
 def is_executable(path: Path) -> bool:
     return bool(path.stat().st_mode & stat.S_IXUSR)
+
+
+def _acp_launcher_name(spec: TargetSpec) -> str:
+    return ACP_LAUNCHER_NAME + (".cmd" if spec.is_windows else "")
 
 
 def _remote_agent_launcher_name(spec: TargetSpec) -> str:
