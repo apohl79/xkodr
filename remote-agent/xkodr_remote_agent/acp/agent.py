@@ -265,12 +265,23 @@ class Agent:
 
     # ---- turn execution -------------------------------------------------
     def _run_prompt(self, session: Session, run: Run, items: list[dict[str, Any]]) -> dict[str, Any]:
-        resume = self.app.request("thread/resume", {
+        resume_request = {
             "threadId": session.id,
             **thread_params(self.options, session.cwd, session.mcp),
             "model": session.model, "modelProvider": session.provider,
             "requireModelProvider": True,
-        })
+        }
+        for attempt in range(6):  # the previous turn may still be winding down
+            try:
+                resume = self.app.request("thread/resume", resume_request)
+                break
+            except RpcError as error:
+                if "active turn" not in str(error):
+                    raise
+                if attempt == 5:
+                    raise AcpError(-32000, "the Xkodr thread has an active turn; "
+                                           "wait for it to finish before prompting") from error
+                time.sleep(0.5)
         verify_response(self.app, self.options, session, resume)
         thread = resume["thread"]
         if thread.get("status", {}).get("type") == "active" or any(
@@ -293,6 +304,8 @@ class Agent:
         if run.cancel.is_set():
             self._interrupt(session, run)
         usage: dict[str, Any] | None = None
+        failure: str | None = None
+        failed_at = 0.0
         cancelled_at: float | None = None
         while True:
             if self.app.closed:
@@ -301,6 +314,8 @@ class Agent:
                 cancelled_at = cancelled_at or _now()
                 if _now() - cancelled_at > CANCEL_GRACE_SECONDS:
                     return {"stopReason": "cancelled"}
+            if failure and _now() - failed_at > 10.0:
+                raise AcpError(-32000, failure)  # rejected turns emit no completion
             try:
                 event = run.events.get(timeout=0.25)
             except queue.Empty:
@@ -310,8 +325,14 @@ class Agent:
             if turn_id != run.turn_id:
                 continue
             if method == "error" and not body.get("willRetry"):
-                raise AcpError(-32000, body["error"]["message"])
+                # Keep draining until turn/completed so late approvals are answered.
+                failure, failed_at = body["error"]["message"], _now()
+                continue
             if method == "turn/completed":
+                if run.cancel.is_set() and body["turn"].get("status") != "completed":
+                    return {"stopReason": "cancelled"}
+                if failure and body["turn"].get("status") == "failed":
+                    raise AcpError(-32000, failure)
                 return self._finish(body["turn"], usage)
             if method == "thread/tokenUsage/updated":
                 usage = body["tokenUsage"]
