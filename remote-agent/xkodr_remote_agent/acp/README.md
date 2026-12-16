@@ -16,7 +16,11 @@ with a clear error when no app-server is listening.
 - `session/prompt` → `turn/start` with `requireModelProvider`; streams messages, thoughts,
   plans, tool calls and `usage_update`; `session/cancel` → `turn/interrupt`.
 - Approvals (command, file change, MCP tool) → `session/request_permission`.
-- `configOptions` `model` and `provider`; `session/set_config_option` re-pins the thread.
+- `configOptions` expose model/provider pairs together in model option values (a JSON
+  `[provider, model]` pair); the provider option is derived from those routes. Built-in
+  OpenAI/Anthropic routes without configured credentials are omitted.
+  `session/set_config_option` validates and re-pins the selected pair. Anthropic requires
+  Anthropic OAuth or an API key; OpenAI requires ChatGPT OAuth or an API key.
 - `_meta["xkodr/sessionIdentity"]` (initialize), `_meta["xkodr/nativeThread"]` and
   `_meta["xkodr/authority"]` (new/load) report the identity, route and effective
   approval/sandbox. They are self-reported. ACP approval prompts are not an OS sandbox.

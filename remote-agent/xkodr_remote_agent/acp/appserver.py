@@ -86,7 +86,9 @@ class AppServerClient:
         threading.Thread(target=client._read_loop, name="app-server", daemon=True).start()
         return client
 
-    def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    def request(
+        self, method: str, params: dict[str, Any], *, timeout: float | None = None
+    ) -> dict[str, Any]:
         request_id = next(self._ids)
         waiter = _Waiter()
         with self._pending_lock:
@@ -94,7 +96,11 @@ class AppServerClient:
                 raise RpcError("app-server connection is closed")
             self._pending[request_id] = waiter
         self._send({"id": request_id, "method": method, "params": params})
-        waiter.event.wait()
+        if not waiter.event.wait(timeout):
+            with self._pending_lock:
+                pending = self._pending.pop(request_id, None)
+            if pending is not None:
+                raise RpcError(f"app-server request {method} timed out")
         message = waiter.message
         if message is None:
             raise RpcError("app-server connection closed")
@@ -138,16 +144,16 @@ class AppServerClient:
             with self._pending_lock:
                 waiters = list(self._pending.values())
                 self._pending.clear()
-            for waiter in waiters:
-                waiter.event.set()
+                for waiter in waiters:
+                    waiter.event.set()
             self.on_closed()
 
     def _resolve(self, message: dict[str, Any]) -> None:
         with self._pending_lock:
             waiter = self._pending.pop(message.get("id"), None)
-        if waiter is not None:
-            waiter.message = message
-            waiter.event.set()
+            if waiter is not None:
+                waiter.message = message
+                waiter.event.set()
 
 
 class _Waiter:

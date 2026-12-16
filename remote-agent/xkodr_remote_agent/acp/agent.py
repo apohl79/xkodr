@@ -26,7 +26,7 @@ from .session import confirm_mcp_live
 from .session import verify_response
 
 PROTOCOL_VERSION = 1
-CANCEL_GRACE_SECONDS = 30.0
+DISCONNECT_INTERRUPT_TIMEOUT_SECONDS = 1.0
 MCP_LIVE_SECONDS = 15.0
 
 
@@ -47,34 +47,66 @@ class Agent:
         self.sessions: dict[str, Session] = {}
         self.plan_supported = False
         self._out_lock = threading.Lock()
+        self._workers_lock = threading.Lock()
+        self._workers: set[threading.Thread] = set()
+        self._closing = False
         self._client_ids = 0
         self._client_waiters: dict[int, tuple[threading.Event, list[Any]]] = {}
         app.on_notification = self._on_notification
-        app.on_server_request = lambda m: threading.Thread(
-            target=self._on_server_request, args=(m,), daemon=True
-        ).start()
+        app.on_server_request = lambda message: self._spawn_worker(
+            self._on_server_request, message
+        )
 
     # ---- stdio plumbing -------------------------------------------------
     def serve(self) -> None:
-        for line in self.stdin:
-            line = line.strip()
-            if not line:
-                continue
+        try:
+            for line in self.stdin:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError:
+                    self._send({"jsonrpc": "2.0", "id": None,
+                                "error": {"code": -32700, "message": "parse error"}})
+                    continue
+                if "method" in message:
+                    self._note_ordering(message)
+                    self._spawn_worker(self._dispatch, message)
+                else:
+                    self._client_response(message)
+        finally:
+            with self._workers_lock:
+                self._closing = True
             try:
-                message = json.loads(line)
-            except json.JSONDecodeError:
-                self._send({"jsonrpc": "2.0", "id": None,
-                            "error": {"code": -32700, "message": "parse error"}})
-                continue
-            if "method" in message:
-                self._note_ordering(message)
-                threading.Thread(target=self._dispatch, args=(message,), daemon=True).start()
-            else:
-                self._client_response(message)
-        for session in list(self.sessions.values()):
-            if session.run:
-                self.session_cancel({"sessionId": session.id})
-        self.app.close()
+                for session in list(self.sessions.values()):
+                    run = session.run
+                    if run:
+                        self._cancel_run(run)
+                        self._interrupt(
+                            session, run, timeout=DISCONNECT_INTERRUPT_TIMEOUT_SECONDS
+                        )
+            finally:
+                self.app.close()
+                with self._workers_lock:
+                    workers = list(self._workers)
+                for worker in workers:
+                    worker.join()
+
+    def _spawn_worker(self, target: Any, message: dict[str, Any]) -> None:
+        def run() -> None:
+            try:
+                target(message)
+            finally:
+                with self._workers_lock:
+                    self._workers.discard(threading.current_thread())
+
+        with self._workers_lock:
+            if self._closing:
+                return
+            worker = threading.Thread(target=run, daemon=True)
+            self._workers.add(worker)
+            worker.start()
 
     def _note_ordering(self, message: dict[str, Any]) -> None:
         """Track prompts and cancels in arrival order, before handler threads race."""
@@ -183,11 +215,24 @@ class Agent:
             request["modelProvider"] = self.options.provider
         if self.options.model and self.options.provider:
             request["requireModelProvider"] = True
-        response = self.app.request("thread/start", request)
+        try:
+            response = self.app.request("thread/start", request)
+        except RpcError as error:
+            route = (
+                f"{self.options.provider}/{self.options.model}"
+                if self.options.provider and self.options.model
+                else "the configured default"
+            )
+            raise AcpError(-32000, f"cannot start model route {route}: {error}") from error
         session = Session(response["thread"]["id"], cwd, mcp, response["model"], response["modelProvider"])
         try:
+            self._verify_provider_credentials(session.provider, session.model)
             if self.options.model not in (None, session.model) or self.options.provider not in (None, session.provider):
-                raise AcpError(-32000, "Xkodr did not select the requested model and provider")
+                raise AcpError(
+                    -32000,
+                    f"Xkodr selected {session.provider}/{session.model}, not the requested "
+                    f"{self.options.provider or session.provider}/{self.options.model or session.model}",
+                )
             verify_response(self.app, self.options, session, response)
         except (AcpError, RpcError):
             self._discard_thread(session.id)
@@ -229,8 +274,13 @@ class Agent:
         if response["thread"]["id"] != session_id:
             raise AcpError(-32000, "Xkodr resumed a different thread than requested")
         session = Session(session_id, cwd, mcp, response["model"], response["modelProvider"])
+        self._verify_provider_credentials(session.provider, session.model)
         if self.options.model not in (None, session.model) or self.options.provider not in (None, session.provider):
-            raise AcpError(-32000, "Xkodr did not apply the requested model and provider")
+            raise AcpError(
+                -32000,
+                f"Xkodr resumed {session.provider}/{session.model}, not the requested "
+                f"{self.options.provider or session.provider}/{self.options.model or session.model}",
+            )
         verify_response(self.app, self.options, session, response)
         self.sessions[session_id] = session
         for turn in response["thread"].get("turns", []):
@@ -245,15 +295,46 @@ class Agent:
             if session.run:
                 raise AcpError(-32000, "cannot change the route while a prompt is running")
             value, option = params["value"], params["configId"]
-            allowed = {o["id"]: {c["value"] for c in o["options"]} for o in self._config_options(session)}
-            if option not in allowed or value not in allowed[option]:
-                raise AcpError(-32602, "unknown configuration option or value")
-            model = value if option == "model" else session.model
-            provider = value if option == "provider" else session.provider
-            response = self.app.request("thread/resume", {
-                "threadId": session.id, **thread_params(self.options, session.cwd, session.mcp),
-                "model": model, "modelProvider": provider, "requireModelProvider": True,
-            })
+            options = {o["id"]: o for o in self._config_options(session)}
+            routes = {
+                choice["value"]: tuple(json.loads(choice["value"]))
+                for choice in options["model"]["options"]
+            }
+            if option == "model":
+                route = routes.get(value)
+                if route is None:
+                    raw_matches = [route for route in routes.values() if route[1] == value]
+                    route = raw_matches[0] if len(raw_matches) == 1 else None
+                if route is None:
+                    raise AcpError(
+                        -32602,
+                        f"invalid model/provider route {value!r}; select a model option "
+                        "that includes its provider",
+                    )
+                provider, model = route
+            elif option == "provider":
+                provider_routes = [route for route in routes.values() if route[0] == value]
+                if not provider_routes:
+                    raise AcpError(
+                        -32602,
+                        f"provider {value!r} has no usable model routes; choose a provider "
+                        "with configured credentials",
+                    )
+                provider, model = next(
+                    (route for route in provider_routes if route[1] == session.model),
+                    provider_routes[0],
+                )
+            else:
+                raise AcpError(-32602, f"unknown configuration option {option!r}")
+            try:
+                response = self.app.request("thread/resume", {
+                    "threadId": session.id, **thread_params(self.options, session.cwd, session.mcp),
+                    "model": model, "modelProvider": provider, "requireModelProvider": True,
+                })
+            except RpcError as error:
+                raise AcpError(
+                    -32000, f"cannot select model route {provider}/{model}: {error}"
+                ) from error
             candidate = Session(session.id, session.cwd, session.mcp, model, provider)
             verify_response(self.app, self.options, candidate, response)
             session.model, session.provider = model, provider
@@ -264,9 +345,7 @@ class Agent:
         run = session.run if session else None
         if run is None:
             return
-        run.cancel.set()
-        for approval in list(run.pending):
-            approval.cancelled.set()
+        self._cancel_run(run)
         self._interrupt(session, run)
 
     def session_prompt(self, params: dict[str, Any]) -> dict[str, Any]:
@@ -299,17 +378,23 @@ class Agent:
             "model": session.model, "modelProvider": session.provider,
             "requireModelProvider": True,
         }
-        for attempt in range(6):  # the previous turn may still be winding down
-            try:
-                resume = self.app.request("thread/resume", resume_request)
-                break
-            except RpcError as error:
-                if "active turn" not in str(error):
-                    raise
-                if attempt == 5:
-                    raise AcpError(-32000, "the Xkodr thread has an active turn; "
-                                           "wait for it to finish before prompting") from error
-                time.sleep(0.5)
+        try:
+            for attempt in range(6):  # the previous turn may still be winding down
+                try:
+                    resume = self.app.request("thread/resume", resume_request)
+                    break
+                except RpcError as error:
+                    if "active turn" not in str(error):
+                        raise
+                    if attempt == 5:
+                        raise AcpError(-32000, "the Xkodr thread has an active turn; "
+                                               "wait for it to finish before prompting") from error
+                    time.sleep(0.5)
+        except RpcError as error:
+            raise AcpError(
+                -32000,
+                f"cannot resume model route {session.provider}/{session.model}: {error}",
+            ) from error
         verify_response(self.app, self.options, session, resume)
         thread = resume["thread"]
         if thread.get("status", {}).get("type") == "active" or any(
@@ -333,7 +418,12 @@ class Agent:
         try:
             run.turn_id = self.app.request("turn/start", turn_request)["turn"]["id"]
         except RpcError as error:
-            raise AcpError(-32000, f"the Xkodr thread refused the turn: {error}") from error
+            if run.cancel.is_set():
+                return {"stopReason": "cancelled"}
+            raise AcpError(
+                -32000,
+                f"model route {session.provider}/{session.model} refused the turn: {error}",
+            ) from error
         if run.cancel.is_set():
             self._interrupt(session, run)
         if session.mcp:
@@ -345,14 +435,9 @@ class Agent:
         usage: dict[str, Any] | None = None
         failure: str | None = None
         failed_at = 0.0
-        cancelled_at: float | None = None
         while True:
             if self.app.closed:
                 raise AcpError(-32000, "the shared app-server connection closed during the prompt")
-            if run.cancel.is_set():
-                cancelled_at = cancelled_at or _now()
-                if _now() - cancelled_at > CANCEL_GRACE_SECONDS:
-                    return {"stopReason": "cancelled"}
             if failure and _now() - failed_at > 10.0:
                 raise AcpError(-32000, failure)  # rejected turns emit no completion
             try:
@@ -371,7 +456,10 @@ class Agent:
                 if run.cancel.is_set() and body["turn"].get("status") != "completed":
                     return {"stopReason": "cancelled"}
                 if failure and body["turn"].get("status") == "failed":
-                    raise AcpError(-32000, failure)
+                    raise AcpError(
+                        -32000,
+                        f"model route {session.provider}/{session.model} failed: {failure}",
+                    )
                 return self._finish(body["turn"], usage)
             if method == "thread/tokenUsage/updated":
                 usage = body["tokenUsage"]
@@ -392,10 +480,21 @@ class Agent:
             result["_meta"] = meta
         return result
 
-    def _interrupt(self, session: Session, run: Run) -> None:
+    def _cancel_run(self, run: Run) -> None:
+        run.cancel.set()
+        for approval in list(run.pending):
+            approval.cancelled.set()
+
+    def _interrupt(
+        self, session: Session, run: Run, *, timeout: float | None = None
+    ) -> None:
         if run.turn_id:
             try:
-                self.app.request("turn/interrupt", {"threadId": session.id, "turnId": run.turn_id})
+                self.app.request(
+                    "turn/interrupt",
+                    {"threadId": session.id, "turnId": run.turn_id},
+                    timeout=timeout,
+                )
             except RpcError as error:
                 print(f"xkodr-acp: turn/interrupt failed: {error}", file=sys.stderr)
 
@@ -455,23 +554,79 @@ class Agent:
         }
 
     def _config_options(self, session: Session) -> list[dict[str, Any]]:
-        models = {session.model}
-        providers = {session.provider}
+        routes = {(session.provider, session.model)}
+        preferred_routes: set[tuple[str, str]] = set()
+        available_providers: set[str] = set()
         try:
             for model in self.app.request("model/list", {}).get("data", []):
-                models.add(model["model"])
                 if model.get("providerId"):
-                    providers.add(model["providerId"])
+                    route = (model["providerId"], model["model"])
+                    routes.add(route)
+                    if model.get("isDefault"):
+                        preferred_routes.add(route)
         except RpcError:
             pass
+        try:
+            for provider in self.app.request("modelManager/read", {}).get("providers", []):
+                if (
+                    provider.get("oauthSupported")
+                    and not provider.get("apiKeyConfigured")
+                    and not provider.get("oauthConfigured")
+                ):
+                    continue
+                available_providers.add(provider["id"])
+        except RpcError:
+            available_providers = {provider for provider, _ in routes}
+        routes = {
+            route for route in routes
+            if route[0] in available_providers
+            or route[0] not in {"openai", "anthropic"}
+        }
+
+        model_options = [
+            {
+                "value": json.dumps([provider, model], separators=(",", ":")),
+                "name": f"{model} ({provider})",
+            }
+            for provider, model in sorted(
+                routes, key=lambda route: (route not in preferred_routes, route)
+            )
+        ]
+        current_route = json.dumps([session.provider, session.model], separators=(",", ":"))
+        if current_route not in {choice["value"] for choice in model_options}:
+            raise AcpError(
+                -32000,
+                f"current route {session.provider}/{session.model} is not usable; "
+                "configure provider credentials or select another model provider",
+            )
+        providers = {provider for provider, _ in routes}
 
         def select(option_id: str, name: str, current: str, values: set[str], category: str) -> dict[str, Any]:
             return {"id": option_id, "name": name, "type": "select", "category": category,
                     "currentValue": current,
                     "options": [{"value": v, "name": v} for v in sorted(values)]}
 
-        return [select("model", "Model", session.model, models, "model"),
+        return [{"id": "model", "name": "Model", "type": "select", "category": "model",
+                 "currentValue": current_route, "options": model_options},
                 select("provider", "Provider", session.provider, providers, "_provider")]
+
+    def _verify_provider_credentials(self, provider: str, model: str) -> None:
+        if provider not in {"openai", "anthropic"}:
+            return
+        try:
+            providers = self.app.request("modelManager/read", {}).get("providers", [])
+        except RpcError:
+            return
+        settings = next((entry for entry in providers if entry.get("id") == provider), None)
+        if settings and settings.get("oauthSupported") and not (
+            settings.get("apiKeyConfigured") or settings.get("oauthConfigured")
+        ):
+            login = "ChatGPT or an OpenAI API key" if provider == "openai" else "Anthropic OAuth or an API key"
+            raise AcpError(
+                -32000,
+                f"cannot use model route {provider}/{model}: no provider credentials are configured; "
+                f"configure {login} or choose another model provider",
+            )
 
 
 def _now() -> float:

@@ -44,9 +44,13 @@ impl Session {
             session_configuration.collaboration_mode.reasoning_effort();
         let model = session_configuration.collaboration_mode.model();
         let registry = per_turn_config.model_registry.snapshot();
-        if registry
-            .provider(&per_turn_config.model_provider_id)
-            .is_some_and(|provider| !provider.models.contains_key(model))
+        if per_turn_config
+            .required_model_provider_pin
+            .snapshot()
+            .is_none()
+            && registry
+                .provider(&per_turn_config.model_provider_id)
+                .is_some_and(|provider| !provider.models.contains_key(model))
         {
             let matching_providers = registry
                 .providers

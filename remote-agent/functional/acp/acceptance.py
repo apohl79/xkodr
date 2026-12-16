@@ -141,8 +141,21 @@ check("sessionId is native thread id", meta["xkodr/nativeThread"]["threadId"] ==
 check("authority reflects --sandbox/--ask-for-approval flags",
       meta["xkodr/authority"]["approvalPolicy"] == "never"
       and meta["xkodr/authority"]["sandbox"].get("type") == "workspaceWrite", str(meta["xkodr/authority"]))
-opts = {o["id"]: o["currentValue"] for o in new["result"]["configOptions"]}
-check("configOptions report enforced model+provider", opts == {"model": "fake-model", "provider": "fake"}, str(opts))
+model_option = next(o for o in new["result"]["configOptions"] if o["id"] == "model")
+route = json.loads(model_option["currentValue"])
+check("configOptions expose the selected model/provider pair",
+      route == ["fake", "fake-model"]
+      and any(json.loads(option["value"]) == route for option in model_option["options"]),
+      str(model_option))
+selected = c1.call("session/set_config_option", {
+    "sessionId": sid, "configId": "model", "value": model_option["currentValue"]})
+check("selecting a model route preserves its provider", "result" in selected, str(selected))
+bad_route = c1.call("session/set_config_option", {
+    "sessionId": sid, "configId": "model",
+    "value": json.dumps(["openai", "fake-model"], separators=(",", ":"))})
+check("model/provider cross-pair is rejected with a route-specific error",
+      "error" in bad_route and "model/provider route" in bad_route["error"]["message"],
+      str(bad_route))
 
 r = c1.call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": "ACP_CALL_MCP use the tool"}]})
 check("prompt end_turn", r.get("result", {}).get("stopReason") == "end_turn", str(r))
@@ -158,9 +171,36 @@ c1.wait_update(lambda u: u["sessionUpdate"] == "agent_message_chunk")
 c1._write({"method": "session/cancel", "params": {"sessionId": sid}})
 r = c1.wait(rid)
 check("cancel -> stopReason cancelled", r.get("result", {}).get("stopReason") == "cancelled", str(r))
+again = c1.call("session/prompt", {
+    "sessionId": sid, "prompt": [{"type": "text", "text": "after cancel"}]})
+check("same ACP session prompts again after cancel",
+      again.get("result", {}).get("stopReason") == "end_turn", str(again))
 bad = c1.call("session/set_config_option", {"sessionId": sid, "configId": "provider", "value": "nope"})
-check("unknown provider option rejected", "error" in bad)
+check("unknown provider option rejected with actionable detail",
+      "error" in bad and "no usable model routes" in bad["error"]["message"], str(bad))
 c1.close()
+
+# ---- disconnect during a turn, then resume through a fresh ACP client ------
+c7 = AcpClient(*flags)
+c7.call("initialize", {"protocolVersion": 1})
+new = c7.call("session/new", {"cwd": str(repo)})
+check("disconnect scenario session/new succeeds", "result" in new, str(new))
+disconnect_sid = new.get("result", {}).get("sessionId")
+rid = c7.send("session/prompt", {
+    "sessionId": disconnect_sid, "prompt": [{"type": "text", "text": "ACP_HOLD disconnect"}]})
+check("disconnect scenario turn started",
+      c7.wait_update(lambda u: u["sessionUpdate"] == "agent_message_chunk"), str(c7.updates))
+c7.close()
+check("ACP adapter exits after client disconnect", c7.proc.poll() == 0, str(c7.proc.returncode))
+c8 = AcpClient(*flags)
+c8.call("initialize", {"protocolVersion": 1})
+loaded = c8.call("session/load", {"sessionId": disconnect_sid, "cwd": str(repo)})
+check("fresh ACP client loads disconnected thread", "result" in loaded, str(loaded))
+continued = c8.call("session/prompt", {
+    "sessionId": disconnect_sid, "prompt": [{"type": "text", "text": "after disconnect"}]})
+check("fresh ACP client prompts after disconnect",
+      continued.get("result", {}).get("stopReason") == "end_turn", str(continued))
+c8.close()
 
 # ---- native client on the same shared daemon ------------------------------
 native = AppServerClient.connect(socket_path=sock, url=None, client_version="native-test")
