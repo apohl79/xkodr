@@ -32,7 +32,8 @@ Use **Extensions → Load gTabs Extension…** to select gTabs' unpacked `extens
 folder. Xkodr remembers the folder across launches. Reload open gTabs and Ultimate
 Guitar pages after loading or reloading it; use the same menu to remove it.
 macOS uses a native File menu with `⌘N`, `⌘T`, `⌘R` and `⌘L`; closing the last
-window keeps the app running. See `macos/README.md` for signed macOS releases.
+window keeps the app running. Use `scripts/build_xkodr_release.sh --macos-app-only`
+to build a signed macOS release.
 `⌘+`, `⌘-` and `⌘0` on macOS (`Ctrl` elsewhere) increase, decrease and reset
 the app-wide UI size, including website panels. The size persists across launches.
 

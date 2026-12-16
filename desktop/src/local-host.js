@@ -120,7 +120,7 @@ function pairingError(message) {
   return new Error(message);
 }
 
-// Port of LocalDevicePairing.swift: same-machine administrator access for the Pair Device flow.
+// Same-machine administrator access for the Pair Device flow.
 class LocalDevicePairing {
   constructor() {
     this.authenticatedToken = null;

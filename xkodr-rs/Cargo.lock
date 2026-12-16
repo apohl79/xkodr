@@ -11832,7 +11832,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-app-server"
-version = "2.9.4"
+version = "2.9.5"
 dependencies = [
  "anyhow",
  "app_test_support",
@@ -12132,7 +12132,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-cli"
-version = "2.9.4"
+version = "2.9.5"
 dependencies = [
  "anyhow",
  "app_test_support",
@@ -12283,7 +12283,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-core"
-version = "2.9.4"
+version = "2.9.5"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -14141,7 +14141,7 @@ dependencies = [
 
 [[package]]
 name = "xkodr-tui"
-version = "2.9.4"
+version = "2.9.5"
 dependencies = [
  "anyhow",
  "app_test_support",

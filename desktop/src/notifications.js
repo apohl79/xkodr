@@ -1,9 +1,8 @@
 "use strict";
 
-// Port of DesktopNotifications.swift: input-needed and turn-finished alerts that open their session.
+// Input-needed and turn-finished alerts that open their session.
 const { Notification } = require("electron");
 const { validatedHostURL } = require("./urls");
-const { displayHostName } = require("./ui/host-display-name");
 
 function sessionRoute(info) {
   const host = validatedHostURL(info?.host);
@@ -32,7 +31,7 @@ function receive(event, host, username, hostname) {
   delivered.get(identifier)?.close();
   const notification = new Notification({
     title: kind === "inputNeeded" ? "Xkodr needs your input" : "Xkodr turn finished",
-    body: `${hostname ?? displayHostName(new URL(host).hostname)} · ${route.projectName.slice(0, 120)}`,
+    body: `${hostname ?? "Xkodr"} · ${route.projectName.slice(0, 120)}`,
   });
   // Keep a reference until the alert closes so its click handler stays alive.
   delivered.set(identifier, notification);

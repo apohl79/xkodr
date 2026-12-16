@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of HostConnection.swift: one host window with its own persistent web storage.
+// One host window with its own persistent web storage.
 const crypto = require("node:crypto");
 const path = require("node:path");
 const { BrowserWindow, Menu, WebContentsView, clipboard, session, shell } = require("electron");
@@ -339,8 +339,13 @@ class HostConnection {
       case "browserAutomation":
         this.receiveBrowserAutomation(event);
         break;
-      default:
-        notifications.receive(event, this.url, this.username, this.isLocalHost ? "local" : undefined);
+      default: {
+        let hostname = this.isLocalHost ? "local" : null;
+        try {
+          hostname ??= pairing.stored(this.url)?.hostname;
+        } catch {}
+        notifications.receive(event, this.url, this.username, hostname);
+      }
     }
   }
 

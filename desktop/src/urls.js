@@ -23,7 +23,7 @@ function validatedHostURL(origin) {
   return url;
 }
 
-// Port of WebsitePanel.validatedURL: any HTTP(S) URL with a host and no credentials.
+// Accept any HTTP(S) URL with a host and no credentials.
 function validatedWebsiteURL(text) {
   if (typeof text !== "string" || Buffer.byteLength(text) > 16_384) return null;
   let url;

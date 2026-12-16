@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of HostSelector.swift and HostPairingView.swift. Host data is only ever set as textContent.
+// Host data is only ever set as textContent.
 const api = window.xkodr;
 const $ = (id) => document.getElementById(id);
 const pairingOnly = api.platform === "darwin" && new URLSearchParams(location.search).has("pairing");

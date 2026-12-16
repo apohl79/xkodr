@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of XkodrApp.swift (DesktopAppDelegate): host windows, the Hosts window, and remembered hosts.
+// Main Electron process: host windows, the Hosts window, and remembered hosts.
 const { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session } = require("electron");
 const notifications = require("./notifications");
 const pairing = require("./pairing");

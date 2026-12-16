@@ -1,6 +1,6 @@
 "use strict";
 
-// Port of WebsitePanel.swift: a browser view the host page positions over its website panel.
+// A browser view the host page positions over its website panel.
 const { WebContentsView, session } = require("electron");
 const { validatedWebsiteURL } = require("./urls");
 const { BrowserDevtools } = require("./browser-devtools");

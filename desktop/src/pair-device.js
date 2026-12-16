@@ -1,6 +1,6 @@
 "use strict";
 
-// Main-process side of PairDeviceView.swift; the dialog page (ui/pair-device.html) owns the steps.
+// Main-process side of the Pair Device flow; the dialog page (ui/pair-device.html) owns the steps.
 const { clipboard, ShareMenu } = require("electron");
 const pairing = require("./pairing");
 const { LocalDevicePairing } = require("./local-host");

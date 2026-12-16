@@ -3,7 +3,7 @@
 // Host window preload. Sandboxed preloads cannot require local files, so the page scripts live here.
 const { contextBridge, ipcRenderer } = require("electron");
 
-// Main-world host page integration, adapted from macos/Xkodr/Native.js. It runs before host scripts.
+// Main-world host page integration. It runs before host scripts.
 // The window controls overlay sits at the top right on Linux and Windows, so the tab strip reserves
 // that area through the standard titlebar-area env() variables and serves as the drag region.
 function hostNativeScript(isMac) {
@@ -84,7 +84,7 @@ function hostNativeScript(isMac) {
   window.addEventListener("xkodr-activity-notification", (event) => send(event.detail));
 }
 
-// Isolated-world link routing for every frame, adapted from macos/Xkodr/WebsiteLinks.js.
+// Isolated-world link routing for every frame.
 // Ctrl (or Meta) opens the link in the external browser, matching Command on macOS.
 function installWebsiteLinks(post) {
   document.addEventListener("click", (event) => {
