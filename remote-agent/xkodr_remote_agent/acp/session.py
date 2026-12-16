@@ -141,12 +141,14 @@ def attach_mcp(app: AppServerClient, session: Session) -> list[dict[str, Any]]:
         raise AcpError(-32000, f"cannot attach session MCP servers: {error}") from error
 
 
-def confirm_mcp_live(app: AppServerClient, session: Session, timeout: float) -> None:
+def confirm_mcp_live(
+    app: AppServerClient, session: Session, timeout: float, cancel: threading.Event
+) -> None:
     """Fail unless the running thread uses exactly the requested MCP servers."""
     deadline = time.monotonic() + timeout
     while True:
         servers = attach_mcp(app, session)
-        if all(server["state"] == "live" for server in servers):
+        if cancel.is_set() or all(server["state"] == "live" for server in servers):
             return
         if time.monotonic() > deadline:
             raise AcpError(-32000, "the thread did not start the requested MCP servers")

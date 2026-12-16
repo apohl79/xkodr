@@ -83,7 +83,8 @@ class Agent:
         if session is None:
             return
         if message["method"] == "session/prompt" and message.get("id") is not None:
-            session.pending_prompts += 1
+            with session.lock:
+                session.pending_prompts += 1
         elif message["method"] == "session/cancel" and session.pending_prompts:
             session.cancel_early = True
 
@@ -337,7 +338,7 @@ class Agent:
             self._interrupt(session, run)
         if session.mcp:
             try:
-                confirm_mcp_live(self.app, session, MCP_LIVE_SECONDS)
+                confirm_mcp_live(self.app, session, MCP_LIVE_SECONDS, run.cancel)
             except AcpError:
                 self._interrupt(session, run)
                 raise

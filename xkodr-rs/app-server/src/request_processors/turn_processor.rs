@@ -21,7 +21,7 @@ mod input_delivery;
 
 const THREAD_RESERVED_ERROR: &str =
     "the thread is reserved by another client's exclusive turn; wait for it to finish";
-const EXCLUSIVE_ADMISSION_TIMEOUT: Duration = Duration::from_secs(30);
+const EXCLUSIVE_ADMISSION_TIMEOUT: Duration = Duration::from_secs(120);
 const DIRECT_INPUT_TO_MULTI_AGENT_V2_SUBAGENT_ERROR: &str =
     "direct app-server input is not allowed for multi-agent v2 sub-agents";
 
@@ -261,6 +261,11 @@ impl TurnRequestProcessor {
         if exclusive && !params.require_model_provider {
             return Err(invalid_request(
                 "`exclusive` requires `requireModelProvider`",
+            ));
+        }
+        if exclusive && params.client_user_message_id.is_some() {
+            return Err(invalid_request(
+                "`exclusive` cannot be combined with `clientUserMessageId`",
             ));
         }
         let thread_state = self.thread_state_for_input(&thread_id).await?;

@@ -123,6 +123,13 @@ impl McpRequestProcessor {
             let mut merged: HashMap<String, xkodr_config::McpServerConfig> =
                 serde_json::from_value(refresh.mcp_servers)
                     .map_err(|err| internal_error(format!("failed to read MCP config: {err}")))?;
+            // Keep servers attached earlier (live but not config-defined) so a rebuilt
+            // snapshot does not drop them.
+            for (name, server) in &live {
+                if !merged.contains_key(name) {
+                    merged.insert(name.clone(), server.clone());
+                }
+            }
             merged.extend(overlay.clone());
             refresh.mcp_servers = serde_json::to_value(merged)
                 .map_err(|err| internal_error(format!("failed to write MCP config: {err}")))?;
