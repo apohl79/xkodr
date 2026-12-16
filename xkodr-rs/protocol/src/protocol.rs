@@ -11,6 +11,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
+use std::sync::RwLock;
 use std::time::Duration;
 
 use strum_macros::EnumIter;
@@ -19,6 +20,46 @@ use crate::AgentPath;
 use crate::ResponseItemId;
 use crate::SessionId;
 use crate::ThreadId;
+
+/// Strict model/provider pair required for a model request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequiredModelProvider {
+    pub model: String,
+    pub provider: String,
+}
+
+/// Shared runtime-only model/provider constraint used by strict ACP sessions.
+///
+/// Cloned configs share this value so child agents cannot retain an obsolete
+/// route when the owning session changes its required route.
+#[derive(Clone, Debug, Default)]
+pub struct RequiredModelProviderPin(Arc<RwLock<Option<RequiredModelProvider>>>);
+
+impl RequiredModelProviderPin {
+    pub fn from(route: Option<RequiredModelProvider>) -> Self {
+        Self(Arc::new(RwLock::new(route)))
+    }
+
+    pub fn replace(&self, route: Option<RequiredModelProvider>) {
+        *self
+            .0
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = route;
+    }
+
+    pub fn snapshot(&self) -> Option<RequiredModelProvider> {
+        self.0
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl PartialEq for RequiredModelProviderPin {
+    fn eq(&self, other: &Self) -> bool {
+        self.snapshot() == other.snapshot()
+    }
+}
 use crate::approvals::ElicitationRequestEvent;
 use crate::capabilities::SelectedCapabilityRoot;
 use crate::config_types::CollaborationMode;
@@ -296,6 +337,8 @@ pub enum Op {
 
         /// Persistent thread-settings overrides to apply before the input.
         thread_settings: ThreadSettingsOverrides,
+        /// Runtime-only model/provider constraint for strict ACP turns.
+        required_model_provider: Option<(String, String)>,
     },
 
     /// Apply persistent thread-settings overrides without starting a turn.
@@ -471,6 +514,7 @@ impl From<Vec<UserInput>> for Op {
             responsesapi_client_metadata: None,
             additional_context: Default::default(),
             thread_settings: ThreadSettingsOverrides::default(),
+            required_model_provider: None,
         }
     }
 }

@@ -139,6 +139,9 @@ enum Subcommand {
     McpServer(McpServerCommand),
 
     /// Start Xkodr as an Agent Client Protocol agent (stdio).
+    #[command(
+        after_long_help = "ACP sessions expose model and provider config options. The selected pair is required for every Xkodr model request; a different resolved route fails instead of sending the request. Set the initial model with --model and the provider with -c 'model_provider=\"...\"'.\n\nACP initialize advertises agentCapabilities._meta[\"xkodr/sessionIdentity\"]: session IDs are native thread IDs, and the process reports its executable path and Xkodr home. Session new/load _meta[\"xkodr/nativeThread\"] reports the thread ID, ephemeral flag, rollout path and whether that file exists at response time. These fields are self-reported, not executable, configuration or storage attestation; rolloutPresent is an observation, not a durability guarantee."
+    )]
     Acp(AcpCommand),
 
     /// [experimental] Run the app server or related tooling.

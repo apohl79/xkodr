@@ -534,6 +534,7 @@ pub(crate) async fn run_turn(
                                     responsesapi_client_metadata: None,
                                     additional_context: Default::default(),
                                     thread_settings: Default::default(),
+                                    required_model_provider: None,
                                 },
                                 client_user_message_id: None,
                                 trace: None,

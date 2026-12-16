@@ -26,6 +26,10 @@ import type { ThreadResumeInitialTurnsPageParams } from "./ThreadResumeInitialTu
  */
 export type ThreadResumeParams = { threadId: string,
 /**
+ * Require every model request in this thread to use the selected model and provider.
+ */
+requireModelProvider?: boolean,
+/**
  * [UNSTABLE] FOR XKODR CLOUD - DO NOT USE.
  * If specified, the thread will be resumed with the provided history
  * instead of loaded from disk.

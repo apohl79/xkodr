@@ -9757,6 +9757,10 @@
             "null"
           ]
         },
+        "requireModelProvider": {
+          "description": "Require every model request in this thread to use the selected model and provider.",
+          "type": "boolean"
+        },
         "runtimeWorkspaceRoots": {
           "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
           "type": [
@@ -10219,6 +10223,10 @@
             "string",
             "null"
           ]
+        },
+        "requireModelProvider": {
+          "description": "Require every model request in this thread to use the selected model and provider.",
+          "type": "boolean"
         },
         "runtimeWorkspaceRoots": {
           "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
@@ -10757,6 +10765,10 @@
             "string",
             "null"
           ]
+        },
+        "requireModelProvider": {
+          "description": "Require every model request in this thread to use the selected model and provider.",
+          "type": "boolean"
         },
         "responsesapiClientMetadata": {
           "description": "Optional metadata to enrich Xkodr's ResponsesAPI turn metadata.\n\nEntries are flattened into the JSON string sent as `client_metadata[\"x-codex-turn-metadata\"]` on ResponsesAPI HTTP and websocket requests.\n\nThey are not sent as top-level ResponsesAPI `client_metadata` keys, and reserved keys such as `session_id`, `thread_id`, `turn_id`, and `window_id` cannot be overridden.",

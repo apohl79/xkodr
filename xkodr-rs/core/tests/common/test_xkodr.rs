@@ -969,6 +969,7 @@ impl TestXkodr {
                     }),
                     ..Default::default()
                 },
+                required_model_provider: None,
             })
             .await?;
 

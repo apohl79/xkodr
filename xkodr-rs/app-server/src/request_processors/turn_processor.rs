@@ -511,6 +511,18 @@ impl TurnRequestProcessor {
         app_server_client_version: Option<String>,
         supports_openai_form_elicitation: bool,
     ) -> Result<TurnStartResponse, JSONRPCErrorError> {
+        let required_model_provider = if params.require_model_provider {
+            Some((
+                params.model.clone().ok_or_else(|| {
+                    invalid_request("`model` is required with `requireModelProvider`")
+                })?,
+                params.model_provider.clone().ok_or_else(|| {
+                    invalid_request("`modelProvider` is required with `requireModelProvider`")
+                })?,
+            ))
+        } else {
+            None
+        };
         let (thread_id, thread) = self.load_thread(&params.thread_id).await?;
         self.ensure_direct_input_allowed(thread.as_ref()).await?;
         self.ensure_remote_agent_ready(thread_id, thread.as_ref())
@@ -581,6 +593,7 @@ impl TurnRequestProcessor {
             responsesapi_client_metadata: params.responsesapi_client_metadata,
             additional_context,
             thread_settings,
+            required_model_provider,
         };
         let turn_id = thread
             .submit_user_input_with_client_user_message_id(

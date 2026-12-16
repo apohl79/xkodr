@@ -1,5 +1,6 @@
 use agent_client_protocol::Client;
 use agent_client_protocol::v1::ConnectionTo;
+use agent_client_protocol::v1::schema::ConfigOptionUpdate;
 use agent_client_protocol::v1::schema::ContentBlock;
 use agent_client_protocol::v1::schema::LoadSessionRequest;
 use agent_client_protocol::v1::schema::LoadSessionResponse;
@@ -8,6 +9,12 @@ use agent_client_protocol::v1::schema::NewSessionRequest;
 use agent_client_protocol::v1::schema::NewSessionResponse;
 use agent_client_protocol::v1::schema::PromptRequest;
 use agent_client_protocol::v1::schema::PromptResponse;
+use agent_client_protocol::v1::schema::SessionConfigOptionValue;
+use agent_client_protocol::v1::schema::SessionId;
+use agent_client_protocol::v1::schema::SessionNotification;
+use agent_client_protocol::v1::schema::SessionUpdate;
+use agent_client_protocol::v1::schema::SetSessionConfigOptionRequest;
+use agent_client_protocol::v1::schema::SetSessionConfigOptionResponse;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -21,8 +28,10 @@ use tokio::sync::Mutex;
 use tokio::sync::mpsc;
 use tokio::sync::watch;
 use xkodr_app_server_client::InProcessAppServerRequestHandle;
+use xkodr_app_server_protocol::AskForApproval;
 use xkodr_app_server_protocol::ClientRequest;
 use xkodr_app_server_protocol::RequestId as AppServerRequestId;
+use xkodr_app_server_protocol::SandboxMode;
 use xkodr_app_server_protocol::ServerNotification;
 use xkodr_app_server_protocol::ThreadResumeParams;
 use xkodr_app_server_protocol::ThreadResumeResponse;
@@ -35,6 +44,9 @@ use xkodr_app_server_protocol::TurnStartResponse;
 use xkodr_app_server_protocol::TurnStatus;
 use xkodr_app_server_protocol::UserInput;
 
+use super::config::Route;
+use super::config::RouteOptions;
+use super::config::native_thread_meta;
 use super::events;
 
 pub(crate) type AppEvent = ServerNotification;
@@ -48,6 +60,7 @@ pub(crate) struct ServerResolution {
 struct SessionData {
     cwd: PathBuf,
     mcp_servers: HashMap<String, Value>,
+    route: Route,
 }
 
 pub(crate) struct ActivePrompt {
@@ -115,8 +128,14 @@ impl ActivePrompt {
 
 pub(crate) struct AppState {
     request: InProcessAppServerRequestHandle,
+    default_model: String,
+    default_provider: String,
+    route_options: RouteOptions,
+    approval_policy: Option<AskForApproval>,
+    sandbox: Option<SandboxMode>,
     sessions: Mutex<HashMap<String, SessionData>>,
     active: Mutex<HashMap<String, Arc<ActivePrompt>>>,
+    transition: Mutex<()>,
     next_request_id: AtomicI64,
     plan_supported: std::sync::atomic::AtomicBool,
     pending_approvals: Mutex<HashMap<String, HashSet<AppServerRequestId>>>,
@@ -126,13 +145,24 @@ pub(crate) struct AppState {
 impl AppState {
     pub(crate) fn new(
         request: InProcessAppServerRequestHandle,
+        default_model: String,
+        default_provider: String,
+        route_options: RouteOptions,
+        approval_policy: Option<AskForApproval>,
+        sandbox: Option<SandboxMode>,
     ) -> (Self, mpsc::UnboundedReceiver<ServerResolution>) {
         let (resolution_tx, resolution_rx) = mpsc::unbounded_channel();
         (
             Self {
                 request,
+                default_model,
+                default_provider,
+                route_options,
+                approval_policy,
+                sandbox,
                 sessions: Mutex::new(HashMap::new()),
                 active: Mutex::new(HashMap::new()),
+                transition: Mutex::new(()),
                 next_request_id: AtomicI64::new(1),
                 plan_supported: std::sync::atomic::AtomicBool::new(false),
                 pending_approvals: Mutex::new(HashMap::new()),
@@ -169,20 +199,39 @@ impl AppState {
                 params: ThreadStartParams {
                     cwd: Some(request.cwd.to_string_lossy().into_owned()),
                     config: mcp_config(&mcp_servers),
+                    model: Some(self.default_model.clone()),
+                    model_provider: Some(self.default_provider.clone()),
+                    approval_policy: self.approval_policy,
+                    sandbox: self.sandbox,
+                    model_was_explicitly_selected: Some(true),
+                    require_model_provider: true,
                     ..Default::default()
                 },
             })
             .await
             .map_err(|error| format!("app server failed to create the Xkodr thread: {error}"))?;
+        if self.default_model != response.model || response.model_provider != self.default_provider
+        {
+            return Err("Xkodr did not select the configured model and provider".to_string());
+        }
+        let route = Route {
+            model: response.model,
+            provider: response.model_provider,
+        };
+        let options = self.route_options.options(&route);
+        let identity = native_thread_meta(&response.thread);
         let session_id = response.thread.id;
         self.sessions.lock().await.insert(
             session_id.clone(),
             SessionData {
                 cwd: request.cwd,
                 mcp_servers,
+                route,
             },
         );
-        Ok(NewSessionResponse::new(session_id))
+        Ok(NewSessionResponse::new(session_id)
+            .config_options(options)
+            .meta(identity))
     }
 
     pub(crate) async fn load_session(
@@ -190,11 +239,15 @@ impl AppState {
         request: LoadSessionRequest,
         connection: &ConnectionTo<Client>,
     ) -> std::result::Result<LoadSessionResponse, ()> {
+        let _transition = self.transition.lock().await;
         if !request.cwd.is_absolute() {
             return Err(());
         }
         let mcp_servers = map_mcp_servers(request.mcp_servers).map_err(|_| ())?;
         let session_id = request.session_id.to_string();
+        if self.active.lock().await.contains_key(&session_id) {
+            return Err(());
+        }
         let response: ThreadResumeResponse = self
             .request
             .request_typed(ClientRequest::ThreadResume {
@@ -203,19 +256,34 @@ impl AppState {
                     thread_id: session_id.clone(),
                     cwd: Some(request.cwd.to_string_lossy().into_owned()),
                     config: mcp_config(&mcp_servers),
+                    model: Some(self.default_model.clone()),
+                    model_provider: Some(self.default_provider.clone()),
+                    approval_policy: self.approval_policy,
+                    sandbox: self.sandbox,
+                    require_model_provider: true,
                     ..Default::default()
                 },
             })
             .await
             .map_err(|_| ())?;
-        if response.thread.id != session_id {
+        if response.thread.id != session_id
+            || self.default_model != response.model
+            || response.model_provider != self.default_provider
+        {
             return Err(());
         }
+        let route = Route {
+            model: response.model.clone(),
+            provider: response.model_provider.clone(),
+        };
+        let options = self.route_options.options(&route);
+        let identity = native_thread_meta(&response.thread);
         self.sessions.lock().await.insert(
             session_id.clone(),
             SessionData {
                 cwd: request.cwd,
                 mcp_servers,
+                route,
             },
         );
         for turn in &response.thread.turns {
@@ -223,7 +291,75 @@ impl AppState {
                 events::replay_item(connection, &session_id, turn, item).map_err(|_| ())?;
             }
         }
-        Ok(LoadSessionResponse::new())
+        Ok(LoadSessionResponse::new()
+            .config_options(options)
+            .meta(identity))
+    }
+
+    pub(crate) async fn set_config_option(
+        &self,
+        request: SetSessionConfigOptionRequest,
+    ) -> std::result::Result<SetSessionConfigOptionResponse, String> {
+        let _transition = self.transition.lock().await;
+        let session_id = request.session_id.to_string();
+        if self.active.lock().await.contains_key(&session_id) {
+            return Err("cannot change the ACP route while a prompt is running".to_string());
+        }
+        let mut session = self
+            .sessions
+            .lock()
+            .await
+            .get(&session_id)
+            .cloned()
+            .ok_or_else(|| format!("unknown Xkodr ACP session `{session_id}`"))?;
+        let SessionConfigOptionValue::ValueId { value } = request.value else {
+            return Err("ACP model and provider values must be strings".to_string());
+        };
+        let value = value.to_string();
+        match request.config_id.to_string().as_str() {
+            "model"
+                if self.route_options.models.contains(&value) || value == session.route.model =>
+            {
+                session.route.model = value;
+            }
+            "provider"
+                if self.route_options.providers.contains(&value)
+                    || value == session.route.provider =>
+            {
+                session.route.provider = value;
+            }
+            _ => return Err("unknown ACP configuration option or value".to_string()),
+        }
+        let response: ThreadResumeResponse = self
+            .request
+            .request_typed(ClientRequest::ThreadResume {
+                request_id: self.next_request_id(),
+                params: ThreadResumeParams {
+                    thread_id: session_id.clone(),
+                    cwd: Some(session.cwd.to_string_lossy().into_owned()),
+                    config: mcp_config(&session.mcp_servers),
+                    model: Some(session.route.model.clone()),
+                    model_provider: Some(session.route.provider.clone()),
+                    approval_policy: self.approval_policy,
+                    sandbox: self.sandbox,
+                    require_model_provider: true,
+                    ..Default::default()
+                },
+            })
+            .await
+            .map_err(|error| format!("Xkodr could not change the ACP route: {error}"))?;
+        if response.model != session.route.model
+            || response.model_provider != session.route.provider
+        {
+            return Err("Xkodr did not apply the selected ACP model and provider".to_string());
+        }
+        self.sessions
+            .lock()
+            .await
+            .insert(session_id, session.clone());
+        Ok(SetSessionConfigOptionResponse::new(
+            self.route_options.options(&session.route),
+        ))
     }
 
     pub(crate) async fn prompt(
@@ -232,23 +368,25 @@ impl AppState {
         connection: &ConnectionTo<Client>,
     ) -> std::result::Result<PromptResponse, String> {
         let session_id = request.session_id.to_string();
-        let session = self
-            .sessions
-            .lock()
-            .await
-            .get(&session_id)
-            .cloned()
-            .ok_or_else(|| format!("unknown Xkodr ACP session `{session_id}`"))?;
         let input = prompt_input(request.prompt)?;
         let (active, mut events_rx, mut cancel_rx) = ActivePrompt::new();
         let active = Arc::new(active);
-        {
+        let session = {
+            let _transition = self.transition.lock().await;
             let mut active_prompts = self.active.lock().await;
             if active_prompts.contains_key(&session_id) {
                 return Err("Xkodr ACP session already has a prompt in progress".to_string());
             }
+            let session = self
+                .sessions
+                .lock()
+                .await
+                .get(&session_id)
+                .cloned()
+                .ok_or_else(|| format!("unknown Xkodr ACP session `{session_id}`"))?;
             active_prompts.insert(session_id.clone(), active.clone());
-        }
+            session
+        };
         let result = self
             .run_prompt(
                 &session_id,
@@ -282,11 +420,19 @@ impl AppState {
                     thread_id: session_id.to_string(),
                     cwd: Some(session.cwd.to_string_lossy().into_owned()),
                     config: mcp_config(&session.mcp_servers),
+                    model: Some(session.route.model.clone()),
+                    model_provider: Some(session.route.provider.clone()),
+                    approval_policy: self.approval_policy,
+                    sandbox: self.sandbox,
+                    require_model_provider: true,
                     ..Default::default()
                 },
             })
             .await
             .map_err(|_| "Xkodr could not inspect the ACP session state".to_string())?;
+        if resume.model != session.route.model || resume.model_provider != session.route.provider {
+            return Err("Xkodr could not restore the selected ACP model and provider".to_string());
+        }
         if resume
             .thread
             .turns
@@ -299,6 +445,15 @@ impl AppState {
             );
         }
 
+        connection
+            .send_notification(SessionNotification::new(
+                SessionId::new(session_id),
+                SessionUpdate::ConfigOptionUpdate(ConfigOptionUpdate::new(
+                    self.route_options.options(&session.route),
+                )),
+            ))
+            .map_err(|error| format!("could not report the ACP route: {error}"))?;
+
         let started: TurnStartResponse = self
             .request
             .request_typed(ClientRequest::TurnStart {
@@ -307,6 +462,11 @@ impl AppState {
                     thread_id: session_id.to_string(),
                     input: input.to_vec(),
                     cwd: Some(session.cwd.clone()),
+                    model: Some(session.route.model),
+                    model_provider: Some(session.route.provider),
+                    approval_policy: self.approval_policy,
+                    sandbox_policy: self.sandbox.map(|_| resume.sandbox),
+                    require_model_provider: true,
                     ..Default::default()
                 },
             })
@@ -337,7 +497,7 @@ impl AppState {
                     )
                     .await
                     {
-                        return Ok(PromptResponse::new(stop_reason));
+                        return Ok(PromptResponse::new(stop_reason?));
                     }
                 }
             }
@@ -514,6 +674,7 @@ fn event_turn_id(event: &AppEvent) -> Option<String> {
         ServerNotification::ItemStarted(event) => Some(event.turn_id.clone()),
         ServerNotification::ItemCompleted(event) => Some(event.turn_id.clone()),
         ServerNotification::ThreadTokenUsageUpdated(event) => Some(event.turn_id.clone()),
+        ServerNotification::Error(event) => Some(event.turn_id.clone()),
         ServerNotification::TurnCompleted(event) => Some(event.turn.id.clone()),
         _ => None,
     }
@@ -529,6 +690,7 @@ pub(crate) fn event_thread_id(event: &AppEvent) -> Option<&str> {
         ServerNotification::ItemStarted(event) => Some(&event.thread_id),
         ServerNotification::ItemCompleted(event) => Some(&event.thread_id),
         ServerNotification::ThreadTokenUsageUpdated(event) => Some(&event.thread_id),
+        ServerNotification::Error(event) => Some(&event.thread_id),
         ServerNotification::TurnCompleted(event) => Some(&event.thread_id),
         _ => None,
     }

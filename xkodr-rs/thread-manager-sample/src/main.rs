@@ -308,6 +308,7 @@ async fn run_turn(thread: &XkodrThread, thread_id: &str, prompt: String) -> anyh
             responsesapi_client_metadata: None,
             additional_context: Default::default(),
             thread_settings: Default::default(),
+            required_model_provider: None,
         })
         .await
         .context("submit user input")?;

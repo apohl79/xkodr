@@ -179,22 +179,104 @@ async fn thread_settings_applied_event(sess: &Session) -> EventMsg {
     })
 }
 
+impl Session {
+    pub(crate) async fn set_required_model_provider_if_idle(
+        &self,
+        model: String,
+        provider: String,
+    ) -> Result<(), String> {
+        let _preparation = self.turn_preparation.lock().await;
+        let active_turn = self.active_turn.lock().await;
+        if active_turn.is_some() {
+            return Err(
+                "cannot change the required model/provider while the thread has an active turn"
+                    .to_string(),
+            );
+        }
+        if !self.has_configured_model_provider(&provider).await {
+            return Err(format!(
+                "model provider `{provider}` is not configured for this thread"
+            ));
+        }
+
+        let previous_pin = self
+            .state
+            .lock()
+            .await
+            .session_configuration
+            .original_config_do_not_use
+            .required_model_provider_pin
+            .snapshot();
+        self.replace_required_model_provider(Some(
+            xkodr_protocol::protocol::RequiredModelProvider {
+                model: model.clone(),
+                provider: provider.clone(),
+            },
+        ));
+        let updates = thread_settings_update(
+            self,
+            ThreadSettingsOverrides {
+                model: Some(model.clone()),
+                model_provider_id: Some(provider.clone()),
+                ..Default::default()
+            },
+        )
+        .await;
+        if let Err(error) = self.update_settings(updates).await {
+            self.replace_required_model_provider(previous_pin);
+            return Err(error.to_string());
+        }
+        Ok(())
+    }
+}
+
 pub(super) async fn user_input_or_turn_inner(
     sess: &Arc<Session>,
     sub_id: String,
     op: Op,
     client_user_message_id: Option<String>,
 ) {
+    let _preparation = sess.turn_preparation.lock().await;
     let Op::UserInput {
         items,
         final_output_json_schema,
         responsesapi_client_metadata,
         additional_context,
         thread_settings,
+        required_model_provider,
     } = op
     else {
         unreachable!();
     };
+    let active_turn = if required_model_provider.is_some() {
+        Some(sess.active_turn.lock().await)
+    } else {
+        None
+    };
+    if active_turn.as_ref().is_some_and(|turn| turn.is_some()) {
+        sess.send_event_raw(Event {
+            id: sub_id,
+            msg: EventMsg::Error(ErrorEvent {
+                message:
+                    "cannot change the required model/provider while the thread has an active turn"
+                        .to_string(),
+                xkodr_error_info: Some(XkodrErrorInfo::BadRequest),
+            }),
+        })
+        .await;
+        return;
+    }
+    if let Some((model, provider)) = required_model_provider.as_ref() {
+        sess.services
+            .model_client
+            .load()
+            .replace_required_model_provider(Some(
+                xkodr_protocol::protocol::RequiredModelProvider {
+                    model: model.clone(),
+                    provider: provider.clone(),
+                },
+            ));
+    }
     let explicit_route_override = thread_settings_changes_route(sess, &thread_settings).await;
     let emit_thread_settings_applied = thread_settings != ThreadSettingsOverrides::default();
     let updates = if emit_thread_settings_applied {
@@ -213,6 +295,7 @@ pub(super) async fn user_input_or_turn_inner(
         .await;
         return;
     }
+    drop(active_turn);
     if emit_thread_settings_applied {
         sess.send_event_raw_without_materializing_rollout(Event {
             id: sub_id.clone(),
@@ -558,6 +641,7 @@ pub(super) async fn user_input_or_turn_inner(
                                                         responsesapi_client_metadata.clone(),
                                                     additional_context: additional_context.clone(),
                                                     thread_settings: ThreadSettingsOverrides::default(),
+                                                    required_model_provider: required_model_provider.clone(),
                                                 },
                                                 client_user_message_id: client_user_message_id.clone(),
                                             },
@@ -783,6 +867,7 @@ pub async fn release_inter_agent_communication(
 }
 
 pub async fn run_user_shell_command(sess: &Arc<Session>, sub_id: String, command: String) {
+    let _preparation = sess.turn_preparation.lock().await;
     if let Some((turn_context, cancellation_token)) =
         sess.active_turn_context_and_cancellation_token().await
     {
@@ -1176,6 +1261,7 @@ pub async fn reload_user_config(sess: &Arc<Session>) {
 }
 
 pub async fn compact(sess: &Arc<Session>, sub_id: String) {
+    let _preparation = sess.turn_preparation.lock().await;
     let turn_context = sess.new_default_turn_with_sub_id(sub_id).await;
 
     sess.spawn_task(Arc::clone(&turn_context), Vec::new(), CompactTask)
@@ -1355,6 +1441,7 @@ pub async fn review(
     sub_id: String,
     review_request: ReviewRequest,
 ) {
+    let _preparation = sess.turn_preparation.lock().await;
     let turn_context = sess.new_default_turn_with_sub_id(sub_id.clone()).await;
     sess.maybe_emit_model_warnings_for_turn(turn_context.as_ref())
         .await;

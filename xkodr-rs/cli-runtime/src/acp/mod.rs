@@ -1,3 +1,4 @@
+mod config;
 mod events;
 mod session;
 
@@ -13,6 +14,7 @@ use agent_client_protocol::v1::schema::McpCapabilities;
 use agent_client_protocol::v1::schema::NewSessionRequest;
 use agent_client_protocol::v1::schema::PromptCapabilities;
 use agent_client_protocol::v1::schema::PromptRequest;
+use agent_client_protocol::v1::schema::SetSessionConfigOptionRequest;
 use anyhow::Context;
 use anyhow::Result;
 use std::sync::Arc;
@@ -64,6 +66,8 @@ pub(super) async fn run(
             command.shared.sandbox_mode.map(Into::into),
         )
     };
+    let session_approval_policy = approval_policy.clone().map(Into::into);
+    let session_sandbox = sandbox_mode.map(Into::into);
     let config_overrides = ConfigOverrides {
         model_was_explicitly_selected: Some(command.shared.model.is_some()),
         model: command.shared.model,
@@ -129,15 +133,57 @@ pub(super) async fn run(
     .await
     .context("failed to start the in-process app server")?;
 
-    let (state, resolutions) = session::AppState::new(client.request_handle());
+    let registry = config.model_registry.snapshot();
+    let default_model = config
+        .model
+        .clone()
+        .or_else(|| {
+            registry
+                .providers
+                .get(&config.model_provider_id)
+                .map(|provider| provider.default_model.clone())
+        })
+        .filter(|model| !model.is_empty())
+        .context("`xkodr acp` requires a configured model or `--model`")?;
+    let mut models = registry
+        .providers
+        .values()
+        .flat_map(|provider| provider.models.keys().cloned())
+        .collect::<Vec<_>>();
+    models.push(default_model.clone());
+    models.sort();
+    models.dedup();
+    let mut providers = config.model_providers.keys().cloned().collect::<Vec<_>>();
+    providers.sort();
+    let (state, resolutions) = session::AppState::new(
+        client.request_handle(),
+        default_model,
+        config.model_provider_id.clone(),
+        config::RouteOptions { models, providers },
+        session_approval_policy,
+        session_sandbox,
+    );
     let state = Arc::new(state);
     let event_client = client;
     let event_state = state.clone();
     let initialize_state = state.clone();
+    let identity = serde_json::json!({
+        "xkodr/sessionIdentity": {
+            "version": 1,
+            "sessionIdEqualsNativeThreadId": true,
+            "executablePath": std::env::current_exe().ok().map(|path| path.to_string_lossy().into_owned()),
+            "processId": std::process::id(),
+            "xkodrHome": config.xkodr_home.to_string_lossy(),
+            "attested": false,
+        }
+    })
+    .as_object()
+    .cloned();
     let new_session_state = state.clone();
     let load_session_state = state.clone();
     let prompt_state = state.clone();
     let cancel_state = state.clone();
+    let config_state = state.clone();
     Agent
         .v1()
         .name("xkodr")
@@ -158,7 +204,8 @@ pub(super) async fn run(
                 let capabilities = AgentCapabilities::new()
                     .load_session(true)
                     .mcp_capabilities(McpCapabilities::new().http(true))
-                    .prompt_capabilities(PromptCapabilities::new());
+                    .prompt_capabilities(PromptCapabilities::new())
+                    .meta(identity.clone());
                 let response = InitializeResponse::new(request.protocol_version)
                     .agent_capabilities(capabilities)
                     .agent_info(Implementation::new(
@@ -192,6 +239,20 @@ pub(super) async fn run(
                         Ok(response) => responder.respond(response)?,
                         Err(()) => responder
                             .respond_with_internal_error("Xkodr could not load the ACP session")?,
+                    }
+                    Ok(())
+                })?;
+                Ok(())
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_request(
+            async move |request: SetSessionConfigOptionRequest, responder, connection| {
+                let state = config_state.clone();
+                connection.spawn(async move {
+                    match state.set_config_option(request).await {
+                        Ok(response) => responder.respond(response)?,
+                        Err(message) => responder.respond_with_internal_error(message)?,
                     }
                     Ok(())
                 })?;

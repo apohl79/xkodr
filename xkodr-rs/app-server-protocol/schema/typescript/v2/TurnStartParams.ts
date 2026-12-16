@@ -99,4 +99,8 @@ multiAgentMode?: MultiAgentMode | null,
 /**
  * Override the model provider for this turn and subsequent turns.
  */
-modelProvider?: string | null, };
+modelProvider?: string | null,
+/**
+ * Require every model request in this thread to use the selected model and provider.
+ */
+requireModelProvider?: boolean, };

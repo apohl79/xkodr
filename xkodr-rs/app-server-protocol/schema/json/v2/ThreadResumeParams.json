@@ -95,6 +95,10 @@
         "null"
       ]
     },
+    "requireModelProvider": {
+      "description": "Require every model request in this thread to use the selected model and provider.",
+      "type": "boolean"
+    },
     "runtimeWorkspaceRoots": {
       "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
       "type": [

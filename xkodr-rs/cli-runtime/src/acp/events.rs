@@ -218,7 +218,7 @@ pub(crate) async fn send_live_update(
     session_id: &str,
     turn_id: &str,
     event: AppEvent,
-) -> Option<StopReason> {
+) -> Option<std::result::Result<StopReason, String>> {
     match event {
         ServerNotification::AgentMessageDelta(event) => {
             send_update(
@@ -292,11 +292,20 @@ pub(crate) async fn send_live_update(
             let update = UsageUpdate::new(used, size).meta(meta);
             send_update(connection, session_id, SessionUpdate::UsageUpdate(update)).ok();
         }
+        ServerNotification::Error(event) if event.turn_id == turn_id && !event.will_retry => {
+            return Some(Err(event.error.message));
+        }
         ServerNotification::TurnCompleted(event) if event.turn.id == turn_id => {
             return Some(match event.turn.status {
-                TurnStatus::Interrupted => StopReason::Cancelled,
-                TurnStatus::Completed | TurnStatus::Failed | TurnStatus::InProgress => {
-                    StopReason::EndTurn
+                TurnStatus::Interrupted => Ok(StopReason::Cancelled),
+                TurnStatus::Completed => Ok(StopReason::EndTurn),
+                TurnStatus::Failed => Err(event
+                    .turn
+                    .error
+                    .map(|error| error.message)
+                    .unwrap_or_else(|| "Xkodr prompt turn failed".to_string())),
+                TurnStatus::InProgress => {
+                    Err("Xkodr reported an incomplete prompt turn".to_string())
                 }
             });
         }

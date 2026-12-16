@@ -1148,6 +1148,7 @@ impl AppServerSession {
                     collaboration_mode,
                     multi_agent_mode: None,
                     model_provider: None,
+                    require_model_provider: false,
                 },
             })
             .await

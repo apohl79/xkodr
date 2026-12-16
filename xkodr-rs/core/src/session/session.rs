@@ -45,6 +45,7 @@ pub(crate) struct Session {
     pub(super) multi_agent_version: OnceLock<MultiAgentVersion>,
     pub(super) pending_mcp_server_refresh_config: Mutex<Option<McpServerRefreshConfig>>,
     pub(crate) active_turn: Mutex<Option<ActiveTurn>>,
+    pub(crate) turn_preparation: Mutex<()>,
     pub(crate) input_queue: InputQueue,
     pub(crate) model_router_ab: Mutex<crate::session::ab_pairs::AbPairRuntime>,
     pub(crate) model_router_script_cancellation_token: Mutex<CancellationToken>,
@@ -316,6 +317,23 @@ impl SessionConfiguration {
                 .model_provider_id
                 != model_provider_id
         {
+            if let Some(required) = next_configuration
+                .original_config_do_not_use
+                .required_model_provider_pin
+                .snapshot()
+                && (required.provider != model_provider_id
+                    || !next_configuration
+                        .original_config_do_not_use
+                        .model_providers
+                        .contains_key(&model_provider_id))
+            {
+                return Err(xkodr_core_config::config::ConstraintError::EmptyField {
+                    field_name: format!(
+                        "model provider `{model_provider_id}` does not match required ACP provider `{}`",
+                        required.provider
+                    ),
+                });
+            }
             let config = Arc::make_mut(&mut next_configuration.original_config_do_not_use);
             config.model_provider_id = model_provider_id.clone();
             config.model_fast = config.provider_fast_models.get(&model_provider_id).cloned();
@@ -503,6 +521,26 @@ async fn warm_plugins_and_skills_for_session_init(
 }
 
 impl Session {
+    pub(crate) fn replace_required_model_provider(
+        &self,
+        route: Option<xkodr_protocol::protocol::RequiredModelProvider>,
+    ) {
+        self.services
+            .model_client
+            .load()
+            .replace_required_model_provider(route);
+    }
+
+    pub(crate) async fn has_configured_model_provider(&self, provider_id: &str) -> bool {
+        self.state
+            .lock()
+            .await
+            .session_configuration
+            .original_config_do_not_use
+            .model_providers
+            .contains_key(provider_id)
+    }
+
     pub(super) fn model_client(
         auth_manager: Arc<AuthManager>,
         session_configuration: &SessionConfiguration,
@@ -532,6 +570,7 @@ impl Session {
                 .features
                 .enabled(Feature::ConcurrentReasoningSummaries),
             config.http_client_factory(),
+            config.required_model_provider_pin.clone(),
         )
     }
 
@@ -1128,6 +1167,7 @@ impl Session {
                 multi_agent_version,
                 pending_mcp_server_refresh_config: Mutex::new(None),
                 active_turn: Mutex::new(None),
+                turn_preparation: Mutex::new(()),
                 input_queue: InputQueue::new(),
                 model_router_ab: Mutex::new(crate::session::ab_pairs::AbPairRuntime::default()),
                 model_router_script_cancellation_token: Mutex::new(CancellationToken::new()),

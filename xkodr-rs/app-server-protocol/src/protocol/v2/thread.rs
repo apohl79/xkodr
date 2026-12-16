@@ -64,6 +64,10 @@ pub struct ThreadStartParams {
     pub model_was_explicitly_selected: Option<bool>,
     #[ts(optional = nullable)]
     pub model_provider: Option<String>,
+    /// Require every model request in this thread to use the selected model and provider.
+    #[experimental("thread/start.requireModelProvider")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_model_provider: bool,
     /// Allow a provider with an authoritative static model catalog to replace an unavailable
     /// requested model with its default.
     #[experimental("thread/start.allowProviderModelFallback")]
@@ -324,6 +328,11 @@ pub struct ThreadSettingsUpdatedNotification {
 /// Prefer using thread_id whenever possible.
 pub struct ThreadResumeParams {
     pub thread_id: String,
+
+    /// Require every model request in this thread to use the selected model and provider.
+    #[experimental("thread/resume.requireModelProvider")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_model_provider: bool,
 
     /// [UNSTABLE] FOR XKODR CLOUD - DO NOT USE.
     /// If specified, the thread will be resumed with the provided history

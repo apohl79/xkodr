@@ -159,6 +159,10 @@ pub struct TurnStartParams {
     /// Override the model provider for this turn and subsequent turns.
     #[ts(optional = nullable)]
     pub model_provider: Option<String>,
+    /// Require every model request in this thread to use the selected model and provider.
+    #[experimental("turn/start.requireModelProvider")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_model_provider: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]

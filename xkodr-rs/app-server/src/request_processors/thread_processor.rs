@@ -7,6 +7,7 @@ use xkodr_extension_api::ExtensionDataInit;
 use xkodr_protocol::config_types::MultiAgentMode;
 use xkodr_protocol::models::BUILT_IN_PERMISSION_PROFILE_DANGER_FULL_ACCESS;
 use xkodr_protocol::models::BUILT_IN_PERMISSION_PROFILE_WORKSPACE;
+use xkodr_protocol::protocol::RequiredModelProvider;
 use xkodr_protocol::protocol::ThreadHistoryMode;
 
 const THREAD_LIST_DEFAULT_LIMIT: usize = 25;
@@ -93,6 +94,37 @@ fn collect_resume_override_mismatches(
             ));
         }
     }
+    mismatch_details.extend(collect_resume_authority_mismatches(
+        request,
+        config_snapshot,
+    ));
+    if request.permissions.is_some() {
+        mismatch_details.push(format!(
+            "permissions override was provided and ignored while running; active={:?}",
+            config_snapshot.active_permission_profile
+        ));
+    }
+    if request.config.is_some() {
+        mismatch_details
+            .push("config overrides were provided and ignored while running".to_string());
+    }
+    if request.base_instructions.is_some() {
+        mismatch_details
+            .push("baseInstructions override was provided and ignored while running".to_string());
+    }
+    if request.developer_instructions.is_some() {
+        mismatch_details.push(
+            "developerInstructions override was provided and ignored while running".to_string(),
+        );
+    }
+    mismatch_details
+}
+
+fn collect_resume_authority_mismatches(
+    request: &ThreadResumeParams,
+    config_snapshot: &ThreadConfigSnapshot,
+) -> Vec<String> {
+    let mut mismatch_details = Vec::new();
     if let Some(requested_approval) = request.approval_policy.as_ref() {
         let active_approval: AskForApproval = config_snapshot.approval_policy.into();
         if requested_approval != &active_approval {
@@ -124,25 +156,6 @@ fn collect_resume_override_mismatches(
                 "sandbox requested={requested_sandbox:?} active={active_sandbox:?}"
             ));
         }
-    }
-    if request.permissions.is_some() {
-        mismatch_details.push(format!(
-            "permissions override was provided and ignored while running; active={:?}",
-            config_snapshot.active_permission_profile
-        ));
-    }
-    if request.config.is_some() {
-        mismatch_details
-            .push("config overrides were provided and ignored while running".to_string());
-    }
-    if request.base_instructions.is_some() {
-        mismatch_details
-            .push("baseInstructions override was provided and ignored while running".to_string());
-    }
-    if request.developer_instructions.is_some() {
-        mismatch_details.push(
-            "developerInstructions override was provided and ignored while running".to_string(),
-        );
     }
     mismatch_details
 }
@@ -211,6 +224,23 @@ fn last_routed_turn_provider(thread_history: &InitialHistory, model: &str) -> Op
             None
         }
     })
+}
+
+fn validate_required_model_provider(config: &Config) -> Result<(), JSONRPCErrorError> {
+    let Some(required) = config.required_model_provider_pin.snapshot() else {
+        return Ok(());
+    };
+    let configured_provider = config.model_providers.get(&required.provider);
+    if config.model.as_deref() != Some(required.model.as_str())
+        || config.model_provider_id != required.provider
+        || configured_provider != Some(&config.model_provider)
+    {
+        return Err(invalid_request(format!(
+            "required model/provider {}/{} is not effective in the thread configuration",
+            required.model, required.provider
+        )));
+    }
+    Ok(())
 }
 
 fn merge_rollout_resume_metadata(
@@ -1091,6 +1121,7 @@ impl ThreadRequestProcessor {
             model,
             model_was_explicitly_selected,
             model_provider,
+            require_model_provider,
             allow_provider_model_fallback,
             service_tier,
             cwd,
@@ -1113,6 +1144,11 @@ impl ThreadRequestProcessor {
             thread_source,
             environments,
         } = params;
+        if require_model_provider && (model.is_none() || model_provider.is_none()) {
+            return Err(invalid_request(
+                "`model` and `modelProvider` are required when `requireModelProvider` is true",
+            ));
+        }
         if matches!(
             history_mode,
             Some(xkodr_app_server_protocol::ThreadHistoryMode::Paginated)
@@ -1131,8 +1167,8 @@ impl ThreadRequestProcessor {
         let environments =
             resolve_turn_environment_selections(self.thread_manager.as_ref(), environments)?;
         let mut typesafe_overrides = self.build_thread_config_overrides(
-            model,
-            model_provider,
+            model.clone(),
+            model_provider.clone(),
             service_tier,
             cwd,
             runtime_workspace_roots,
@@ -1142,6 +1178,13 @@ impl ThreadRequestProcessor {
             base_instructions,
             developer_instructions,
         );
+        if require_model_provider {
+            typesafe_overrides.required_model_provider = Some(RequiredModelProvider {
+                model: model.expect("validated strict model"),
+                provider: model_provider.expect("validated strict provider"),
+            });
+            typesafe_overrides.model_was_explicitly_selected = Some(true);
+        }
         typesafe_overrides.model_was_explicitly_selected = model_was_explicitly_selected;
         typesafe_overrides.ephemeral = ephemeral;
         let listener_task_context = ListenerTaskContext {
@@ -1272,6 +1315,7 @@ impl ThreadRequestProcessor {
             .load_with_overrides(config_overrides.clone(), typesafe_overrides.clone())
             .await
             .map_err(|err| config_load_error(&err))?;
+        validate_required_model_provider(&config)?;
         if creation_id.is_some() && config.ephemeral {
             return Err(invalid_request("creationId requires a persistent thread"));
         }
@@ -3258,6 +3302,13 @@ impl ThreadRequestProcessor {
         app_server_client_version: Option<String>,
         supports_openai_form_elicitation: bool,
     ) -> Result<Option<ThreadId>, JSONRPCErrorError> {
+        if params.require_model_provider
+            && (params.model.is_none() || params.model_provider.is_none())
+        {
+            return Err(invalid_request(
+                "`model` and `modelProvider` are required when `requireModelProvider` is true",
+            ));
+        }
         if let Ok(thread_id) = ThreadId::from_string(&params.thread_id)
             && self
                 .pending_thread_unloads
@@ -3314,6 +3365,7 @@ impl ThreadRequestProcessor {
 
         let ThreadResumeParams {
             thread_id,
+            require_model_provider,
             history,
             path,
             model,
@@ -3373,8 +3425,8 @@ impl ThreadRequestProcessor {
         let history_cwd = thread_history.session_cwd();
         let runtime_workspace_roots = runtime_workspace_roots.map(resolve_runtime_workspace_roots);
         let mut typesafe_overrides = self.build_thread_config_overrides(
-            model,
-            model_provider,
+            model.clone(),
+            model_provider.clone(),
             service_tier,
             cwd,
             runtime_workspace_roots,
@@ -3384,6 +3436,13 @@ impl ThreadRequestProcessor {
             base_instructions,
             developer_instructions,
         );
+        if require_model_provider {
+            typesafe_overrides.required_model_provider = Some(RequiredModelProvider {
+                model: model.expect("validated strict model"),
+                provider: model_provider.expect("validated strict provider"),
+            });
+            typesafe_overrides.model_was_explicitly_selected = Some(true);
+        }
         let has_explicit_model_resume_override =
             has_model_resume_override(request_overrides.as_ref(), &typesafe_overrides);
         let persisted_metadata = self
@@ -3407,6 +3466,7 @@ impl ThreadRequestProcessor {
                 return Ok(None);
             }
         };
+        validate_required_model_provider(&config)?;
         if !has_explicit_model_resume_override
             && persisted_metadata
                 .as_ref()
@@ -3742,8 +3802,28 @@ impl ThreadRequestProcessor {
                     active_path.display()
                 )));
             }
-            let config_snapshot = existing_thread.config_snapshot().await;
+            let mut config_snapshot = existing_thread.config_snapshot().await;
             let mismatch_details = collect_resume_override_mismatches(params, &config_snapshot);
+            if params.require_model_provider {
+                let authority_mismatches =
+                    collect_resume_authority_mismatches(params, &config_snapshot);
+                if !authority_mismatches.is_empty() {
+                    return Err(invalid_request(format!(
+                        "cannot resume loaded thread with different authority settings: {}",
+                        authority_mismatches.join("; ")
+                    )));
+                }
+                let model = params.model.clone().expect("validated strict model");
+                let provider = params
+                    .model_provider
+                    .clone()
+                    .expect("validated strict provider");
+                existing_thread
+                    .set_required_model_provider_if_idle(model.clone(), provider.clone())
+                    .await
+                    .map_err(invalid_request)?;
+                config_snapshot = existing_thread.config_snapshot().await;
+            }
             if !mismatch_details.is_empty() {
                 let has_subscribers = !self
                     .thread_state_manager
@@ -3757,7 +3837,11 @@ impl ThreadRequestProcessor {
                 let is_running =
                     matches!(existing_thread.agent_status().await, AgentStatus::Running);
 
-                if !has_subscribers && matches!(loaded_status, ThreadStatus::Idle) && !is_running {
+                if !params.require_model_provider
+                    && !has_subscribers
+                    && matches!(loaded_status, ThreadStatus::Idle)
+                    && !is_running
+                {
                     // A loaded idle thread is only a cache entry. Shut it down
                     // before removing it so cold resume cannot duplicate a
                     // thread that timed out during shutdown.
@@ -3780,11 +3864,13 @@ impl ThreadRequestProcessor {
 
                 // Preserve rejoin semantics when another client can still observe
                 // the loaded thread or shutdown did not complete.
-                tracing::warn!(
-                    "thread/resume overrides ignored for loaded thread {}: {}",
-                    existing_thread_id,
-                    mismatch_details.join("; ")
-                );
+                if !params.require_model_provider {
+                    tracing::warn!(
+                        "thread/resume overrides ignored for loaded thread {}: {}",
+                        existing_thread_id,
+                        mismatch_details.join("; ")
+                    );
+                }
             }
             let redact_resume_payloads =
                 should_redact_thread_resume_payloads(app_server_client_name.as_deref());

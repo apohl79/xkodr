@@ -176,6 +176,7 @@ pub(crate) async fn run_xkodr_thread_one_shot(
         responsesapi_client_metadata: None,
         additional_context: Default::default(),
         thread_settings: Default::default(),
+        required_model_provider: None,
     })
     .await?;
 

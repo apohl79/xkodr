@@ -199,6 +199,16 @@ impl XkodrThread {
         self.io.submit(op).await
     }
 
+    pub async fn set_required_model_provider_if_idle(
+        &self,
+        model: String,
+        provider: String,
+    ) -> Result<(), String> {
+        self.session
+            .set_required_model_provider_if_idle(model, provider)
+            .await
+    }
+
     pub async fn interrupt(&self) {
         self.session.interrupt_task().await;
     }

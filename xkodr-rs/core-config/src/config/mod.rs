@@ -113,6 +113,8 @@ use xkodr_protocol::permissions::FileSystemSandboxPolicy;
 use xkodr_protocol::permissions::NetworkSandboxPolicy;
 use xkodr_protocol::protocol::AskForApproval;
 use xkodr_protocol::protocol::MultiAgentVersion;
+use xkodr_protocol::protocol::RequiredModelProvider;
+use xkodr_protocol::protocol::RequiredModelProviderPin;
 use xkodr_protocol::protocol::SandboxPolicy;
 pub use xkodr_thread_store::ExtraConfig;
 use xkodr_utils_absolute_path::AbsolutePathBuf;
@@ -585,6 +587,9 @@ pub struct Config {
 
     /// Info needed to make an API request to the model.
     pub model_provider: ModelProviderInfo,
+
+    /// Runtime-only shared required model/provider route, if strict routing is enabled.
+    pub required_model_provider_pin: RequiredModelProviderPin,
 
     /// User-managed provider and model settings from `$XKODR_HOME/models.json`.
     pub model_registry: SharedModelRegistry,
@@ -2309,6 +2314,8 @@ pub struct ConfigOverrides {
     pub permission_profile: Option<PermissionProfile>,
     pub default_permissions: Option<String>,
     pub model_provider: Option<String>,
+    /// Strict runtime route requested by an ACP client.
+    pub required_model_provider: Option<RequiredModelProvider>,
     pub service_tier: Option<Option<String>>,
     pub xkodr_self_exe: Option<PathBuf>,
     pub xkodr_linux_sandbox_exe: Option<PathBuf>,
@@ -2836,6 +2843,7 @@ impl Config {
             permission_profile,
             default_permissions: default_permissions_override,
             model_provider,
+            required_model_provider,
             service_tier: service_tier_override,
             xkodr_self_exe,
             xkodr_linux_sandbox_exe,
@@ -3570,6 +3578,7 @@ impl Config {
             model_provider_id,
             provider_budgets: cfg.provider_budgets.clone(),
             model_provider,
+            required_model_provider_pin: RequiredModelProviderPin::from(required_model_provider),
             model_registry,
             cwd: resolved_cwd,
             workspace_roots: workspace_roots.clone(),

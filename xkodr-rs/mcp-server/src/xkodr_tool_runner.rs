@@ -112,6 +112,7 @@ pub async fn run_xkodr_tool_session(
             responsesapi_client_metadata: None,
             additional_context: Default::default(),
             thread_settings: Default::default(),
+            required_model_provider: None,
         },
         client_user_message_id: None,
         trace: None,
@@ -163,6 +164,7 @@ pub async fn run_xkodr_tool_session_reply(
             responsesapi_client_metadata: None,
             additional_context: Default::default(),
             thread_settings: Default::default(),
+            required_model_provider: None,
         })
         .await
     {

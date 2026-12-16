@@ -94,6 +94,7 @@ use xkodr_protocol::models::plaintext_agent_message_content;
 use xkodr_protocol::openai_models::ModelInfo;
 use xkodr_protocol::openai_models::ReasoningEffort as ReasoningEffortConfig;
 use xkodr_protocol::protocol::InternalSessionSource;
+use xkodr_protocol::protocol::RequiredModelProviderPin;
 use xkodr_protocol::protocol::SessionSource;
 use xkodr_protocol::protocol::W3cTraceContext;
 use xkodr_tools::create_tools_json_for_responses_api;
@@ -180,6 +181,7 @@ fn session_telemetry_for_request(
 struct ModelClientState {
     provider: SharedModelProvider,
     provider_id: String,
+    required_model_provider_pin: RequiredModelProviderPin,
     session_source: SessionSource,
     originator: String,
     model_verbosity: Option<VerbosityConfig>,
@@ -356,6 +358,43 @@ enum WebsocketStreamOutcome {
 }
 
 impl ModelClient {
+    pub fn replace_required_model_provider(
+        &self,
+        route: Option<xkodr_protocol::protocol::RequiredModelProvider>,
+    ) {
+        self.state.required_model_provider_pin.replace(route);
+    }
+
+    fn validate_required_provider(&self) -> Result<()> {
+        if let Some(required) = self.state.required_model_provider_pin.snapshot()
+            && required.provider != self.state.provider_id
+        {
+            let required_provider = required.provider;
+            let selected_provider = &self.state.provider_id;
+            return Err(xkodr_protocol::error::XkodrErr::InvalidRequest(format!(
+                "model request rejected: required provider {required_provider} but selected {selected_provider}",
+            )));
+        }
+        Ok(())
+    }
+
+    fn validate_required_model_provider(&self, model_info: &ModelInfo) -> Result<()> {
+        self.validate_required_provider()?;
+        if let Some(required) = self.state.required_model_provider_pin.snapshot()
+            && (required.provider != self.state.provider_id || required.model != model_info.slug)
+        {
+            let required_provider = required.provider;
+            let required_model = required.model;
+            let selected_provider = &self.state.provider_id;
+            let selected_model = &model_info.slug;
+            return Err(xkodr_protocol::error::XkodrErr::InvalidRequest(format!(
+                "model request rejected: required {}/{required_model} but selected {selected_provider}/{selected_model}",
+                required_provider
+            )));
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     /// Creates a new session-scoped `ModelClient`.
     ///
@@ -390,6 +429,7 @@ impl ModelClient {
             item_ids_enabled,
             concurrent_reasoning_summaries_enabled,
             http_client_factory,
+            RequiredModelProviderPin::default(),
         )
     }
 
@@ -408,6 +448,7 @@ impl ModelClient {
         item_ids_enabled: bool,
         concurrent_reasoning_summaries_enabled: bool,
         http_client_factory: HttpClientFactory,
+        required_model_provider_pin: RequiredModelProviderPin,
     ) -> Self {
         let model_provider = create_model_provider_for_configured_id(
             provider_id.clone(),
@@ -426,6 +467,7 @@ impl ModelClient {
             item_ids_enabled,
             concurrent_reasoning_summaries_enabled,
             http_client_factory,
+            required_model_provider_pin,
         )
     }
 
@@ -442,11 +484,13 @@ impl ModelClient {
         item_ids_enabled: bool,
         concurrent_reasoning_summaries_enabled: bool,
         http_client_factory: HttpClientFactory,
+        required_model_provider_pin: RequiredModelProviderPin,
     ) -> Self {
         Self {
             state: Arc::new(ModelClientState {
                 provider: model_provider,
                 provider_id,
+                required_model_provider_pin,
                 session_source,
                 originator,
                 model_verbosity,
@@ -551,6 +595,7 @@ impl ModelClient {
         session_telemetry: &SessionTelemetry,
         responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<Vec<ResponseItem>> {
+        self.validate_required_model_provider(model_info)?;
         if prompt.input.is_empty() {
             return Ok(Vec::new());
         }
@@ -622,6 +667,7 @@ impl ModelClient {
         let client =
             ApiCompactClient::new(transport, client_setup.api_provider, client_setup.api_auth)
                 .with_telemetry(Some(request_telemetry));
+        self.validate_required_model_provider(model_info)?;
         let mut compacted_history = client
             .compact_input(
                 &payload,
@@ -1138,6 +1184,9 @@ impl ModelClientSession {
         session_telemetry: &SessionTelemetry,
         responses_metadata: &XkodrResponsesMetadata,
     ) -> std::result::Result<(), ApiError> {
+        self.client
+            .validate_required_provider()
+            .map_err(|error| ApiError::Stream(error.to_string()))?;
         if !self.client.responses_websocket_enabled() {
             return Ok(());
         }
@@ -1327,6 +1376,7 @@ impl ModelClientSession {
                 client_setup.api_auth,
             )
             .with_telemetry(Some(request_telemetry), Some(sse_telemetry));
+            self.client.validate_required_model_provider(model_info)?;
             let stream_result = client.stream_request(request, options).await;
 
             match stream_result {
@@ -1495,6 +1545,7 @@ impl ModelClientSession {
                         "websocket connection is unavailable".to_string(),
                     ))
                 })?;
+            self.client.validate_required_model_provider(model_info)?;
             let stream_result = websocket_connection
                 .stream_request(
                     ws_request,
@@ -1563,6 +1614,7 @@ impl ModelClientSession {
         service_tier: Option<String>,
         responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<()> {
+        self.client.validate_required_model_provider(model_info)?;
         if !self.client.responses_websocket_enabled() {
             return Ok(());
         }
@@ -1620,6 +1672,7 @@ impl ModelClientSession {
         service_tier: Option<String>,
         responses_metadata: &XkodrResponsesMetadata,
     ) -> Result<ResponseStream> {
+        self.client.validate_required_model_provider(model_info)?;
         let wire_api = self.client.state.provider.info().wire_api;
         match wire_api {
             WireApi::Anthropic => {

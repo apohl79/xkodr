@@ -23,6 +23,10 @@ creationId?: string | null, model?: string | null,
  */
 modelWasExplicitlySelected?: boolean | null, modelProvider?: string | null,
 /**
+ * Require every model request in this thread to use the selected model and provider.
+ */
+requireModelProvider?: boolean,
+/**
  * Allow a provider with an authoritative static model catalog to replace an unavailable
  * requested model with its default.
  */
