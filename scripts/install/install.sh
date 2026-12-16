@@ -14,6 +14,7 @@ EXPERIMENTAL_XKODR_BIN_PATH="$BIN_DIR/xkodr-experimental"
 SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session"
 EXPERIMENTAL_SESSION_CONTROL_BIN_PATH="$BIN_DIR/xkodr-session-experimental"
 REMOTE_AGENT_BIN_PATH="$BIN_DIR/xkodr-remote-agentd"
+ACP_BIN_PATH="$BIN_DIR/xkodr-acp"
 normalize_path() {
   printf '%s\n' "$1" | awk '
     {
@@ -1450,6 +1451,9 @@ install_zip_release() {
   if [ -f "$stage_release/bin/xkodr-remote-agentd" ]; then
     chmod 0755 "$stage_release/bin/xkodr-remote-agentd"
   fi
+  if [ -f "$stage_release/bin/xkodr-acp" ]; then
+    chmod 0755 "$stage_release/bin/xkodr-acp"
+  fi
   if [ -f "$stage_release/xkodr-resources/zsh/bin/zsh" ]; then
     chmod 0755 "$stage_release/xkodr-resources/zsh/bin/zsh"
   fi
@@ -1673,6 +1677,7 @@ update_visible_command() {
   tmp_session_link="$BIN_DIR/.xkodr-session.$$"
   tmp_legacy_session_link="$BIN_DIR/.xedoc-session.$$"
   tmp_remote_agent_link="$BIN_DIR/.xkodr-remote-agentd.$$"
+  tmp_acp_link="$BIN_DIR/.xkodr-acp.$$"
   tmp_legacy_remote_agent_link="$BIN_DIR/.xedoc-remote-agentd.$$"
 
   xkodr_entrypoint="$CURRENT_LINK/bin/xkodr"
@@ -1700,6 +1705,15 @@ update_visible_command() {
   elif [ "$(readlink "$REMOTE_AGENT_BIN_PATH" 2>/dev/null || true)" = \
     "$CURRENT_LINK/bin/xkodr-remote-agentd" ]; then
     rm -f "$REMOTE_AGENT_BIN_PATH"
+  fi
+  if [ -x "$CURRENT_LINK/bin/xkodr-acp" ]; then
+    replace_path_with_symlink \
+      "$ACP_BIN_PATH" \
+      "$CURRENT_LINK/bin/xkodr-acp" \
+      "$tmp_acp_link"
+  elif [ "$(readlink "$ACP_BIN_PATH" 2>/dev/null || true)" = \
+    "$CURRENT_LINK/bin/xkodr-acp" ]; then
+    rm -f "$ACP_BIN_PATH"
   fi
   # Older releases shipped a xkodr-code-mode-host symlink; drop it if stale.
   if [ "$(readlink "$BIN_DIR/xkodr-code-mode-host" 2>/dev/null || true)" = \

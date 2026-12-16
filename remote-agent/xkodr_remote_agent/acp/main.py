@@ -49,6 +49,8 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
 
 def main(arguments: list[str]) -> int:
     args = parse_args(arguments)
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     approval, sandbox = args.approval, args.sandbox
     if args.dangerously_bypass_approvals_and_sandbox:
         approval, sandbox = "never", "danger-full-access"

@@ -459,7 +459,7 @@ function Install-ZipRelease([string]$ReleaseDir, [string]$ArchivePath) {
         Remove-PathSafely $stage
         Die "Archive is missing bin\xkodr.exe."
     }
-    foreach ($relative in @("bin\xkodr-session.cmd", "bin\xkodr-remote-agentd.cmd")) {
+    foreach ($relative in @("bin\xkodr-session.cmd", "bin\xkodr-remote-agentd.cmd", "bin\xkodr-acp.cmd")) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relative) -PathType Leaf)) {
             Warn "Package has no $relative; the matching command is unavailable."
         }
@@ -648,8 +648,8 @@ function Update-CommandShims([string]$LinkPath, [string]$Suffix) {
     $xkodrPath = Join-Path $LinkPath "bin\xkodr.exe"
     Set-CommandShim "xkodr$Suffix" $xkodrPath
     Set-CommandShim "xedoc$Suffix" $xkodrPath
-    foreach ($command in @("xkodr-session", "xkodr-remote-agentd")) {
-        if ($Suffix -and $command -eq "xkodr-remote-agentd") { continue }
+    foreach ($command in @("xkodr-session", "xkodr-remote-agentd", "xkodr-acp")) {
+        if ($Suffix -and $command -in @("xkodr-remote-agentd", "xkodr-acp")) { continue }
         $target = Join-Path $LinkPath "bin\$command.cmd"
         $shim = Join-Path $BinDir "$command$Suffix.cmd"
         if (Test-Path -LiteralPath $target -PathType Leaf) {

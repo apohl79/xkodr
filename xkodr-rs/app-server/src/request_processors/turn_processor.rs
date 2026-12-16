@@ -13,10 +13,15 @@ use xkodr_skills::system_cache_root_dir;
 
 use crate::image_url::REMOTE_IMAGE_URL_ERROR;
 use crate::image_url::is_remote_image_url;
+use crate::thread_state::ThreadState;
+use crate::thread_state::TurnAdmission;
 
 #[path = "input_delivery.rs"]
 mod input_delivery;
 
+const THREAD_RESERVED_ERROR: &str =
+    "the thread is reserved by another client's exclusive turn; wait for it to finish";
+const EXCLUSIVE_ADMISSION_TIMEOUT: Duration = Duration::from_secs(30);
 const DIRECT_INPUT_TO_MULTI_AGENT_V2_SUBAGENT_ERROR: &str =
     "direct app-server input is not allowed for multi-agent v2 sub-agents";
 
@@ -251,22 +256,90 @@ impl TurnRequestProcessor {
         let thread_id = params.thread_id.clone();
         let client_id = params.client_user_message_id.clone();
         let payload = serde_json::json!({"method": "turn/start", "params": &params});
-        self.track_input(&thread_id, client_id.as_deref(), payload, async {
-            validate_user_input_image_urls(&params.input)?;
-            if let Some(environment_variables) = params.environment_variables.as_ref() {
-                validate_environment_variables(environment_variables)?;
+        let connection_id = request_id.connection_id;
+        let exclusive = params.exclusive;
+        if exclusive && !params.require_model_provider {
+            return Err(invalid_request(
+                "`exclusive` requires `requireModelProvider`",
+            ));
+        }
+        let thread_state = self.thread_state_for_input(&thread_id).await?;
+        {
+            let mut state = thread_state.lock().await;
+            let allowed = if exclusive {
+                state.reserve_turn(connection_id)
+            } else {
+                state.accepts_input_from(connection_id)
+            };
+            if !allowed {
+                return Err(invalid_request(THREAD_RESERVED_ERROR));
             }
-            self.turn_start_inner(
-                request_id,
-                params,
-                app_server_client_name,
-                app_server_client_version,
-                /*supports_openai_form_elicitation*/ supports_openai_form_elicitation,
-            )
-            .await
-        })
-        .await
-        .map(|response| Some(response.into()))
+        }
+        let result = self
+            .track_input(&thread_id, client_id.as_deref(), payload, async {
+                validate_user_input_image_urls(&params.input)?;
+                if let Some(environment_variables) = params.environment_variables.as_ref() {
+                    validate_environment_variables(environment_variables)?;
+                }
+                self.turn_start_inner(
+                    request_id,
+                    params,
+                    app_server_client_name,
+                    app_server_client_version,
+                    /*supports_openai_form_elicitation*/ supports_openai_form_elicitation,
+                )
+                .await
+            })
+            .await;
+        if exclusive && result.is_err() {
+            thread_state.lock().await.release_reservation(connection_id);
+        }
+        result.map(|response| Some(response.into()))
+    }
+
+    async fn thread_state_for_input(
+        &self,
+        thread_id: &str,
+    ) -> Result<Arc<Mutex<ThreadState>>, JSONRPCErrorError> {
+        let thread_id = ThreadId::from_string(thread_id)
+            .map_err(|err| invalid_request(format!("invalid thread id: {err}")))?;
+        Ok(self.thread_state_manager.thread_state(thread_id).await)
+    }
+
+    /// Waits for core to admit or reject an exclusive turn so the caller learns the outcome
+    /// before the response, then binds the reservation to the admitted turn.
+    async fn await_exclusive_admission(
+        &self,
+        thread_state: &Arc<Mutex<ThreadState>>,
+        connection_id: ConnectionId,
+        turn_id: &str,
+    ) -> Result<(), JSONRPCErrorError> {
+        let notify = thread_state.lock().await.admission_notify();
+        let deadline = tokio::time::Instant::now() + EXCLUSIVE_ADMISSION_TIMEOUT;
+        loop {
+            let notified = notify.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            let admission = thread_state.lock().await.take_admission(turn_id);
+            match admission {
+                Some(TurnAdmission::Accepted) => {
+                    thread_state
+                        .lock()
+                        .await
+                        .bind_reservation(connection_id, turn_id.to_string());
+                    return Ok(());
+                }
+                Some(TurnAdmission::Rejected(message)) => {
+                    return Err(invalid_request(message));
+                }
+                None => {}
+            }
+            if tokio::time::timeout_at(deadline, notified).await.is_err() {
+                return Err(internal_error(
+                    "timed out waiting for the thread to admit the exclusive turn",
+                ));
+            }
+        }
     }
 
     pub(crate) async fn thread_inject_items(
@@ -296,6 +369,15 @@ impl TurnRequestProcessor {
         let thread_id = params.thread_id.clone();
         let client_id = params.client_user_message_id.clone();
         let payload = serde_json::json!({"method": "turn/steer", "params": &params});
+        if !self
+            .thread_state_for_input(&thread_id)
+            .await?
+            .lock()
+            .await
+            .accepts_input_from(request_id.connection_id)
+        {
+            return Err(invalid_request(THREAD_RESERVED_ERROR));
+        }
         self.track_input(&thread_id, client_id.as_deref(), payload, async {
             validate_user_input_image_urls(&params.input)?;
             self.turn_steer_inner(request_id, params).await
@@ -524,6 +606,8 @@ impl TurnRequestProcessor {
             None
         };
         let (thread_id, thread) = self.load_thread(&params.thread_id).await?;
+        let exclusive = params.exclusive;
+        let params_thread_id = params.thread_id.clone();
         self.ensure_direct_input_allowed(thread.as_ref()).await?;
         self.ensure_remote_agent_ready(thread_id, thread.as_ref())
             .await?;
@@ -612,6 +696,11 @@ impl TurnRequestProcessor {
             thread.set_hook_environment_attached(true).await;
         }
 
+        if exclusive {
+            let thread_state = self.thread_state_for_input(&params_thread_id).await?;
+            self.await_exclusive_admission(&thread_state, request_id.connection_id, &turn_id)
+                .await?;
+        }
         self.outgoing
             .record_request_turn_id(&request_id, &turn_id)
             .await;

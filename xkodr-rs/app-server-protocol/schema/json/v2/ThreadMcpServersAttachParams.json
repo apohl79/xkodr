@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadMcpServersAttachParams",
+  "type": "object",
+  "required": [
+    "mcpServers",
+    "threadId"
+  ],
+  "properties": {
+    "mcpServers": {
+      "description": "MCP servers to make available to this thread only, keyed by name, in the `mcp_servers` table shape of `config.toml`. Global configuration is not modified.",
+      "type": "object",
+      "additionalProperties": true
+    },
+    "threadId": {
+      "type": "string"
+    }
+  }
+}

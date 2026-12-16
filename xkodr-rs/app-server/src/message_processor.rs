@@ -1497,6 +1497,9 @@ impl MessageProcessor {
                     .mcp_resource_read(&request_id, params)
                     .await
             }
+            ClientRequest::ThreadMcpServersAttach { params, .. } => {
+                self.mcp_processor.thread_mcp_servers_attach(params).await
+            }
             ClientRequest::McpServerToolCall { params, .. } => {
                 self.mcp_processor
                     .mcp_server_tool_call(&request_id, params)

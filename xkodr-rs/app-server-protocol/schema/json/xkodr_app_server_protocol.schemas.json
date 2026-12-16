@@ -2914,6 +2914,30 @@
             "method": {
               "type": "string",
               "enum": [
+                "thread/mcpServers/attach"
+              ],
+              "title": "Thread/mcpServers/attachRequestMethod"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/ThreadMcpServersAttachParams"
+            }
+          },
+          "title": "Thread/mcpServers/attachRequest"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "type": "string",
+              "enum": [
                 "mcpServer/tool/call"
               ],
               "title": "McpServer/tool/callRequestMethod"
@@ -12867,6 +12891,10 @@
               "$ref": "#/definitions/v2/TurnEnvironmentParams"
             }
           },
+          "exclusive": {
+            "description": "Reserve the thread for this turn. The request fails when another turn is active, and other connections cannot start or steer turns until this one ends or the reserving connection closes. Requires `requireModelProvider`.",
+            "type": "boolean"
+          },
           "input": {
             "type": "array",
             "items": {
@@ -13876,6 +13904,25 @@
             ]
           },
           "uri": {
+            "type": "string"
+          }
+        }
+      },
+      "ThreadMcpServersAttachParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ThreadMcpServersAttachParams",
+        "type": "object",
+        "required": [
+          "mcpServers",
+          "threadId"
+        ],
+        "properties": {
+          "mcpServers": {
+            "description": "MCP servers to make available to this thread only, keyed by name, in the `mcp_servers` table shape of `config.toml`. Global configuration is not modified.",
+            "type": "object",
+            "additionalProperties": true
+          },
+          "threadId": {
             "type": "string"
           }
         }
@@ -20402,6 +20449,55 @@
             "type": "array",
             "items": {
               "$ref": "#/definitions/v2/ResourceContent"
+            }
+          }
+        }
+      },
+      "ThreadMcpServerAttachState": {
+        "oneOf": [
+          {
+            "description": "The running thread already uses exactly the requested definition.",
+            "type": "string",
+            "enum": [
+              "live"
+            ]
+          },
+          {
+            "description": "The definition was queued and takes effect when the next turn starts.",
+            "type": "string",
+            "enum": [
+              "pending"
+            ]
+          }
+        ]
+      },
+      "ThreadMcpServerAttachment": {
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/definitions/v2/ThreadMcpServerAttachState"
+          }
+        }
+      },
+      "ThreadMcpServersAttachResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ThreadMcpServersAttachResponse",
+        "type": "object",
+        "required": [
+          "servers"
+        ],
+        "properties": {
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/v2/ThreadMcpServerAttachment"
             }
           }
         }

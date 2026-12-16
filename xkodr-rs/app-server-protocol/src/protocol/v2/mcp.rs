@@ -735,3 +735,38 @@ impl From<rmcp::model::CreateElicitationResult> for McpServerElicitationRequestR
         }
     }
 }
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadMcpServersAttachParams {
+    pub thread_id: String,
+    /// MCP servers to make available to this thread only, keyed by name, in the
+    /// `mcp_servers` table shape of `config.toml`. Global configuration is not modified.
+    pub mcp_servers: std::collections::HashMap<String, JsonValue>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "v2/")]
+pub enum ThreadMcpServerAttachState {
+    /// The running thread already uses exactly the requested definition.
+    Live,
+    /// The definition was queued and takes effect when the next turn starts.
+    Pending,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadMcpServerAttachment {
+    pub name: String,
+    pub state: ThreadMcpServerAttachState,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ThreadMcpServersAttachResponse {
+    pub servers: Vec<ThreadMcpServerAttachment>,
+}

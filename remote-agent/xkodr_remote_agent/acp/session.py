@@ -6,7 +6,10 @@ from dataclasses import dataclass, field
 import os
 import queue
 import threading
+import time
 from typing import Any
+
+from scripts.session_script_sdk import RpcError
 
 from .appserver import AppServerClient
 from .mapping import sandbox_matches
@@ -52,6 +55,8 @@ class Session:
     provider: str
     lock: threading.Lock = field(default_factory=threading.Lock)
     run: Run | None = None
+    pending_prompts: int = 0
+    cancel_early: bool = False
 
 
 def thread_params(options: Options, session_cwd: str, mcp: dict[str, Any]) -> dict[str, Any]:
@@ -117,26 +122,32 @@ def verify_response(
             f"requested {options.sandbox!r}",
         )
     if session.mcp:
-        loaded = _loaded_mcp_names(app, session.id)
-        missing = sorted(set(session.mcp) - loaded)
-        if missing:
-            raise AcpError(
-                -32000,
-                "the shared app-server already loaded this thread without the requested "
-                f"MCP servers {missing}; session-scoped MCP cannot be attached to a live "
-                "thread (retry after the thread unloads or start a new session)",
-            )
+        attach_mcp(app, session)
 
 
-def _loaded_mcp_names(app: AppServerClient, thread_id: str) -> set[str]:
-    names: set[str] = set()
-    cursor: str | None = None
+def attach_mcp(app: AppServerClient, session: Session) -> list[dict[str, Any]]:
+    """Attach the session's MCP servers to its live thread (no global config change).
+
+    The server rejects a name that is already configured differently. A
+    `pending` server takes effect when the next turn starts; `confirm_mcp_live`
+    checks that before the model result is accepted.
+    """
+    try:
+        return app.request(
+            "thread/mcpServers/attach",
+            {"threadId": session.id, "mcpServers": session.mcp},
+        )["servers"]
+    except RpcError as error:
+        raise AcpError(-32000, f"cannot attach session MCP servers: {error}") from error
+
+
+def confirm_mcp_live(app: AppServerClient, session: Session, timeout: float) -> None:
+    """Fail unless the running thread uses exactly the requested MCP servers."""
+    deadline = time.monotonic() + timeout
     while True:
-        params: dict[str, Any] = {"threadId": thread_id, "detail": "toolsAndAuthOnly"}
-        if cursor:
-            params["cursor"] = cursor
-        result = app.request("mcpServerStatus/list", params)
-        names.update(entry["name"] for entry in result.get("data", []))
-        cursor = result.get("nextCursor")
-        if not cursor:
-            return names
+        servers = attach_mcp(app, session)
+        if all(server["state"] == "live" for server in servers):
+            return
+        if time.monotonic() > deadline:
+            raise AcpError(-32000, "the thread did not start the requested MCP servers")
+        time.sleep(0.25)

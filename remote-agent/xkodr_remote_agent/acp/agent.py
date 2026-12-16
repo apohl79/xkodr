@@ -22,10 +22,12 @@ from .session import Session
 from .session import authority_meta
 from .session import native_thread_meta
 from .session import thread_params
+from .session import confirm_mcp_live
 from .session import verify_response
 
 PROTOCOL_VERSION = 1
 CANCEL_GRACE_SECONDS = 30.0
+MCP_LIVE_SECONDS = 15.0
 
 
 class Agent:
@@ -65,6 +67,7 @@ class Agent:
                             "error": {"code": -32700, "message": "parse error"}})
                 continue
             if "method" in message:
+                self._note_ordering(message)
                 threading.Thread(target=self._dispatch, args=(message,), daemon=True).start()
             else:
                 self._client_response(message)
@@ -72,6 +75,17 @@ class Agent:
             if session.run:
                 self.session_cancel({"sessionId": session.id})
         self.app.close()
+
+    def _note_ordering(self, message: dict[str, Any]) -> None:
+        """Track prompts and cancels in arrival order, before handler threads race."""
+        params = message.get("params") or {}
+        session = self.sessions.get(params.get("sessionId"))
+        if session is None:
+            return
+        if message["method"] == "session/prompt" and message.get("id") is not None:
+            session.pending_prompts += 1
+        elif message["method"] == "session/cancel" and session.pending_prompts:
+            session.cancel_early = True
 
     def _send(self, message: dict[str, Any]) -> None:
         text = json.dumps({"jsonrpc": "2.0", **message}, separators=(",", ":"))
@@ -170,12 +184,13 @@ class Agent:
             request["requireModelProvider"] = True
         response = self.app.request("thread/start", request)
         session = Session(response["thread"]["id"], cwd, mcp, response["model"], response["modelProvider"])
-        if (self.options.model, self.options.provider) != (None, None) and (
-            self.options.model not in (None, session.model)
-            or self.options.provider not in (None, session.provider)
-        ):
-            raise AcpError(-32000, "Xkodr did not select the requested model and provider")
-        verify_response(self.app, self.options, session, response)
+        try:
+            if self.options.model not in (None, session.model) or self.options.provider not in (None, session.provider):
+                raise AcpError(-32000, "Xkodr did not select the requested model and provider")
+            verify_response(self.app, self.options, session, response)
+        except (AcpError, RpcError):
+            self._discard_thread(session.id)
+            raise
         self.sessions[session.id] = session
         return {
             "sessionId": session.id,
@@ -190,6 +205,9 @@ class Agent:
         existing = self.sessions.get(session_id)
         if existing and existing.run:
             raise AcpError(-32000, "session has a prompt in progress")
+        if self.options.config and session_id in self.app.request("thread/loaded/list", {}).get("data", []):
+            raise AcpError(-32000, "-c overrides cannot be applied to a thread that is already "
+                                   "loaded in the shared app-server")
         request = {"threadId": session_id, **thread_params(self.options, cwd, mcp)}
         if self.options.model:
             request["model"] = self.options.model
@@ -252,11 +270,20 @@ class Agent:
 
     def session_prompt(self, params: dict[str, Any]) -> dict[str, Any]:
         session = self._session(params)
-        items = mapping.prompt_to_input(params["prompt"])
-        with session.lock:
-            if session.run:
-                raise AcpError(-32000, "session already has a prompt in progress")
-            run = session.run = Run()
+        try:
+            items = mapping.prompt_to_input(params["prompt"])
+            with session.lock:
+                if session.run:
+                    raise AcpError(-32000, "session already has a prompt in progress")
+                run = session.run = Run()
+                if session.cancel_early:
+                    run.cancel.set()
+                    session.cancel_early = False
+        finally:
+            with session.lock:
+                session.pending_prompts -= 1
+                if not session.pending_prompts:
+                    session.cancel_early = False
         try:
             return self._run_prompt(session, run, items)
         finally:
@@ -291,18 +318,29 @@ class Agent:
                                    "wait for it to finish before prompting")
         self._notify_update(session.id, {
             "sessionUpdate": "config_option_update", "configOptions": self._config_options(session)})
+        if run.cancel.is_set():
+            return {"stopReason": "cancelled"}
         turn_request: dict[str, Any] = {
             "threadId": session.id, "input": items, "cwd": session.cwd,
             "model": session.model, "modelProvider": session.provider,
-            "requireModelProvider": True,
+            "requireModelProvider": True, "exclusive": True,
         }
         if self.options.approval_policy:
             turn_request["approvalPolicy"] = self.options.approval_policy
         if self.options.sandbox:
             turn_request["sandboxPolicy"] = resume["sandbox"]
-        run.turn_id = self.app.request("turn/start", turn_request)["turn"]["id"]
+        try:
+            run.turn_id = self.app.request("turn/start", turn_request)["turn"]["id"]
+        except RpcError as error:
+            raise AcpError(-32000, f"the Xkodr thread refused the turn: {error}") from error
         if run.cancel.is_set():
             self._interrupt(session, run)
+        if session.mcp:
+            try:
+                confirm_mcp_live(self.app, session, MCP_LIVE_SECONDS)
+            except AcpError:
+                self._interrupt(session, run)
+                raise
         usage: dict[str, Any] | None = None
         failure: str | None = None
         failed_at = 0.0
@@ -387,6 +425,13 @@ class Agent:
             run.pending.discard(pending)
         outcome = None if pending.cancelled.is_set() or not response else response.get("outcome")
         self.app.respond(request_id, mapping.approval_response(method, outcome))
+
+    def _discard_thread(self, thread_id: str) -> None:
+        """Remove a thread this adapter created but could not hand to the client."""
+        try:
+            self.app.request("thread/delete", {"threadId": thread_id})
+        except RpcError as error:
+            print(f"xkodr-acp: could not discard thread {thread_id}: {error}", file=sys.stderr)
 
     # ---- helpers --------------------------------------------------------
     def _session(self, params: dict[str, Any]) -> Session:

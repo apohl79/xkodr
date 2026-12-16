@@ -163,6 +163,11 @@ pub struct TurnStartParams {
     #[experimental("turn/start.requireModelProvider")]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub require_model_provider: bool,
+    /// Reserve the thread for this turn. The request fails when another turn is
+    /// active, and other connections cannot start or steer turns until this one
+    /// ends or the reserving connection closes. Requires `requireModelProvider`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exclusive: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]

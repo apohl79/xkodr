@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ThreadMcpServersAttachResponse",
+  "type": "object",
+  "required": [
+    "servers"
+  ],
+  "properties": {
+    "servers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ThreadMcpServerAttachment"
+      }
+    }
+  },
+  "definitions": {
+    "ThreadMcpServerAttachState": {
+      "oneOf": [
+        {
+          "description": "The running thread already uses exactly the requested definition.",
+          "type": "string",
+          "enum": [
+            "live"
+          ]
+        },
+        {
+          "description": "The definition was queued and takes effect when the next turn starts.",
+          "type": "string",
+          "enum": [
+            "pending"
+          ]
+        }
+      ]
+    },
+    "ThreadMcpServerAttachment": {
+      "type": "object",
+      "required": [
+        "name",
+        "state"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/definitions/ThreadMcpServerAttachState"
+        }
+      }
+    }
+  }
+}

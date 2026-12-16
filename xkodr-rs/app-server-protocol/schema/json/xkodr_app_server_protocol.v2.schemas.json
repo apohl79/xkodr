@@ -6348,6 +6348,10 @@
             "$ref": "#/definitions/TurnEnvironmentParams"
           }
         },
+        "exclusive": {
+          "description": "Reserve the thread for this turn. The request fails when another turn is active, and other connections cannot start or steer turns until this one ends or the reserving connection closes. Requires `requireModelProvider`.",
+          "type": "boolean"
+        },
         "input": {
           "type": "array",
           "items": {
@@ -7357,6 +7361,25 @@
           ]
         },
         "uri": {
+          "type": "string"
+        }
+      }
+    },
+    "ThreadMcpServersAttachParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ThreadMcpServersAttachParams",
+      "type": "object",
+      "required": [
+        "mcpServers",
+        "threadId"
+      ],
+      "properties": {
+        "mcpServers": {
+          "description": "MCP servers to make available to this thread only, keyed by name, in the `mcp_servers` table shape of `config.toml`. Global configuration is not modified.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "threadId": {
           "type": "string"
         }
       }
@@ -13887,6 +13910,55 @@
         }
       }
     },
+    "ThreadMcpServerAttachState": {
+      "oneOf": [
+        {
+          "description": "The running thread already uses exactly the requested definition.",
+          "type": "string",
+          "enum": [
+            "live"
+          ]
+        },
+        {
+          "description": "The definition was queued and takes effect when the next turn starts.",
+          "type": "string",
+          "enum": [
+            "pending"
+          ]
+        }
+      ]
+    },
+    "ThreadMcpServerAttachment": {
+      "type": "object",
+      "required": [
+        "name",
+        "state"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/definitions/ThreadMcpServerAttachState"
+        }
+      }
+    },
+    "ThreadMcpServersAttachResponse": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ThreadMcpServersAttachResponse",
+      "type": "object",
+      "required": [
+        "servers"
+      ],
+      "properties": {
+        "servers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ThreadMcpServerAttachment"
+          }
+        }
+      }
+    },
     "McpServerToolCallResponse": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "McpServerToolCallResponse",
@@ -18043,49 +18115,6 @@
         }
       }
     },
-    "InitializeParams": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "InitializeParams",
-      "type": "object",
-      "required": [
-        "clientInfo"
-      ],
-      "properties": {
-        "capabilities": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/InitializeCapabilities"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "clientInfo": {
-          "$ref": "#/definitions/ClientInfo"
-        }
-      }
-    },
-    "FuzzyFileSearchSessionCompletedNotification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "FuzzyFileSearchSessionCompletedNotification",
-      "type": "object",
-      "required": [
-        "sessionId"
-      ],
-      "properties": {
-        "sessionId": {
-          "type": "string"
-        }
-      }
-    },
-    "FuzzyFileSearchMatchType": {
-      "type": "string",
-      "enum": [
-        "file",
-        "directory"
-      ]
-    },
     "FuzzyFileSearchSessionStopParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "FuzzyFileSearchSessionStopParams",
@@ -18099,39 +18128,40 @@
         }
       }
     },
-    "ClientInfo": {
+    "FuzzyFileSearchParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FuzzyFileSearchParams",
       "type": "object",
       "required": [
-        "name",
-        "version"
+        "query",
+        "roots"
       ],
       "properties": {
-        "name": {
-          "type": "string"
-        },
-        "title": {
+        "cancellationToken": {
           "type": [
             "string",
             "null"
           ]
         },
-        "version": {
-          "type": "string"
-        }
-      }
-    },
-    "FuzzyFileSearchSessionUpdateParams": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "FuzzyFileSearchSessionUpdateParams",
-      "type": "object",
-      "required": [
-        "query",
-        "sessionId"
-      ],
-      "properties": {
         "query": {
           "type": "string"
         },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "FuzzyFileSearchSessionCompletedNotification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FuzzyFileSearchSessionCompletedNotification",
+      "type": "object",
+      "required": [
+        "sessionId"
+      ],
+      "properties": {
         "sessionId": {
           "type": "string"
         }
@@ -18159,6 +18189,26 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "FuzzyFileSearchSessionStartParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FuzzyFileSearchSessionStartParams",
+      "type": "object",
+      "required": [
+        "roots",
+        "sessionId"
+      ],
+      "properties": {
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sessionId": {
+          "type": "string"
         }
       }
     },
@@ -18227,49 +18277,71 @@
         }
       }
     },
-    "FuzzyFileSearchSessionStartParams": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "FuzzyFileSearchSessionStartParams",
+    "ClientInfo": {
       "type": "object",
       "required": [
-        "roots",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "FuzzyFileSearchSessionUpdateParams": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FuzzyFileSearchSessionUpdateParams",
+      "type": "object",
+      "required": [
+        "query",
         "sessionId"
       ],
       "properties": {
-        "roots": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "query": {
+          "type": "string"
         },
         "sessionId": {
           "type": "string"
         }
       }
     },
-    "FuzzyFileSearchParams": {
+    "FuzzyFileSearchMatchType": {
+      "type": "string",
+      "enum": [
+        "file",
+        "directory"
+      ]
+    },
+    "InitializeParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "FuzzyFileSearchParams",
+      "title": "InitializeParams",
       "type": "object",
       "required": [
-        "query",
-        "roots"
+        "clientInfo"
       ],
       "properties": {
-        "cancellationToken": {
-          "type": [
-            "string",
-            "null"
+        "capabilities": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/InitializeCapabilities"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
-        "query": {
-          "type": "string"
-        },
-        "roots": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "clientInfo": {
+          "$ref": "#/definitions/ClientInfo"
         }
       }
     },
@@ -20877,6 +20949,30 @@
             }
           },
           "title": "McpServer/resource/readRequest"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/RequestId"
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "thread/mcpServers/attach"
+              ],
+              "title": "Thread/mcpServers/attachRequestMethod"
+            },
+            "params": {
+              "$ref": "#/definitions/ThreadMcpServersAttachParams"
+            }
+          },
+          "title": "Thread/mcpServers/attachRequest"
         },
         {
           "type": "object",

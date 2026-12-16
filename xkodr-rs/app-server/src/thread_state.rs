@@ -95,8 +95,25 @@ struct MidTurnAutoSessionNameState {
     named_turn_id: Option<String>,
 }
 
+/// Core's admission decision for a submitted turn.
+pub(crate) enum TurnAdmission {
+    Accepted,
+    Rejected(String),
+}
+
+/// Exclusive claim on a thread's turns held by one connection.
+struct TurnReservation {
+    connection_id: ConnectionId,
+    turn_id: Option<String>,
+}
+
+const MAX_TRACKED_ADMISSIONS: usize = 32;
+
 #[derive(Default)]
 pub(crate) struct ThreadState {
+    reservation: Option<TurnReservation>,
+    admissions: HashMap<String, TurnAdmission>,
+    admission_notify: Arc<tokio::sync::Notify>,
     pub(crate) pending_interrupts: PendingInterruptQueue,
     pub(crate) pending_rollbacks: Option<ConnectionRequestId>,
     pub(crate) turn_summary: TurnSummary,
@@ -171,7 +188,94 @@ impl ThreadState {
             .or_else(|| self.latest_terminal_turn.clone())
     }
 
+    /// Claims the thread for `connection_id`; fails while any reservation exists.
+    pub(crate) fn reserve_turn(&mut self, connection_id: ConnectionId) -> bool {
+        if self.reservation.is_some() {
+            return false;
+        }
+        self.admissions.clear();
+        self.reservation = Some(TurnReservation {
+            connection_id,
+            turn_id: None,
+        });
+        true
+    }
+
+    /// Returns whether `connection_id` may start or steer turns right now.
+    pub(crate) fn accepts_input_from(&self, connection_id: ConnectionId) -> bool {
+        self.reservation
+            .as_ref()
+            .is_none_or(|reservation| reservation.connection_id == connection_id)
+    }
+
+    pub(crate) fn release_reservation(&mut self, connection_id: ConnectionId) {
+        if self
+            .reservation
+            .as_ref()
+            .is_some_and(|reservation| reservation.connection_id == connection_id)
+        {
+            self.reservation = None;
+        }
+    }
+
+    pub(crate) fn admission_notify(&self) -> Arc<tokio::sync::Notify> {
+        Arc::clone(&self.admission_notify)
+    }
+
+    pub(crate) fn take_admission(&mut self, turn_id: &str) -> Option<TurnAdmission> {
+        self.admissions.remove(turn_id)
+    }
+
+    /// Ties the reservation to its admitted turn, or drops it if that turn already ended.
+    pub(crate) fn bind_reservation(&mut self, connection_id: ConnectionId, turn_id: String) {
+        if self.last_terminal_turn_id.as_deref() == Some(turn_id.as_str()) {
+            self.release_reservation(connection_id);
+        } else if let Some(reservation) = self
+            .reservation
+            .as_mut()
+            .filter(|reservation| reservation.connection_id == connection_id)
+        {
+            reservation.turn_id = Some(turn_id);
+        }
+    }
+
+    fn track_reservation_event(&mut self, event_turn_id: &str, event: &EventMsg) {
+        if self.reservation.is_none() {
+            return;
+        }
+        match event {
+            EventMsg::TurnStarted(_) => {
+                self.record_admission(event_turn_id, TurnAdmission::Accepted);
+            }
+            EventMsg::Error(error) => {
+                self.record_admission(
+                    event_turn_id,
+                    TurnAdmission::Rejected(error.message.clone()),
+                );
+            }
+            EventMsg::TurnComplete(_) | EventMsg::TurnAborted(_) => {
+                if self.reservation.as_ref().is_some_and(|reservation| {
+                    reservation.turn_id.as_deref() == Some(event_turn_id)
+                }) {
+                    self.reservation = None;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn record_admission(&mut self, turn_id: &str, admission: TurnAdmission) {
+        if self.admissions.len() >= MAX_TRACKED_ADMISSIONS {
+            self.admissions.clear();
+        }
+        self.admissions
+            .entry(turn_id.to_string())
+            .or_insert(admission);
+        self.admission_notify.notify_waiters();
+    }
+
     pub(crate) fn track_current_turn_event(&mut self, event_turn_id: &str, event: &EventMsg) {
+        self.track_reservation_event(event_turn_id, event);
         if let EventMsg::TurnStarted(payload) = event {
             self.turn_summary.started_at = payload.started_at;
             self.mid_turn_auto_session_name
@@ -692,21 +796,23 @@ impl ThreadStateManager {
     }
 
     pub(crate) async fn remove_connection(&self, connection_id: ConnectionId) -> Vec<ThreadId> {
-        {
+        let (unsubscribed_thread_ids, thread_states) = {
             let mut state = self.state.lock().await;
             state.live_connections.remove(&connection_id);
             let thread_ids = state
                 .thread_ids_by_connection
                 .remove(&connection_id)
                 .unwrap_or_default();
+            let mut thread_states = Vec::new();
             for thread_id in &thread_ids {
                 if let Some(thread_entry) = state.threads.get_mut(thread_id) {
                     thread_entry.connection_ids.remove(&connection_id);
                     thread_entry.script_connection_ids.remove(&connection_id);
                     thread_entry.update_has_connections();
+                    thread_states.push(Arc::clone(&thread_entry.state));
                 }
             }
-            thread_ids
+            let unsubscribed = thread_ids
                 .into_iter()
                 .filter(|thread_id| {
                     state.threads.get(thread_id).is_some_and(|thread_entry| {
@@ -714,8 +820,13 @@ impl ThreadStateManager {
                             && thread_entry.script_connection_ids.is_empty()
                     })
                 })
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            (unsubscribed, thread_states)
+        };
+        for thread_state in thread_states {
+            thread_state.lock().await.release_reservation(connection_id);
         }
+        unsubscribed_thread_ids
     }
 
     pub(crate) async fn subscribe_to_has_connections(

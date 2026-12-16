@@ -2617,6 +2617,30 @@
         "method": {
           "type": "string",
           "enum": [
+            "thread/mcpServers/attach"
+          ],
+          "title": "Thread/mcpServers/attachRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ThreadMcpServersAttachParams"
+        }
+      },
+      "title": "Thread/mcpServers/attachRequest"
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
             "mcpServer/tool/call"
           ],
           "title": "McpServer/tool/callRequestMethod"
@@ -9563,6 +9587,23 @@
         }
       }
     },
+    "ThreadMcpServersAttachParams": {
+      "type": "object",
+      "required": [
+        "mcpServers",
+        "threadId"
+      ],
+      "properties": {
+        "mcpServers": {
+          "description": "MCP servers to make available to this thread only, keyed by name, in the `mcp_servers` table shape of `config.toml`. Global configuration is not modified.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "threadId": {
+          "type": "string"
+        }
+      }
+    },
     "ThreadMetadataGitInfoUpdateParams": {
       "type": "object",
       "properties": {
@@ -10724,6 +10765,10 @@
           "items": {
             "$ref": "#/definitions/TurnEnvironmentParams"
           }
+        },
+        "exclusive": {
+          "description": "Reserve the thread for this turn. The request fails when another turn is active, and other connections cannot start or steer turns until this one ends or the reserving connection closes. Requires `requireModelProvider`.",
+          "type": "boolean"
         },
         "input": {
           "type": "array",

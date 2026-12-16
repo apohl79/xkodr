@@ -55,7 +55,7 @@ pub(crate) async fn queue_best_effort_refresh(
     }
 }
 
-async fn build_refresh_config(
+pub(crate) async fn build_refresh_config(
     thread: &XkodrThread,
     config_manager: &ConfigManager,
 ) -> io::Result<McpServerRefreshConfig> {

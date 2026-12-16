@@ -83,6 +83,10 @@
         "$ref": "#/definitions/TurnEnvironmentParams"
       }
     },
+    "exclusive": {
+      "description": "Reserve the thread for this turn. The request fails when another turn is active, and other connections cannot start or steer turns until this one ends or the reserving connection closes. Requires `requireModelProvider`.",
+      "type": "boolean"
+    },
     "input": {
       "type": "array",
       "items": {

@@ -189,7 +189,7 @@ check("native turn unharmed by ACP rejection (interrupted cleanly, not corrupted
       native.request("thread/read", {"threadId": sid, "includeTurns": True})["thread"]["turns"][-1]["status"] == "interrupted")
 miss = c2.call("session/load", {"sessionId": sid, "cwd": str(repo),
                                 "mcpServers": [{**mcp[0], "name": "other"}]})
-check("loading with MCP the live thread lacks fails closed", "error" in miss and "MCP" in miss["error"]["message"], str(miss))
+check("loading with extra session MCP attaches it to the live thread", "result" in miss, str(miss)[:200])
 
 # ---- continue in a fresh ACP process on same id ---------------------------
 c2.updates.clear()
@@ -215,6 +215,64 @@ c4.call("initialize", {"protocolVersion": 1})
 sandbox_probe = c4.call("session/load", {"sessionId": sid, "cwd": str(repo), "mcpServers": []})
 check("session without MCP request loads", "result" in sandbox_probe, str(sandbox_probe))
 c4.close()
+
+# ---- gap closures: live-thread MCP, exclusivity, cancel race, -c, cleanup ----
+global_mcp = [e["name"] for e in native.request("mcpServerStatus/list", {"detail": "toolsAndAuthOnly"})["data"]]
+check("session MCP never reached global config", "mcptest" not in global_mcp, str(global_mcp))
+
+nt = native.request("thread/start", {"cwd": str(repo), "sandbox": "workspace-write", "approvalPolicy": "never"})["thread"]["id"]
+native.request("turn/start", {"threadId": nt, "input": [{"type": "text", "text": "native hello", "text_elements": []}]})
+time.sleep(2)
+c5 = AcpClient(*flags)
+c5.call("initialize", {"protocolVersion": 1})
+attach = c5.call("session/load", {"sessionId": nt, "cwd": str(repo), "mcpServers": mcp})
+check("ACP attaches session MCP to a live native thread", "result" in attach, str(attach))
+r = c5.call("session/prompt", {"sessionId": nt, "prompt": [{"type": "text", "text": "ACP_CALL_MCP on native thread"}]})
+check("MCP tool runs on the native thread", r.get("result", {}).get("stopReason") == "end_turn"
+      and any("ECHO:hello-mcp" in json.dumps(u.get("rawOutput")) for u in c5.updates if u["sessionUpdate"] == "tool_call_update"), str(r))
+conflict = c5.call("session/load", {"sessionId": nt, "cwd": str(repo),
+                                    "mcpServers": [{**mcp[0], "args": [str(HERE / "mcp_echo_server.py"), "--different"]}]})
+check("same MCP name with a different definition fails closed", "error" in conflict, str(conflict))
+global_after = [e["name"] for e in native.request("mcpServerStatus/list", {"detail": "toolsAndAuthOnly"})["data"]]
+check("native/global MCP view still excludes session MCP", "mcptest" not in global_after, str(global_after))
+
+c5.updates.clear()
+rid = c5.send("session/prompt", {"sessionId": nt, "prompt": [{"type": "text", "text": "ACP_HOLD exclusive"}]})
+c5.wait_update(lambda u: u["sessionUpdate"] == "agent_message_chunk")
+def rejected(method, params):
+    try:
+        native.request(method, params)
+        return False
+    except Exception as error:
+        return "reserved" in str(error)
+check("native turn/start rejected while ACP turn holds the thread",
+      rejected("turn/start", {"threadId": nt, "input": [{"type": "text", "text": "x", "text_elements": []}]}))
+active_turn = native.request("thread/read", {"threadId": nt, "includeTurns": True})["thread"]["turns"][-1]["id"]
+check("native turn/steer rejected while ACP turn holds the thread",
+      rejected("turn/steer", {"threadId": nt, "expectedTurnId": active_turn,
+                              "input": [{"type": "text", "text": "x", "text_elements": []}]}))
+c5._write({"method": "session/cancel", "params": {"sessionId": nt}})
+check("exclusive ACP turn cancels", c5.wait(rid).get("result", {}).get("stopReason") == "cancelled")
+time.sleep(0.5)
+try:
+    native.request("turn/start", {"threadId": nt, "input": [{"type": "text", "text": "after", "text_elements": []}]})
+    freed = True
+except Exception as error:
+    freed = False
+check("reservation released after the ACP turn", freed)
+time.sleep(2)
+
+c5.updates.clear()
+rid = c5.send("session/prompt", {"sessionId": nt, "prompt": [{"type": "text", "text": "ACP_HOLD race"}]})
+c5._write({"method": "session/cancel", "params": {"sessionId": nt}})
+check("cancel sent right behind a prompt is honored", c5.wait(rid).get("result", {}).get("stopReason") == "cancelled")
+c5.close()
+
+c6 = AcpClient(*flags, "-c", "model_verbosity=\"low\"")
+c6.call("initialize", {"protocolVersion": 1})
+cfg = c6.call("session/load", {"sessionId": nt, "cwd": str(repo), "mcpServers": []})
+check("-c override on an already-loaded thread fails closed", "error" in cfg and "-c" in cfg["error"]["message"], str(cfg))
+c6.close()
 
 native.close()
 for p in procs:

@@ -74,6 +74,78 @@ impl McpRequestProcessor {
             .map(|()| None)
     }
 
+    pub(crate) async fn thread_mcp_servers_attach(
+        &self,
+        params: ThreadMcpServersAttachParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        self.attach_thread_mcp_servers(params)
+            .await
+            .map(|response| Some(response.into()))
+    }
+
+    /// Adds MCP servers to one thread without touching global configuration.
+    ///
+    /// The snapshot is queued on the thread and applied when its next turn
+    /// starts; the response reports which definitions the running thread
+    /// already uses exactly.
+    async fn attach_thread_mcp_servers(
+        &self,
+        params: ThreadMcpServersAttachParams,
+    ) -> Result<ThreadMcpServersAttachResponse, JSONRPCErrorError> {
+        let (_, thread) = self.load_thread(&params.thread_id).await?;
+        let mut overlay = HashMap::new();
+        for (name, value) in params.mcp_servers {
+            let server = serde_json::from_value::<xkodr_config::McpServerConfig>(value)
+                .map_err(|err| invalid_request(format!("invalid MCP server `{name}`: {err}")))?;
+            overlay.insert(name, server);
+        }
+        let thread_config = thread.config().await;
+        let live = xkodr_mcp::configured_mcp_servers(thread.current_mcp_runtime().await.config());
+        for (name, server) in &overlay {
+            let configured = thread_config.mcp_servers.get().get(name);
+            if configured
+                .or(live.get(name))
+                .is_some_and(|existing| existing != server)
+            {
+                return Err(invalid_request(format!(
+                    "MCP server `{name}` is already defined differently for this thread"
+                )));
+            }
+        }
+        if overlay
+            .iter()
+            .any(|(name, server)| live.get(name) != Some(server))
+        {
+            let mut refresh =
+                crate::mcp_refresh::build_refresh_config(thread.as_ref(), &self.config_manager)
+                    .await
+                    .map_err(|err| internal_error(format!("failed to build MCP config: {err}")))?;
+            let mut merged: HashMap<String, xkodr_config::McpServerConfig> =
+                serde_json::from_value(refresh.mcp_servers)
+                    .map_err(|err| internal_error(format!("failed to read MCP config: {err}")))?;
+            merged.extend(overlay.clone());
+            refresh.mcp_servers = serde_json::to_value(merged)
+                .map_err(|err| internal_error(format!("failed to write MCP config: {err}")))?;
+            thread
+                .submit(xkodr_protocol::protocol::Op::RefreshMcpServers { config: refresh })
+                .await
+                .map_err(|err| internal_error(format!("failed to queue MCP servers: {err}")))?;
+        }
+        let mut servers = overlay
+            .iter()
+            .map(|(name, server)| ThreadMcpServerAttachment {
+                name: name.clone(),
+                state: if live.get(name) == Some(server) {
+                    ThreadMcpServerAttachState::Live
+                } else {
+                    ThreadMcpServerAttachState::Pending
+                },
+            })
+            .collect::<Vec<_>>();
+        servers.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(ThreadMcpServersAttachResponse { servers })
+    }
+
     async fn mcp_server_refresh_response(
         &self,
         _params: Option<()>,

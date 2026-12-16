@@ -1088,6 +1088,12 @@ client_request_definitions! {
         response: v2::McpResourceReadResponse,
     },
 
+    ThreadMcpServersAttach => "thread/mcpServers/attach" {
+        params: v2::ThreadMcpServersAttachParams,
+        serialization: thread_id(params.thread_id),
+        response: v2::ThreadMcpServersAttachResponse,
+    },
+
     McpServerToolCall => "mcpServer/tool/call" {
         params: v2::McpServerToolCallParams,
         serialization: thread_id(params.thread_id),

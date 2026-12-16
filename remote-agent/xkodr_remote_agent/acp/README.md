@@ -21,9 +21,17 @@ with a clear error when no app-server is listening.
   `_meta["xkodr/authority"]` (new/load) report the identity, route and effective
   approval/sandbox. They are self-reported. ACP approval prompts are not an OS sandbox.
 
-Every prompt re-resumes the thread, then fails closed if the server's model, provider,
-approval policy, sandbox, or live MCP server names differ from what the session requires,
-or if another client has an active turn on the thread.
+Session-scoped MCP uses `thread/mcpServers/attach`: the servers are added to that one
+thread (new, unloaded, or already loaded by the TUI/GUI) without touching global config.
+A prompt fails unless the running thread uses exactly the requested definitions; a name
+defined differently on the thread is rejected. Servers stay on the thread until it unloads.
+
+Turns use `turn/start` with `exclusive`: the thread rejects the turn if another is active,
+and while it runs the TUI/GUI and other clients cannot start or steer turns on the thread.
+Every prompt re-resumes the thread and fails closed if the server's model, provider,
+approval policy or sandbox differ from the session's. `cwd` applies per turn. `-c` overrides
+cannot be applied to an already-loaded thread, so loading one with `-c` fails. A failed
+`session/new` deletes the thread it created.
 
 Acceptance: `functional/acp/acceptance.py XKODR_BINARY PAYLOAD.pyz WORKDIR` starts an
 isolated app-server and a localhost fake model.

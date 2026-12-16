@@ -103,4 +103,10 @@ modelProvider?: string | null,
 /**
  * Require every model request in this thread to use the selected model and provider.
  */
-requireModelProvider?: boolean, };
+requireModelProvider?: boolean,
+/**
+ * Reserve the thread for this turn. The request fails when another turn is
+ * active, and other connections cannot start or steer turns until this one
+ * ends or the reserving connection closes. Requires `requireModelProvider`.
+ */
+exclusive?: boolean, };

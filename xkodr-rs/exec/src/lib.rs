@@ -814,6 +814,7 @@ async fn run_exec_session(args: ExecRunArgs) -> anyhow::Result<()> {
                         multi_agent_mode: None,
                         model_provider: None,
                         require_model_provider: false,
+                        exclusive: false,
                     },
                 },
                 "turn/start",
