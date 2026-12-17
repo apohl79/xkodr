@@ -25,11 +25,13 @@ from .host_gui_bridge import load_bridge_config
 from .host_gui_config import HostGuiConfig
 from .host_hostname import host_hostname
 from .peer_identity import certificate_material, sign, verify
+from .peer_probe import listening_addresses
 from .peer_protocol import PeerEndpoint, canonical
 
 
 _LIMIT = 4 * 1024 * 1024
 _HOST_LIMIT = 128
+_PROBE_INTERVAL_SECONDS = 120.0
 
 
 def _der(value):
@@ -71,6 +73,7 @@ class GuiPeerTransport:
         self._lock = threading.RLock()
         self._access_clock = 0
         self._access_versions = {}
+        self._probed = {}
         if service is not None:
             service.state.pairing_scope_loader = self.pairing_scope
             service.state.pairing_device_bound = self._pairing_agent_access
@@ -451,6 +454,53 @@ class GuiPeerTransport:
             raise BrokerError.unavailable("Pair this host through the desktop UI")
         return self._request(record, "/api/agent", frame, timeout_seconds)
 
+    def _connect_direct(self, record, origin, context, timeout):
+        """Reach the paired host by pinned identity, not only by its stored name.
+
+        The stored origin can name a host that moved. Bridge relay ports
+        (50001-50010) stay on their origin so the bridge is never bypassed. TLS still verifies the
+        origin name against the pinned CA, so a fallback address that is a
+        different host fails the handshake.
+        """
+
+        port = origin.port or 443
+        if 50001 <= port <= 50010:
+            return self._wrap(origin.hostname, port, origin.hostname, context, timeout)
+        hostname = record.get("hostname")
+        names = [origin.hostname]
+        if isinstance(hostname, str) and hostname.lower() != origin.hostname.lower():
+            names.append(hostname)
+        error = None
+        for name in names:
+            try:
+                return self._wrap(name, port, origin.hostname, context, timeout)
+            except OSError as failure:
+                error = error or failure
+        now = time.monotonic()
+        with self._lock:
+            last = self._probed.get(origin.geturl())
+            if last is None or now - last >= _PROBE_INTERVAL_SECONDS:
+                self._probed[origin.geturl()] = now
+                scan = True
+            else:
+                scan = False
+        if scan:
+            for address in listening_addresses(port):
+                try:
+                    return self._wrap(address, port, origin.hostname, context, timeout)
+                except OSError:
+                    continue
+        raise error
+
+    @staticmethod
+    def _wrap(host, port, server_hostname, context, timeout):
+        transport = socket.create_connection((host, port), timeout)
+        try:
+            return context.wrap_socket(transport, server_hostname=server_hostname)
+        except OSError:
+            transport.close()
+            raise
+
     def _request(self, record, path, body, timeout):
         trust = _trust(record["trust"])
         origin = urlsplit(trust["origin"])
@@ -484,7 +534,7 @@ class GuiPeerTransport:
                 else:
                     proxy = bridge_ssh.proxy_port(self.home, origin.hostname, origin.port or 443)
                     if proxy is None:
-                        connection.connect()
+                        connection.sock = self._connect_direct(record, origin, context, timeout)
                     else:
                         with bridge_ssh.create_connection(
                             origin.hostname, origin.port or 443, timeout, proxy_port=proxy
