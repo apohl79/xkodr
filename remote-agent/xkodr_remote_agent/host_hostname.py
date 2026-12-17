@@ -7,14 +7,8 @@ import sys
 
 def host_hostname() -> str:
     hostname = socket.gethostname().rstrip(".")
-    if "." in hostname:
+    if hostname:
         return hostname
-    try:
-        qualified_hostname = socket.getfqdn(hostname).rstrip(".")
-        if "." in qualified_hostname:
-            return qualified_hostname
-    except OSError:
-        pass
     if sys.platform == "darwin":
         try:
             result = subprocess.run(

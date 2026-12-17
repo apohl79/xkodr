@@ -2,6 +2,7 @@
 
 import ipaddress
 import logging
+import socket
 import threading
 import time
 from urllib.parse import urlsplit
@@ -14,16 +15,14 @@ SERVICE_TYPE = "_xedoc-gui._tcp.local."
 
 
 def _addresses() -> tuple[bytes, ...]:
-    from ifaddr import get_adapters
-
     addresses = set()
-    for adapter in get_adapters():
-        for entry in adapter.ips:
-            address = ipaddress.ip_address(
-                entry.ip[0] if isinstance(entry.ip, tuple) else entry.ip
-            )
-            if not address.is_loopback and not address.is_unspecified:
-                addresses.add(address.packed)
+    for family, probe in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):
+        try:
+            with socket.socket(family, socket.SOCK_DGRAM) as route:
+                route.connect((probe, 9))
+                addresses.add(ipaddress.ip_address(route.getsockname()[0]).packed)
+        except OSError:
+            continue
     return tuple(sorted(addresses))
 
 
