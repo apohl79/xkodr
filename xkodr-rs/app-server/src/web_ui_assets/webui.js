@@ -980,6 +980,10 @@
           previousChunk = chunk.element;
         }
       }
+      if (time) {
+        time.hidden = ![...stored.chunks.values()].some(({ element }) =>
+          element.textContent.trim() || element.querySelector("img, svg, canvas, video, audio, hr"));
+      }
     }
     for (const [id, element] of cells) {
       if (ordinal(id) >= frame.historyTotal) {
