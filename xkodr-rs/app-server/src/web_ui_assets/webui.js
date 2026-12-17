@@ -139,6 +139,28 @@
   const pluginChecks = new Map();
   const cells = new Map();
   const htmlById = new Map();
+  function alignHistoryTimestamp(cell) {
+    const time = cell.querySelector(":scope > .history-timestamp");
+    if (!time || time.hidden || !cell.isConnected) return;
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (time.contains(node)) continue;
+      const offset = node.data.search(/\S/);
+      if (offset < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, offset);
+      range.setEnd(node, offset + 1);
+      const rect = range.getBoundingClientRect();
+      if (!rect.height) continue;
+      time.style.top = `${rect.top + rect.height / 2 - cell.getBoundingClientRect().top}px`;
+      return;
+    }
+    time.style.top = "";
+  }
+  const historyTimestampObserver = new ResizeObserver((entries) => {
+    for (const { target } of entries) alignHistoryTimestamp(target);
+  });
   const imageTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
   const pdfPreviews = new Map();
   const pendingPdfPreviews = [];
@@ -855,6 +877,7 @@
     liveOverlay = !!frame.overlay;
     const following = followingHistory;
     if (activeThread !== frame.activeThreadId || activeWidth !== frame.width) {
+      for (const element of cells.values()) historyTimestampObserver.unobserve(element);
       history.replaceChildren();
       history.append(active);
       cells.clear();
@@ -887,7 +910,9 @@
         time.title = timestamp.toLocaleString();
         time.setAttribute("aria-label", time.title);
         element.classList.add("has-timestamp");
+        historyTimestampObserver.observe(element, { box: "border-box" });
       } else {
+        historyTimestampObserver.unobserve(element);
         time?.remove();
         element.classList.remove("has-timestamp");
       }
@@ -987,6 +1012,7 @@
     }
     for (const [id, element] of cells) {
       if (ordinal(id) >= frame.historyTotal) {
+        historyTimestampObserver.unobserve(element);
         element.remove();
         cells.delete(id);
         htmlById.delete(id);
@@ -998,6 +1024,10 @@
       const expected = previous ? previous.nextSibling : history.firstChild;
       if (expected !== element) history.insertBefore(element, expected);
       previous = element;
+    }
+    for (const cell of frame.history || []) {
+      const element = cells.get(cell.id);
+      if (element) alignHistoryTimestamp(element);
     }
     historyRequest = null;
     let expectedIndex = frame.historyTotal - 1;
