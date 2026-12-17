@@ -572,10 +572,11 @@ async function savedPairings() {
       const hostname = records.find((item) => item.hostname
         && (item.storeID === record.storeID || authority && signedBy(item, authority)))?.hostname;
       group = { origin: record.origin, hostname: hostname ?? bareHostname(new URL(record.origin).hostname),
-        pairingCA: authority, origins: [], reverseAgentAccess: false };
+        pairingCA: authority, origins: [], bridgeOnly: true, reverseAgentAccess: false };
       groups.push(group);
     }
     group.origins.push(record.origin);
+    group.bridgeOnly &&= record.route === "bridge";
     group.reverseAgentAccess ||= inboundAccess.get(record.hostId) ?? record.reverseAgentAccess === true;
   }
   return groups.map(({ pairingCA: _authority, ...group }) => group);

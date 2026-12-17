@@ -114,8 +114,8 @@
           <label class="row"><input id="verified" type="checkbox"> I verified the host address and fingerprint</label>
           <p class="secondary">Pair creates a private key on this device. The key is not sent to the host or bridge.</p>
           <p class="secondary">The host owner can allow agents on this computer to start sessions within the invitation’s configured workspace scope.</p>
-          <label class="row"><input id="reverse-agent-access" type="checkbox"> Allow agents on the paired host to start and control sessions on this computer</label>
-          <p class="secondary">Off by default. This grants access to this computer’s configured workspaces and can be changed later in Manage pairings.</p>
+          <label id="reverse-agent-access-row" class="row"><input id="reverse-agent-access" type="checkbox"> Allow agents on the paired host to start and control sessions on this computer</label>
+          <p id="reverse-agent-access-note" class="secondary">Off by default. This grants access to this computer’s configured workspaces and can be changed later in Manage pairings.</p>
         </div>
         <div class="stack" data-step="3">
           <h2>This device and its agents are paired</h2>

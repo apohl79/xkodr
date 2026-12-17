@@ -115,7 +115,8 @@ async function renderPairings() {
       }
     });
     access.append(accessControl, document.createTextNode(" Allow incoming agent sessions"));
-    label.append(name, routes, access);
+    label.append(name, routes);
+    if (!host.bridgeOnly) label.append(access);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "destructive";
@@ -189,6 +190,9 @@ function renderWizard() {
   $("preview-origin").textContent = wizard.preview?.origin ?? "";
   $("preview-fingerprint").textContent = wizard.preview?.fingerprint ?? "";
   $("ssh-client-settings").hidden = wizard.step !== 2 || wizard.preview?.route !== "ssh";
+  for (const id of ["reverse-agent-access-row", "reverse-agent-access-note"]) {
+    $(id).hidden = wizard.preview?.route === "bridge";
+  }
   $("ssh-preview-target").textContent = wizard.preview?.ssh?.destination ?? "";
   $("paired-origin").textContent = wizard.url ? new URL(wizard.url).origin : "";
   if (wizard.step === 3) $("ssh-password").value = "";
@@ -272,7 +276,7 @@ $("pairing-next").addEventListener("click", async () => {
       knownHostsFile: $("ssh-known-hosts").value,
       agentPath: $("ssh-agent-socket").value,
       identitiesOnly: $("ssh-identities-only").checked,
-    }, $("reverse-agent-access").checked);
+    }, wizard.preview?.route !== "bridge" && $("reverse-agent-access").checked);
     wizard.working = false;
     if (result.error) {
       wizard.failure = result.error;
