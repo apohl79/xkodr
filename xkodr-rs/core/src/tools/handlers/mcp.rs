@@ -29,15 +29,38 @@ use xkodr_tools::mcp_tool_to_responses_api_tool;
 const LEGACY_MCP_TOOL_NAME_PREFIX: &str = "mcp__";
 const MCP_TOOL_NAME_DELIMITER: &str = "__";
 
+/// How an MCP tool is declared to the model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum McpToolNaming {
+    /// Declared inside its server namespace.
+    Namespaced,
+    /// Declared as a plain function named `<namespace>__<tool>`, for providers
+    /// that only understand flat tool lists.
+    Flat,
+}
+
 pub struct McpHandler {
     tool_info: ToolInfo,
+    tool_name: ToolName,
     spec: ToolSpec,
 }
 
 impl McpHandler {
-    pub fn new(tool_info: ToolInfo) -> Result<Self, serde_json::Error> {
-        let spec = create_tool_spec(&tool_info)?;
-        Ok(Self { tool_info, spec })
+    pub fn new(tool_info: ToolInfo, naming: McpToolNaming) -> Result<Self, serde_json::Error> {
+        let canonical_name = tool_info.canonical_tool_name();
+        let (tool_name, spec) = match naming {
+            McpToolNaming::Namespaced => (canonical_name, create_tool_spec(&tool_info)?),
+            McpToolNaming::Flat => {
+                let tool_name = ToolName::plain(join_tool_name(&canonical_name));
+                let tool = mcp_tool_to_responses_api_tool(&tool_name, &tool_info.tool)?;
+                (tool_name, ToolSpec::Function(tool))
+            }
+        };
+        Ok(Self {
+            tool_info,
+            tool_name,
+            spec,
+        })
     }
 
     fn hook_tool_name(&self) -> HookToolName {
@@ -66,7 +89,7 @@ fn ensure_mcp_prefix(name: &str) -> String {
 
 impl ToolExecutor<ToolInvocation> for McpHandler {
     fn tool_name(&self) -> ToolName {
-        self.tool_info.canonical_tool_name()
+        self.tool_name.clone()
     }
 
     fn spec(&self) -> ToolSpec {

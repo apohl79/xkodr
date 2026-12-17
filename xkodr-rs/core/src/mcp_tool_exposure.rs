@@ -7,6 +7,7 @@ use xkodr_mcp::tool_is_model_visible;
 use xkodr_tools::ToolExposure;
 
 use crate::tools::handlers::McpHandler;
+use crate::tools::handlers::McpToolNaming;
 use crate::tools::registry::CoreToolRuntime;
 use crate::tools::registry::override_tool_exposure;
 
@@ -14,6 +15,7 @@ use crate::tools::registry::override_tool_exposure;
 pub(crate) fn build_mcp_tool_runtimes(
     all_mcp_tools: &[McpToolInfo],
     search_tool_enabled: bool,
+    naming: McpToolNaming,
 ) -> Vec<Arc<dyn CoreToolRuntime>> {
     let exposure = if search_tool_enabled {
         ToolExposure::Deferred
@@ -26,7 +28,7 @@ pub(crate) fn build_mcp_tool_runtimes(
         .cloned()
         .filter_map(|tool| {
             let tool_name = tool.canonical_tool_name();
-            match McpHandler::new(tool) {
+            match McpHandler::new(tool, naming) {
                 Ok(handler) => {
                     let handler: Arc<dyn CoreToolRuntime> = Arc::new(handler);
                     Some(override_tool_exposure(handler, exposure))

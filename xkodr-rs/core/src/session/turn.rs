@@ -49,6 +49,7 @@ use crate::stream_events_utils::record_completed_response_item_with_finalized_fa
 use crate::tasks::emit_compact_metric;
 use crate::tools::ToolRouter;
 use crate::tools::context::SharedTurnDiffTracker;
+use crate::tools::handlers::McpToolNaming;
 use crate::tools::parallel::ToolCallRuntime;
 use crate::tools::registry::ToolArgumentDiffConsumer;
 use crate::tools::router::ToolRouterParams;
@@ -1184,8 +1185,16 @@ pub(crate) async fn built_tools(
         .mcp_tools()
         .or_cancel(cancellation_token)
         .await?;
-    let mcp_tool_runtimes =
-        build_mcp_tool_runtimes(all_mcp_tools, search_tool_enabled(turn_context));
+    let mcp_tool_naming = if turn_context.provider.capabilities().namespace_tools {
+        McpToolNaming::Namespaced
+    } else {
+        McpToolNaming::Flat
+    };
+    let mcp_tool_runtimes = build_mcp_tool_runtimes(
+        all_mcp_tools,
+        search_tool_enabled(turn_context),
+        mcp_tool_naming,
+    );
     Ok(Arc::new(ToolRouter::from_context(
         step_context,
         ToolRouterParams {

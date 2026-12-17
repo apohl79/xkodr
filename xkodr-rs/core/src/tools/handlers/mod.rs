@@ -37,6 +37,7 @@ pub use dynamic::DynamicToolHandler;
 pub use get_context_remaining::GetContextRemainingHandler;
 pub use get_model_router_state::Handler as GetModelRouterStateHandler;
 pub use mcp::McpHandler;
+pub use mcp::McpToolNaming;
 pub use mcp_resource::ListMcpResourceTemplatesHandler;
 pub use mcp_resource::ListMcpResourcesHandler;
 pub use mcp_resource::ReadMcpResourceHandler;
