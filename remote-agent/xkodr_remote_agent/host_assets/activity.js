@@ -50,12 +50,13 @@ window.XkodrHostActivity = class {
       completed,
       liveActive: source === "live" ? active : Boolean(previous?.liveActive),
       needsInput,
+      notify: session.notify ?? previous?.notify ?? false,
     };
     this.sessions.set(session.threadId, next);
     if (this.account && previous) {
       const kind = needsInput && !previous.needsInput ? "inputNeeded"
         : !active && previous.active ? "turnFinished" : null;
-      if (kind) {
+      if (kind && next.notify) {
         window.dispatchEvent(new CustomEvent("xkodr-activity-notification", {
           detail: { kind, username: this.account, workspaceId, threadId: session.threadId, projectName },
         }));

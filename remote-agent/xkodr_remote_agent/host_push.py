@@ -20,6 +20,7 @@ from .errors import BrokerError
 from .host_apns import HostAPNs
 from .host_outside_projects import OTHER_WORKSPACE, session_inventory
 from .host_pairing_scope import project_allowed
+from .host_workspace import NOTIFYING_CLIENTS
 from .workspaces import load_bootstrap_descriptor
 
 
@@ -338,6 +339,7 @@ class HostPush:
                     thread_id, status = params.get("threadId"), params.get("status")
                     if not isinstance(thread_id, str) or not isinstance(status, dict):
                         continue
+                    notifies = params.get("turnClient") in NOTIFYING_CLIENTS
                     previous = states.pop(thread_id, {"type": "idle"})
                     states[thread_id] = status
                     while len(states) > 1000:
@@ -349,6 +351,8 @@ class HostPush:
                     previous_input = bool(
                         waiting.intersection(previous.get("activeFlags", []))
                     )
+                    if not notifies:
+                        continue
                     if needs_input and not previous_input:
                         self._deliver(thread_id, "inputNeeded")
                     elif previous.get("type") == "active" and status.get("type") in (

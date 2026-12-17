@@ -617,6 +617,9 @@ impl TurnRequestProcessor {
         self.ensure_remote_agent_ready(thread_id, thread.as_ref())
             .await?;
         Self::validate_v2_input_limit(&params.input)?;
+        self.thread_watch_manager
+            .note_turn_client(&params_thread_id, app_server_client_name.clone())
+            .await;
         Self::set_app_server_client_info(
             thread.as_ref(),
             app_server_client_name,

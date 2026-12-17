@@ -126,6 +126,11 @@ impl ThreadWatchManager {
         self.running_turn_count_tx.subscribe()
     }
 
+    pub(crate) async fn note_turn_client(&self, thread_id: &str, client: Option<String>) {
+        self.update_runtime_for_thread(thread_id, move |runtime| runtime.turn_client = client)
+            .await;
+    }
+
     pub(crate) async fn note_turn_started(&self, thread_id: &str) {
         self.update_runtime_for_thread(thread_id, |runtime| {
             runtime.is_loaded = true;
@@ -316,6 +321,7 @@ impl ThreadWatchState {
             Some(ThreadStatusChangedNotification {
                 thread_id: thread_id.to_string(),
                 status: ThreadStatus::NotLoaded,
+                turn_client: None,
             })
         } else {
             None
@@ -397,7 +403,15 @@ impl ThreadWatchState {
             return None;
         }
 
-        Some(ThreadStatusChangedNotification { thread_id, status })
+        let turn_client = self
+            .runtime_by_thread_id
+            .get(&thread_id)
+            .and_then(|runtime| runtime.turn_client.clone());
+        Some(ThreadStatusChangedNotification {
+            thread_id,
+            status,
+            turn_client,
+        })
     }
 }
 
@@ -408,6 +422,7 @@ struct RuntimeFacts {
     pending_permission_requests: u32,
     pending_user_input_requests: u32,
     has_system_error: bool,
+    turn_client: Option<String>,
 }
 
 fn loaded_thread_status(runtime: &RuntimeFacts) -> ThreadStatus {

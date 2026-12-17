@@ -650,7 +650,7 @@ Enable `capabilities.experimentalApi` during initialization, then use `thread/li
 
 `thread/status/changed` is emitted whenever a loaded thread's status changes after it has already been introduced to the client:
 
-- Includes `threadId` and the new `status`.
+- Includes `threadId`, the new `status`, and `turnClient`: the client name that started the thread's latest `turn/start` (`null` if none, such as subagent threads).
 - Status can be `notLoaded`, `idle`, `systemError`, or `active` (with `activeFlags`; `active` implies running).
 - `thread/start`, `thread/fork`, and detached review threads do not emit a separate initial `thread/status/changed`; their `thread/started` notification already carries the current `thread.status`.
 
@@ -659,7 +659,8 @@ Enable `capabilities.experimentalApi` during initialization, then use `thread/li
   "method": "thread/status/changed",
   "params": {
     "threadId": "thr_123",
-    "status": { "type": "active", "activeFlags": [] }
+    "status": { "type": "active", "activeFlags": [] },
+    "turnClient": "xkodr-tui"
   }
 }
 ```

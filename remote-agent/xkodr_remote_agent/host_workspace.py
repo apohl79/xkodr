@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import unquote, urlsplit
@@ -150,6 +151,11 @@ def _github_repository(remote: Any) -> tuple[str, str]:
         raise BrokerError.invalid_request("GitHub repository name is invalid")
     return f"https://github.com/{owner}/{repository}", repository
 
+# App-server clients whose turns may raise desktop and phone alerts; ACP, scheduled
+# sessions and scripts stay silent.
+NOTIFYING_CLIENTS = frozenset({"xkodr-tui", "xkodr-host-gui"})
+_TURN_CLIENT_LIMIT = 1000
+
 
 class HostWorkspaces:
     def __init__(
@@ -179,6 +185,7 @@ class HostWorkspaces:
         self._closed = False
         self._live_items = _LiveTurnItems()
         self._active_turns: dict[str, str] = {}
+        self._turn_clients: OrderedDict[str, Any] = OrderedDict()
         self._lock = threading.RLock()
         self._restart_required = False
 
@@ -465,6 +472,10 @@ class HostWorkspaces:
         with self._lock:
             return bool(self._active_turns)
 
+    def notifies(self, thread_id: str) -> bool:
+        with self._lock:
+            return self._turn_clients.get(thread_id) in NOTIFYING_CLIENTS
+
     def _observe_notification(self, message: Mapping[str, Any]) -> None:
         self._live_items.observe(message)
         if message.get("method") in {
@@ -479,6 +490,12 @@ class HostWorkspaces:
         if not isinstance(params, dict):
             return
         thread_id = params.get("threadId")
+        if message.get("method") == "thread/status/changed" and isinstance(thread_id, str):
+            with self._lock:
+                self._turn_clients.pop(thread_id, None)
+                self._turn_clients[thread_id] = params.get("turnClient")
+                while len(self._turn_clients) > _TURN_CLIENT_LIMIT:
+                    self._turn_clients.popitem(last=False)
         turn = params.get("turn")
         turn_id = turn.get("id") if isinstance(turn, dict) else None
         if not isinstance(thread_id, str) or not isinstance(turn_id, str):
@@ -591,6 +608,7 @@ class HostWorkspaces:
                                 flag in ("waitingOnApproval", "waitingOnUserInput")
                                 for flag in status.get("activeFlags", [])
                             ),
+                            "notify": self.notifies(thread_id),
                             "updatedAt": updated,
                         }
                 cursor = page.get("nextCursor")
@@ -615,6 +633,7 @@ class HostWorkspaces:
                             flag in ("waitingOnApproval", "waitingOnUserInput")
                             for flag in status.get("activeFlags", [])
                         ),
+                        "notify": self.notifies(thread_id),
                         "updatedAt": updated,
                     }
             # Sessions in a linked worktree belong to its main project, as in project_sessions.
@@ -958,6 +977,7 @@ class HostWorkspaces:
                                     flag in ("waitingOnApproval", "waitingOnUserInput")
                                     for flag in status.get("activeFlags", [])
                                 ),
+                                "notify": self.notifies(thread_id),
                             }
                         )
                     cursor = page.get("nextCursor")
@@ -1004,6 +1024,7 @@ class HostWorkspaces:
                                 flag in ("waitingOnApproval", "waitingOnUserInput")
                                 for flag in status.get("activeFlags", [])
                             ),
+                            "notify": self.notifies(thread_id),
                         }
                     )
                     if len(sessions) >= 500:

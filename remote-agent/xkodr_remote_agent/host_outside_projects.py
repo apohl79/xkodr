@@ -171,6 +171,7 @@ def session_inventory(service, username: str, roots: dict, *, include_outside: b
                     flag in ("waitingOnApproval", "waitingOnUserInput")
                     for flag in status.get("activeFlags", [])
                 ),
+                "notify": service.notifies(thread_id),
                 "updatedAt": updated,
             }
         )

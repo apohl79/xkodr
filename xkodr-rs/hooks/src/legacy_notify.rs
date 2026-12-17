@@ -9,6 +9,10 @@ use crate::HookPayload;
 use crate::HookResult;
 use crate::command_from_argv;
 
+/// App-server clients whose turns run the legacy notify program. Turns from other clients (ACP,
+/// scheduled sessions, scripts) stay silent.
+const NOTIFYING_CLIENTS: [&str; 2] = ["xkodr-tui", "xkodr-host-gui"];
+
 /// Legacy notify payload appended as the final argv argument for backward compatibility.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
@@ -47,6 +51,13 @@ pub fn notify_hook(argv: Vec<String>) -> Hook {
         func: Arc::new(move |payload: &HookPayload| {
             let argv = Arc::clone(&argv);
             Box::pin(async move {
+                if !payload
+                    .client
+                    .as_deref()
+                    .is_some_and(|client| NOTIFYING_CLIENTS.contains(&client))
+                {
+                    return HookResult::Success;
+                }
                 let mut command = match command_from_argv(&argv) {
                     Some(command) => command,
                     None => return HookResult::Success,

@@ -5931,6 +5931,13 @@
         },
         "threadId": {
           "type": "string"
+        },
+        "turnClient": {
+          "description": "Name of the client that started the thread's latest `turn/start`, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
