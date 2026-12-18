@@ -20,6 +20,9 @@ with a clear error when no app-server is listening.
   `--role-instructions TEXT` or `--role-instructions-file PATH`; a `session/new` or
   `session/load` `_meta["xkodr/roleInstructions"]` string overrides it. They do not survive a
   reload, so send them on every `session/load`. Not a `-c` key.
+- `session/new` and `session/load` accept `_meta["xkodr/sessionName"]` as a non-empty
+  string. It sets the persistent native thread title using `thread/name/set`, independently
+  of role instructions. Omit it to preserve the existing title.
 - Approvals (command, file change, MCP tool) → `session/request_permission`.
 - `configOptions` expose model/provider pairs together in model option values (a JSON
   `[provider, model]` pair); the provider option is derived from those routes. Built-in

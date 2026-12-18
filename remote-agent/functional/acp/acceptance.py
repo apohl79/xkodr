@@ -319,6 +319,51 @@ def role_seen(text):
     entry = next(e for e in reversed(entries) if e["text"].startswith(text) and e["developer"])
     return entry["developer"][-1] if entry["developer"] else None
 
+# ---- native title metadata without a turn ---------------------------------
+name_client = AcpClient(*flags)
+name_client.call("initialize", {"protocolVersion": 1})
+created = name_client.call("session/new", {
+    "cwd": str(repo), "_meta": {"xkodr/sessionName": "@team-lead-1288",
+                               "xkodr/roleInstructions": "ROLE_NAME_NEW"}})
+name_sid = created.get("result", {}).get("sessionId")
+check("named session keeps its native thread id", name_sid and
+      created["result"]["_meta"]["xkodr/nativeThread"]["threadId"] == name_sid, str(created))
+name_thread = native.request("thread/read", {"threadId": name_sid, "includeTurns": True})["thread"]
+check("new name is persisted without a turn", name_thread["name"] == "@team-lead-1288"
+      and not name_thread["turns"], str(name_thread))
+name_prompt = name_client.call("session/prompt", {
+    "sessionId": name_sid, "prompt": [{"type": "text", "text": "ROLE_NAME_PROBE"}]})
+name_list = native.request("thread/list", {})["data"]
+check("named session appears in native list after a normal prompt",
+      name_prompt.get("result", {}).get("stopReason") == "end_turn" and
+      any(t["id"] == name_sid and t["name"] == "@team-lead-1288" for t in name_list))
+check("name and role metadata coexist", role_seen("ROLE_NAME_PROBE") == "ROLE_NAME_NEW")
+name_client.close()
+name_client = AcpClient(*flags)
+name_client.call("initialize", {"protocolVersion": 1})
+loaded_name = name_client.call("session/load", {
+    "sessionId": name_sid, "cwd": str(repo),
+    "_meta": {"xkodr/sessionName": "@team-lead-renamed", "xkodr/roleInstructions": "ROLE_NAME_LOAD"}})
+name_thread = native.request("thread/read", {"threadId": name_sid, "includeTurns": True})["thread"]
+check("load renames the already-loaded native thread without a turn",
+      loaded_name.get("result", {}).get("_meta", {}).get("xkodr/nativeThread", {}).get("threadId") == name_sid
+      and name_thread["id"] == name_sid and name_thread["name"] == "@team-lead-renamed"
+      and len(name_thread["turns"]) == 1 and any(
+          t["id"] == name_sid and t["name"] == "@team-lead-renamed"
+          for t in native.request("thread/list", {})["data"]), str(loaded_name))
+name_client.call("session/prompt", {
+    "sessionId": name_sid, "prompt": [{"type": "text", "text": "ROLE_NAME_LOAD_PROBE"}]})
+check("load name and role metadata coexist", role_seen("ROLE_NAME_LOAD_PROBE") == "ROLE_NAME_LOAD")
+untouched = name_client.call("session/load", {"sessionId": name_sid, "cwd": str(repo)})
+check("load without metadata preserves the title", "result" in untouched and
+      native.request("thread/read", {"threadId": name_sid})["thread"]["name"] == "@team-lead-renamed")
+for invalid in (5, "  "):
+    bad_name = name_client.call("session/load", {
+        "sessionId": name_sid, "cwd": str(repo), "_meta": {"xkodr/sessionName": invalid}})
+    check("invalid name is rejected without changing the title", bad_name.get("error", {}).get("code") == -32602 and
+          native.request("thread/read", {"threadId": name_sid})["thread"]["name"] == "@team-lead-renamed", str(bad_name))
+name_client.close()
+
 c8 = AcpClient(*flags, "--role-instructions", "ROLE_FROM_FLAG")
 c8.call("initialize", {"protocolVersion": 1})
 r8 = c8.call("session/new", {"cwd": str(repo), "mcpServers": []})["result"]["sessionId"]

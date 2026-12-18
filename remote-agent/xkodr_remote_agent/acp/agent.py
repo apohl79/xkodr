@@ -215,7 +215,15 @@ class Agent:
         if role is not None:
             request["roleInstructions"] = role
 
+    def _session_name(self, params: dict[str, Any]) -> str | None:
+        meta = params.get("_meta")
+        name = meta.get("xkodr/sessionName") if isinstance(meta, dict) else None
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise AcpError(-32602, '_meta["xkodr/sessionName"] must be a non-empty string')
+        return name
+
     def session_new(self, params: dict[str, Any]) -> dict[str, Any]:
+        name = self._session_name(params)
         cwd = self._cwd(params)
         mcp = mapping.mcp_servers_to_config(params.get("mcpServers", []))
         request = thread_params(self.options, cwd, mcp)
@@ -245,6 +253,8 @@ class Agent:
                     f"{self.options.provider or session.provider}/{self.options.model or session.model}",
                 )
             verify_response(self.app, self.options, session, response)
+            if name is not None:
+                self.app.request("thread/name/set", {"threadId": session.id, "name": name})
         except (AcpError, RpcError):
             self._discard_thread(session.id)
             raise
@@ -256,6 +266,7 @@ class Agent:
         }
 
     def session_load(self, params: dict[str, Any]) -> dict[str, Any]:
+        name = self._session_name(params)
         cwd = self._cwd(params)
         mcp = mapping.mcp_servers_to_config(params.get("mcpServers", []))
         session_id = params["sessionId"]
@@ -294,6 +305,8 @@ class Agent:
                 f"{self.options.provider or session.provider}/{self.options.model or session.model}",
             )
         verify_response(self.app, self.options, session, response)
+        if name is not None:
+            self.app.request("thread/name/set", {"threadId": session_id, "name": name})
         self.sessions[session_id] = session
         for turn in response["thread"].get("turns", []):
             for item in turn.get("items", []):
