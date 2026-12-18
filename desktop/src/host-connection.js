@@ -123,7 +123,12 @@ class HostConnection {
       },
     });
     this.window.removeMenu();
-    this.window.on("page-title-updated", (event) => event.preventDefault());
+    this.window.on("page-title-updated", (event, title) => {
+      event.preventDefault();
+      if (!this.isLocalHost && title.startsWith("Xkodr - ") && title.length > 8) {
+        this.window.setTitle(title.slice(8));
+      }
+    });
     this.contents = this.window.webContents;
     this.contents.on("before-input-event", (event, input) => {
       const modifier = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
