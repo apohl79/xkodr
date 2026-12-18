@@ -104,6 +104,9 @@ pub struct ThreadStartParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Session-only role instructions, limited to 10,000 UTF-8 bytes.
+    #[ts(optional = nullable)]
+    pub role_instructions: Option<String>,
     /// @deprecated Ignored. Use Ultra reasoning effort for proactive multi-agent behavior.
     #[experimental("thread/start.multiAgentMode")]
     #[ts(optional = nullable)]
@@ -249,6 +252,16 @@ pub struct ThreadSettingsUpdateParams {
     )]
     #[ts(optional = nullable)]
     pub service_tier: Option<Option<String>>,
+    /// Set session-only role instructions, or clear them with `null`.
+    /// Omission leaves them unchanged. Maximum 10,000 UTF-8 bytes.
+    #[serde(
+        default,
+        deserialize_with = "crate::protocol::serde_helpers::deserialize_double_option",
+        serialize_with = "crate::protocol::serde_helpers::serialize_double_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[ts(optional = nullable)]
+    pub role_instructions: Option<Option<String>>,
     /// Override the reasoning effort for subsequent turns.
     #[ts(optional = nullable)]
     pub effort: Option<ReasoningEffort>,
@@ -277,7 +290,11 @@ pub struct ThreadSettingsUpdateParams {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
-pub struct ThreadSettingsUpdateResponse {}
+pub struct ThreadSettingsUpdateResponse {
+    /// Whether this request applied a role-instructions update.
+    #[serde(default)]
+    pub role_instructions_applied: bool,
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS, ExperimentalApi)]
 #[serde(rename_all = "camelCase")]
@@ -388,6 +405,9 @@ pub struct ThreadResumeParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Session-only role instructions, limited to 10,000 UTF-8 bytes.
+    #[ts(optional = nullable)]
+    pub role_instructions: Option<String>,
     /// When true, return only thread metadata and live-resume state without
     /// populating `thread.turns`. This is useful when the client plans to call
     /// `thread/turns/list` immediately after resuming.
@@ -571,6 +591,9 @@ pub struct ThreadForkParams {
     pub base_instructions: Option<String>,
     #[ts(optional = nullable)]
     pub developer_instructions: Option<String>,
+    /// Session-only role instructions, limited to 10,000 UTF-8 bytes.
+    #[ts(optional = nullable)]
+    pub role_instructions: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ephemeral: bool,
     /// Optional client-supplied analytics source classification for this forked thread.

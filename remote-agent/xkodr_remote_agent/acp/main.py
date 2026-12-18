@@ -44,6 +44,11 @@ def parse_args(arguments: list[str]) -> argparse.Namespace:
     parser.add_argument("-c", "--config", dest="config", action="append", default=[],
                         type=_config_override, metavar="key=value",
                         help="thread config override (TOML value)")
+    role = parser.add_mutually_exclusive_group()
+    role.add_argument("--role-instructions", metavar="TEXT",
+                      help="default session-scoped role instructions for every session")
+    role.add_argument("--role-instructions-file", type=Path, metavar="PATH",
+                      help="read the default role instructions from a UTF-8 file")
     return parser.parse_args(arguments)
 
 
@@ -54,12 +59,20 @@ def main(arguments: list[str]) -> int:
     approval, sandbox = args.approval, args.sandbox
     if args.dangerously_bypass_approvals_and_sandbox:
         approval, sandbox = "never", "danger-full-access"
+    role_instructions = args.role_instructions
+    if args.role_instructions_file:
+        try:
+            role_instructions = args.role_instructions_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"xkodr-acp: cannot read role instructions: {error}", file=sys.stderr)
+            return 1
     options = Options(
         model=args.model,
         provider=args.model_provider,
         approval_policy=approval,
         sandbox=sandbox,
         config=dict(args.config),
+        role_instructions=role_instructions,
     )
     try:
         app = AppServerClient.connect(

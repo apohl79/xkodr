@@ -820,12 +820,15 @@ async fn maybe_run_model_switch_request_baseline_compact(
         .clone_history()
         .await
         .for_prompt(&turn_context.model_info.input_modalities);
-    let prompt = build_prompt(
+    let mut prompt = build_prompt(
         input,
         router.as_ref(),
         turn_context,
         Session::base_instructions_for_turn(turn_context),
     );
+    prompt.role_instructions = sess.role_instructions().await.map(|instructions| {
+        ContextualUserFragment::into(crate::context::RoleInstructions(instructions))
+    });
     let Some(estimated_request_tokens) = prompt.estimated_request_token_count(
         &turn_context.model_info,
         crate::context_manager::estimate_item_token_count,
@@ -1056,6 +1059,7 @@ pub(crate) fn build_prompt(
         tools: router.model_visible_specs(),
         parallel_tool_calls: turn_context.model_info.supports_parallel_tool_calls,
         base_instructions,
+        role_instructions: None,
         output_schema: turn_context.final_output_json_schema.clone(),
         output_schema_strict: true,
     }
@@ -1109,12 +1113,15 @@ async fn run_sampling_request(
                 .await
                 .for_prompt(&turn_context.model_info.input_modalities)
         };
-        let prompt = build_prompt(
+        let mut prompt = build_prompt(
             prompt_input,
             router.as_ref(),
             turn_context.as_ref(),
             base_instructions.clone(),
         );
+        prompt.role_instructions = sess.role_instructions().await.map(|instructions| {
+            ContextualUserFragment::into(crate::context::RoleInstructions(instructions))
+        });
         let err = match try_run_sampling_request(
             tool_runtime.clone(),
             Arc::clone(&sess),

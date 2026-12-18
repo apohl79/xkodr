@@ -120,6 +120,17 @@ fn collect_resume_override_mismatches(
     mismatch_details
 }
 
+pub(super) fn validate_role_instructions(
+    role_instructions: Option<&str>,
+) -> Result<(), JSONRPCErrorError> {
+    if role_instructions.is_some_and(|instructions| instructions.len() > 10_000) {
+        return Err(invalid_request(
+            "roleInstructions must not exceed 10,000 UTF-8 bytes",
+        ));
+    }
+    Ok(())
+}
+
 fn collect_resume_authority_mismatches(
     request: &ThreadResumeParams,
     config_snapshot: &ThreadConfigSnapshot,
@@ -1133,6 +1144,7 @@ impl ThreadRequestProcessor {
             service_name,
             base_instructions,
             developer_instructions,
+            role_instructions,
             dynamic_tools,
             selected_capability_roots,
             mock_experimental_field: _mock_experimental_field,
@@ -1144,6 +1156,7 @@ impl ThreadRequestProcessor {
             thread_source,
             environments,
         } = params;
+        validate_role_instructions(role_instructions.as_deref())?;
         if require_model_provider && (model.is_none() || model_provider.is_none()) {
             return Err(invalid_request(
                 "`model` and `modelProvider` are required when `requireModelProvider` is true",
@@ -1217,6 +1230,7 @@ impl ThreadRequestProcessor {
                 supports_openai_form_elicitation,
                 config,
                 typesafe_overrides,
+                role_instructions,
                 dynamic_tools,
                 selected_capability_roots.unwrap_or_default(),
                 history_mode.map(Into::into),
@@ -1296,6 +1310,7 @@ impl ThreadRequestProcessor {
         supports_openai_form_elicitation: bool,
         config_overrides: Option<HashMap<String, serde_json::Value>>,
         typesafe_overrides: ConfigOverrides,
+        role_instructions: Option<String>,
         dynamic_tools: Option<Vec<DynamicToolSpec>>,
         selected_capability_roots: Vec<SelectedCapabilityRoot>,
         history_mode: Option<ThreadHistoryMode>,
@@ -1466,6 +1481,12 @@ impl ThreadRequestProcessor {
                 XkodrErr::UnsupportedOperation(message) => method_not_found(message),
                 err => internal_error(format!("error creating thread: {err}")),
             })?;
+        if let Some(role_instructions) = role_instructions {
+            thread
+                .set_role_instructions(Some(role_instructions))
+                .await
+                .map_err(invalid_request)?;
+        }
         let session_telemetry = thread.session_telemetry();
         session_telemetry.record_startup_phase(
             "thread_start_create_thread",
@@ -3302,6 +3323,7 @@ impl ThreadRequestProcessor {
         app_server_client_version: Option<String>,
         supports_openai_form_elicitation: bool,
     ) -> Result<Option<ThreadId>, JSONRPCErrorError> {
+        validate_role_instructions(params.role_instructions.as_deref())?;
         if params.require_model_provider
             && (params.model.is_none() || params.model_provider.is_none())
         {
@@ -3379,6 +3401,7 @@ impl ThreadRequestProcessor {
             config: mut request_overrides,
             base_instructions,
             developer_instructions,
+            role_instructions,
             exclude_turns,
             initial_turns_page,
         } = params;
@@ -3499,6 +3522,16 @@ impl ThreadRequestProcessor {
                 session_configured,
                 ..
             }) => {
+                if let Some(role_instructions) = role_instructions
+                    && let Err(error) = xkodr_thread
+                        .set_role_instructions(Some(role_instructions))
+                        .await
+                {
+                    self.outgoing
+                        .send_error(request_id, invalid_request(error))
+                        .await;
+                    return Ok(None);
+                }
                 if let Err(err) = Self::set_app_server_client_info(
                     xkodr_thread.as_ref(),
                     app_server_client_name,
@@ -3994,6 +4027,12 @@ impl ThreadRequestProcessor {
             };
             let resume_cursor_store = paginated_resume.then(|| Arc::clone(&self.thread_store));
 
+            if let Some(role_instructions) = params.role_instructions.clone() {
+                existing_thread
+                    .set_role_instructions(Some(role_instructions))
+                    .await
+                    .map_err(invalid_request)?;
+            }
             let command = crate::thread_state::ThreadListenerCommand::SendThreadResumeResponse(
                 Box::new(crate::thread_state::PendingThreadResumeRequest {
                     request_id: request_id.clone(),
@@ -4320,11 +4359,13 @@ impl ThreadRequestProcessor {
             config: cli_overrides,
             base_instructions,
             developer_instructions,
+            role_instructions,
             ephemeral,
             thread_source,
             exclude_turns,
             defer_goal_continuation,
         } = params;
+        validate_role_instructions(role_instructions.as_deref())?;
         let include_turns = !exclude_turns;
         if sandbox.is_some() && permissions.is_some() {
             return Err(invalid_request(
@@ -4465,6 +4506,13 @@ impl ThreadRequestProcessor {
                 XkodrErr::InvalidRequest(message) => invalid_request(message),
                 err => internal_error(format!("error forking thread: {err}")),
             })?;
+
+        if let Some(role_instructions) = role_instructions {
+            forked_thread
+                .set_role_instructions(Some(role_instructions))
+                .await
+                .map_err(invalid_request)?;
+        }
 
         Self::set_app_server_client_info(
             forked_thread.as_ref(),

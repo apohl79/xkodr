@@ -186,6 +186,7 @@ struct ModelRouterAppliedRoute {
 /// Persistent, session-scoped state previously stored directly on `Session`.
 pub(crate) struct SessionState {
     pub(crate) session_configuration: SessionConfiguration,
+    pub(crate) role_instructions: Option<String>,
     pub(crate) history: ContextManager,
     pub(crate) latest_rate_limits: Option<RateLimitSnapshot>,
     pub(crate) server_reasoning_included: bool,
@@ -217,6 +218,7 @@ impl SessionState {
         let history = ContextManager::new();
         Self {
             session_configuration,
+            role_instructions: None,
             history,
             latest_rate_limits: None,
             server_reasoning_included: false,

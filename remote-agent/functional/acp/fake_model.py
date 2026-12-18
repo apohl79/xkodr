@@ -44,7 +44,10 @@ class Handler(BaseHTTPRequestHandler):
         text, tool_output = user_text(body)
         with self.log_path.open("a") as log:
             log.write(json.dumps({"model": body.get("model"), "text": text,
-                                  "toolOutput": tool_output}) + "\n")
+                                  "toolOutput": tool_output,
+                                  "developer": [" ".join(c.get("text", "") for c in i.get("content", []))
+                                                for i in body.get("input", [])
+                                                if i.get("type") == "message" and i.get("role") == "developer"]}) + "\n")
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()

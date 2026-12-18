@@ -767,6 +767,35 @@ impl App {
                     .await?;
                 Ok(true)
             }
+            AppCommand::SetRoleInstructions { role_instructions } => {
+                if let Err(err) = app_server
+                    .thread_settings_update(xkodr_app_server_protocol::ThreadSettingsUpdateParams {
+                        thread_id: thread_id.to_string(),
+                        role_instructions: Some(role_instructions.clone()),
+                        ..Default::default()
+                    })
+                    .await
+                {
+                    self.chat_widget
+                        .add_error_message(format!("Failed to set role instructions: {err}"));
+                    return Ok(true);
+                }
+                if !app_server.supports_thread_settings_update() {
+                    self.chat_widget.add_error_message(
+                        "The connected app server does not support setting role instructions."
+                            .to_string(),
+                    );
+                } else {
+                    let message = if role_instructions.is_some() {
+                        "Role instructions set."
+                    } else {
+                        "Role instructions cleared."
+                    };
+                    self.chat_widget
+                        .add_info_message(message.to_string(), /*hint*/ None);
+                }
+                Ok(true)
+            }
             AppCommand::Review { target } => {
                 let response = app_server.review_start(thread_id, target.clone()).await?;
                 let review_thread_id = ThreadId::from_string(&response.review_thread_id)

@@ -205,10 +205,21 @@ class Agent:
             "authMethods": [],
         }
 
+    def _add_role(self, request: dict[str, Any], params: dict[str, Any]) -> None:
+        """Role instructions are session-scoped, so every new/load must send them."""
+        meta = params.get("_meta")
+        role = meta.get("xkodr/roleInstructions") if isinstance(meta, dict) else None
+        if role is not None and not isinstance(role, str):
+            raise AcpError(-32602, "_meta[\"xkodr/roleInstructions\"] must be a string")
+        role = self.options.role_instructions if role is None else role
+        if role is not None:
+            request["roleInstructions"] = role
+
     def session_new(self, params: dict[str, Any]) -> dict[str, Any]:
         cwd = self._cwd(params)
         mcp = mapping.mcp_servers_to_config(params.get("mcpServers", []))
         request = thread_params(self.options, cwd, mcp)
+        self._add_role(request, params)
         if self.options.model:
             request.update(model=self.options.model, modelWasExplicitlySelected=True)
         if self.options.provider:
@@ -255,6 +266,7 @@ class Agent:
             raise AcpError(-32000, "-c overrides cannot be applied to a thread that is already "
                                    "loaded in the shared app-server")
         request = {"threadId": session_id, **thread_params(self.options, cwd, mcp)}
+        self._add_role(request, params)
         if self.options.model:
             request["model"] = self.options.model
         if self.options.provider:

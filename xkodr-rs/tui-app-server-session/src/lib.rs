@@ -1021,6 +1021,7 @@ impl AppServerSession {
         &mut self,
         params: ThreadSettingsUpdateParams,
     ) -> Result<()> {
+        let role_instructions_requested = params.role_instructions.is_some();
         if !self.thread_settings_update_supported {
             return Ok(());
         }
@@ -1033,6 +1034,11 @@ impl AppServerSession {
             })
             .await
         {
+            Ok(response) if role_instructions_requested && !response.role_instructions_applied => {
+                Err(color_eyre::eyre::eyre!(
+                    "the connected app server does not support role instructions"
+                ))
+            }
             Ok(_) => Ok(()),
             Err(TypedRequestError::Server { source, .. })
                 if is_thread_settings_update_unsupported(&source) =>

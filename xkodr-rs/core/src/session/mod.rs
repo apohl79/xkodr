@@ -187,6 +187,7 @@ pub(crate) mod multi_agents;
 mod remote_activity;
 mod rename_session;
 mod review;
+mod role_instructions;
 mod rollout_reconstruction;
 #[allow(clippy::module_inception)]
 pub(crate) mod session;

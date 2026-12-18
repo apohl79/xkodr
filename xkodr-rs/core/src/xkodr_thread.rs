@@ -199,6 +199,13 @@ impl XkodrThread {
         self.io.submit(op).await
     }
 
+    pub async fn set_role_instructions(
+        &self,
+        role_instructions: Option<String>,
+    ) -> Result<(), String> {
+        self.session.set_role_instructions(role_instructions).await
+    }
+
     pub async fn set_required_model_provider_if_idle(
         &self,
         model: String,

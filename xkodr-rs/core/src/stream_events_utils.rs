@@ -189,7 +189,26 @@ pub(crate) async fn handle_output_item_done(
                 )
                 .await;
 
-            let payload_preview = call.payload.log_payload().into_owned();
+            let mut history_item = item.clone();
+            let role_call = if let ResponseItem::FunctionCall {
+                name,
+                namespace,
+                arguments,
+                ..
+            } = &mut history_item
+                && name == "role"
+                && namespace.is_none()
+            {
+                *arguments = r#"{"instructions":"[session-scoped]"}"#.to_string();
+                true
+            } else {
+                false
+            };
+            let payload_preview = if role_call {
+                "[session-scoped]".to_string()
+            } else {
+                call.payload.log_payload().into_owned()
+            };
             tracing::info!(
                 thread_id = %ctx.sess.thread_id,
                 "ToolCall: {} {}",
@@ -197,8 +216,12 @@ pub(crate) async fn handle_output_item_done(
                 payload_preview
             );
 
-            record_completed_response_item(ctx.sess.as_ref(), ctx.turn_context.as_ref(), &item)
-                .await;
+            record_completed_response_item(
+                ctx.sess.as_ref(),
+                ctx.turn_context.as_ref(),
+                &history_item,
+            )
+            .await;
 
             let cancellation_token = ctx.cancellation_token.child_token();
             let tool_future: InFlightFuture<'static> = Box::pin(

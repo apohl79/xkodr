@@ -85,6 +85,9 @@ pub enum AppCommand {
     SetThreadName {
         name: String,
     },
+    SetRoleInstructions {
+        role_instructions: Option<String>,
+    },
     Shutdown,
     Review {
         target: ReviewTarget,
@@ -165,6 +168,7 @@ impl AppCommand {
             | Self::ListSkills { .. }
             | Self::Compact
             | Self::SetThreadName { .. }
+            | Self::SetRoleInstructions { .. }
             | Self::Shutdown
             | Self::Review { .. } => None,
         }

@@ -88,6 +88,13 @@
         "null"
       ]
     },
+    "roleInstructions": {
+      "description": "Set session-only role instructions, or clear them with `null`. Omission leaves them unchanged. Maximum 10,000 UTF-8 bytes.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "sandboxPolicy": {
       "description": "Override the sandbox policy for subsequent turns.",
       "anyOf": [

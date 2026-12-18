@@ -314,6 +314,29 @@ cfg = c6.call("session/load", {"sessionId": nt, "cwd": str(repo), "mcpServers": 
 check("-c override on an already-loaded thread fails closed", "error" in cfg and "-c" in cfg["error"]["message"], str(cfg))
 c6.close()
 
+def role_seen(text):
+    entries = [json.loads(line) for line in model_log.read_text().splitlines()]
+    entry = next(e for e in reversed(entries) if e["text"].startswith(text) and e["developer"])
+    return entry["developer"][-1] if entry["developer"] else None
+
+c8 = AcpClient(*flags, "--role-instructions", "ROLE_FROM_FLAG")
+c8.call("initialize", {"protocolVersion": 1})
+r8 = c8.call("session/new", {"cwd": str(repo), "mcpServers": []})["result"]["sessionId"]
+c8.call("session/prompt", {"sessionId": r8, "prompt": [{"type": "text", "text": "ROLE_PROBE_FLAG"}]})
+check("--role-instructions reaches the sampling request", role_seen("ROLE_PROBE_FLAG") == "ROLE_FROM_FLAG")
+r9 = c8.call("session/new", {"cwd": str(repo), "mcpServers": [], "_meta": {"xkodr/roleInstructions": "ROLE_FROM_META"}})["result"]["sessionId"]
+c8.call("session/prompt", {"sessionId": r9, "prompt": [{"type": "text", "text": "ROLE_PROBE_META"}]})
+check("_meta xkodr/roleInstructions overrides the flag", role_seen("ROLE_PROBE_META") == "ROLE_FROM_META")
+bad = c8.call("session/new", {"cwd": str(repo), "mcpServers": [], "_meta": {"xkodr/roleInstructions": 5}})
+check("non-string role is rejected", "error" in bad, str(bad))
+c8.close()
+c9 = AcpClient(*flags)
+c9.call("initialize", {"protocolVersion": 1})
+c9.call("session/load", {"sessionId": r9, "cwd": str(repo), "mcpServers": [], "_meta": {"xkodr/roleInstructions": "ROLE_RELOAD"}})
+c9.call("session/prompt", {"sessionId": r9, "prompt": [{"type": "text", "text": "ROLE_PROBE_LOAD"}]})
+check("session/load re-applies role instructions", role_seen("ROLE_PROBE_LOAD") == "ROLE_RELOAD")
+c9.close()
+
 native.close()
 for p in procs:
     p.kill()

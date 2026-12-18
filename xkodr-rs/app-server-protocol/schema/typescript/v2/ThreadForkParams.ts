@@ -51,7 +51,11 @@ runtimeWorkspaceRoots?: Array<AbsolutePathBuf> | null, approvalPolicy?: AskForAp
  * Named profile id for the forked thread. Cannot be combined with
  * `sandbox`.
  */
-permissions?: string | null, config?: { [key in string]?: JsonValue } | null, baseInstructions?: string | null, developerInstructions?: string | null, ephemeral?: boolean,
+permissions?: string | null, config?: { [key in string]?: JsonValue } | null, baseInstructions?: string | null, developerInstructions?: string | null,
+/**
+ * Session-only role instructions, limited to 10,000 UTF-8 bytes.
+ */
+roleInstructions?: string | null, ephemeral?: boolean,
 /**
  * Optional client-supplied analytics source classification for this forked thread.
  */

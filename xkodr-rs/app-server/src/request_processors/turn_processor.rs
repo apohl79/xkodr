@@ -935,6 +935,9 @@ impl TurnRequestProcessor {
         if let Some(environment_variables) = params.environment_variables.as_ref() {
             validate_environment_variables(environment_variables)?;
         }
+        super::thread_processor::validate_role_instructions(
+            params.role_instructions.as_ref().and_then(Option::as_deref),
+        )?;
         let (thread_id, thread) = self.load_thread(&params.thread_id).await?;
         let cwd = resolve_request_cwd(params.cwd)?;
         let environments = self
@@ -975,6 +978,13 @@ impl TurnRequestProcessor {
             .await
             .map_err(|err| internal_error(format!("failed to update thread settings: {err}")))?;
         }
+        let role_instructions_applied = params.role_instructions.is_some();
+        if let Some(role_instructions) = params.role_instructions {
+            thread
+                .set_role_instructions(role_instructions)
+                .await
+                .map_err(invalid_request)?;
+        }
         if environment_variables_supplied
             && self
                 .thread_state_manager
@@ -984,7 +994,9 @@ impl TurnRequestProcessor {
             thread.set_hook_environment_attached(true).await;
         }
 
-        Ok(ThreadSettingsUpdateResponse {})
+        Ok(ThreadSettingsUpdateResponse {
+            role_instructions_applied,
+        })
     }
 
     async fn thread_inject_items_response_inner(

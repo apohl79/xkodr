@@ -102,6 +102,13 @@
         "null"
       ]
     },
+    "roleInstructions": {
+      "description": "Session-only role instructions, limited to 10,000 UTF-8 bytes.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "runtimeWorkspaceRoots": {
       "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
       "type": [

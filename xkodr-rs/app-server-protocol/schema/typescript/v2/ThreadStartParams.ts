@@ -40,6 +40,10 @@ runtimeWorkspaceRoots?: Array<AbsolutePathBuf> | null, approvalPolicy?: AskForAp
  */
 permissions?: string | null, config?: { [key in string]?: JsonValue } | null, serviceName?: string | null, baseInstructions?: string | null, developerInstructions?: string | null,
 /**
+ * Session-only role instructions, limited to 10,000 UTF-8 bytes.
+ */
+roleInstructions?: string | null,
+/**
  * @deprecated Ignored. Use Ultra reasoning effort for proactive multi-agent behavior.
  */
 multiAgentMode?: MultiAgentMode | null, ephemeral?: boolean | null,

@@ -6963,6 +6963,13 @@
             "description": "Require every model request in this thread to use the selected model and provider.",
             "type": "boolean"
           },
+          "roleInstructions": {
+            "description": "Session-only role instructions, limited to 10,000 UTF-8 bytes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "runtimeWorkspaceRoots": {
             "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
             "type": [
@@ -8587,6 +8594,13 @@
             "description": "Require every model request in this thread to use the selected model and provider.",
             "type": "boolean"
           },
+          "roleInstructions": {
+            "description": "Session-only role instructions, limited to 10,000 UTF-8 bytes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "runtimeWorkspaceRoots": {
             "description": "Replace the thread's runtime workspace roots. Paths must be absolute.",
             "type": [
@@ -8717,6 +8731,13 @@
           },
           "permissions": {
             "description": "Named profile id for the forked thread. Cannot be combined with `sandbox`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roleInstructions": {
+            "description": "Session-only role instructions, limited to 10,000 UTF-8 bytes.",
             "type": [
               "string",
               "null"
@@ -11759,6 +11780,13 @@
           },
           "permissions": {
             "description": "Select a named permissions profile id for subsequent turns. Cannot be combined with `sandboxPolicy`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roleInstructions": {
+            "description": "Set session-only role instructions, or clear them with `null`. Omission leaves them unchanged. Maximum 10,000 UTF-8 bytes.",
             "type": [
               "string",
               "null"
@@ -16460,7 +16488,14 @@
       "ThreadSettingsUpdateResponse": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "ThreadSettingsUpdateResponse",
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "roleInstructionsApplied": {
+            "description": "Whether this request applied a role-instructions update.",
+            "default": false,
+            "type": "boolean"
+          }
+        }
       },
       "ThreadUnarchiveResponse": {
         "$schema": "http://json-schema.org/draft-07/schema#",

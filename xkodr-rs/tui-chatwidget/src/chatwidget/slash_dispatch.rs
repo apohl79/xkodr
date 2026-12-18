@@ -15,6 +15,7 @@ use crate::bottom_pane::slash_commands::SessionExtensionCommand;
 use crate::bottom_pane::slash_commands::SlashCommandItem;
 use crate::bottom_pane::slash_commands::find_slash_command_with_session_extensions;
 use crate::goal_display::GOAL_USAGE;
+use std::io::Read;
 use xkodr_config::types::ToolCallRenderingMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -277,6 +278,11 @@ impl ChatWidget {
                 self.session_telemetry
                     .counter("xkodr.thread.rename", /*inc*/ 1, &[]);
                 self.show_rename_prompt();
+            }
+            SlashCommand::Role => {
+                self.submit_op(AppCommand::SetRoleInstructions {
+                    role_instructions: None,
+                });
             }
             SlashCommand::Model => {
                 self.app_event_tx.send(AppEvent::OpenModelPicker);
@@ -697,6 +703,54 @@ impl ChatWidget {
                     ),
                 }
             }
+            SlashCommand::Role => {
+                let path = std::path::Path::new(trimmed);
+                let role_instructions = match std::fs::metadata(path) {
+                    Ok(metadata) if metadata.is_file() => {
+                        if metadata.len() > 10_000 {
+                            self.add_error_message("Role file exceeds 10,000 bytes.".to_string());
+                            return;
+                        }
+                        let mut bytes = Vec::new();
+                        let result = std::fs::File::open(path)
+                            .and_then(|file| file.take(10_001).read_to_end(&mut bytes));
+                        if let Err(err) = result {
+                            self.add_error_message(format!("Failed to read role file: {err}"));
+                            return;
+                        }
+                        if bytes.len() > 10_000 {
+                            self.add_error_message("Role file exceeds 10,000 bytes.".to_string());
+                            return;
+                        }
+                        match String::from_utf8(bytes) {
+                            Ok(contents) => contents,
+                            Err(err) => {
+                                self.add_error_message(format!("Role file is not UTF-8: {err}"));
+                                return;
+                            }
+                        }
+                    }
+                    Ok(_) => {
+                        self.add_error_message("Role path is not a file.".to_string());
+                        return;
+                    }
+                    Err(err)
+                        if err.kind() == std::io::ErrorKind::NotFound
+                            || path.components().any(|component| {
+                                component.as_os_str().to_string_lossy().len() > 255
+                            }) =>
+                    {
+                        args
+                    }
+                    Err(err) => {
+                        self.add_error_message(format!("Failed to inspect role path: {err}"));
+                        return;
+                    }
+                };
+                self.submit_op(AppCommand::SetRoleInstructions {
+                    role_instructions: Some(role_instructions),
+                });
+            }
             SlashCommand::Rename if !trimmed.is_empty() => {
                 let mut rename_args = trimmed.split_whitespace();
                 if matches!(rename_args.next(), Some("--auto")) {
@@ -1022,6 +1076,7 @@ impl ChatWidget {
             | SlashCommand::ToolRendering
             | SlashCommand::Diff
             | SlashCommand::Rename
+            | SlashCommand::Role
             | SlashCommand::TokenUsageOptimizer
             | SlashCommand::ModelRouter
             | SlashCommand::TestApproval => QueueDrain::Continue,

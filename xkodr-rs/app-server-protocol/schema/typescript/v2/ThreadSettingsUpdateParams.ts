@@ -41,6 +41,11 @@ model?: string | null,
  */
 serviceTier?: string | null | null,
 /**
+ * Set session-only role instructions, or clear them with `null`.
+ * Omission leaves them unchanged. Maximum 10,000 UTF-8 bytes.
+ */
+roleInstructions?: string | null | null,
+/**
  * Override the reasoning effort for subsequent turns.
  */
 effort?: ReasoningEffort | null,

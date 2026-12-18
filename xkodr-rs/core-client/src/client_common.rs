@@ -31,6 +31,9 @@ pub struct Prompt {
 
     pub base_instructions: BaseInstructions,
 
+    /// Ephemeral instructions inserted into sampling requests, not conversation history.
+    pub role_instructions: Option<ResponseItem>,
+
     /// Optional the output schema for the model's response.
     pub output_schema: Option<Value>,
 
@@ -45,6 +48,7 @@ impl Default for Prompt {
             tools: Vec::new(),
             parallel_tool_calls: false,
             base_instructions: BaseInstructions::default(),
+            role_instructions: None,
             output_schema: None,
             output_schema_strict: true,
         }
@@ -107,6 +111,18 @@ impl Prompt {
 
     pub fn get_formatted_input_for_request(&self, use_responses_lite: bool) -> Vec<ResponseItem> {
         let mut input = self.input.clone();
+        if let Some(role_instructions) = &self.role_instructions {
+            let position = input
+                .iter()
+                .take_while(|item| {
+                    matches!(
+                        item,
+                        ResponseItem::Message { role, .. } if role == "developer"
+                    )
+                })
+                .count();
+            input.insert(position, role_instructions.clone());
+        }
         if use_responses_lite {
             strip_image_details(&mut input);
         }

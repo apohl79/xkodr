@@ -56,6 +56,10 @@ runtimeWorkspaceRoots?: Array<AbsolutePathBuf> | null, approvalPolicy?: AskForAp
  */
 permissions?: string | null, config?: { [key in string]?: JsonValue } | null, baseInstructions?: string | null, developerInstructions?: string | null,
 /**
+ * Session-only role instructions, limited to 10,000 UTF-8 bytes.
+ */
+roleInstructions?: string | null,
+/**
  * When true, return only thread metadata and live-resume state without
  * populating `thread.turns`. This is useful when the client plans to call
  * `thread/turns/list` immediately after resuming.

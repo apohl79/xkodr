@@ -29,6 +29,7 @@ pub enum SlashCommand {
     Init,
     Compact,
     Goal,
+    Role,
     #[strum(serialize = "agent", serialize = "agents")]
     Agent,
     Side,
@@ -97,6 +98,7 @@ impl SlashCommand {
             SlashCommand::ModelRouter => "inspect routing or set its mode",
             SlashCommand::TokenUsageOptimizer => "toggle and configure token usage optimization",
             SlashCommand::Goal => "set or view the goal for a long-running task",
+            SlashCommand::Role => "set role instructions from text or a file; clear with /role",
             SlashCommand::Agent | SlashCommand::MultiAgents => "switch the active agent thread",
             SlashCommand::Side | SlashCommand::Btw => {
                 "start a side conversation in an ephemeral fork"
@@ -123,6 +125,7 @@ impl SlashCommand {
             SlashCommand::Review
                 | SlashCommand::Rename
                 | SlashCommand::Goal
+                | SlashCommand::Role
                 | SlashCommand::Keymap
                 | SlashCommand::Mcp
                 | SlashCommand::Raw
@@ -181,6 +184,7 @@ impl SlashCommand {
             | SlashCommand::Ps
             | SlashCommand::Stop
             | SlashCommand::Goal
+            | SlashCommand::Role
             | SlashCommand::Mcp
             | SlashCommand::Plugins
             | SlashCommand::Title

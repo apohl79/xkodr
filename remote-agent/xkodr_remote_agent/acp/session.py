@@ -31,6 +31,7 @@ class Options:
     approval_policy: str | None = None
     sandbox: str | None = None
     config: dict[str, Any] = field(default_factory=dict)
+    role_instructions: str | None = None
 
 
 @dataclass

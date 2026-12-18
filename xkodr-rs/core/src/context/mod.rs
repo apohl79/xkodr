@@ -2,6 +2,8 @@ pub(crate) mod world_state {
     pub(crate) use xkodr_core_context::world_state::*;
 }
 
+mod role_instructions;
+pub(crate) use role_instructions::RoleInstructions;
 pub(crate) use xkodr_core_context::AdditionalContextDeveloperFragment;
 pub(crate) use xkodr_core_context::AdditionalContextUserFragment;
 pub use xkodr_core_context::ApprovalPromptContext;

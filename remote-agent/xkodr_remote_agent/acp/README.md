@@ -15,6 +15,11 @@ with a clear error when no app-server is listening.
 - `session/load` → `thread/resume`, replaying stored items as `session/update`.
 - `session/prompt` → `turn/start` with `requireModelProvider`; streams messages, thoughts,
   plans, tool calls and `usage_update`; `session/cancel` → `turn/interrupt`.
+- Role instructions (session-scoped, never stored in history or the rollout, not compacted away)
+  are sent as `roleInstructions` on `thread/start`/`thread/resume`. The default comes from
+  `--role-instructions TEXT` or `--role-instructions-file PATH`; a `session/new` or
+  `session/load` `_meta["xkodr/roleInstructions"]` string overrides it. They do not survive a
+  reload, so send them on every `session/load`. Not a `-c` key.
 - Approvals (command, file change, MCP tool) → `session/request_permission`.
 - `configOptions` expose model/provider pairs together in model option values (a JSON
   `[provider, model]` pair); the provider option is derived from those routes. Built-in

@@ -1,5 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ThreadSettingsUpdateResponse",
-  "type": "object"
+  "type": "object",
+  "properties": {
+    "roleInstructionsApplied": {
+      "description": "Whether this request applied a role-instructions update.",
+      "default": false,
+      "type": "boolean"
+    }
+  }
 }
