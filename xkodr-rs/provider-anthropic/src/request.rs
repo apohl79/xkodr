@@ -88,7 +88,7 @@ fn translate_tools(tools: Option<&[Value]>) -> Vec<AnthropicTool> {
             let is_apply_patch =
                 matches!(object.get("type").and_then(Value::as_str), Some("custom"))
                     && name == "apply_patch";
-            let input_schema = match object.get("type").and_then(Value::as_str) {
+            let mut input_schema = match object.get("type").and_then(Value::as_str) {
                 Some("function") => object
                     .get("parameters")
                     .or_else(|| object.get("input_schema"))
@@ -97,6 +97,7 @@ fn translate_tools(tools: Option<&[Value]>) -> Vec<AnthropicTool> {
                 Some("custom") if is_apply_patch => freeform_tool_schema(),
                 _ => return None,
             };
+            normalize_tool_schema(&mut input_schema);
             Some(AnthropicTool {
                 name: name.to_string(),
                 description: if is_apply_patch {
@@ -108,6 +109,76 @@ fn translate_tools(tools: Option<&[Value]>) -> Vec<AnthropicTool> {
             })
         })
         .collect()
+}
+
+fn normalize_tool_schema(schema: &mut Value) {
+    let Some(object) = schema.as_object_mut() else {
+        return;
+    };
+    if !["oneOf", "anyOf", "allOf"]
+        .iter()
+        .any(|key| object.contains_key(*key))
+    {
+        return;
+    }
+
+    let mut constraints = serde_json::Map::new();
+    for key in ["oneOf", "anyOf", "allOf"] {
+        if let Some(value) = object.remove(key) {
+            constraints.insert(key.to_string(), value);
+        }
+    }
+    object.entry("type").or_insert_with(|| json!("object"));
+    // Double negation preserves the composition without a root combinator.
+    object.insert("not".to_string(), json!({"not": constraints}));
+    rewrite_root_composition_refs(schema);
+}
+
+fn rewrite_root_composition_refs(value: &mut Value) {
+    let Some(object) = value.as_object_mut() else {
+        return;
+    };
+    if let Some(Value::String(reference)) = object.get_mut("$ref")
+        && let Some(fragment) = reference.strip_prefix('#')
+    {
+        // form_urlencoded also treats '+' as a space, unlike URI fragments.
+        let encoded = format!("value={}", fragment.replace('+', "%2B").replace('&', "%26"));
+        let decoded = url::form_urlencoded::parse(encoded.as_bytes())
+            .next()
+            .map(|(_, value)| value.into_owned())
+            .unwrap_or_default();
+        if ["/oneOf", "/anyOf", "/allOf"].iter().any(|key| {
+            decoded == *key
+                || decoded
+                    .strip_prefix(key)
+                    .is_some_and(|tail| tail.starts_with('/'))
+        }) {
+            let pointer = format!("/not/not{decoded}");
+            *reference = format!(
+                "#{}",
+                url::form_urlencoded::byte_serialize(pointer.as_bytes()).collect::<String>()
+            );
+        }
+    }
+    for key in ["items", "additionalProperties", "not"] {
+        if let Some(child) = object.get_mut(key) {
+            rewrite_root_composition_refs(child);
+        }
+    }
+    for key in ["properties", "$defs", "definitions"] {
+        if let Some(Value::Object(children)) = object.get_mut(key) {
+            for child in children.values_mut() {
+                rewrite_root_composition_refs(child);
+            }
+        }
+    }
+    for key in ["oneOf", "anyOf", "allOf"] {
+        if let Some(Value::Array(children)) = object.get_mut(key) {
+            for child in children {
+                rewrite_root_composition_refs(child);
+            }
+        }
+    }
 }
 
 fn empty_object_schema() -> Value {
