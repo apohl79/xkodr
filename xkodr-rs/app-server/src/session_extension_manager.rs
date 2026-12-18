@@ -62,6 +62,7 @@ use xkodr_script_protocol::ScriptMessageLevel;
 use xkodr_script_protocol::ScriptRequest;
 use xkodr_script_protocol::ScriptResult;
 
+use crate::config_manager::ConfigManager;
 use crate::error_code::invalid_request;
 use crate::outgoing_message::ClientRequestResult;
 use crate::outgoing_message::OutgoingMessageSender;
@@ -92,6 +93,7 @@ pub(crate) struct SessionExtensionManager {
 
 struct SessionExtensionManagerInner {
     config: Arc<Config>,
+    config_manager: ConfigManager,
     thread_manager: Arc<ThreadManager>,
     thread_state_manager: ThreadStateManager,
     outgoing: Arc<OutgoingMessageSender>,
@@ -139,6 +141,7 @@ enum ApprovalDecision {
 impl SessionExtensionManager {
     pub(crate) fn new(
         config: Arc<Config>,
+        config_manager: ConfigManager,
         thread_manager: Arc<ThreadManager>,
         thread_state_manager: ThreadStateManager,
         outgoing: Arc<OutgoingMessageSender>,
@@ -153,6 +156,7 @@ impl SessionExtensionManager {
         Self {
             inner: Arc::new(SessionExtensionManagerInner {
                 config: Arc::clone(&config),
+                config_manager,
                 thread_manager,
                 thread_state_manager,
                 outgoing: Arc::clone(&outgoing),
@@ -183,7 +187,9 @@ impl SessionExtensionManager {
             return;
         }
 
-        let descriptors = self.discover_extensions().await;
+        let Ok(descriptors) = self.discover_extensions().await else {
+            return;
+        };
         {
             let mut threads = self.inner.threads.lock().await;
             if threads.contains_key(&thread_id) {
@@ -511,6 +517,7 @@ impl SessionExtensionManager {
         let Some(current) = self
             .discover_extensions()
             .await
+            .map_err(invalid_request)?
             .into_iter()
             .find(|candidate| candidate.id == descriptor.id)
         else {
@@ -553,9 +560,10 @@ impl SessionExtensionManager {
     }
 
     async fn refresh_thread(&self, thread_id: ThreadId) {
-        let discovered = self
-            .discover_extensions()
-            .await
+        let Ok(descriptors) = self.discover_extensions().await else {
+            return;
+        };
+        let discovered = descriptors
             .into_iter()
             .map(|descriptor| (descriptor.id.clone(), descriptor))
             .collect::<HashMap<_, _>>();
@@ -1175,12 +1183,21 @@ impl SessionExtensionManager {
         }
     }
 
-    async fn discover_extensions(&self) -> Vec<SessionExtensionDescriptor> {
+    async fn discover_extensions(&self) -> Result<Vec<SessionExtensionDescriptor>, String> {
+        let config = self
+            .inner
+            .config_manager
+            .load_latest_config(/*fallback_cwd*/ None)
+            .await
+            .map_err(|error| {
+                warn!(%error, "failed to load configuration for session extension discovery");
+                error.to_string()
+            })?;
         let outcome = self
             .inner
             .thread_manager
             .plugins_manager()
-            .plugins_for_config(&self.inner.config.plugins_config_input())
+            .plugins_for_config(&config.plugins_config_input())
             .await;
         let descriptors = outcome
             .plugins()
@@ -1218,7 +1235,7 @@ impl SessionExtensionManager {
                 *counts.entry(name).or_default() += 1;
                 counts
             });
-        descriptors
+        Ok(descriptors
             .into_iter()
             .filter(|descriptor| {
                 let has_collision = extension_id_counts.get(&descriptor.id) != Some(&1)
@@ -1234,7 +1251,7 @@ impl SessionExtensionManager {
                 }
                 !has_collision
             })
-            .collect()
+            .collect())
     }
 }
 

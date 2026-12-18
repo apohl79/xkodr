@@ -376,6 +376,7 @@ impl MessageProcessor {
         });
         let session_extension_manager = SessionExtensionManager::new(
             Arc::clone(&config),
+            config_manager.clone(),
             Arc::clone(&thread_manager),
             thread_state_manager.clone(),
             outgoing.clone(),
