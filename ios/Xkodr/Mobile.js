@@ -62,6 +62,8 @@
         display: grid; place-items: center;
         width: 48px; height: 48px; margin: 0; padding: 0;
       }
+      html.ios-phone #sessions .session-tab { flex: 1 1 0; }
+      html.ios-phone #sessions .session-title { min-width: 4ch; }
       .entry-footer, .status-row, #quote-selection { font-size: 11px; }
       html.ios-device:not(.ios-phone) .entry-footer { font-size: 12px; }
       html.ios-device:not(.ios-phone) #session-name,
