@@ -2120,46 +2120,6 @@ for marketplace in marketplaces:
         print(marketplace.get("marketplaceSource", {}).get("sourceType", "unknown"))
         break
 ')"
-  if [ -n "$e47_source" ]; then
-    python3 - "$XKODR_BIN_PATH" <<'PY' || die "Could not disable the Matrix plugin."
-import json
-import queue
-import subprocess
-import sys
-import threading
-
-binary = sys.argv[1]
-plugins = json.loads(subprocess.check_output([binary, "plugin", "list", "--json"]))
-if any(p["pluginId"] == "matrix@e47" and p["enabled"] for p in plugins["installed"]):
-    server = subprocess.Popen(
-        [binary, "app-server", "-c", "features.plugins=false"],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-    )
-    lines = queue.Queue()
-    threading.Thread(target=lambda: [lines.put(line) for line in server.stdout], daemon=True).start()
-    def request(request_id, method, params):
-        server.stdin.write(json.dumps({"id": request_id, "method": method, "params": params}) + "\n")
-        server.stdin.flush()
-        while True:
-            response = json.loads(lines.get(timeout=30))
-            if response.get("id") == request_id:
-                if "error" in response:
-                    raise RuntimeError(response["error"])
-                return
-    try:
-        request(1, "initialize", {"clientInfo": {"name": "xkodr-installer", "version": "1"}, "capabilities": {}})
-        server.stdin.write('{"method":"initialized"}\n')
-        server.stdin.flush()
-        request(2, "config/value/write", {"keyPath": 'plugins."matrix@e47".enabled', "value": False, "mergeStrategy": "replace"})
-    finally:
-        server.stdin.close()
-        try:
-            server.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            server.terminate()
-            server.wait(timeout=10)
-PY
-  fi
   case "$e47_source" in
     git)
       step "Updating the e47 plugin marketplace"
