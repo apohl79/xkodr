@@ -213,6 +213,17 @@ impl App {
                             .find(|item| item.effort.to_string() == effort)
                             .map(|item| item.effort.clone())
                     });
+                    let configured_effort = self
+                        .config
+                        .model_reasoning_effort
+                        .as_ref()
+                        .filter(|effort| {
+                            preset
+                                .supported_reasoning_efforts
+                                .iter()
+                                .any(|item| &item.effort == *effort)
+                        })
+                        .cloned();
                     if model.is_some() && (effort.is_none() || chosen_effort.is_some()) {
                         self.app_event_tx
                             .send(AppEvent::UpdateWebUiModelAndProvider {
@@ -220,6 +231,7 @@ impl App {
                                 provider_id: preset.provider_id.clone(),
                                 effort: Some(
                                     chosen_effort
+                                        .or(configured_effort)
                                         .unwrap_or_else(|| preset.default_reasoning_effort.clone()),
                                 ),
                             });
