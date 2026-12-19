@@ -159,6 +159,13 @@ class GuiPeerTransport:
                         **record, "reverseAgentAccess": enabled,
                     })
 
+    def revoke_device(self, fingerprint):
+        with self._lock:
+            pairing = HostDevicePairing(self.home)
+            if not any(device["fingerprint"] == fingerprint for device in pairing.devices()):
+                raise ValueError("Paired device not found")
+            pairing.revoke(fingerprint)
+
     def revoke_bindings(self, host_id):
         pairing = HostDevicePairing(self.home)
         with self._lock:

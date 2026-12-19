@@ -1373,13 +1373,14 @@ class HostHandler(BaseHTTPRequestHandler):
                     "devices": pairing.devices() if local_token is not None and pairing else [],
                 })
                 return
-            if self.command == "POST" and path == "/api/device/agent-access":
+            if self.command == "POST" and path in {"/api/device/agent-access", "/api/device/revoke"}:
                 if local_token is None:
                     raise PermissionError("Use this computer's local desktop connection")
                 if pairing is None:
                     raise ValueError("Device pairing is not configured")
-                if set(body) != {"fingerprint", "agentAccess"}:
-                    raise ValueError("Expected a device fingerprint and agent access setting")
+                expected = {"fingerprint", "agentAccess"} if path.endswith("agent-access") else {"fingerprint"}
+                if set(body) != expected:
+                    raise ValueError("Unexpected device management parameters")
                 from .ipc import LocalIpcClient
 
                 client = LocalIpcClient(
@@ -1388,10 +1389,7 @@ class HostHandler(BaseHTTPRequestHandler):
                     max_result_bytes=16 * 1024,
                     timeout_seconds=30,
                 )
-                client.call("device/agent-access", {
-                    "fingerprint": body["fingerprint"],
-                    "agentAccess": body["agentAccess"],
-                })
+                client.call(path.removeprefix("/api/"), body)
                 self.reply(200, {"devices": pairing.devices()})
                 return
             if self.command == "POST" and path in (

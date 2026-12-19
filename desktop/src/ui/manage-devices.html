@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Manage paired devices</title>
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body class="dialog-page">
+  <div><h1>Manage paired devices</h1></div>
+  <div id="devices" class="stack scroll" aria-live="polite"></div>
+  <div id="confirmation" class="stack" hidden>
+    <h2 id="confirm-title"></h2>
+    <p>This device will lose access to this host. A new invitation is required to pair again.</p>
+    <p id="confirm-fingerprint" class="mono caption selectable"></p>
+    <div class="actions"><button id="cancel" type="button">Cancel</button><button id="revoke" type="button">Unpair device</button></div>
+  </div>
+  <p id="status" class="secondary" role="status" hidden></p>
+  <div class="actions"><span class="spacer"></span><button id="close" type="button">Done</button></div>
+  <script src="manage-devices.js"></script>
+</body>
+</html>

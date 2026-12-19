@@ -12,7 +12,7 @@ const model = {
   bridgeStatus: "", bridgeOrigin: null, suggestedPort: null, invitation: "",
   invitationID: "", preview: null, expiresAt: 0, status: "pending", failure: null, working: false,
   scopeChoices: null, scopeMode: "all", scope: { workspaces: [], projects: Object.create(null) }, invitationScope: "",
-  agentAccessSupported: false, devices: [],
+  agentAccessSupported: false,
 };
 $("setup").before(Object.assign(document.createElement("p"), {
   id: "bridge-disabled", className: "secondary", hidden: true,
@@ -143,7 +143,6 @@ async function update(create) {
       }
       loadScopeChoices(result.scopeChoices);
       model.agentAccessSupported = result.agentAccessSupported === true;
-      model.devices = Array.isArray(result.devices) ? result.devices : [];
       if (typeof result.sshDestination === "string" && !$("ssh-destination").value) {
         $("ssh-destination").value = result.sshDestination;
       }
@@ -239,32 +238,6 @@ function render() {
   $("invitation-scope").textContent = model.invitationScope;
   $("agent-access-choice").hidden = !model.agentAccessSupported;
   $("agent-access").disabled = working;
-  $("devices").hidden = !model.agentAccessSupported || !model.devices.length || Boolean(preview) || completed;
-  $("device-list").replaceChildren();
-  for (const device of model.devices) {
-    const label = document.createElement("label");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = device.agentAccess === true;
-    checkbox.disabled = working;
-    checkbox.addEventListener("change", async () => {
-      model.working = true;
-      render();
-      try {
-        const result = await request("device/agent-access", {
-          fingerprint: device.fingerprint, agentAccess: checkbox.checked,
-        });
-        model.devices = result.devices;
-        model.failure = null;
-      } catch (error) {
-        model.failure = error.message;
-      }
-      model.working = false;
-      render();
-    });
-    label.append(checkbox, document.createTextNode(` Allow agents on ${device.name} to control sessions`));
-    $("device-list").append(label);
-  }
   $("route-help").textContent = model.route === "bridge"
     ? "Create a single-use invitation to reach this host across networks through its sendnix bridge."
     : model.route === "ssh"

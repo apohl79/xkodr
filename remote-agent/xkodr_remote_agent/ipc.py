@@ -484,7 +484,7 @@ class LocalIpcServer:
             self._peer().reload_discovery()
             result = {"applied": True}
         elif method in {
-            "host/paired", "device/agent-access", "device/peer/unpair", "device/peer/authorize"
+            "host/paired", "device/agent-access", "device/revoke", "device/peer/unpair", "device/peer/authorize"
         }:
             _require_absent_lease(extension_lease)
             if self._gui_peers is None:
@@ -498,6 +498,10 @@ class LocalIpcServer:
                     params["fingerprint"], params["agentAccess"]
                 )
                 result = {"agentAccess": params["agentAccess"]}
+            elif method == "device/revoke":
+                _exact_fields(params, {"fingerprint"}, {"fingerprint"})
+                self._gui_peers.revoke_device(params["fingerprint"])
+                result = {"status": "removed"}
             elif method == "device/peer/authorize":
                 _exact_fields(params, {"certificate"}, {"certificate"})
                 import base64

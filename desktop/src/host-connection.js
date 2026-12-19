@@ -234,6 +234,7 @@ class HostConnection {
       { label: "New Tab…", accelerator: `${modifier}T`, registerAccelerator: false, click: () => this.openSessionMenu() },
       { label: "Reload Host", accelerator: `${modifier}R`, registerAccelerator: false, click: () => this.load() },
       { label: "Pair Device…", click: () => this.pairDevice() },
+      { label: "Manage Paired Devices…", click: () => this.manageDevices() },
       { label: "Open Website…", accelerator: `${modifier}L`, registerAccelerator: false, click: () => this.promptWebsite() },
       { label: "Extensions", submenu: extensions.menu() },
       { type: "separator" },
@@ -242,7 +243,7 @@ class HostConnection {
   }
 
   dialogs() {
-    return [this.pairing, this.prompt].filter((window) => window && !window.isDestroyed());
+    return [this.pairing, this.deviceManager, this.prompt].filter((window) => window && !window.isDestroyed());
   }
 
   show() {
@@ -327,6 +328,9 @@ class HostConnection {
         break;
       case "pairDevice":
         this.pairDevice();
+        break;
+      case "manageDevices":
+        this.manageDevices();
         break;
       case "openHost": {
         const target = validatedHostURL(event.url);
@@ -732,6 +736,15 @@ class HostConnection {
     }
     this.show();
     this.pairing = this.dialog("pair-device.html", 560, 580, require("./pair-device").handlers(this));
+  }
+
+  manageDevices() {
+    if (this.deviceManager && !this.deviceManager.isDestroyed()) {
+      this.deviceManager.focus();
+      return;
+    }
+    this.show();
+    this.deviceManager = this.dialog("manage-devices.html", 560, 500, require("./pair-device").handlers(this));
   }
 
   promptWebsite() {

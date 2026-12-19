@@ -33,6 +33,11 @@ function hostNativeScript(isMac) {
       button.setAttribute("aria-label", "Pair device");
       button.addEventListener("click", () => send({ kind: "pairDevice" }));
       navigation.append(button);
+      const manage = document.createElement("button");
+      manage.id = "native-manage-devices";
+      manage.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg><span>Manage paired devices</span>';
+      manage.addEventListener("click", () => send({ kind: "manageDevices" }));
+      navigation.append(manage);
     }
   });
   document.addEventListener("DOMContentLoaded", () => {

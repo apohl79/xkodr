@@ -168,7 +168,9 @@ class LocalDevicePairing {
       signal: AbortSignal.timeout(apiPath === "device/bridge-enroll" ? 180_000
         : ["device/agent-host", "device/ssh-provision", "device/ssh-tunnel", "hosts/unpair"].includes(apiPath) ? 60_000 : 15_000),
     });
-    const text = await readBounded(response, apiPath === "hosts/paired" ? 65_536 : 16_384);
+    const limit = ["device/pairing", "device/agent-access", "device/revoke"].includes(apiPath)
+      ? 1_048_576 : apiPath === "hosts/paired" ? 65_536 : 16_384;
+    const text = await readBounded(response, limit);
     let result;
     try {
       result = JSON.parse(text);
