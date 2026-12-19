@@ -66,6 +66,7 @@ use crate::config_manager::ConfigManager;
 use crate::error_code::invalid_request;
 use crate::outgoing_message::ClientRequestResult;
 use crate::outgoing_message::OutgoingMessageSender;
+use crate::outgoing_message::SESSION_EXTENSION_INTERACTION_TURN_PREFIX;
 use crate::outgoing_message::ThreadScopedOutgoingMessageSender;
 use crate::parallel_approval;
 use crate::remote_agent_extension::BUILTIN_REMOTE_AGENT_EXTENSION_ID;
@@ -81,7 +82,6 @@ const SESSION_EXTENSION_INVOCATION_TIMEOUT: Duration = Duration::from_secs(/*sec
 const APPROVAL_ACTION_SESSION: &str = "approve-session";
 const APPROVAL_ACTION_ALWAYS: &str = "approve-always";
 const APPROVAL_ACTION_DENY: &str = "deny";
-const SESSION_EXTENSION_INTERACTION_TURN_PREFIX: &str = "session-extension:";
 const PERSISTENT_GRANTS_FILE: &str = "session-extension-grants.json";
 const MAX_PLUGIN_MANIFEST_EVIDENCE_BYTES: u64 = 64 * 1024;
 
@@ -122,6 +122,7 @@ struct SessionExtensionDescriptor {
     requested_capabilities: Vec<String>,
     commands: Vec<SessionExtensionCommand>,
     declaration_digest: String,
+    lifetime: CancellationToken,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,7 +200,8 @@ impl SessionExtensionManager {
                 thread_id,
                 SessionExtensionThreadState {
                     extensions: descriptors
-                        .into_iter()
+                        .iter()
+                        .cloned()
                         .map(|descriptor| (descriptor.id.clone(), descriptor))
                         .collect(),
                     approved_extension_ids: HashSet::new(),
@@ -210,7 +212,7 @@ impl SessionExtensionManager {
 
         let manager = self.clone();
         tokio::spawn(async move {
-            manager.activate_discovered_extensions(thread_id).await;
+            manager.activate_extensions(thread_id, descriptors).await;
         });
     }
 
@@ -278,7 +280,7 @@ impl SessionExtensionManager {
             && !matches!(
                 tokio::time::timeout(
                     Duration::from_secs(/*secs*/ 30),
-                    self.approve_remote_tool(thread_id, &tool_name),
+                    self.approve_remote_tool(thread_id, &params.turn_id, &tool_name),
                 )
                 .await,
                 Ok(Ok(true))
@@ -298,12 +300,14 @@ impl SessionExtensionManager {
     async fn approve_remote_tool(
         &self,
         thread_id: ThreadId,
+        turn_id: &str,
         tool_name: &str,
     ) -> Result<bool, String> {
         let request_id = format!("remote-agent-approval:{thread_id}:{tool_name}");
         let response = self
             .request_interaction(
                 thread_id,
+                turn_id,
                 &request_id,
                 BUILTIN_REMOTE_AGENT_EXTENSION_ID,
                 tool_name,
@@ -336,6 +340,7 @@ impl SessionExtensionManager {
                     ],
                     override_form: None,
                 },
+                &CancellationToken::new(),
             )
             .await?;
         Ok(response.outcome == ExtensionInteractionOutcome::Accepted
@@ -352,14 +357,16 @@ impl SessionExtensionManager {
     /// Cancels the per-thread lifecycle state when the root thread is removed.
     pub(crate) async fn stop_thread(&self, thread_id: ThreadId) {
         self.stop_remote_for_thread(thread_id).await;
-        let enabled_extensions = self
-            .inner
-            .threads
-            .lock()
-            .await
-            .remove(&thread_id)
-            .map(|state| state.enabled_extension_ids.into_iter().collect::<Vec<_>>())
-            .unwrap_or_default();
+        let enabled_extensions = {
+            let mut threads = self.inner.threads.lock().await;
+            let Some(state) = threads.remove(&thread_id) else {
+                return;
+            };
+            for descriptor in state.extensions.values() {
+                descriptor.lifetime.cancel();
+            }
+            state.enabled_extension_ids
+        };
         for extension_id in enabled_extensions {
             self.stop_extension_script(thread_id, &extension_id).await;
         }
@@ -526,29 +533,41 @@ impl SessionExtensionManager {
             ));
         };
         if current.declaration_digest == descriptor.declaration_digest {
-            return Ok(current);
+            return Ok(descriptor);
         }
 
         self.disable(thread_id, &descriptor.id).await;
-        let Some(decision) = self.request_approval(thread_id, &current).await else {
+        let Some(decision) = self
+            .request_approval(thread_id, &current, &descriptor.lifetime)
+            .await
+        else {
             return Err(invalid_request(
                 "session extension update approval was not answered",
             ));
         };
-        if matches!(decision, ApprovalDecision::Deny) {
-            if let Some(state) = self.inner.threads.lock().await.get_mut(&thread_id) {
-                state.approved_extension_ids.remove(&descriptor.id);
-                state.extensions.insert(descriptor.id.clone(), current);
+        {
+            let mut threads = self.inner.threads.lock().await;
+            let Some(state) = threads.get_mut(&thread_id) else {
+                return Err(invalid_request(
+                    "session extension state is no longer available",
+                ));
+            };
+            if descriptor.lifetime.is_cancelled() {
+                return Err(invalid_request("session extension declaration changed"));
             }
-            self.notify_commands(thread_id).await;
-            return Err(invalid_request("session extension update was not approved"));
-        }
-
-        if let Some(state) = self.inner.threads.lock().await.get_mut(&thread_id) {
-            state.approved_extension_ids.insert(descriptor.id.clone());
+            descriptor.lifetime.cancel();
             state
                 .extensions
                 .insert(descriptor.id.clone(), current.clone());
+            if matches!(decision, ApprovalDecision::Deny) {
+                state.approved_extension_ids.remove(&descriptor.id);
+            } else {
+                state.approved_extension_ids.insert(descriptor.id.clone());
+            }
+        }
+        if matches!(decision, ApprovalDecision::Deny) {
+            self.notify_commands(thread_id).await;
+            return Err(invalid_request("session extension update was not approved"));
         }
         if matches!(decision, ApprovalDecision::Always) {
             self.persist_grant(&current).await;
@@ -563,7 +582,7 @@ impl SessionExtensionManager {
         let Ok(descriptors) = self.discover_extensions().await else {
             return;
         };
-        let discovered = descriptors
+        let mut discovered = descriptors
             .into_iter()
             .map(|descriptor| (descriptor.id.clone(), descriptor))
             .collect::<HashMap<_, _>>();
@@ -572,33 +591,42 @@ impl SessionExtensionManager {
             let Some(state) = threads.get_mut(&thread_id) else {
                 return;
             };
+            for (id, previous) in &state.extensions {
+                if let Some(current) = discovered.get_mut(id)
+                    && current.declaration_digest == previous.declaration_digest
+                {
+                    current.lifetime = previous.lifetime.clone();
+                } else {
+                    previous.lifetime.cancel();
+                }
+            }
             let extensions_to_stop = state
                 .extensions
                 .iter()
                 .filter_map(|(extension_id, descriptor)| {
-                    let changed = discovered.get(extension_id).is_none_or(|current| {
-                        current.declaration_digest != descriptor.declaration_digest
-                    });
-                    (changed && state.enabled_extension_ids.contains(extension_id))
-                        .then(|| extension_id.clone())
+                    (descriptor.lifetime.is_cancelled()
+                        && state.enabled_extension_ids.contains(extension_id))
+                    .then(|| extension_id.clone())
                 })
                 .collect::<Vec<_>>();
             let descriptors_to_activate = discovered
-                .iter()
-                .filter(|&(extension_id, descriptor)| {
-                    state.extensions.get(extension_id).is_none_or(|previous| {
-                        previous.declaration_digest != descriptor.declaration_digest
-                    })
+                .values()
+                .filter(|descriptor| {
+                    state
+                        .extensions
+                        .get(&descriptor.id)
+                        .is_none_or(|previous| previous.lifetime.is_cancelled())
                 })
-                .map(|(_extension_id, descriptor)| descriptor.clone())
+                .cloned()
                 .collect::<Vec<_>>();
 
-            state.extensions = discovered;
             state.approved_extension_ids.retain(|extension_id| {
-                !descriptors_to_activate
-                    .iter()
-                    .any(|descriptor| &descriptor.id == extension_id)
+                state
+                    .extensions
+                    .get(extension_id)
+                    .is_some_and(|previous| !previous.lifetime.is_cancelled())
             });
+            state.extensions = discovered;
             state
                 .enabled_extension_ids
                 .retain(|extension_id| !extensions_to_stop.contains(extension_id));
@@ -608,19 +636,15 @@ impl SessionExtensionManager {
             self.stop_extension_script(thread_id, &extension_id).await;
         }
         self.notify_commands(thread_id).await;
-        self.activate_extensions(thread_id, descriptors_to_activate)
-            .await;
-    }
-
-    async fn activate_discovered_extensions(&self, thread_id: ThreadId) {
-        let descriptors = {
-            let threads = self.inner.threads.lock().await;
-            threads
-                .get(&thread_id)
-                .map(|state| state.extensions.values().cloned().collect::<Vec<_>>())
-                .unwrap_or_default()
-        };
-        self.activate_extensions(thread_id, descriptors).await;
+        if !descriptors_to_activate.is_empty() {
+            // Resume owns the thread's request queue; approval may wait for user input.
+            let manager = self.clone();
+            tokio::spawn(async move {
+                manager
+                    .activate_extensions(thread_id, descriptors_to_activate)
+                    .await;
+            });
+        }
     }
 
     async fn activate_extensions(
@@ -629,14 +653,25 @@ impl SessionExtensionManager {
         descriptors: Vec<SessionExtensionDescriptor>,
     ) {
         for descriptor in descriptors {
+            if descriptor.lifetime.is_cancelled() {
+                continue;
+            }
             let decision = if self.has_persistent_grant(&descriptor).await {
                 Some(ApprovalDecision::Always)
             } else {
-                self.request_approval(thread_id, &descriptor).await
+                self.request_approval(thread_id, &descriptor, &descriptor.lifetime)
+                    .await
             };
             match decision {
                 Some(ApprovalDecision::Session | ApprovalDecision::Always) => {
-                    if let Some(state) = self.inner.threads.lock().await.get_mut(&thread_id) {
+                    {
+                        let mut threads = self.inner.threads.lock().await;
+                        let Some(state) = threads.get_mut(&thread_id) else {
+                            return;
+                        };
+                        if descriptor.lifetime.is_cancelled() {
+                            continue;
+                        }
                         state.approved_extension_ids.insert(descriptor.id.clone());
                     }
                     if matches!(decision, Some(ApprovalDecision::Always)) {
@@ -802,11 +837,13 @@ impl SessionExtensionManager {
         &self,
         thread_id: ThreadId,
         descriptor: &SessionExtensionDescriptor,
+        lifetime: &CancellationToken,
     ) -> Option<ApprovalDecision> {
         let request_id = format!("session-extension-approval:{}", descriptor.id);
         let response = self
             .request_interaction(
                 thread_id,
+                &format!("{SESSION_EXTENSION_INTERACTION_TURN_PREFIX}{thread_id}"),
                 &request_id,
                 "session-extension-approval",
                 &request_id,
@@ -871,6 +908,7 @@ impl SessionExtensionManager {
                     ],
                     override_form: None,
                 },
+                lifetime,
             )
             .await
             .ok()?;
@@ -907,12 +945,14 @@ impl SessionExtensionManager {
         .map_err(|error| error.to_string())?;
         self.request_interaction(
             thread_id,
+            &format!("{SESSION_EXTENSION_INTERACTION_TURN_PREFIX}{thread_id}"),
             &format!("session-extension:{}", descriptor.id),
             &descriptor.id,
             &interaction_id,
             &continuation,
             state_revision,
             surface,
+            &descriptor.lifetime,
         )
         .await
     }
@@ -920,17 +960,23 @@ impl SessionExtensionManager {
     async fn request_interaction(
         &self,
         thread_id: ThreadId,
+        turn_id: &str,
         request_id: &str,
         extension_id: &str,
         interaction_id: &str,
         continuation: &str,
         state_revision: Option<String>,
         surface: ExtensionInteractionSurface,
+        lifetime: &CancellationToken,
     ) -> Result<ExtensionInteractionRequestResponse, String> {
+        let cancelled = || "session extension interaction was superseded".to_string();
+        if lifetime.is_cancelled() {
+            return Err(cancelled());
+        }
         let params = ExtensionInteractionRequestParams {
             thread_id: thread_id.to_string(),
-            turn_id: format!("{SESSION_EXTENSION_INTERACTION_TURN_PREFIX}{thread_id}"),
-            request_id: request_id.to_string(),
+            turn_id: turn_id.to_string(),
+            request_id: format!("{request_id}:{}", Uuid::now_v7()),
             extension_id: extension_id.to_string(),
             interaction_id: interaction_id.to_string(),
             continuation: continuation.to_string(),
@@ -954,41 +1000,61 @@ impl SessionExtensionManager {
             )
             .await;
         let script_prompt_id = script_prompt.prompt_id.clone();
-        loop {
-            let connection_ids = self
-                .inner
-                .thread_state_manager
-                .subscribed_connection_ids(thread_id)
-                .await;
-            let Some(target_connection_id) = connection_ids.first() else {
-                sleep(Duration::from_millis(/*millis*/ 100)).await;
-                continue;
-            };
+        let target_connection = lifetime
+            .run_until_cancelled(async {
+                loop {
+                    let connection_ids = self
+                        .inner
+                        .thread_state_manager
+                        .subscribed_connection_ids(thread_id)
+                        .await;
+                    if let Some(target_connection_id) = connection_ids.first() {
+                        return *target_connection_id;
+                    }
+                    sleep(Duration::from_millis(/*millis*/ 100)).await;
+                }
+            })
+            .await;
+        let result = if let Some(target_connection_id) = target_connection
+            && !lifetime.is_cancelled()
+        {
             let outgoing = ThreadScopedOutgoingMessageSender::new(
                 self.inner.outgoing.clone(),
-                vec![*target_connection_id],
+                vec![target_connection_id],
                 thread_id,
             );
             let (request_id, receiver) = parallel_approval::await_response(
                 script_prompt,
-                ServerRequestPayload::ExtensionInteractionRequest(params.clone()),
+                ServerRequestPayload::ExtensionInteractionRequest(params),
                 outgoing.clone(),
             )
             .await;
-            let result = deserialize_interaction_response(receiver).await;
+            let result = lifetime
+                .run_until_cancelled(deserialize_interaction_response(receiver))
+                .await;
             if let Some(request_id) = request_id {
+                if result.is_none() {
+                    self.inner.outgoing.cancel_request(&request_id).await;
+                }
                 outgoing.notify_request_resolved(request_id).await;
             }
-            self.inner
-                .session_script_registry
-                .close_prompt(
-                    &self.inner.outgoing,
-                    &script_prompt_id,
-                    SessionScriptPromptClosedReason::Answered,
-                )
-                .await;
-            return result;
-        }
+            result
+        } else {
+            None
+        };
+        self.inner
+            .session_script_registry
+            .close_prompt(
+                &self.inner.outgoing,
+                &script_prompt_id,
+                if result.is_some() {
+                    SessionScriptPromptClosedReason::Answered
+                } else {
+                    SessionScriptPromptClosedReason::Superseded
+                },
+            )
+            .await;
+        result.unwrap_or_else(|| Err(cancelled()))
     }
 
     async fn invoke_script(
@@ -998,13 +1064,6 @@ impl SessionExtensionManager {
         method: Method,
         params: serde_json::Value,
     ) -> Result<ResponseOutcome, String> {
-        let extension_enabled = self
-            .inner
-            .threads
-            .lock()
-            .await
-            .get(&thread_id)
-            .is_some_and(|state| state.enabled_extension_ids.contains(&descriptor.id));
         let cwd = match self.inner.thread_manager.get_thread(thread_id).await {
             Ok(thread) => thread
                 .config_snapshot()
@@ -1014,6 +1073,16 @@ impl SessionExtensionManager {
                 .display()
                 .to_string(),
             Err(_) => String::new(),
+        };
+        let extension_enabled = {
+            let threads = self.inner.threads.lock().await;
+            let Some(state) = threads.get(&thread_id) else {
+                return Err("session extension state is no longer available".to_string());
+            };
+            if descriptor.lifetime.is_cancelled() {
+                return Err("session extension declaration changed".to_string());
+            }
+            state.enabled_extension_ids.contains(&descriptor.id)
         };
         let request = ScriptRequest {
             protocol: ProtocolVersion::v1(),
@@ -1036,7 +1105,7 @@ impl SessionExtensionManager {
             .invoke(
                 &request,
                 SESSION_EXTENSION_INVOCATION_TIMEOUT,
-                CancellationToken::new(),
+                descriptor.lifetime.clone(),
             )
             .await
             .map_err(|error| error.to_string())
@@ -1307,6 +1376,7 @@ fn descriptor_from_manifest(
         requested_capabilities: extension.requested_capabilities.clone(),
         commands,
         declaration_digest,
+        lifetime: CancellationToken::new(),
     })
 }
 

@@ -34,6 +34,8 @@ pub use xkodr_app_server_transport::QueuedOutgoingMessage;
 
 pub type ClientRequestResult = std::result::Result<Result, JSONRPCErrorError>;
 
+pub const SESSION_EXTENSION_INTERACTION_TURN_PREFIX: &str = "session-extension:";
+
 /// Stable identifier for a client request scoped to a transport connection.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ConnectionRequestId {
@@ -175,9 +177,9 @@ impl ThreadScopedOutgoingMessageSender {
         self.outgoing.send_server_notification(notification).await;
     }
 
-    pub async fn abort_pending_server_requests(&self) {
+    pub async fn abort_turn_server_requests(&self) {
         self.outgoing
-            .cancel_requests_for_thread(
+            .cancel_thread_requests_matching(
                 self.thread_id,
                 Some({
                     let mut error = internal_error(
@@ -188,6 +190,13 @@ impl ThreadScopedOutgoingMessageSender {
                     }));
                     error
                 }),
+                |request| {
+                    !matches!(
+                        request,
+                        ServerRequest::ExtensionInteractionRequest { params, .. }
+                            if params.turn_id.starts_with(SESSION_EXTENSION_INTERACTION_TURN_PREFIX)
+                    )
+                },
             )
             .await
     }
@@ -468,12 +477,23 @@ impl OutgoingMessageSender {
         thread_id: ThreadId,
         error: Option<JSONRPCErrorError>,
     ) {
+        self.cancel_thread_requests_matching(thread_id, error, |_| true)
+            .await;
+    }
+
+    async fn cancel_thread_requests_matching(
+        &self,
+        thread_id: ThreadId,
+        error: Option<JSONRPCErrorError>,
+        matches_request: impl Fn(&ServerRequest) -> bool + Send,
+    ) {
         let entries = {
             let mut request_id_to_callback = self.request_id_to_callback.lock().await;
             let request_ids = request_id_to_callback
                 .iter()
                 .filter_map(|(request_id, entry)| {
-                    (entry.thread_id == Some(thread_id)).then_some(request_id.clone())
+                    (entry.thread_id == Some(thread_id) && matches_request(&entry.request))
+                        .then(|| request_id.clone())
                 })
                 .collect::<Vec<_>>();
 
