@@ -115,8 +115,7 @@ impl ChatWidget {
                         });
                     })]
                 } else {
-                    let selected_effort = (!preset.supported_reasoning_efforts.is_empty())
-                        .then_some(preset.default_reasoning_effort.clone());
+                    let selected_effort = self.preferred_reasoning_effort(&preset);
                     let should_prompt_plan_mode_scope = self
                         .should_prompt_plan_mode_reasoning_scope(
                             model.as_str(),
@@ -223,8 +222,7 @@ impl ChatWidget {
                     .supported_reasoning_efforts
                     .iter()
                     .any(|option| Self::is_advanced_reasoning_effort(&option.effort));
-            let selected_effort = (!preset.supported_reasoning_efforts.is_empty())
-                .then_some(preset.default_reasoning_effort.clone());
+            let selected_effort = self.preferred_reasoning_effort(&preset);
             let actions: Vec<SelectionAction> = if requires_reasoning_selection {
                 let preset_for_action = preset.clone();
                 vec![Box::new(move |tx| {
@@ -487,7 +485,9 @@ impl ChatWidget {
             return;
         }
 
-        let default_effort = preset.default_reasoning_effort.clone();
+        let preferred_effort = self
+            .preferred_reasoning_effort(&preset)
+            .unwrap_or_else(|| preset.default_reasoning_effort.clone());
         let in_plan_mode =
             self.collaboration_modes_enabled() && self.active_mode_kind() == ModeKind::Plan;
 
@@ -543,8 +543,8 @@ impl ChatWidget {
         }
 
         let default_choice = choices
-            .contains(&default_effort)
-            .then(|| default_effort.clone());
+            .contains(&preferred_effort)
+            .then(|| preferred_effort.clone());
 
         let model_slug = preset.model.to_string();
         let is_current_model = self.current_model() == preset.model.as_str();
@@ -558,12 +558,20 @@ impl ChatWidget {
                 self.effective_reasoning_effort()
             }
         } else {
-            default_choice.clone().or_else(|| choices.first().cloned())
+            Some(preferred_effort.clone())
+                .or_else(|| default_choice.clone())
+                .or_else(|| choices.first().cloned())
         };
         let selection_choice = highlight_choice.clone().or_else(|| default_choice.clone());
         let initial_selected_idx = choices
             .iter()
-            .position(|choice| Some(choice) == selection_choice.as_ref());
+            .position(|choice| Some(choice) == selection_choice.as_ref())
+            .or_else(|| {
+                selection_choice
+                    .as_ref()
+                    .is_some_and(Self::is_advanced_reasoning_effort)
+                    .then_some(choices.len())
+            });
         let mut items: Vec<SelectionItem> = Vec::new();
         for choice in choices.iter() {
             let effort = choice.clone();
@@ -633,10 +641,9 @@ impl ChatWidget {
             items.push(SelectionItem {
                 name: "More reasoning…".to_string(),
                 description: Some(format!("{advanced_label} {verb} usage limits faster")),
-                is_current: is_current_model
-                    && highlight_choice
-                        .as_ref()
-                        .is_some_and(Self::is_advanced_reasoning_effort),
+                is_current: highlight_choice
+                    .as_ref()
+                    .is_some_and(Self::is_advanced_reasoning_effort),
                 actions,
                 dismiss_parent_on_child_accept: true,
                 ..Default::default()
@@ -677,9 +684,13 @@ impl ChatWidget {
 
         let model_slug = preset.model.to_string();
         let is_current_model = self.current_model() == preset.model.as_str();
-        let highlight_choice = is_current_model
-            .then(|| self.effective_reasoning_effort())
-            .flatten();
+        let highlight_choice = if is_current_model {
+            self.effective_reasoning_effort()
+        } else {
+            self.preferred_reasoning_effort(&preset)
+                .filter(Self::is_advanced_reasoning_effort)
+                .or_else(|| choices.first().cloned())
+        };
         let mut items = Vec::new();
         for effort in choices {
             let description = match &effort {
@@ -772,6 +783,20 @@ impl ChatWidget {
              increase usage quickly. Consider setting \
              features.multi_agent_v2.max_concurrent_threads_per_session below 8."
         ))
+    }
+
+    fn preferred_reasoning_effort(&self, preset: &ModelPreset) -> Option<ReasoningEffortConfig> {
+        let supported = &preset.supported_reasoning_efforts;
+        if supported.is_empty() {
+            return None;
+        }
+
+        self.config
+            .model_reasoning_effort
+            .as_ref()
+            .filter(|effort| supported.iter().any(|option| option.effort == **effort))
+            .cloned()
+            .or_else(|| Some(preset.default_reasoning_effort.clone()))
     }
 
     pub(super) fn apply_model_and_effort_without_persist(

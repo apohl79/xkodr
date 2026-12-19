@@ -897,9 +897,19 @@ impl App {
                 self.clear_thread_goal(app_server, thread_id).await;
             }
             AppEvent::UpdateReasoningEffort(effort) => {
+                let previous_effort = self.chat_widget.current_reasoning_effort();
                 self.on_update_reasoning_effort(effort.clone());
-                self.sync_active_thread_reasoning_setting(app_server, effort)
+                self.sync_active_thread_reasoning_setting(app_server, effort.clone())
                     .await;
+                if previous_effort != effort {
+                    self.chat_widget.add_info_message(
+                        format!(
+                            "Reasoning effort changed to {}",
+                            Self::reasoning_label(effort.as_ref())
+                        ),
+                        /*hint*/ None,
+                    );
+                }
             }
             AppEvent::UpdateModel(model) => {
                 self.chat_widget.set_model(&model);
@@ -913,14 +923,25 @@ impl App {
                 provider_id,
                 effort,
             } => {
-                self.update_model_and_provider(app_server, model, provider_id, effort)
+                let previous_effort = self.chat_widget.current_reasoning_effort();
+                self.update_model_and_provider(app_server, model, provider_id, effort.clone())
                     .await;
+                if previous_effort != effort {
+                    self.chat_widget.add_info_message(
+                        format!(
+                            "Reasoning effort changed to {}",
+                            Self::reasoning_label(effort.as_ref())
+                        ),
+                        /*hint*/ None,
+                    );
+                }
             }
             AppEvent::UpdateWebUiModelAndProvider {
                 model,
                 provider_id,
                 effort,
             } => {
+                let previous_effort = self.chat_widget.current_reasoning_effort();
                 if self
                     .update_model_and_provider(
                         app_server,
@@ -930,12 +951,17 @@ impl App {
                     )
                     .await
                 {
-                    let mut message = format!("Model changed to {model}");
-                    if let Some(label) = Self::reasoning_label_for(&model, effort.as_ref()) {
-                        message.push(' ');
-                        message.push_str(&label);
+                    self.chat_widget
+                        .add_info_message(format!("Model changed to {model}"), /*hint*/ None);
+                    if previous_effort != effort {
+                        self.chat_widget.add_info_message(
+                            format!(
+                                "Reasoning effort changed to {}",
+                                Self::reasoning_label(effort.as_ref())
+                            ),
+                            /*hint*/ None,
+                        );
                     }
-                    self.chat_widget.add_info_message(message, /*hint*/ None);
                 }
             }
             AppEvent::SettingsSelectionClosed => {
@@ -1049,12 +1075,10 @@ impl App {
                             .map(std::string::ToString::to_string)
                             .unwrap_or_else(|| "default".to_string());
                         tracing::info!("Selected model: {model}, Selected effort: {effort_label}");
-                        let mut message = format!("Model changed to {model}");
-                        if let Some(label) = Self::reasoning_label_for(&model, effort.as_ref()) {
-                            message.push(' ');
-                            message.push_str(&label);
-                        }
-                        self.chat_widget.add_info_message(message, /*hint*/ None);
+                        self.chat_widget.add_info_message(
+                            format!("Model changed to {model}"),
+                            /*hint*/ None,
+                        );
                     }
                     Err(err) => {
                         let error = format_config_error(&err);
@@ -1413,9 +1437,28 @@ impl App {
                 self.chat_widget.set_rate_limit_switch_prompt_hidden(hidden);
             }
             AppEvent::UpdatePlanModeReasoningEffort(effort) => {
+                let previous_effort = self
+                    .chat_widget
+                    .config_ref()
+                    .plan_mode_reasoning_effort
+                    .clone();
                 self.on_update_plan_mode_reasoning_effort(effort);
                 self.sync_active_thread_plan_mode_reasoning_setting(app_server)
                     .await;
+                let current_effort = self
+                    .chat_widget
+                    .config_ref()
+                    .plan_mode_reasoning_effort
+                    .clone();
+                if previous_effort != current_effort {
+                    self.chat_widget.add_info_message(
+                        format!(
+                            "Plan mode reasoning effort changed to {}",
+                            Self::reasoning_label(current_effort.as_ref())
+                        ),
+                        /*hint*/ None,
+                    );
+                }
             }
             AppEvent::PersistRateLimitSwitchPromptHidden => {
                 if let Err(err) = ConfigEditsBuilder::for_config(&self.config)
