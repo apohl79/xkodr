@@ -46,6 +46,7 @@ pub use model_lookup::ModelLookupHandler;
 pub use new_context_window::NewContextWindowHandler;
 pub use plan::PlanHandler;
 pub use request_user_input::RequestUserInputHandler;
+pub(crate) use role::REDACTED_INSTRUCTIONS;
 pub use role::RoleHandler;
 pub use shell::ShellCommandHandler;
 pub(crate) use shell::ShellCommandHandlerOptions;

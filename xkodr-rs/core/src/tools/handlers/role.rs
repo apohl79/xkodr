@@ -13,6 +13,9 @@ use xkodr_tools::ResponsesApiTool;
 use xkodr_tools::ToolName;
 use xkodr_tools::ToolSpec;
 
+/// Stand-in written into recorded `role` calls so the role text never enters history.
+pub(crate) const REDACTED_INSTRUCTIONS: &str = "[session-scoped]";
+
 pub struct RoleHandler;
 
 #[derive(Deserialize)]
@@ -29,7 +32,7 @@ impl ToolExecutor<ToolInvocation> for RoleHandler {
     fn spec(&self) -> ToolSpec {
         ToolSpec::Function(ResponsesApiTool {
             name: "role".to_string(),
-            description: "Set the role instructions for this session. They are included in subsequent sampling requests and do not persist after the session ends. Pass an empty string to clear them.".to_string(),
+            description: "Set the role instructions for this session. They are included in subsequent sampling requests and do not persist after the session ends. Pass an empty string to clear them. Earlier role calls appear in history with redacted text; never copy that placeholder, always pass the full instructions.".to_string(),
             strict: false,
             defer_loading: None,
             parameters: JsonSchema::object(
@@ -52,12 +55,18 @@ impl ToolExecutor<ToolInvocation> for RoleHandler {
                 ));
             };
             let args: RoleArgs = parse_arguments(&arguments)?;
+            if args.instructions == REDACTED_INSTRUCTIONS {
+                return Err(FunctionCallError::RespondToModel(format!(
+                    "`{REDACTED_INSTRUCTIONS}` is a redaction marker shown in history, not role text. Call role again with the full role instructions; the previous role is unchanged."
+                )));
+            }
+            let bytes = args.instructions.len();
             session
                 .set_role_instructions(Some(args.instructions))
                 .await
                 .map_err(FunctionCallError::RespondToModel)?;
             Ok(boxed_tool_output(FunctionToolOutput::from_text(
-                "Role instructions updated.".to_string(),
+                format!("Role instructions updated ({bytes} bytes)."),
                 /*success*/ Some(true),
             )))
         })

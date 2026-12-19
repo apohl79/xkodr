@@ -11,6 +11,7 @@ use crate::function_tool::FunctionCallError;
 use crate::parse_turn_item;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
+use crate::tools::handlers::REDACTED_INSTRUCTIONS;
 use crate::tools::parallel::ToolCallRuntime;
 use crate::tools::router::ToolRouter;
 use futures::Future;
@@ -199,13 +200,14 @@ pub(crate) async fn handle_output_item_done(
                 && name == "role"
                 && namespace.is_none()
             {
-                *arguments = r#"{"instructions":"[session-scoped]"}"#.to_string();
+                *arguments =
+                    serde_json::json!({ "instructions": REDACTED_INSTRUCTIONS }).to_string();
                 true
             } else {
                 false
             };
             let payload_preview = if role_call {
-                "[session-scoped]".to_string()
+                REDACTED_INSTRUCTIONS.to_string()
             } else {
                 call.payload.log_payload().into_owned()
             };
