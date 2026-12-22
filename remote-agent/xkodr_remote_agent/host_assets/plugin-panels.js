@@ -292,12 +292,13 @@ window.XkodrPluginPanels = class {
       && item.panelId === data.panelId && item.buttonId === data.buttonId);
     if (!button) return;
     const key = this.contextKey(current);
-    const launch = JSON.stringify([key, button.pluginId, button.panelId, button.buttonId, data.target]);
+    const launch = JSON.stringify([key, button.pluginId, button.panelId, button.buttonId, data.target, data.menuCursor]);
     if (this.opening.has(launch)) return;
     this.opening.set(launch, key);
     try {
       const result = await this.api("plugin/composer", {
         ...this.params(current), pluginId: button.pluginId, panelId: button.panelId,
+        ...(data.menuCursor === undefined ? {} : { menuCursor: data.menuCursor }),
         buttonId: button.buttonId, ...(data.target === undefined ? {} : { target: data.target }),
       });
       if (key !== this.contextKey(this.context())) return;

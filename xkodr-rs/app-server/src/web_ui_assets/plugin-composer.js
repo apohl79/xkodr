@@ -39,7 +39,7 @@
     pending = null;
   }
 
-  function request(button, declaration, target) {
+  function request(button, declaration, { target, menuCursor } = {}) {
     if (pending) return;
     const requestId = crypto.randomUUID();
     button.disabled = true;
@@ -57,11 +57,13 @@
       type: "xkodr-plugin-composer", requestId, pluginId: declaration.pluginId,
       panelId: declaration.panelId, buttonId: declaration.buttonId,
       ...(target === undefined ? {} : { target }),
+      ...(declaration.paged && target === undefined ? { menuCursor: menuCursor ?? "root" } : {}),
     }, location.origin);
   }
 
   function draw(result, button, declaration) {
     menu.replaceChildren();
+    menu.scrollTop = 0;
     function append(items, parent) {
       for (const item of items) {
         if (item.children) {
@@ -81,11 +83,11 @@
           file.type = "button";
           file.setAttribute("role", "menuitem");
           file.textContent = item.title;
-          file.title = item.target;
+          file.title = item.target ?? item.title;
           file.addEventListener("click", () => {
             if (pending) return;
-            request(button, declaration, item.target);
-            menu.replaceChildren(document.createTextNode("Opening…"));
+            request(button, declaration, item);
+            menu.textContent = item.menuCursor ? "Loading…" : "Opening…";
             position();
           });
           parent.append(file);

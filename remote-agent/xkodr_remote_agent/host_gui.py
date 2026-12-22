@@ -1025,7 +1025,7 @@ class HostHandler(BaseHTTPRequestHandler):
                         self.reply(200, panels.composer(
                             account, workspace_id, project_name, thread_id,
                             body.get("pluginId"), body.get("panelId"), body.get("buttonId"),
-                            body.get("target"),
+                            body.get("target"), body.get("menuCursor"),
                         ))
                     elif self.command == "POST" and path == "/api/plugin/open":
                         self.reply(200, panels.open(

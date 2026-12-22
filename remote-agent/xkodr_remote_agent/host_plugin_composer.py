@@ -32,6 +32,8 @@ def declarations(root, values):
         if (
             not isinstance(identity, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", identity)
             or not _text(title, 120) or mode not in ("menu", "action")
+            or not isinstance(value.get("paged", False), bool)
+            or (value.get("paged") and mode != "menu")
             or icon is not None and not _text(icon, 4)
             or not isinstance(entrypoint, str) or not entrypoint.startswith("./")
             or interpreter not in (None, "python", "node")
@@ -43,7 +45,7 @@ def declarations(root, values):
             raise ValueError("Composer entrypoint is outside the plugin")
         buttons.append({
             "buttonId": identity, "title": title, "icon": icon, "mode": mode,
-            "executable": executable, "interpreter": interpreter,
+            "paged": value.get("paged", False), "executable": executable, "interpreter": interpreter,
         })
     return buttons
 
@@ -114,7 +116,7 @@ def _run(button, context, project):
                 process.stdin.close()
 
 
-def _menu(result):
+def _menu(result, *, paged):
     count = 0
 
     def visit(items, depth):
@@ -127,7 +129,12 @@ def _menu(result):
             if count > 1000 or not isinstance(item, dict) or not _text(item.get("title"), 255):
                 raise ValueError("Invalid composer menu item or count")
             node = {"title": item["title"]}
-            if "children" in item:
+            if "menuCursor" in item:
+                if (not paged or "target" in item or "children" in item
+                        or not _text(item["menuCursor"], 4096)):
+                    raise ValueError("Invalid composer menu cursor")
+                node["menuCursor"] = item["menuCursor"]
+            elif "children" in item:
                 if "target" in item or not isinstance(item.get("expanded", False), bool):
                     raise ValueError("Invalid composer menu branch")
                 node.update(
@@ -149,7 +156,7 @@ def _menu(result):
     return menu
 
 
-def invoke(panels, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target):
+def invoke(panels, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target, menu_cursor):
     if any(not isinstance(value, str) for value in (plugin_id, panel_id, button_id)):
         raise BrokerError.invalid_request("Plugin, panel, and composer button IDs are required")
     with panels.lock:
@@ -162,6 +169,10 @@ def invoke(panels, account, workspace, project_name, thread_id, plugin_id, panel
         if button is None:
             raise BrokerError.not_found("The enabled plugin does not declare this composer button")
         project = session["project"]
+    if menu_cursor is not None and (
+        not button["paged"] or target is not None or not _text(menu_cursor, 4096)
+    ):
+        raise BrokerError.invalid_request("Invalid composer menu cursor")
     if target is not None:
         if button["mode"] != "menu":
             raise BrokerError.invalid_request("Only menu buttons accept a selected target")
@@ -170,10 +181,11 @@ def invoke(panels, account, workspace, project_name, thread_id, plugin_id, panel
             "protocol": "xkodr.plugin-composer/v1", "pluginId": plugin_id,
             "panelId": panel_id, "buttonId": button_id, "threadId": thread_id,
             "projectRoot": str(project),
+            **({"menuCursor": menu_cursor} if menu_cursor is not None else {}),
         }, project)
         try:
             if button["mode"] == "menu":
-                return _menu(result)
+                return _menu(result, paged=menu_cursor is not None)
             if result and (set(result) != {"target"} or not _text(result["target"], 4096)):
                 raise ValueError("Action must return an empty object or a target")
             target = result.get("target")

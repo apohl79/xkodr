@@ -203,7 +203,7 @@ class HostPluginPanels:
                 "actions": [action for panel in panels.values() for action in panel["handlers"]],
                 "composerButtons": [
                     {"pluginId": plugin_id, "panelId": panel_id,
-                     **{key: button[key] for key in ("buttonId", "title", "icon", "mode")}}
+                     **{key: button[key] for key in ("buttonId", "title", "icon", "mode", "paged")}}
                     for (plugin_id, panel_id), panel in panels.items()
                     for button in panel["composerButtons"]
                 ],
@@ -211,9 +211,9 @@ class HostPluginPanels:
                            if entry["owner"] == owner],
             }
 
-    def composer(self, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target=None):
+    def composer(self, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target=None, menu_cursor=None):
         return invoke_composer(
-            self, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target,
+            self, account, workspace, project_name, thread_id, plugin_id, panel_id, button_id, target, menu_cursor,
         )
 
     def actions(self, account, workspace, project_name, thread_id, target):

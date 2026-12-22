@@ -110,6 +110,15 @@ Selecting a leaf calls the same endpoint with its `target`, without rerunning
 the command. The host repeats project-access, existence, extension/scheme,
 and enabled-plugin checks through the existing panel launch path.
 
+Menu buttons may opt into `"paged": true`. A supporting client sends
+`menuCursor: "root"` on the initial request. The host forwards it on stdin.
+Instead of a target or children, a menu item may then carry a `menuCursor`
+(nonempty string, up to 4096 characters). Clicking it reruns the same command
+with that cursor and replaces the menu. Plugins provide their own parent and
+page links. Treat cursors as untrusted browser input, validate them against
+`projectRoot`, and return ordinary trees when the request lacks `menuCursor`.
+The same output limits apply to each page.
+
 `mode: "action"` runs immediately on click and returns either `{}` for a
 completed action or `{"target":"docs/guide.md"}` to open that panel.
 Actions cannot receive browser-supplied targets. A launch response is
