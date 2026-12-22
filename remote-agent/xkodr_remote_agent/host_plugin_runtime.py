@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+from pathlib import Path
 import queue
 import shutil
 import subprocess
@@ -24,17 +25,24 @@ class RuntimeOpenError(ValueError):
 def launch_process(home, panel, project, directory, *, reuse=False):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(directory, 0o700)
+    search_path = [] if os.environ.get("PATH") == "" else os.get_exec_path()
+    if os.name == "posix":
+        # Non-interactive SSH sessions can omit user-installed runtimes.
+        local_bin = Path.home() / ".local" / "bin"
+        if str(local_bin) not in search_path and local_bin.is_dir():
+            search_path.append(str(local_bin))
     command = [str(panel["executable"])]
     if panel["interpreter"]:
         runtime = (
-            sys.executable if panel["interpreter"] == "python" else shutil.which("node")
+            sys.executable
+            if panel["interpreter"] == "python"
+            else shutil.which("node", path=os.pathsep.join(search_path))
         )
         if not runtime:
             raise BrokerError.unavailable("The plugin's Node.js runtime is unavailable")
         command.insert(0, runtime)
     environment = {
         **os.environ,
-        "XKODR_HOME": str(home),
         "XKODR_HOME": str(home),
         "HARNESS": "xkodr",
     }
@@ -43,9 +51,8 @@ def launch_process(home, panel, project, directory, *, reuse=False):
         environment["XKODR_PLUGIN_PANEL_REUSE"] = "session"
     binary_directory = home / "packages" / "standalone" / "current" / "bin"
     if binary_directory.is_dir():
-        environment["PATH"] = (
-            str(binary_directory) + os.pathsep + environment.get("PATH", "")
-        )
+        search_path.insert(0, str(binary_directory))
+    environment["PATH"] = os.pathsep.join(search_path)
     with (directory / "runtime.log").open("ab") as log:
         os.chmod(directory / "runtime.log", 0o600)
         return subprocess.Popen(
