@@ -17,6 +17,7 @@ const { localAccess, LocalDevicePairing } = require("./local-host");
 const HOST_LIMIT = 128;
 const proxies = new Map();
 const identities = new Map();
+const sshPairing = new LocalDevicePairing();
 let removing = false;
 let pairingInProgress = false;
 
@@ -241,6 +242,17 @@ async function request(trust, { method = "GET", target, headers = {}, body, limi
   });
 }
 
+async function savedSshTunnelPort(ssh) {
+  const local = localAccess();
+  if (!local) throw new Error("Start this computer’s Xkodr host to open the SSH tunnel.");
+  const tunnel = await sshPairing.request(local.url, "device/ssh-tunnel", { ssh });
+  const localPort = tunnel?.localPort;
+  if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65535) {
+    throw new Error("Could not reopen the SSH tunnel.");
+  }
+  return localPort;
+}
+
 async function availableHost(host) {
   let record;
   try {
@@ -250,8 +262,10 @@ async function availableHost(host) {
     throw identityFailure(error);
   }
   try {
-    const response = await request({ ...record, ...(await identity(record)) }, {
-      target: "api/host-info", limit: 4096, idle: 10_000, total: 15_000,
+    const trust = { ...record, ...(await identity(record)) };
+    const sshPort = record.route === "ssh" ? await savedSshTunnelPort(record.ssh) : undefined;
+    const response = await request(trust, {
+      target: "api/host-info", limit: 4096, idle: 10_000, total: 15_000, sshPort,
     });
     if ([401, 403].includes(response.status)) throw identityFailure();
     const info = response.status === 200 && response.body ? JSON.parse(response.body.toString("utf8")) : null;
@@ -449,22 +463,10 @@ async function startProxy(entry, hostSession, hostname, record) {
   if (record.route === "ssh") {
     const local = localAccess();
     if (!local) throw new Error("Start this computer’s Xkodr host to open the SSH tunnel.");
-    const localPairing = new LocalDevicePairing();
-    if (!await localPairing.request(local.url, "device/pairing", null)) {
+    if (!await sshPairing.request(local.url, "device/pairing", null)) {
       throw new Error("Could not access this computer’s Xkodr host.");
     }
-    connect = async () => {
-      const currentLocal = localAccess();
-      if (!currentLocal) throw new Error("Start this computer’s Xkodr host to open the SSH tunnel.");
-      const tunnel = await localPairing.request(
-        currentLocal.url, "device/ssh-tunnel", { ssh: record.ssh },
-      );
-      if (!tunnel || !Number.isInteger(tunnel.localPort)) {
-        throw new Error("Could not reopen the SSH tunnel.");
-      }
-      const { localPort } = tunnel;
-      return connectPinned(trust, 15_000, localPort);
-    };
+    connect = async () => connectPinned(trust, 15_000, await savedSshTunnelPort(record.ssh));
   } else {
     connect = () => connectPinned(trust, 15_000);
   }

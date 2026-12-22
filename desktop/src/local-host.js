@@ -131,8 +131,9 @@ class LocalDevicePairing {
     const local = localAccess();
     if (!local) return null;
     const connectedOrigin = canonicalOrigin(hostURL);
+    const cachedSession = this.authenticatedToken === local.token;
     try {
-      if (this.authenticatedToken !== local.token) {
+      if (!cachedSession) {
         const response = await fetch(local.url, {
           headers: { Authorization: `Bearer ${local.token}` },
           redirect: "error",
@@ -148,6 +149,10 @@ class LocalDevicePairing {
       if (connectedOrigin !== canonicalOrigin(local.url) && connectedOrigin !== protection.origin) return null;
       if (apiPath === "device/pairing" && body === null) return protection;
     } catch (error) {
+      if (cachedSession && error.status === 401) {
+        this.authenticatedToken = null;
+        return this.request(hostURL, apiPath, body);
+      }
       if (connectedOrigin === canonicalOrigin(local.url)) throw error;
       return null;
     }
@@ -181,7 +186,9 @@ class LocalDevicePairing {
       throw pairingError(process.platform === "darwin"
         ? "Unexpected response from this Mac’s host." : "Unexpected response from this computer’s host.");
     }
-    if (typeof result.error === "string") throw pairingError(result.error.slice(0, 1024));
+    if (typeof result.error === "string") {
+      throw Object.assign(pairingError(result.error.slice(0, 1024)), { status: response.status });
+    }
     if (response.status !== 200) {
       throw pairingError(process.platform === "darwin"
         ? "Could not access this Mac’s host. Reconnect using This Mac in Hosts."
