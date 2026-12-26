@@ -86,6 +86,8 @@ impl Session {
             world_state.add_section(
                 EnvironmentsState {
                     environments: environment_contexts,
+                    session_host: xkodr_config::host_name()
+                        .map(|hostname| hostname.chars().take(255).collect()),
                     current_date: turn_context.current_date.clone(),
                     timezone: turn_context.timezone.clone(),
                     filesystem: Some(FileSystemContext::from_permission_profile(

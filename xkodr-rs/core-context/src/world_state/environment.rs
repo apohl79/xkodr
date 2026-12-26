@@ -16,6 +16,7 @@ const MAX_SUBAGENTS_CONTEXT_TOKENS: usize = 1_000;
 #[derive(Clone, Debug, Default)]
 pub struct EnvironmentsState {
     pub environments: BTreeMap<String, EnvironmentState>,
+    pub session_host: Option<String>,
     pub current_date: Option<String>,
     pub timezone: Option<String>,
     pub filesystem: Option<FileSystemContext>,
@@ -43,6 +44,7 @@ impl EnvironmentsState {
                 })
                 .collect(),
             legacy_single: is_legacy_single(&self.environments),
+            session_host: self.session_host.clone(),
             current_date: self.current_date.clone(),
             timezone: self.timezone.clone(),
             filesystem: self.filesystem.clone(),
@@ -60,6 +62,7 @@ impl WorldStateSection for EnvironmentsState {
 
     fn snapshot(&self) -> Self::Snapshot {
         EnvironmentsSnapshot {
+            session_host: self.session_host.clone(),
             environments: self
                 .environments
                 .iter()
@@ -94,7 +97,8 @@ impl WorldStateSection for EnvironmentsState {
             PreviousSectionState::Known(previous) => previous,
             PreviousSectionState::Absent | PreviousSectionState::Unknown => &empty,
         };
-        let turn_context_values_changed = current.current_date != previous.current_date
+        let turn_context_values_changed = current.session_host != previous.session_host
+            || current.current_date != previous.current_date
             || current.timezone != previous.timezone
             || current.filesystem != previous.filesystem
             || current.subagents != previous.subagents;
@@ -125,6 +129,7 @@ impl WorldStateSection for EnvironmentsState {
             Box::new(RenderedEnvironments {
                 updates,
                 legacy_single,
+                session_host: self.session_host.clone(),
                 current_date: self.current_date.clone(),
                 timezone: self.timezone.clone(),
                 filesystem: self.filesystem.clone(),
@@ -157,6 +162,7 @@ impl ContextualUserFragment for EnvironmentsState {
 struct RenderedEnvironments {
     updates: BTreeMap<String, EnvironmentUpdate>,
     legacy_single: bool,
+    session_host: Option<String>,
     current_date: Option<String>,
     timezone: Option<String>,
     filesystem: Option<FileSystemContext>,
@@ -212,6 +218,7 @@ impl ContextualUserFragment for RenderedEnvironments {
             }
             rendered.push_str("  </environments>\n");
         }
+        push_optional_element(&mut rendered, "session_host", self.session_host.as_deref());
         push_optional_element(&mut rendered, "current_date", self.current_date.as_deref());
         push_optional_element(&mut rendered, "timezone", self.timezone.as_deref());
         if let Some(filesystem) = &self.filesystem {
@@ -305,6 +312,7 @@ impl EnvironmentState {
 #[derive(Default, Deserialize, Serialize)]
 pub struct EnvironmentsSnapshot {
     environments: BTreeMap<String, EnvironmentSnapshot>,
+    session_host: Option<String>,
     current_date: Option<String>,
     timezone: Option<String>,
     filesystem: Option<String>,
