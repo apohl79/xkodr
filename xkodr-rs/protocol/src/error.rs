@@ -199,9 +199,9 @@ impl XkodrErr {
             | XkodrErr::Spawn
             | XkodrErr::SessionConfiguredNotFirstEvent
             | XkodrErr::UsageLimitReached(_)
-            | XkodrErr::ServerOverloaded
             | XkodrErr::CyberPolicy { .. } => false,
-            XkodrErr::Stream(..)
+            XkodrErr::ServerOverloaded
+            | XkodrErr::Stream(..)
             | XkodrErr::Timeout
             | XkodrErr::RequestTimeout
             | XkodrErr::NetworkDisconnected(_)

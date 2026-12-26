@@ -56,6 +56,7 @@ pub(crate) async fn handle_retryable_response_stream_error(
         *retries += 1;
         let retry_count = *retries;
         let delay = match &err {
+            XkodrErr::ServerOverloaded => Duration::from_secs(10),
             XkodrErr::Stream(_, requested_delay) => {
                 requested_delay.unwrap_or_else(|| backoff(retry_count))
             }
@@ -65,7 +66,8 @@ pub(crate) async fn handle_retryable_response_stream_error(
 
         // In release builds, hide the first websocket retry notification to reduce noisy
         // transient reconnect messages. In debug builds, keep full visibility for diagnosis.
-        let report_error = retry_count > 1
+        let report_error = matches!(err, XkodrErr::ServerOverloaded)
+            || retry_count > 1
             || cfg!(debug_assertions)
             || !sess
                 .services
@@ -76,7 +78,9 @@ pub(crate) async fn handle_retryable_response_stream_error(
             // Surface retry information to any UI/front-end so the user understands what is
             // happening instead of staring at a seemingly frozen screen.
             let message = if matches!(err, XkodrErr::ServerOverloaded) {
-                format!("Model capacity error. Retrying... {retry_count}/{max_retries}")
+                format!(
+                    "Model capacity error. Retrying in 10 seconds... {retry_count}/{max_retries}"
+                )
             } else {
                 format!("Reconnecting... {retry_count}/{max_retries}")
             };

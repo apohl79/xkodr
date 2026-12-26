@@ -321,7 +321,7 @@ async fn run_remote_compaction_request_v2(
             Err(err @ XkodrErr::NetworkDisconnected(_)) => {
                 wait_for_network_retry(sess, turn_context, &mut network_retries, err).await;
             }
-            Err(err) if !err.is_retryable() && !matches!(err, XkodrErr::ServerOverloaded) => {
+            Err(err) if !err.is_retryable() => {
                 return Err(err);
             }
             Err(err) => {
