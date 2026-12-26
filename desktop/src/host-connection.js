@@ -93,6 +93,7 @@ class HostConnection {
     this.error = null;
     this.certificateError = false;
     this.username = null;
+    this.hostname = null;
     this.pendingRoute = null;
     this.pendingSessionId = null;
     this.localAccessToken = null;
@@ -125,8 +126,9 @@ class HostConnection {
     this.window.removeMenu();
     this.window.on("page-title-updated", (event, title) => {
       event.preventDefault();
-      if (!this.isLocalHost && title.startsWith("Xkodr - ") && title.length > 8) {
-        this.window.setTitle(title.slice(8));
+      if (title.startsWith("Xkodr - ") && title.length > 8 && title.length <= 263) {
+        this.hostname = title.slice(8);
+        if (!this.isLocalHost) this.window.setTitle(this.hostname);
       }
     });
     this.contents = this.window.webContents;
@@ -349,7 +351,7 @@ class HostConnection {
         this.receiveBrowserAutomation(event);
         break;
       default: {
-        let hostname = this.isLocalHost ? "local" : null;
+        let hostname = this.hostname ?? (this.isLocalHost ? "local" : null);
         try {
           hostname ??= pairing.stored(this.url)?.hostname;
         } catch {}
