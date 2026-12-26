@@ -178,6 +178,7 @@ window.XkodrHostActivity = class {
       group.hidden = !Object.values(states).some(Boolean);
       for (const marker of group.children) marker.hidden = !states[marker.dataset.kind];
     }
+    this.onPaint?.();
   }
 
   persist() {

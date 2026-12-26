@@ -53,6 +53,69 @@
   const projectActivityLoaded = new Set();
   const projectActivityRefreshAt = new Map();
   const activity = new window.XkodrHostActivity();
+  const agentButton = byId("agent-sessions-button");
+  const agentPopover = byId("agent-sessions");
+  const agentSearch = byId("agent-sessions-search");
+  const agentList = byId("agent-sessions-list");
+  function refreshAgentSessions() {
+    const tabs = [...byId("sessions").querySelectorAll(".session-tab:not(.terminal-tab)")];
+    const agents = tabs.filter((tab) => tab.querySelector(".session-title")?.textContent.startsWith("@"));
+    for (const tab of tabs) {
+      tab.hidden = agents.includes(tab) && tab.getAttribute("aria-selected") !== "true";
+    }
+    agentButton.hidden = !agents.length;
+    const states = agents.map((tab) => activity.sessions.get(tab.dataset.threadId));
+    const waiting = states.filter((session) => session?.needsInput).length;
+    const running = states.filter((session) => session?.active && !session.needsInput).length;
+    byId("agent-sessions-count").textContent = `(${[
+      agents.length,
+      waiting && `${waiting} need input`,
+      running && `${running} running`,
+    ].filter(Boolean).join(" · ")})`;
+    if (!agents.length && agentPopover.matches(":popover-open")) agentPopover.hidePopover();
+    if (!agentPopover.matches(":popover-open")) return;
+    const search = agentSearch.value.trim().toLocaleLowerCase();
+    const matching = agents.filter((tab) => tab.title.toLocaleLowerCase().includes(search));
+    matching.sort((a, b) => {
+      const priority = (tab) => {
+        const session = activity.sessions.get(tab.dataset.threadId);
+        return session?.needsInput ? 0 : session?.active ? 1 : 2;
+      };
+      return priority(a) - priority(b);
+    });
+    agentList.replaceChildren(...matching.map((tab) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      const marker = activity.attach(button, selectedWorkspace, selectedProject, tab.dataset.threadId);
+      const source = tab.querySelector(".session-state");
+      if (source) {
+        marker.hidden = source.hidden;
+        [...marker.children].forEach((child, index) => {
+          child.hidden = source.children[index].hidden;
+        });
+      }
+      button.append(text("span", tab.title));
+      button.addEventListener("click", () => {
+        agentPopover.hidePopover();
+        run(() => openSession(tab.dataset.threadId));
+      });
+      return button;
+    }));
+    byId("agent-sessions-empty").hidden = matching.length > 0;
+  }
+  activity.onPaint = refreshAgentSessions;
+  agentSearch.addEventListener("input", refreshAgentSessions);
+  agentPopover.addEventListener("toggle", (event) => {
+    const open = event.newState === "open";
+    agentButton.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    agentSearch.value = "";
+    refreshAgentSessions();
+    const bounds = agentButton.getBoundingClientRect();
+    agentPopover.style.left = `${Math.max(8, Math.min(bounds.left, innerWidth - agentPopover.offsetWidth - 8))}px`;
+    agentPopover.style.top = `${Math.max(8, Math.min(bounds.bottom + 4, innerHeight - agentPopover.offsetHeight - 8))}px`;
+    agentSearch.focus();
+  });
   const updates = new window.XkodrHostUpdates(api);
   const pluginPanels = new window.XkodrPluginPanels(api, () => {
     const session = openedSessions.get(activeThread);
@@ -771,6 +834,7 @@
   async function renderWorkspace() {
     saveView();
     byId("session-menu").hidePopover();
+    agentPopover.hidePopover();
     projectViewRequest++;
     hideSessionFrames();
     terminals.hideOutside(selectedWorkspace, selectedProject);
@@ -907,6 +971,7 @@
   async function renderProject(project) {
     saveView();
     byId("session-menu").hidePopover();
+    agentPopover.hidePopover();
     const workspaceId = selectedWorkspace;
     const projectName = selectedProject;
     const request = ++sessionRequest;
@@ -1108,7 +1173,7 @@
     if (!vertical && byId("session-workspace").hidden) return;
     const items = vertical
       ? visibleProjectButtons()
-      : [...byId("sessions").querySelectorAll('[role="tab"]')];
+      : [...byId("sessions").querySelectorAll('[role="tab"]:not([hidden])')];
     if (!items.length) return;
     event.preventDefault();
     const current = items.findIndex((item) => vertical
@@ -1169,6 +1234,7 @@
       document.querySelectorAll("#sessions .session-tab").forEach((tab) => {
         tab.setAttribute("aria-selected", String(tab.dataset.threadId === threadId));
       });
+      refreshAgentSessions();
       const result = await api("session/gui", { workspaceId, projectName, threadId });
       if (request !== sessionRequest || workspaceId !== selectedWorkspace || projectName !== selectedProject) return;
       let frame = sessionFrames.get(threadId);
