@@ -182,6 +182,9 @@
   let activeWidth = null;
   let activeStreamKind = null;
   let activeStreamTail = null;
+  let lastHistory = [];
+  let lastHistoryTotal = null;
+  let pendingFrame = null;
   let historyBefore = null;
   let historyRequest = null;
   let composerState = null;
@@ -343,7 +346,7 @@
   function syncFaviconAnimation() {
     clearInterval(faviconAnimation);
     faviconAnimation = null;
-    if (!faviconTurnActive) {
+    if (!faviconTurnActive || sessionHidden() || window.parent !== window) {
       favicon.href = staticFavicon;
       return;
     }
@@ -851,8 +854,25 @@
     }
   }
 
+  function sessionHidden() {
+    return document.hidden || window.frameElement?.hidden;
+  }
+
+  function visibilityChanged() {
+    syncFaviconAnimation();
+    if (!sessionHidden() && pendingFrame) {
+      const frame = pendingFrame;
+      pendingFrame = null;
+      renderContent(frame);
+    }
+  }
+  document.addEventListener("visibilitychange", visibilityChanged);
+  if (window.frameElement) {
+    new MutationObserver(visibilityChanged).observe(window.frameElement, { attributeFilter: ["hidden"] });
+  }
+
   function render(frame) {
-    setConnection("Live", "live");
+    if (!ready) setConnection("Live", "live");
     if (frame.fullImage?.requestId === imageViewerRequestId) {
       imageViewerImage.src = frame.fullImage.dataUrl;
       imageViewerRequestId = null;
@@ -872,21 +892,35 @@
       hostActivityKey = activityKey;
       window.parent.postMessage(hostActivity, location.origin);
     }
-    history.hidden = !!frame.overlay;
-    const wasLiveOverlay = liveOverlay;
-    liveOverlay = !!frame.overlay;
-    const following = followingHistory;
-    if (activeThread !== frame.activeThreadId || activeWidth !== frame.width) {
-      for (const element of cells.values()) historyTimestampObserver.unobserve(element);
-      history.replaceChildren();
-      history.append(active);
-      cells.clear();
-      htmlById.clear();
-      activeThread = frame.activeThreadId;
-      activeWidth = frame.width;
-      liveFrame.style.width = `${frame.width}ch`;
-      historyBefore = null;
+    // History is a snapshot, but stable stream pages are incremental until reset.
+    if (pendingFrame?.stream && !frame.stream?.reset
+      && frame.activeThreadId === pendingFrame.activeThreadId && frame.width === pendingFrame.width) {
+      const stream = pendingFrame.stream;
+      if (frame.stream) {
+        for (const page of frame.stream.stable || []) stream.stable.push(page);
+        stream.tail = frame.stream.tail;
+      }
+      frame.stream = stream;
     }
+    pendingFrame = null;
+    if (sessionHidden() && inFlight === null && !historyBefore && (frame.stream?.stable?.length ?? 0) < 64) {
+      pendingFrame = frame;
+      return;
+    }
+    renderContent(frame);
+  }
+
+  function renderHistory(frame) {
+    const page = frame.history || [];
+    if (!historyBefore && lastHistoryTotal === frame.historyTotal && page.length === lastHistory.length
+      && page.every((cell, index) => {
+        const old = lastHistory[index];
+        return cell.id === old.id && cell.hidden === old.hidden && cell.timestampMs === old.timestampMs
+          && cell.rowStart === old.rowStart && cell.rowEnd === old.rowEnd && cell.rowTotal === old.rowTotal
+          && cell.html === old.html;
+      })) return;
+    lastHistory = page;
+    lastHistoryTotal = frame.historyTotal;
     const ordinal = (id) => Number(id.slice(id.lastIndexOf("-") + 1));
     for (const cell of frame.history || []) {
       let element = cells.get(cell.id);
@@ -1062,6 +1096,34 @@
       historyBefore = null;
       send({ type: "history", before: frame.historyTotal });
     }
+  }
+
+  function renderContent(frame) {
+    if (frame.viewports) {
+      const viewport = frame.viewports[browserTerminalWidth()];
+      if (!viewport) {
+        syncBrowserTerminalWidth();
+      } else {
+        frame = { ...frame, ...viewport };
+      }
+    }
+    history.hidden = !!frame.overlay;
+    const wasLiveOverlay = liveOverlay;
+    liveOverlay = !!frame.overlay;
+    const following = followingHistory;
+    if (activeThread !== frame.activeThreadId || activeWidth !== frame.width) {
+      for (const element of cells.values()) historyTimestampObserver.unobserve(element);
+      history.replaceChildren();
+      history.append(active);
+      cells.clear();
+      htmlById.clear();
+      activeThread = frame.activeThreadId;
+      activeWidth = frame.width;
+      liveFrame.style.width = `${frame.width}ch`;
+      historyBefore = null;
+      lastHistoryTotal = null;
+    }
+    renderHistory(frame);
     if (lastLive !== frame.live) {
       liveFrame.innerHTML = frame.live || "";
       lastLive = frame.live;
@@ -1258,6 +1320,7 @@
     document.getElementById("status").innerHTML = frame.status || "";
     document.getElementById("goal-status").innerHTML = frame.goalStatus || "";
     question.render(frame.question || null);
+    if (!ready) question.setEnabled(false);
     if (frame.composer) renderComposer(frame.composer);
     if (wasLiveOverlay !== liveOverlay) fitLiveFrame();
     syncBrowserTerminalWidth();
@@ -1296,12 +1359,11 @@
     if (toolSummary.innerHTML !== toolSummaryHtml) toolSummary.innerHTML = toolSummaryHtml;
     decorateProseArrows(active);
     window.XkodrMath.render(active);
-    history.append(active, toolSummary);
+    if (toolSummary.parentNode !== history) history.append(active, toolSummary);
     for (const anchor of history.querySelectorAll("a[data-xkodr-target]")) {
       const parsed = window.XkodrPromptMarkdown.protocolUrl(anchor.dataset.xkodrTarget);
       if (parsed) anchor.href = parsed.href;
     }
-    setConnection("Live", "live");
     if (following) history.scrollTop = history.scrollHeight;
   }
 
@@ -1349,14 +1411,6 @@
       if (frame.type === "fileSearch") {
         question.searchResults(frame);
       } else if (frame.type === "frame") {
-        if (frame.viewports) {
-          const viewport = frame.viewports[browserTerminalWidth()];
-          if (!viewport) {
-            syncBrowserTerminalWidth();
-          } else {
-            frame = { ...frame, ...viewport };
-          }
-        }
         reconnectDelay = 500;
         render(frame);
       } else if (frame.type === "disconnected") {

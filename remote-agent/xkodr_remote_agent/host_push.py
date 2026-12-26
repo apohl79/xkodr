@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import select
 import subprocess
 import tempfile
 import threading
@@ -328,7 +329,18 @@ class HostPush:
                         and isinstance(thread.get("id"), str)
                     )
                     events.clear()
-                client.request("thread/active/list", {})
+                # Drain notifications between eligibility checks without rebuilding
+                # every active thread. Never time out in the middle of a frame.
+                transport = client._transport
+                deadline = time.monotonic() + 1
+                while not self._wake.is_set() and len(events) < events.maxlen:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not (
+                        transport.buffer or select.select([transport.socket], [], [], remaining)[0]
+                    ):
+                        break
+                    client.handle_message(client.receive_message())
+                self._wake.clear()
                 while events:
                     message = events.popleft()
                     params = message.get("params", {})
@@ -360,8 +372,6 @@ class HostPush:
                         "systemError",
                     ):
                         self._deliver(thread_id, "turnFinished")
-                self._wake.wait(1)
-                self._wake.clear()
             except Exception:
                 logging.warning("Host push observer unavailable", exc_info=True)
                 if client is not None:
