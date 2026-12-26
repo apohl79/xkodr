@@ -31,6 +31,11 @@ def launch_process(home, panel, project, directory, *, reuse=False):
         local_bin = Path.home() / ".local" / "bin"
         if str(local_bin) not in search_path and local_bin.is_dir():
             search_path.append(str(local_bin))
+    if sys.platform == "darwin":
+        # GUI launches can omit Homebrew on both Apple silicon and Intel Macs.
+        for directory_path in ("/opt/homebrew/bin", "/usr/local/bin"):
+            if directory_path not in search_path and Path(directory_path).is_dir():
+                search_path.append(directory_path)
     command = [str(panel["executable"])]
     if panel["interpreter"]:
         runtime = (
