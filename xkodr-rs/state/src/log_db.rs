@@ -50,9 +50,16 @@ const LOG_QUEUE_CAPACITY: usize = 512;
 const LOG_BATCH_SIZE: usize = 128;
 const LOG_FLUSH_INTERVAL: Duration = Duration::from_secs(2);
 
+/// Raises the SQLite log sink above its INFO default, for example `trace`.
+const LOG_DB_LEVEL_ENV_VAR: &str = "XKODR_LOG_DB_LEVEL";
+
 pub fn default_filter() -> Targets {
+    let default_level = std::env::var(LOG_DB_LEVEL_ENV_VAR)
+        .ok()
+        .and_then(|level| level.parse().ok())
+        .unwrap_or(LevelFilter::INFO);
     Targets::new()
-        .with_default(LevelFilter::TRACE)
+        .with_default(default_level)
         .with_target("hyper_util", LevelFilter::WARN)
         .with_target("log", LevelFilter::OFF)
         .with_target("xkodr_otel.log_only", LevelFilter::OFF)

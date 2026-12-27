@@ -37,6 +37,8 @@ use xkodr_protocol::ThreadId;
 
 use crate::error_code::internal_error;
 use crate::error_code::invalid_request;
+use crate::web_ui_frame::ConnectionHistory;
+use crate::web_ui_frame::WebUiFrame;
 
 #[path = "web_ui_file_search.rs"]
 mod file_search;
@@ -46,6 +48,8 @@ mod inference;
 const FRAME_LIMIT: usize = 16 * 1024 * 1024;
 const INPUT_LIMIT: usize = 16 * 1024 * 1024;
 const SEND_TIMEOUT: Duration = Duration::from_secs(/*secs*/ 5);
+/// Hidden browsers only need activity changes promptly; the rest can wait.
+const HIDDEN_FRAME_INTERVAL: Duration = Duration::from_secs(/*secs*/ 1);
 
 pub(crate) struct WebUiServer {
     threads: Arc<ThreadManager>,
@@ -61,6 +65,59 @@ struct RunningSession {
     created_at: Instant,
 }
 
+/// The latest producer frame with everything a newly attached browser needs.
+struct SessionFrame {
+    frame: WebUiFrame,
+    primary_thread_id: Option<String>,
+    stream: StreamState,
+    /// The fields a hidden browser reports to its host, as comparable JSON.
+    activity: String,
+}
+
+/// The producer's incremental stream pages, accumulated since their last reset.
+#[derive(Clone, Default)]
+struct StreamState {
+    /// Bumped by every producer update; zero until the first one.
+    version: u64,
+    /// Bumped whenever the producer restarts the stream.
+    epoch: u64,
+    kind: serde_json::Value,
+    stable: Vec<Arc<str>>,
+    tail: serde_json::Value,
+}
+
+impl StreamState {
+    fn apply(&mut self, mut update: serde_json::Value) {
+        if update["reset"] == true {
+            self.epoch += 1;
+            self.stable.clear();
+        }
+        if let Some(pages) = update["stable"].as_array() {
+            self.stable.extend(
+                pages
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(Arc::from),
+            );
+        }
+        self.kind = update["kind"].take();
+        self.tail = update["tail"].take();
+        self.version += 1;
+    }
+}
+
+/// What one browser connection has been sent.
+struct BrowserState {
+    history: ConnectionHistory,
+    /// Epoch, stable page count, and version of the stream last sent.
+    stream: Option<(u64, usize, u64)>,
+    activity: String,
+    sent_at: tokio::time::Instant,
+    hidden: bool,
+    /// A newer frame was withheld while the browser was hidden.
+    deferred: bool,
+}
+
 struct SessionState {
     thread: Arc<xkodr_core::XkodrThread>,
     threads: Arc<ThreadManager>,
@@ -69,7 +126,8 @@ struct SessionState {
     origin: String,
     browser_token: String,
     producer_token: String,
-    frame: watch::Sender<Option<String>>,
+    frame: watch::Sender<Option<Arc<SessionFrame>>>,
+    stream: Mutex<StreamState>,
     browser_widths: Mutex<HashMap<Uuid, u16>>,
     inputs: mpsc::Sender<String>,
     input_receiver: Mutex<Option<mpsc::Receiver<String>>>,
@@ -112,8 +170,8 @@ impl WebUiServer {
             .iter()
             .filter_map(|(owner, session)| {
                 let frame = session.state.frame.borrow();
-                let frame: serde_json::Value = serde_json::from_str(frame.as_ref()?).ok()?;
-                let primary = ThreadId::from_string(frame["primaryThreadId"].as_str()?).ok()?;
+                let primary = frame.as_ref()?.primary_thread_id.as_deref()?;
+                let primary = ThreadId::from_string(primary).ok()?;
                 (primary != *owner).then_some((*owner, primary))
             })
             .collect();
@@ -167,6 +225,7 @@ impl WebUiServer {
                 browser_token: browser_token.clone(),
                 producer_token: producer_token.clone(),
                 frame,
+                stream: Mutex::new(StreamState::default()),
                 browser_widths: Mutex::new(HashMap::new()),
                 inputs,
                 input_receiver: Mutex::new(Some(input_receiver)),
@@ -300,6 +359,7 @@ async fn producer_socket(mut socket: WebSocket, state: Arc<SessionState>) {
         return;
     }
     drop(widths);
+    let mut received = ConnectionHistory::default();
     loop {
         tokio::select! {
             _ = state.shutdown.cancelled() => break,
@@ -310,11 +370,26 @@ async fn producer_socket(mut socket: WebSocket, state: Arc<SessionState>) {
             frame = socket.recv() => {
                 match frame {
                     Some(Ok(Message::Text(text))) => {
-                        let valid = serde_json::from_str::<serde_json::Value>(&text)
-                            .is_ok_and(|frame| frame["type"] == "frame" && frame["threadId"] == state.thread_id);
-                        if !valid { break; }
+                        let Ok(mut frame) = serde_json::from_str::<serde_json::Value>(&text) else { break };
+                        if frame["type"] != "frame" || frame["threadId"] != state.thread_id { break; }
+                        let stream = {
+                            let mut stream = state.stream.lock().await;
+                            if let Some(update) = frame.as_object_mut().and_then(|frame| frame.remove("stream"))
+                                && !update.is_null()
+                            {
+                                stream.apply(update);
+                            }
+                            stream.clone()
+                        };
+                        let activity = serde_json::json!([
+                            frame["turnActive"], frame["question"].is_null(), frame["title"],
+                            frame["primaryThreadId"], frame["fullImage"]["requestId"],
+                        ])
+                        .to_string();
+                        let primary_thread_id = frame["primaryThreadId"].as_str().map(str::to_owned);
+                        let Some(frame) = WebUiFrame::decode(frame, &mut received) else { break };
                         state.frame_received.store(true, Ordering::SeqCst);
-                        state.frame.send_replace(Some(text.to_string()));
+                        state.frame.send_replace(Some(Arc::new(SessionFrame { frame, primary_thread_id, stream, activity })));
                     }
                     Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
                     Some(Ok(Message::Binary(_) | Message::Close(_))) | Some(Err(_)) | None => break,
@@ -323,6 +398,11 @@ async fn producer_socket(mut socket: WebSocket, state: Arc<SessionState>) {
         }
     }
     state.frame.send_replace(None);
+    state
+        .stream
+        .lock()
+        .await
+        .apply(serde_json::json!({"reset": true}));
     *state.input_receiver.lock().await = Some(inputs);
     state.producer_connected.store(false, Ordering::SeqCst);
 }
@@ -330,22 +410,41 @@ async fn producer_socket(mut socket: WebSocket, state: Arc<SessionState>) {
 async fn browser_socket(mut socket: WebSocket, state: Arc<SessionState>) {
     let browser_id = Uuid::new_v4();
     let mut frames = state.frame.subscribe();
+    let mut browser = BrowserState {
+        history: ConnectionHistory::default(),
+        stream: None,
+        activity: String::new(),
+        sent_at: tokio::time::Instant::now(),
+        hidden: false,
+        deferred: false,
+    };
     let initial = frames.borrow_and_update().clone();
-    if !send(
-        &mut socket,
-        initial.unwrap_or_else(|| "{\"type\":\"disconnected\"}".to_string()),
-    )
-    .await
-    {
+    if !send_frame(&mut socket, initial, &mut browser).await {
         return;
     }
     loop {
+        let deferred_until = if browser.hidden {
+            browser.sent_at + HIDDEN_FRAME_INTERVAL
+        } else {
+            browser.sent_at
+        };
         tokio::select! {
             _ = state.shutdown.cancelled() => break,
             changed = frames.changed() => {
                 if changed.is_err() { break; }
                 let frame = frames.borrow_and_update().clone();
-                if !send(&mut socket, frame.unwrap_or_else(|| "{\"type\":\"disconnected\"}".to_string())).await { break; }
+                if browser.hidden
+                    && browser.sent_at.elapsed() < HIDDEN_FRAME_INTERVAL
+                    && frame.as_ref().is_some_and(|frame| frame.activity == browser.activity)
+                {
+                    browser.deferred = true;
+                    continue;
+                }
+                if !send_frame(&mut socket, frame, &mut browser).await { break; }
+            }
+            _ = tokio::time::sleep_until(deferred_until), if browser.deferred => {
+                let frame = frames.borrow_and_update().clone();
+                if !send_frame(&mut socket, frame, &mut browser).await { break; }
             }
             input = socket.recv() => {
                 match input {
@@ -362,6 +461,10 @@ async fn browser_socket(mut socket: WebSocket, state: Arc<SessionState>) {
                             let matches = timeout(Duration::from_secs(/*secs*/ 2), search).await.unwrap_or_default();
                             cancellation.store(true, Ordering::Relaxed);
                             if !send(&mut socket, serde_json::json!({"type": "fileSearch", "requestId": request_id, "matches": matches}).to_string()).await { break; }
+                            continue;
+                        }
+                        if input["type"] == "visibility" {
+                            browser.hidden = input["hidden"] == true;
                             continue;
                         }
                         let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "refreshAccounts" | "selectAccount" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
@@ -399,6 +502,40 @@ fn viewport_input(widths: &HashMap<Uuid, u16>) -> String {
     widths.sort_unstable();
     widths.dedup();
     serde_json::json!({"type": "viewports", "widths": widths}).to_string()
+}
+
+/// Sends the frame as a delta against what this browser already holds.
+async fn send_frame(
+    socket: &mut WebSocket,
+    frame: Option<Arc<SessionFrame>>,
+    browser: &mut BrowserState,
+) -> bool {
+    browser.deferred = false;
+    browser.sent_at = tokio::time::Instant::now();
+    let Some(frame) = frame else {
+        return send(socket, "{\"type\":\"disconnected\"}".to_string()).await;
+    };
+    let stream = &frame.stream;
+    let sent_pages = browser
+        .stream
+        .and_then(|(epoch, pages, _)| (epoch == stream.epoch).then_some(pages));
+    let update = if stream.version == 0
+        || browser.stream == Some((stream.epoch, stream.stable.len(), stream.version))
+    {
+        serde_json::Value::Null
+    } else {
+        serde_json::json!({
+            "reset": sent_pages.is_none(),
+            "kind": stream.kind,
+            "stable": stream.stable[sent_pages.unwrap_or(0).min(stream.stable.len())..],
+            "tail": stream.tail,
+        })
+    };
+    browser.stream = Some((stream.epoch, stream.stable.len(), stream.version));
+    browser.activity.clone_from(&frame.activity);
+    let text = frame.frame.encode(&mut browser.history);
+    let text = text.strip_prefix('{').unwrap_or("}");
+    send(socket, format!("{{\"stream\":{update},{text}")).await
 }
 
 async fn send(socket: &mut WebSocket, text: String) -> bool {

@@ -365,7 +365,10 @@
   function setConnection(text, state) {
     const connected = !ready && state === "live";
     ready = state === "live";
-    if (connected) send({ type: "routingTable" });
+    if (connected) {
+      send({ type: "routingTable" });
+      send({ type: "visibility", hidden: !!sessionHidden() });
+    }
     if (!ready) setFaviconTurnActive(false);
     connection.textContent = text;
     connection.dataset.state = state;
@@ -926,6 +929,8 @@
 
   function visibilityChanged() {
     syncFaviconAnimation();
+    // The server throttles frames for hidden sessions.
+    send({ type: "visibility", hidden: !!sessionHidden() });
     if (!sessionHidden() && pendingFrame) {
       const frame = pendingFrame;
       pendingFrame = null;
@@ -1467,6 +1472,8 @@
     setConnection("Connecting…", "connecting");
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     socket = new WebSocket(`${protocol}//${location.host}/session/${encodeURIComponent(capability)}`);
+    // The server omits history HTML this connection has already received.
+    let historyHtml = new Map();
     socket.addEventListener("open", () => {
       previousWidth = undefined;
       syncBrowserTerminalWidth();
@@ -1477,6 +1484,12 @@
       if (frame.type === "fileSearch") {
         question.searchResults(frame);
       } else if (frame.type === "frame") {
+        const received = new Map();
+        for (const cell of frame.history || []) {
+          cell.html ??= historyHtml.get(cell.id) ?? "";
+          received.set(cell.id, cell.html);
+        }
+        historyHtml = received;
         reconnectDelay = 500;
         render(frame);
       } else if (frame.type === "disconnected") {

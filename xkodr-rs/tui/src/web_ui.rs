@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
+use xkodr_app_server_client::web_ui::WebUiFrame;
 use xkodr_app_server_client::web_ui::run_web_ui_bridge;
 use xkodr_app_server_protocol::ThreadWebUiOpenResponse;
 use xkodr_protocol::ThreadId;
@@ -142,7 +143,7 @@ impl BrowserInput {
 pub(crate) struct WebUiSession {
     pub(crate) thread_id: ThreadId,
     pub(crate) url: String,
-    pub(crate) frames: watch::Sender<Option<String>>,
+    pub(crate) frames: watch::Sender<Option<WebUiFrame>>,
     pub(crate) task: JoinHandle<()>,
     pub(crate) images: Vec<tempfile::NamedTempFile>,
     pub(crate) documents: Vec<crate::web_ui_files::UploadedDocument>,
@@ -169,7 +170,9 @@ pub(crate) struct WebUiSession {
 
 pub(crate) struct CachedHistoryCell {
     pub(crate) cell: Arc<dyn HistoryCell>,
-    pub(crate) html: String,
+    pub(crate) html: Arc<str>,
+    /// Size of `html` once JSON-encoded, counted against the frame budget.
+    pub(crate) bytes: usize,
     pub(crate) row_start: u16,
     pub(crate) row_end: u16,
     pub(crate) row_total: u16,
@@ -238,16 +241,20 @@ impl WebUiSession {
     }
 
     pub(crate) fn publish_overlay(&self, buffer: &ratatui::buffer::Buffer) {
-        let previous = self.frames.borrow().clone();
-        if let Some(mut frame) =
-            previous.and_then(|frame| serde_json::from_str::<serde_json::Value>(&frame).ok())
-        {
-            frame["viewports"] = serde_json::Value::Null;
-            frame["width"] = buffer.area.width.into();
-            frame["live"] = crate::web_ui_html::buffer_html(buffer, None).into();
-            frame["overlay"] = true.into();
-            frame["composer"]["dialog"] = true.into();
-            self.frames.send_replace(Some(frame.to_string()));
+        let Some(mut frame) = self.frames.borrow().clone() else {
+            return;
+        };
+        if let Ok(mut head) = serde_json::from_str::<serde_json::Value>(&frame.head) {
+            // One-shot members were already delivered with the frame they came from.
+            head["stream"] = serde_json::Value::Null;
+            head["fullImage"] = serde_json::Value::Null;
+            head["viewports"] = serde_json::Value::Null;
+            head["width"] = buffer.area.width.into();
+            head["live"] = crate::web_ui_html::buffer_html(buffer, None).into();
+            head["overlay"] = true.into();
+            head["composer"]["dialog"] = true.into();
+            frame.head = head.to_string();
+            self.frames.send_replace(Some(frame));
         }
     }
 }

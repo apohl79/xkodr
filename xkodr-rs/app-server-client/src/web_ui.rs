@@ -11,6 +11,9 @@ use tokio::time::timeout;
 use tokio_tungstenite::connect_async_with_config;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
+use xkodr_app_server::web_ui_frame::ConnectionHistory;
+pub use xkodr_app_server::web_ui_frame::WebUiFrame;
+pub use xkodr_app_server::web_ui_frame::WebUiHistoryCell;
 
 /// Relays native renderer frames and browser input through an app-server capability.
 ///
@@ -19,7 +22,7 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 #[tracing::instrument(skip_all)]
 pub async fn run_web_ui_bridge(
     url: String,
-    mut frames: watch::Receiver<Option<String>>,
+    mut frames: watch::Receiver<Option<WebUiFrame>>,
     inputs: mpsc::Sender<String>,
 ) -> io::Result<()> {
     let parsed = url::Url::parse(&url)
@@ -50,12 +53,13 @@ pub async fn run_web_ui_bridge(
         )
     })?
     .map_err(|_| io::Error::other("failed to connect session web UI"))?;
+    let mut sent = ConnectionHistory::default();
     let mut pending_frame = frames.borrow_and_update().clone();
     loop {
         if let Some(frame) = pending_frame.take() {
             timeout(
                 Duration::from_secs(/*secs*/ 5),
-                socket.send(Message::Text(frame.into())),
+                socket.send(Message::Text(frame.encode(&mut sent).into())),
             )
             .await
             .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "session web UI stalled"))?

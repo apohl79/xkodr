@@ -113,6 +113,7 @@ mod skills_watcher;
 mod thread_state;
 mod thread_status;
 mod transport;
+pub mod web_ui_frame;
 mod web_ui_server;
 
 pub(crate) use xkodr_app_server_jsonrpc::connection_rpc_gate;
