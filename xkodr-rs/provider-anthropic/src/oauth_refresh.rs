@@ -17,7 +17,9 @@ use xkodr_client::RequestBody;
 use crate::AnthropicAccountFailureKind;
 use crate::AnthropicAccountPool;
 use crate::AnthropicOAuthCredential;
-use crate::persist_anthropic_oauth_credential;
+use crate::oauth::load_anthropic_oauth_credential;
+use crate::oauth::lock_anthropic_oauth_credential;
+use crate::oauth::persist_anthropic_oauth_credential_locked;
 
 pub const ANTHROPIC_OAUTH_TOKEN_ENDPOINT: &str = "https://api.anthropic.com/v1/oauth/token";
 
@@ -71,6 +73,25 @@ pub(crate) async fn refresh_anthropic_oauth_account(
     let credential = pool
         .credential(source_path)
         .ok_or(AuthRecoveryError::ReauthorizationRequired)?;
+    let lock_path = source_path.to_path_buf();
+    let _credential_file_lock =
+        tokio::task::spawn_blocking(move || lock_anthropic_oauth_credential(&lock_path))
+            .await
+            .map_err(|_| AuthRecoveryError::CredentialStore)?
+            .map_err(|_| AuthRecoveryError::CredentialStore)?;
+    let disk_credential = match load_anthropic_oauth_credential(source_path) {
+        Ok(credential) => credential,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(AuthRecoveryError::ReauthorizationRequired);
+        }
+        Err(_) => return Err(AuthRecoveryError::CredentialStore),
+    };
+    if disk_credential != credential {
+        if !pool.update_credential(source_path, disk_credential) {
+            return Err(AuthRecoveryError::ReauthorizationRequired);
+        }
+        return Ok(AnthropicRefreshOutcome::Refreshed);
+    }
     if applied_access_token.is_some_and(|token| token != credential.access_token) {
         return Ok(AnthropicRefreshOutcome::Refreshed);
     }
@@ -79,7 +100,7 @@ pub(crate) async fn refresh_anthropic_oauth_account(
         Ok(refreshed) => refreshed,
         Err(outcome) => return Ok(outcome),
     };
-    persist_anthropic_oauth_credential(source_path, &refreshed)
+    persist_anthropic_oauth_credential_locked(source_path, &refreshed)
         .map_err(|_| AuthRecoveryError::CredentialStore)?;
     if !pool.update_credential(source_path, refreshed) {
         return Err(AuthRecoveryError::ReauthorizationRequired);

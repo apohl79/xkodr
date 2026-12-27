@@ -1115,14 +1115,28 @@ impl MessageProcessor {
                 .invoke(params)
                 .await
                 .map(|response| Some(response.into())),
-            ClientRequest::ModelProviderApiKeySet { params, .. } => self
-                .model_manager_processor
-                .set_api_key(params)
-                .await
-                .map(|response| Some(response.into())),
+            ClientRequest::ModelProviderAccountSelect { params, .. } => {
+                if params.provider_id == "openai" {
+                    self.account_processor.cancel_pending_login().await;
+                }
+                self.model_manager_processor
+                    .select_account(params)
+                    .await
+                    .map(|response| Some(response.into()))
+            }
+            ClientRequest::ModelProviderApiKeySet { params, .. } => {
+                if params.provider_id == "openai" {
+                    self.account_processor.cancel_pending_login().await;
+                }
+                self.model_manager_processor
+                    .set_api_key(params)
+                    .await
+                    .map(|response| Some(response.into()))
+            }
             ClientRequest::ModelProviderApiKeyDelete { params, .. } => self
                 .model_manager_processor
                 .delete_api_key(params)
+                .await
                 .map(|response| Some(response.into())),
             ClientRequest::ModelProviderOauthDelete { params, .. } => self
                 .model_manager_processor

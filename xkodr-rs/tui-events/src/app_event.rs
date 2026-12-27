@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use ratatui::text::Line;
 use xkodr_app_server_protocol::ManagedModelSettings;
+use xkodr_app_server_protocol::ManagedProviderAccountKind;
 use xkodr_app_server_protocol::ManagedProviderSettings;
 use xkodr_app_server_protocol::MarketplaceAddResponse;
 use xkodr_app_server_protocol::MarketplaceRemoveResponse;
@@ -120,7 +121,12 @@ pub enum KeymapEditIntent {
 pub enum ModelManagerUiAction {
     OpenProvider(ManagedProviderSettings),
     OpenAuthentication(ManagedProviderSettings),
-    PromptApiKey(ManagedProviderSettings),
+    PromptApiKeyName(ManagedProviderSettings),
+    PromptApiKey {
+        provider: ManagedProviderSettings,
+        account_name: String,
+    },
+    PromptOauthName(ManagedProviderSettings),
     OpenSmartModel(ManagedProviderSettings),
     OpenFastModel(ManagedProviderSettings),
     OpenReasoning(ManagedProviderSettings),
@@ -397,27 +403,34 @@ pub enum AppEvent {
     /// Store a provider API key without exposing it through event debug output.
     SetProviderApiKey {
         provider_id: String,
+        account_name: String,
         api_key: ProviderApiKey,
     },
 
-    /// Remove the configured API key for a provider.
-    DeleteProviderApiKey {
+    /// Activate a named provider account.
+    SelectProviderAccount {
         provider_id: String,
+        account_id: String,
+        kind: ManagedProviderAccountKind,
     },
 
-    /// Remove OAuth credentials configured for a provider.
-    DeleteProviderOauth {
+    /// Remove a named provider account.
+    DeleteProviderAccount {
         provider_id: String,
+        account_id: String,
+        kind: ManagedProviderAccountKind,
     },
 
-    /// Start the OAuth login flow for a provider.
+    /// Start a named OAuth login flow for a provider.
     StartProviderOauth {
         provider_id: String,
+        account_name: String,
     },
 
     /// Result of starting provider OAuth.
     ProviderOauthStarted {
         provider_id: String,
+        account_name: String,
         result: Result<String, String>,
     },
 

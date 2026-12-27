@@ -6,6 +6,12 @@
     "providerId"
   ],
   "properties": {
+    "accountId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "providerId": {
       "type": "string"
     }

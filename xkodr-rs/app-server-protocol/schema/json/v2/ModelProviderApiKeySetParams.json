@@ -7,6 +7,12 @@
     "providerId"
   ],
   "properties": {
+    "accountName": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "apiKey": {
       "type": "string"
     },

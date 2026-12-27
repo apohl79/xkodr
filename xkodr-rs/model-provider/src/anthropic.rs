@@ -26,7 +26,9 @@ use xkodr_provider_anthropic::AnthropicAccountPool;
 use xkodr_provider_anthropic::AnthropicCredentialLoad;
 use xkodr_provider_anthropic::AnthropicOAuthAuthProvider;
 use xkodr_provider_anthropic::ClaudeCodeVersionCache;
+use xkodr_provider_anthropic::anthropic_oauth_selection_is_explicit;
 use xkodr_provider_anthropic::load_anthropic_oauth_credentials;
+use xkodr_provider_anthropic::selected_anthropic_oauth_account;
 use xkodr_utils_home_dir::find_xkodr_home;
 
 use crate::anthropic_api_key_auth_provider::AnthropicApiKeyAuthProvider;
@@ -78,6 +80,8 @@ enum OAuthAccounts {
 #[derive(Debug)]
 struct CachedOAuthAccounts {
     loaded: Option<AnthropicCredentialLoad>,
+    selected_account: Option<String>,
+    selection_explicit: bool,
     accounts: OAuthAccounts,
 }
 
@@ -150,6 +154,8 @@ impl AnthropicModelProvider {
             configured,
             oauth_accounts: Arc::new(Mutex::new(CachedOAuthAccounts {
                 loaded: None,
+                selected_account: None,
+                selection_explicit: false,
                 accounts: OAuthAccounts::Unavailable(unavailable_kind),
             })),
             credential_directory,
@@ -158,11 +164,20 @@ impl AnthropicModelProvider {
     }
 
     fn uses_oauth(&self) -> bool {
-        self.configured.provider_api_key().ok().flatten().is_none()
-            && matches!(
-                self.current_oauth_accounts(),
-                OAuthAccounts::Ready(accounts) if accounts.account_count() > 0
-            )
+        let selected = self.explicitly_selected_oauth_account().unwrap_or(false);
+        selected
+            || (self.configured.provider_api_key().ok().flatten().is_none()
+                && matches!(
+                    self.current_oauth_accounts(),
+                    OAuthAccounts::Ready(accounts) if accounts.account_count() > 0
+                ))
+    }
+
+    fn explicitly_selected_oauth_account(&self) -> io::Result<bool> {
+        let Some(directory) = self.credential_directory.as_deref() else {
+            return Ok(false);
+        };
+        anthropic_oauth_selection_is_explicit(directory)
     }
 
     fn oauth_auth(&self) -> Result<SharedAuthProvider> {
@@ -196,13 +211,30 @@ impl AnthropicModelProvider {
             Ok(loaded) => loaded,
             Err(error) => return OAuthAccounts::Unavailable(error.kind()),
         };
+        let selected = match selected_anthropic_oauth_account(directory) {
+            Ok(selected) => selected,
+            Err(error) => return OAuthAccounts::Unavailable(error.kind()),
+        };
+        let selection_explicit = match anthropic_oauth_selection_is_explicit(directory) {
+            Ok(selection_explicit) => selection_explicit,
+            Err(error) => return OAuthAccounts::Unavailable(error.kind()),
+        };
         let mut cached = self
             .oauth_accounts
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if cached.loaded.as_ref() != Some(&loaded) {
-            cached.accounts = accounts_from_load(&loaded);
+        if cached.loaded.as_ref() != Some(&loaded)
+            || cached.selected_account.as_ref() != selected.as_ref()
+            || cached.selection_explicit != selection_explicit
+        {
+            cached.accounts = if selection_explicit && selected.is_none() {
+                OAuthAccounts::Unavailable(io::ErrorKind::NotFound)
+            } else {
+                accounts_from_load(&loaded, selected.as_deref())
+            };
             cached.loaded = Some(loaded);
+            cached.selected_account = selected;
+            cached.selection_explicit = selection_explicit;
         }
         cached.accounts.clone()
     }
@@ -277,6 +309,12 @@ impl ModelProvider for AnthropicModelProvider {
 
     fn api_auth(&self) -> ModelProviderFuture<'_, Result<SharedAuthProvider>> {
         Box::pin(async move {
+            if self.explicitly_selected_oauth_account()? {
+                if let Some(version_cache) = self.claude_code_version_cache.as_ref() {
+                    version_cache.refresh_and_wait().await;
+                }
+                return self.oauth_auth();
+            }
             match self.configured.provider_api_key()? {
                 Some(api_key) => {
                     Ok(Arc::new(AnthropicApiKeyAuthProvider::new(api_key)) as SharedAuthProvider)
@@ -398,7 +436,10 @@ pub(super) fn has_oauth_credentials(auth_manager: &Arc<AuthManager>) -> Result<b
     Ok(!loaded.accounts.is_empty())
 }
 
-fn accounts_from_load(loaded: &AnthropicCredentialLoad) -> OAuthAccounts {
+fn accounts_from_load(
+    loaded: &AnthropicCredentialLoad,
+    selected_id: Option<&str>,
+) -> OAuthAccounts {
     if loaded.accounts.is_empty() && !loaded.failures.is_empty() {
         return OAuthAccounts::Unavailable(io::ErrorKind::InvalidData);
     }
@@ -408,7 +449,21 @@ fn accounts_from_load(loaded: &AnthropicCredentialLoad) -> OAuthAccounts {
             "ignored invalid Anthropic OAuth credential files"
         );
     }
-    match AnthropicAccountPool::new(loaded.accounts.clone()) {
+    let selected_path = selected_id.map(|id| {
+        loaded
+            .accounts
+            .iter()
+            .find(|account| {
+                account
+                    .source_path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    == Some(id)
+            })
+            .map(|account| account.source_path.clone())
+            .unwrap_or_else(|| PathBuf::from(id))
+    });
+    match AnthropicAccountPool::new_with_selected_path(loaded.accounts.clone(), selected_path) {
         Ok(accounts) => OAuthAccounts::Ready(Arc::new(accounts)),
         Err(_) => OAuthAccounts::Unavailable(io::ErrorKind::InvalidData),
     }

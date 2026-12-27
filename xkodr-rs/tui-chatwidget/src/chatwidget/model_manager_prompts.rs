@@ -6,21 +6,85 @@ use super::AppEvent;
 use super::ChatWidget;
 use super::CustomPromptView;
 use crate::app_event::ModelManagerSetting;
+use crate::app_event::ModelManagerUiAction;
 use crate::app_event::ProviderApiKey;
 use crate::app_event_sender::AppEventSender;
 
 impl ChatWidget {
-    pub(super) fn open_model_manager_api_key_prompt(&mut self, provider: ManagedProviderSettings) {
+    pub(super) fn open_model_manager_api_key_name_prompt(
+        &mut self,
+        provider: ManagedProviderSettings,
+    ) {
+        let provider_for_action = provider.clone();
+        let app_event_tx = self.app_event_tx.clone();
+        let view = CustomPromptView::new(
+            format!("{} account name", provider.display_name),
+            "Enter a name for this API-key account".to_string(),
+            String::new(),
+            None,
+            Box::new(move |account_name| {
+                let account_name = account_name.trim().to_string();
+                if account_name.is_empty() {
+                    app_event_tx.send(AppEvent::ModelManagerError(
+                        "Account name cannot be empty.".to_string(),
+                    ));
+                    return;
+                }
+                app_event_tx.send(AppEvent::ModelManagerUi(
+                    ModelManagerUiAction::PromptApiKey {
+                        provider: provider_for_action.clone(),
+                        account_name,
+                    },
+                ));
+            }),
+        );
+        self.bottom_pane.show_view(Box::new(view));
+    }
+
+    pub(super) fn open_model_manager_api_key_prompt(
+        &mut self,
+        provider: ManagedProviderSettings,
+        account_name: String,
+    ) {
         let provider_id = provider.id;
         let app_event_tx = self.app_event_tx.clone();
         let view = CustomPromptView::new_secret(
-            format!("{} API key", provider.display_name),
+            format!("{} API key · {}", provider.display_name, account_name),
             "Paste an API key and press Enter".to_string(),
             Some("The key is masked and stored encrypted.".to_string()),
             Box::new(move |api_key| {
                 app_event_tx.send(AppEvent::SetProviderApiKey {
                     provider_id: provider_id.clone(),
+                    account_name: account_name.clone(),
                     api_key: ProviderApiKey::new(api_key),
+                });
+            }),
+        );
+        self.bottom_pane.show_view(Box::new(view));
+    }
+
+    pub(super) fn open_model_manager_oauth_name_prompt(
+        &mut self,
+        provider: ManagedProviderSettings,
+    ) {
+        let provider_id = provider.id;
+        let app_event_tx = self.app_event_tx.clone();
+        let view = CustomPromptView::new(
+            format!("{} OAuth account name", provider.display_name),
+            "Enter a name for this OAuth account".to_string(),
+            String::new(),
+            None,
+            Box::new(move |account_name| {
+                let account_name = account_name.trim().to_string();
+                if account_name.is_empty() {
+                    app_event_tx.send(AppEvent::ModelManagerError(
+                        "Account name cannot be empty.".to_string(),
+                    ));
+                    return;
+                }
+                app_event_tx.send(AppEvent::StartProviderOauth {
+                    provider_id: provider_id.clone(),
+                    account_name,
                 });
             }),
         );

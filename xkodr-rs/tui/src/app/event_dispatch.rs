@@ -597,29 +597,42 @@ impl App {
             }
             AppEvent::SetProviderApiKey {
                 provider_id,
+                account_name,
                 api_key,
             } => {
                 self.chat_widget.open_model_manager_api_key_setting();
-                self.set_provider_api_key(app_server, provider_id, api_key);
+                self.set_provider_api_key(app_server, provider_id, account_name, api_key);
             }
-            AppEvent::DeleteProviderApiKey { provider_id } => {
-                self.delete_provider_api_key(app_server, provider_id);
+            AppEvent::SelectProviderAccount {
+                provider_id,
+                account_id,
+                kind,
+            } => {
+                self.select_provider_account(app_server, provider_id, account_id, kind);
             }
-            AppEvent::DeleteProviderOauth { provider_id } => {
-                self.delete_provider_oauth(app_server, provider_id);
+            AppEvent::DeleteProviderAccount {
+                provider_id,
+                account_id,
+                kind,
+            } => {
+                self.delete_provider_account(app_server, provider_id, account_id, kind);
             }
-            AppEvent::StartProviderOauth { provider_id } => {
-                self.start_provider_oauth(app_server, provider_id);
+            AppEvent::StartProviderOauth {
+                provider_id,
+                account_name,
+            } => {
+                self.start_provider_oauth(app_server, provider_id, account_name);
             }
             AppEvent::ProviderOauthStarted {
                 provider_id,
+                account_name,
                 result,
             } => match result {
                 Ok(url) => {
                     self.open_url_in_browser(url);
                     self.chat_widget.add_info_message(
                         format!(
-                            "Complete the {provider_id} login in your browser, then reopen /model-manager."
+                            "Complete the {provider_id} login for {account_name} in your browser, then reopen /model-manager."
                         ),
                         /*hint*/ None,
                     );

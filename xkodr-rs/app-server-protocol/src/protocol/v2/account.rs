@@ -73,6 +73,8 @@ pub enum LoginAccountParams {
     #[serde(rename = "chatgpt", rename_all = "camelCase")]
     #[ts(rename = "chatgpt", rename_all = "camelCase")]
     Chatgpt {
+        #[ts(optional = nullable)]
+        account_name: Option<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         codex_streamlined_login: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]

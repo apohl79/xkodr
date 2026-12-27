@@ -55,9 +55,40 @@
         }
       }
     },
+    "ManagedProviderAccount": {
+      "type": "object",
+      "required": [
+        "active",
+        "id",
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/ManagedProviderAccountKind"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "ManagedProviderAccountKind": {
+      "type": "string",
+      "enum": [
+        "apiKey",
+        "oauth"
+      ]
+    },
     "ManagedProviderSettings": {
       "type": "object",
       "required": [
+        "accounts",
         "apiKeyConfigured",
         "defaultModel",
         "defaultReasoningEffort",
@@ -69,6 +100,12 @@
         "oauthSupported"
       ],
       "properties": {
+        "accounts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ManagedProviderAccount"
+          }
+        },
         "apiKeyConfigured": {
           "type": "boolean"
         },

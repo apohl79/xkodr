@@ -1100,6 +1100,10 @@ impl AuthManagerConfig for Config {
         self.forced_chatgpt_workspace_id.clone()
     }
 
+    fn forced_login_method(&self) -> Option<ForcedLoginMethod> {
+        self.forced_login_method
+    }
+
     fn chatgpt_base_url(&self) -> String {
         self.chatgpt_base_url.clone()
     }

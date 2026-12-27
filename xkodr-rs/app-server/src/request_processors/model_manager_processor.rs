@@ -8,10 +8,14 @@ use tokio::sync::Mutex as AsyncMutex;
 use xkodr_api::RouteAwareAuthHttpTransport;
 use xkodr_app_server_protocol::JSONRPCErrorError;
 use xkodr_app_server_protocol::ManagedModelSettings;
+use xkodr_app_server_protocol::ManagedProviderAccount;
+use xkodr_app_server_protocol::ManagedProviderAccountKind;
 use xkodr_app_server_protocol::ManagedProviderSettings;
 use xkodr_app_server_protocol::ModelManagerReadResponse;
 use xkodr_app_server_protocol::ModelManagerUpdateParams;
 use xkodr_app_server_protocol::ModelManagerUpdateResponse;
+use xkodr_app_server_protocol::ModelProviderAccountSelectParams;
+use xkodr_app_server_protocol::ModelProviderAccountSelectResponse;
 use xkodr_app_server_protocol::ModelProviderApiKeyDeleteParams;
 use xkodr_app_server_protocol::ModelProviderApiKeyDeleteResponse;
 use xkodr_app_server_protocol::ModelProviderApiKeySetParams;
@@ -22,8 +26,10 @@ use xkodr_app_server_protocol::ModelProviderOauthStartParams;
 use xkodr_app_server_protocol::ModelProviderOauthStartResponse;
 use xkodr_core::config::Config;
 use xkodr_login::AuthManager;
+use xkodr_login::OpenAiAccountKind;
 use xkodr_login::ProviderCredentialStore;
 use xkodr_login::XkodrAuth;
+use xkodr_login::login_with_api_key;
 use xkodr_model_provider_info::ANTHROPIC_PROVIDER_ID;
 use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 use xkodr_models_manager::instructions::load_prompt_override;
@@ -35,16 +41,19 @@ use xkodr_models_manager::registry::ManagedModel;
 use xkodr_models_manager::registry::ModelRegistry;
 use xkodr_models_manager::registry::ProviderModelConfig;
 use xkodr_models_manager::registry::SharedModelRegistry;
+use xkodr_protocol::config_types::ForcedLoginMethod;
 use xkodr_protocol::openai_models::ReasoningEffort;
 use xkodr_protocol::openai_models::ReasoningEffortPreset;
 use xkodr_provider_anthropic::AnthropicOAuthBrowserLogin;
 use xkodr_provider_anthropic::AnthropicOAuthBrowserLoginCancellation;
 use xkodr_provider_anthropic::AnthropicOAuthCredential;
-use xkodr_provider_anthropic::clear_anthropic_oauth_credentials;
+use xkodr_provider_anthropic::anthropic_oauth_selection_generation;
+use xkodr_provider_anthropic::delete_anthropic_oauth_account;
+use xkodr_provider_anthropic::list_anthropic_oauth_accounts;
 use xkodr_provider_anthropic::load_anthropic_oauth_credentials;
-use xkodr_provider_anthropic::restore_anthropic_oauth_credentials;
-use xkodr_provider_anthropic::store_anthropic_oauth_credential_with_status;
-use xkodr_provider_anthropic::take_anthropic_oauth_credentials;
+use xkodr_provider_anthropic::select_anthropic_oauth_account;
+use xkodr_provider_anthropic::store_anthropic_oauth_credential_named_if_generation;
+use xkodr_provider_anthropic::with_anthropic_oauth_api_key_switch;
 
 use crate::error_code::internal_error;
 use crate::error_code::invalid_params;
@@ -169,7 +178,7 @@ impl ModelManagerRequestProcessor {
                 })
                 .collect();
             providers.push(ManagedProviderSettings {
-                id: provider_id,
+                id: provider_id.clone(),
                 display_name: provider.display_name,
                 default_model: provider.default_model,
                 fast_model: provider.fast_model,
@@ -177,6 +186,7 @@ impl ModelManagerRequestProcessor {
                 api_key_configured,
                 oauth_supported,
                 oauth_configured,
+                accounts: self.provider_accounts(&provider_id)?,
                 models,
             });
         }
@@ -192,6 +202,7 @@ impl ModelManagerRequestProcessor {
                 .map_err(credential_error)?,
             oauth_supported: false,
             oauth_configured: false,
+            accounts: self.provider_accounts(&deepgram_provider_id)?,
             models: Vec::new(),
         });
         Ok(ModelManagerReadResponse { providers })
@@ -325,48 +336,310 @@ impl ModelManagerRequestProcessor {
         std::fs::write(prompt_path, base_instructions)
     }
 
+    fn provider_accounts(
+        &self,
+        provider_id: &str,
+    ) -> Result<Vec<ManagedProviderAccount>, JSONRPCErrorError> {
+        if provider_id == self.deepgram_credential_provider_id() {
+            return self
+                .credentials
+                .list_deepgram_accounts()
+                .map(|accounts| {
+                    accounts
+                        .into_iter()
+                        .map(|account| ManagedProviderAccount {
+                            id: account.name.clone(),
+                            name: account.name,
+                            active: account.active,
+                            kind: ManagedProviderAccountKind::ApiKey,
+                        })
+                        .collect()
+                })
+                .map_err(credential_error);
+        }
+        if provider_id == OPENAI_PROVIDER_ID {
+            return self
+                .auth_manager
+                .list_accounts()
+                .map(|accounts| {
+                    accounts
+                        .into_iter()
+                        .map(|account| ManagedProviderAccount {
+                            id: account.name.clone(),
+                            name: account.name,
+                            active: account.active,
+                            kind: match account.kind {
+                                OpenAiAccountKind::ApiKey => ManagedProviderAccountKind::ApiKey,
+                                OpenAiAccountKind::OAuth => ManagedProviderAccountKind::Oauth,
+                            },
+                        })
+                        .collect()
+                })
+                .map_err(credential_error);
+        }
+        let oauth = if provider_id == ANTHROPIC_PROVIDER_ID {
+            list_anthropic_oauth_accounts(&anthropic_accounts_directory(&self.config.xkodr_home))
+                .map_err(credential_error)?
+        } else {
+            Vec::new()
+        };
+        let oauth_active = oauth.iter().any(|account| account.active);
+        let mut accounts: Vec<_> = self
+            .credentials
+            .list_api_key_accounts(provider_id)
+            .map_err(credential_error)?
+            .into_iter()
+            .map(|account| ManagedProviderAccount {
+                id: account.name.clone(),
+                name: account.name,
+                kind: ManagedProviderAccountKind::ApiKey,
+                active: account.active && !oauth_active,
+            })
+            .collect();
+        accounts.extend(oauth.into_iter().map(|account| ManagedProviderAccount {
+            id: account.id,
+            name: account.name,
+            kind: ManagedProviderAccountKind::Oauth,
+            active: account.active,
+        }));
+        Ok(accounts)
+    }
+
+    pub(crate) async fn select_account(
+        &self,
+        params: ModelProviderAccountSelectParams,
+    ) -> Result<ModelProviderAccountSelectResponse, JSONRPCErrorError> {
+        if !self
+            .provider_accounts(&params.provider_id)?
+            .iter()
+            .any(|account| account.id == params.account_id && account.kind == params.kind)
+        {
+            return Err(invalid_params("account not found for provider and kind"));
+        }
+        let _guard = self.anthropic_oauth_operation_lock.lock().await;
+        if params.provider_id == ANTHROPIC_PROVIDER_ID {
+            cancel_active_anthropic_oauth_login(&self.anthropic_oauth_login_state).await;
+        }
+        if params.provider_id == self.deepgram_credential_provider_id() {
+            self.credentials
+                .switch_deepgram_account(&params.account_id)
+                .map_err(credential_error)?;
+            return Ok(ModelProviderAccountSelectResponse {});
+        }
+        if params.provider_id == OPENAI_PROVIDER_ID {
+            if matches!(
+                (self.config.forced_login_method, params.kind),
+                (
+                    Some(ForcedLoginMethod::Chatgpt),
+                    ManagedProviderAccountKind::ApiKey
+                ) | (
+                    Some(ForcedLoginMethod::Api),
+                    ManagedProviderAccountKind::Oauth
+                )
+            ) {
+                return Err(invalid_params(
+                    "account type is disabled by the forced login method",
+                ));
+            }
+            self.auth_manager
+                .switch_account(
+                    &params.account_id,
+                    match params.kind {
+                        ManagedProviderAccountKind::ApiKey => OpenAiAccountKind::ApiKey,
+                        ManagedProviderAccountKind::Oauth => OpenAiAccountKind::OAuth,
+                    },
+                )
+                .await
+                .map_err(credential_error)?;
+            return Ok(ModelProviderAccountSelectResponse {});
+        }
+        match params.kind {
+            ManagedProviderAccountKind::ApiKey => {
+                if params.provider_id == ANTHROPIC_PROVIDER_ID {
+                    with_anthropic_oauth_api_key_switch(
+                        &anthropic_accounts_directory(&self.config.xkodr_home),
+                        || {
+                            self.credentials
+                                .switch_api_key_account(&params.provider_id, &params.account_id)
+                        },
+                    )
+                    .map_err(credential_error)?;
+                } else {
+                    self.credentials
+                        .switch_api_key_account(&params.provider_id, &params.account_id)
+                        .map_err(credential_error)?;
+                }
+            }
+            ManagedProviderAccountKind::Oauth if params.provider_id == ANTHROPIC_PROVIDER_ID => {
+                select_anthropic_oauth_account(
+                    &anthropic_accounts_directory(&self.config.xkodr_home),
+                    &params.account_id,
+                )
+                .map_err(credential_error)?;
+            }
+            ManagedProviderAccountKind::Oauth => {
+                return Err(invalid_params(
+                    "OAuth account selection is not supported for this provider",
+                ));
+            }
+        }
+        Ok(ModelProviderAccountSelectResponse {})
+    }
+
     pub(crate) async fn set_api_key(
         &self,
         params: ModelProviderApiKeySetParams,
     ) -> Result<ModelProviderApiKeySetResponse, JSONRPCErrorError> {
         let deepgram_provider = params.provider_id == self.deepgram_credential_provider_id();
+        if params.provider_id == OPENAI_PROVIDER_ID {
+            if matches!(
+                self.config.forced_login_method,
+                Some(ForcedLoginMethod::Chatgpt)
+            ) {
+                return Err(invalid_params("API key login is disabled"));
+            }
+            let name = params
+                .account_name
+                .as_deref()
+                .ok_or_else(|| invalid_params("accountName is required for OpenAI"))?;
+            let home = self
+                .auth_manager
+                .account_home(name)
+                .map_err(credential_error)?;
+            if let Err(error) = login_with_api_key(
+                &home,
+                &params.api_key,
+                self.config.cli_auth_credentials_store_mode,
+                self.config.auth_keyring_backend_kind(),
+            ) {
+                self.auth_manager
+                    .discard_pending_account(&home)
+                    .map_err(credential_error)?;
+                return Err(credential_error(error));
+            }
+            if let Err(error) = self.auth_manager.add_account(name, &home).await {
+                self.auth_manager
+                    .discard_pending_account(&home)
+                    .map_err(credential_error)?;
+                return Err(credential_error(error));
+            }
+            return Ok(ModelProviderApiKeySetResponse {});
+        }
         self.require_external_provider(&params.provider_id)?;
         if deepgram_provider {
-            self.credentials
-                .set_deepgram_voice_api_key(&params.api_key)
-                .map_err(credential_error)?;
+            if let Some(name) = params.account_name.as_deref() {
+                self.credentials
+                    .set_named_deepgram_api_key(name, &params.api_key)
+            } else {
+                self.credentials.set_deepgram_voice_api_key(&params.api_key)
+            }
+            .map_err(credential_error)?;
         } else if params.provider_id == ANTHROPIC_PROVIDER_ID {
             let _operation_guard = self.anthropic_oauth_operation_lock.lock().await;
             cancel_active_anthropic_oauth_login(&self.anthropic_oauth_login_state).await;
-            replace_anthropic_oauth_with_api_key(
+            with_anthropic_oauth_api_key_switch(
                 &anthropic_accounts_directory(&self.config.xkodr_home),
-                &self.credentials,
-                &self.anthropic_oauth_login_state,
-                &params.api_key,
+                || {
+                    if let Some(name) = params.account_name.as_deref() {
+                        self.credentials.set_named_api_key(
+                            &params.provider_id,
+                            name,
+                            &params.api_key,
+                        )
+                    } else {
+                        self.credentials
+                            .set_api_key(&params.provider_id, &params.api_key)
+                    }
+                },
             )
             .map_err(credential_error)?;
         } else {
-            self.credentials
-                .set_api_key(&params.provider_id, &params.api_key)
-                .map_err(credential_error)?;
+            if let Some(name) = params.account_name.as_deref() {
+                self.credentials
+                    .set_named_api_key(&params.provider_id, name, &params.api_key)
+            } else {
+                self.credentials
+                    .set_api_key(&params.provider_id, &params.api_key)
+            }
+            .map_err(credential_error)?;
         }
         Ok(ModelProviderApiKeySetResponse {})
     }
 
-    pub(crate) fn delete_api_key(
+    pub(crate) async fn delete_api_key(
         &self,
         params: ModelProviderApiKeyDeleteParams,
     ) -> Result<ModelProviderApiKeyDeleteResponse, JSONRPCErrorError> {
         let deepgram_provider = params.provider_id == self.deepgram_credential_provider_id();
-        self.require_external_provider(&params.provider_id)?;
-        let deleted = if deepgram_provider {
+        let account_id = if params.account_id.is_some() {
+            params.account_id.clone()
+        } else if params.provider_id == OPENAI_PROVIDER_ID {
+            self.provider_accounts(&params.provider_id)?
+                .into_iter()
+                .find(|account| {
+                    account.active && account.kind == ManagedProviderAccountKind::ApiKey
+                })
+                .map(|account| account.id)
+        } else if deepgram_provider {
             self.credentials
-                .delete_deepgram_voice_api_key()
+                .list_deepgram_accounts()
                 .map_err(credential_error)?
+                .into_iter()
+                .find(|account| account.active)
+                .map(|account| account.name)
         } else {
             self.credentials
-                .delete_api_key(&params.provider_id)
+                .list_api_key_accounts(&params.provider_id)
                 .map_err(credential_error)?
+                .into_iter()
+                .find(|account| account.active)
+                .map(|account| account.name)
+        };
+        if let Some(account_id) = account_id.as_deref() {
+            let accounts = self.provider_accounts(&params.provider_id)?;
+            if !accounts.iter().any(|account| {
+                account.id == account_id && account.kind == ManagedProviderAccountKind::ApiKey
+            }) {
+                return Ok(ModelProviderApiKeyDeleteResponse { deleted: false });
+            }
+            if accounts.len() > 1
+                && accounts.iter().any(|account| {
+                    account.id == account_id
+                        && account.kind == ManagedProviderAccountKind::ApiKey
+                        && account.active
+                })
+            {
+                return Err(invalid_params(
+                    "select another account before deleting the active account",
+                ));
+            }
+        }
+        if params.provider_id == OPENAI_PROVIDER_ID {
+            let Some(account_id) = account_id else {
+                return Ok(ModelProviderApiKeyDeleteResponse { deleted: false });
+            };
+            let deleted = self
+                .auth_manager
+                .delete_account(&account_id)
+                .await
+                .map_err(credential_error)?;
+            return Ok(ModelProviderApiKeyDeleteResponse { deleted });
+        }
+        self.require_external_provider(&params.provider_id)?;
+        let deleted = if deepgram_provider {
+            if let Some(account_id) = account_id {
+                self.credentials
+                    .delete_named_deepgram_api_key(&account_id)
+                    .map_err(credential_error)?
+            } else {
+                false
+            }
+        } else if let Some(account_id) = account_id {
+            self.credentials
+                .delete_named_api_key(&params.provider_id, &account_id)
+                .map_err(credential_error)?
+        } else {
+            false
         };
         Ok(ModelProviderApiKeyDeleteResponse { deleted })
     }
@@ -375,6 +648,43 @@ impl ModelManagerRequestProcessor {
         &self,
         params: ModelProviderOauthDeleteParams,
     ) -> Result<ModelProviderOauthDeleteResponse, JSONRPCErrorError> {
+        let accounts = self.provider_accounts(&params.provider_id)?;
+        let oauth_accounts: Vec<_> = accounts
+            .iter()
+            .filter(|account| account.kind == ManagedProviderAccountKind::Oauth)
+            .collect();
+        let account_id = if let Some(account_id) = params.account_id {
+            Some(account_id)
+        } else if oauth_accounts.len() > 1 {
+            return Err(invalid_params(
+                "accountId is required when multiple OAuth accounts exist",
+            ));
+        } else {
+            oauth_accounts.first().map(|account| account.id.clone())
+        };
+        if let Some(account_id) = account_id.as_deref() {
+            let Some(account) = oauth_accounts
+                .iter()
+                .find(|account| account.id == account_id)
+            else {
+                return Ok(ModelProviderOauthDeleteResponse { deleted: false });
+            };
+            if accounts.len() > 1 && account.active {
+                return Err(invalid_params(
+                    "select another account before deleting the active account",
+                ));
+            }
+        }
+        if params.provider_id == OPENAI_PROVIDER_ID {
+            let account_id =
+                account_id.ok_or_else(|| invalid_params("accountId is required for OpenAI"))?;
+            let deleted = self
+                .auth_manager
+                .delete_account(&account_id)
+                .await
+                .map_err(credential_error)?;
+            return Ok(ModelProviderOauthDeleteResponse { deleted });
+        }
         self.require_external_provider(&params.provider_id)?;
         if params.provider_id != ANTHROPIC_PROVIDER_ID {
             return Err(invalid_params(
@@ -388,10 +698,12 @@ impl ModelManagerRequestProcessor {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         oauth_login_state.generation += 1;
-        let deleted = clear_anthropic_oauth_credentials(&anthropic_accounts_directory(
-            &self.config.xkodr_home,
-        ))
-        .map_err(credential_error)?;
+        let directory = anthropic_accounts_directory(&self.config.xkodr_home);
+        let deleted = if let Some(account_id) = account_id {
+            delete_anthropic_oauth_account(&directory, &account_id).map_err(credential_error)?
+        } else {
+            false
+        };
         drop(oauth_login_state);
         Ok(ModelProviderOauthDeleteResponse { deleted })
     }
@@ -406,6 +718,9 @@ impl ModelManagerRequestProcessor {
             ));
         }
         let _operation_guard = self.anthropic_oauth_operation_lock.lock().await;
+        let accounts_directory = anthropic_accounts_directory(&self.config.xkodr_home);
+        let selection_generation =
+            anthropic_oauth_selection_generation(&accounts_directory).map_err(credential_error)?;
         let (login, oauth_login_generation, auth_url) = {
             let mut oauth_login_state = self
                 .anthropic_oauth_login_state
@@ -427,17 +742,17 @@ impl ModelManagerRequestProcessor {
             (login, oauth_login_generation, auth_url)
         };
         let transport = RouteAwareAuthHttpTransport::new(self.config.http_client_factory());
-        let accounts_directory = anthropic_accounts_directory(&self.config.xkodr_home);
-        let credentials = self.credentials.clone();
+        let account_name = params.account_name;
         let oauth_login_state = Arc::clone(&self.anthropic_oauth_login_state);
         tokio::spawn(async move {
             match login.complete(&transport).await {
                 Ok(credential) => {
                     match complete_anthropic_oauth_login(
                         &accounts_directory,
-                        &credentials,
+                        account_name.as_deref(),
                         &oauth_login_state,
                         oauth_login_generation,
+                        selection_generation,
                         &credential,
                     ) {
                         Ok(true) => {}
@@ -501,7 +816,9 @@ impl ModelManagerRequestProcessor {
             return Ok(());
         }
         let registry = self.registry.snapshot();
-        if registry.provider(provider_id).is_none() {
+        if registry.provider(provider_id).is_none()
+            && !self.config.model_providers.contains_key(provider_id)
+        {
             return Err(invalid_params(format!(
                 "unknown model provider `{provider_id}`"
             )));
@@ -560,9 +877,10 @@ fn provider_config_for_model(display_name: String, model_id: String) -> Provider
 
 fn complete_anthropic_oauth_login(
     accounts_directory: &std::path::Path,
-    credentials: &ProviderCredentialStore,
+    account_name: Option<&str>,
     oauth_login_state: &Mutex<AnthropicOauthLoginState>,
     oauth_login_generation: u64,
+    selection_generation: u64,
     credential: &AnthropicOAuthCredential,
 ) -> io::Result<bool> {
     let mut oauth_login_state = oauth_login_state
@@ -574,57 +892,14 @@ fn complete_anthropic_oauth_login(
     oauth_login_state.active_auth_url = None;
     oauth_login_state.active_cancellation = None;
 
-    let previous_api_key = credentials.api_key(ANTHROPIC_PROVIDER_ID)?;
-    if previous_api_key.is_some() {
-        credentials.delete_api_key(ANTHROPIC_PROVIDER_ID)?;
-    }
-    if let Err(store_error) =
-        store_anthropic_oauth_credential_with_status(accounts_directory, credential)
-    {
-        if store_error.destination_is_unchanged()
-            && let Some(api_key) = previous_api_key
-            && let Err(restore_error) = credentials.set_api_key(ANTHROPIC_PROVIDER_ID, &api_key)
-        {
-            return Err(io::Error::other(format!(
-                "failed to store Anthropic OAuth credentials: {store_error}; failed to restore the API key: {restore_error}"
-            )));
-        }
-        return Err(store_error.into_io_error());
-    }
+    store_anthropic_oauth_credential_named_if_generation(
+        accounts_directory,
+        account_name.unwrap_or(&credential.email),
+        credential,
+        selection_generation,
+    )?;
     drop(oauth_login_state);
     Ok(true)
-}
-
-fn replace_anthropic_oauth_with_api_key(
-    accounts_directory: &std::path::Path,
-    credentials: &ProviderCredentialStore,
-    oauth_login_state: &Mutex<AnthropicOauthLoginState>,
-    api_key: &str,
-) -> io::Result<()> {
-    let mut oauth_login_state = oauth_login_state
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    oauth_login_state.generation += 1;
-    oauth_login_state.active_auth_url = None;
-    oauth_login_state.active_cancellation = None;
-    let previous_oauth_credentials = take_anthropic_oauth_credentials(accounts_directory)?;
-    if let Err(api_key_error) = credentials.set_api_key(ANTHROPIC_PROVIDER_ID, api_key) {
-        if let Err(delete_api_key_error) = credentials.delete_api_key(ANTHROPIC_PROVIDER_ID) {
-            return Err(io::Error::other(format!(
-                "failed to store the Anthropic API key: {api_key_error}; failed to remove the possibly stored API key: {delete_api_key_error}"
-            )));
-        }
-        if let Err(restore_oauth_error) =
-            restore_anthropic_oauth_credentials(&previous_oauth_credentials)
-        {
-            return Err(io::Error::other(format!(
-                "failed to store the Anthropic API key: {api_key_error}; failed to restore OAuth credentials: {restore_oauth_error}"
-            )));
-        }
-        return Err(api_key_error);
-    }
-    drop(oauth_login_state);
-    Ok(())
 }
 
 fn clear_active_anthropic_oauth_login(

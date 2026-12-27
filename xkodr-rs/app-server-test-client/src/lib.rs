@@ -1557,6 +1557,7 @@ impl XkodrClient {
         let request = ClientRequest::LoginAccount {
             request_id: request_id.clone(),
             params: xkodr_app_server_protocol::LoginAccountParams::Chatgpt {
+                account_name: None,
                 app_brand: None,
                 codex_streamlined_login: false,
                 use_hosted_login_success_page: false,

@@ -364,8 +364,15 @@ async fn browser_socket(mut socket: WebSocket, state: Arc<SessionState>) {
                             if !send(&mut socket, serde_json::json!({"type": "fileSearch", "requestId": request_id, "matches": matches}).to_string()).await { break; }
                             continue;
                         }
-                        let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
+                        let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "refreshAccounts" | "selectAccount" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
                         if !valid || !state.producer_connected.load(Ordering::SeqCst) { break; }
+                        if input["type"] == "selectAccount"
+                            && (!input["providerId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 128)
+                                || !input["accountId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 1024)
+                                || !matches!(input["kind"].as_str(), Some("apiKey" | "oauth")))
+                        {
+                            break;
+                        }
                         if input["type"] == "resize" {
                             let Some(width) = input["width"].as_u64() else { break };
                             let mut widths = state.browser_widths.lock().await;

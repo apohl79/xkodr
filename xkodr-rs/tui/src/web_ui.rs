@@ -36,6 +36,14 @@ pub(crate) enum BrowserInput {
     RecallScheduledPrompt,
     RecallQueuedPrompt,
     RefreshModels,
+    RefreshAccounts,
+    SelectAccount {
+        #[serde(rename = "providerId")]
+        provider_id: String,
+        #[serde(rename = "accountId")]
+        account_id: String,
+        kind: xkodr_app_server_protocol::ManagedProviderAccountKind,
+    },
     Paste {
         text: String,
     },
@@ -114,6 +122,8 @@ impl BrowserInput {
             | Self::RecallScheduledPrompt
             | Self::RecallQueuedPrompt
             | Self::RefreshModels
+            | Self::RefreshAccounts
+            | Self::SelectAccount { .. }
             | Self::Image { .. }
             | Self::ImageRequest { .. }
             | Self::AttachmentImageRequest { .. }
@@ -153,6 +163,8 @@ pub(crate) struct WebUiSession {
     pub(crate) draft_ack: u64,
     pub(crate) image_previews: HashMap<std::path::PathBuf, String>,
     pub(crate) routing_tables: crate::app::RoutingTables,
+    pub(crate) account_manager: Option<xkodr_app_server_protocol::ModelManagerReadResponse>,
+    pub(crate) account_error: Option<String>,
 }
 
 pub(crate) struct CachedHistoryCell {
@@ -220,6 +232,8 @@ impl WebUiSession {
             draft_ack: 0,
             image_previews: HashMap::new(),
             routing_tables: crate::app::RoutingTables::default(),
+            account_manager: None,
+            account_error: None,
         }
     }
 

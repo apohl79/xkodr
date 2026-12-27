@@ -9,6 +9,10 @@ use std::time::Instant;
 use base64::Engine;
 use serde_json::json;
 use xkodr_app_server_protocol::ClientRequest;
+use xkodr_app_server_protocol::ModelManagerReadParams;
+use xkodr_app_server_protocol::ModelManagerReadResponse;
+use xkodr_app_server_protocol::ModelProviderAccountSelectParams;
+use xkodr_app_server_protocol::ModelProviderAccountSelectResponse;
 use xkodr_app_server_protocol::RequestId;
 use xkodr_app_server_protocol::ThreadWebUiOpenParams;
 use xkodr_app_server_protocol::ThreadWebUiOpenResponse;
@@ -193,6 +197,85 @@ impl App {
             }
             Ok(BrowserInput::RefreshModels) => {
                 self.app_event_tx.send(AppEvent::RefreshModelCatalog);
+            }
+            Ok(BrowserInput::RefreshAccounts) => {
+                let result = app_server
+                    .request_handle()
+                    .request_typed::<ModelManagerReadResponse>(ClientRequest::ModelManagerRead {
+                        request_id: RequestId::String(format!(
+                            "webui-account-read-{}",
+                            uuid::Uuid::new_v4()
+                        )),
+                        params: ModelManagerReadParams {},
+                    })
+                    .await;
+                if let Some(session) = &mut tui.web_ui {
+                    match result {
+                        Ok(accounts) => {
+                            session.account_manager = Some(accounts);
+                            session.account_error = None;
+                        }
+                        Err(error) => {
+                            session.account_error =
+                                Some(format!("Could not load accounts: {error:#}"));
+                        }
+                    }
+                    session.last_publish = None;
+                }
+            }
+            Ok(BrowserInput::SelectAccount {
+                provider_id,
+                account_id,
+                kind,
+            }) if !provider_id.is_empty()
+                && provider_id.len() <= 128
+                && !account_id.is_empty()
+                && account_id.len() <= 1024 =>
+            {
+                let request_handle = app_server.request_handle();
+                let result = async {
+                    request_handle
+                        .request_typed::<ModelProviderAccountSelectResponse>(
+                            ClientRequest::ModelProviderAccountSelect {
+                                request_id: RequestId::String(format!(
+                                    "webui-account-select-{}",
+                                    uuid::Uuid::new_v4()
+                                )),
+                                params: ModelProviderAccountSelectParams {
+                                    provider_id,
+                                    account_id,
+                                    kind,
+                                },
+                            },
+                        )
+                        .await?;
+                    request_handle
+                        .request_typed::<ModelManagerReadResponse>(
+                            ClientRequest::ModelManagerRead {
+                                request_id: RequestId::String(format!(
+                                    "webui-account-read-{}",
+                                    uuid::Uuid::new_v4()
+                                )),
+                                params: ModelManagerReadParams {},
+                            },
+                        )
+                        .await
+                }
+                .await;
+                if let Some(session) = &mut tui.web_ui {
+                    match result {
+                        Ok(accounts) => {
+                            session.account_manager = Some(accounts);
+                            session.account_error = None;
+                            self.app_event_tx.send(AppEvent::RefreshModelCatalog);
+                        }
+                        Err(error) => {
+                            session.account_error =
+                                Some(format!("Could not switch account: {error:#}"));
+                        }
+                    }
+                    session.last_publish = None;
+                }
             }
             Ok(BrowserInput::Settings {
                 model,
@@ -706,6 +789,32 @@ impl App {
             })
             .collect();
         let default_viewport = &viewports[&width.to_string()];
+        let account_providers = session.account_manager.as_ref().map(|manager| {
+            manager
+                .providers
+                .iter()
+                .map(|provider| {
+                    json!({
+                        "id": provider.id,
+                        "displayName": provider.display_name,
+                        "accounts": provider.accounts,
+                    })
+                })
+                .collect::<Vec<_>>()
+        });
+        let composer = json!({
+            "text": draft.text, "revision": session.draft_revision, "ackRevision": session.draft_ack,
+            "attachments": attachments, "model": self.chat_widget.current_model(),
+            "effort": self.chat_widget.current_reasoning_effort(),
+            "displayModel": display_model, "displayEffort": display_effort,
+            "router": router, "models": models,
+            "accountProviders": account_providers,
+            "accountError": session.account_error,
+            "routerTable": session.routing_tables.current,
+            "routerTableOptions": session.routing_tables.options,
+            "routerOptions": (["off", "shadow-full", "subagents", "full"].iter().map(|id| json!({"id":id,"label":id})).collect::<Vec<_>>()),
+            "sessionName": self.chat_widget.thread_name(), "timer": timer, "dialog": dialog || self.overlay.is_some(),
+        });
         let frame = json!({
             "type": "frame", "threadId": session.thread_id.to_string(),
             "fullImage": full_image,
@@ -723,17 +832,7 @@ impl App {
             "popup": default_viewport["popup"],
             "status": default_viewport["status"],
             "goalStatus": default_viewport["goalStatus"],
-            "composer": {
-                "text": draft.text, "revision": session.draft_revision, "ackRevision": session.draft_ack,
-                "attachments": attachments, "model": self.chat_widget.current_model(),
-                "effort": self.chat_widget.current_reasoning_effort(),
-                "displayModel": display_model, "displayEffort": display_effort,
-                "router": router, "models": models,
-                "routerTable": session.routing_tables.current,
-                "routerTableOptions": session.routing_tables.options,
-                "routerOptions": (["off", "shadow-full", "subagents", "full"].iter().map(|id| json!({"id":id,"label":id})).collect::<Vec<_>>()),
-                "sessionName": self.chat_widget.thread_name(), "timer": timer, "dialog": dialog || self.overlay.is_some(),
-            },
+            "composer": composer,
         })
         .to_string();
         session.frames.send_if_modified(|previous| {

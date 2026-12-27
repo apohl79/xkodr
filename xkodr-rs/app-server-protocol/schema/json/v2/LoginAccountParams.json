@@ -28,6 +28,12 @@
         "type"
       ],
       "properties": {
+        "accountName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "appBrand": {
           "default": null,
           "anyOf": [

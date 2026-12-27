@@ -928,6 +928,11 @@ client_request_definitions! {
         serialization: global_shared_read("model-manager"),
         response: v2::ModelManagerReadResponse,
     },
+    ModelProviderAccountSelect => "modelProvider/account/select" {
+        params: v2::ModelProviderAccountSelectParams,
+        serialization: global("model-manager"),
+        response: v2::ModelProviderAccountSelectResponse,
+    },
     ModelManagerUpdate => "modelManager/update" {
         params: v2::ModelManagerUpdateParams,
         serialization: global("model-manager"),

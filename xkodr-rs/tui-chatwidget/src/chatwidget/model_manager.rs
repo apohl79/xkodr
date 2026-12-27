@@ -1,6 +1,7 @@
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use xkodr_app_server_protocol::ManagedModelSettings;
+use xkodr_app_server_protocol::ManagedProviderAccountKind;
 use xkodr_app_server_protocol::ManagedProviderSettings;
 use xkodr_app_server_protocol::ModelManagerReadResponse;
 use xkodr_app_server_protocol::ModelManagerUpdateParams;
@@ -133,8 +134,15 @@ impl ChatWidget {
             ModelManagerUiAction::OpenAuthentication(provider) => {
                 self.open_model_manager_authentication(provider)
             }
-            ModelManagerUiAction::PromptApiKey(provider) => {
-                self.open_model_manager_api_key_prompt(provider)
+            ModelManagerUiAction::PromptApiKeyName(provider) => {
+                self.open_model_manager_api_key_name_prompt(provider)
+            }
+            ModelManagerUiAction::PromptApiKey {
+                provider,
+                account_name,
+            } => self.open_model_manager_api_key_prompt(provider, account_name),
+            ModelManagerUiAction::PromptOauthName(provider) => {
+                self.open_model_manager_oauth_name_prompt(provider)
             }
             ModelManagerUiAction::OpenSmartModel(provider) => {
                 self.open_model_manager_model_default(provider, ModelDefaultKind::Smart)
@@ -195,103 +203,80 @@ impl ChatWidget {
 
     fn open_model_manager_authentication(&mut self, provider: ManagedProviderSettings) {
         let mut items = Vec::new();
-        if provider.api_key_configured && provider.oauth_configured {
+        for account in &provider.accounts {
             let provider_id = provider.id.clone();
+            let account_id = account.id.clone();
+            let kind = account.kind;
             items.push(SelectionItem {
-                name: "Use API key".to_string(),
-                description: Some(
-                    "Remove OAuth credentials and keep the stored API key.".to_string(),
-                ),
+                name: if account.active {
+                    format!("{} · active", account.name)
+                } else {
+                    account.name.clone()
+                },
+                description: Some(format!("{} account", account_kind_label(kind))),
+                is_current: account.active,
                 actions: vec![Box::new(move |tx| {
-                    tx.send(AppEvent::DeleteProviderOauth {
+                    tx.send(AppEvent::SelectProviderAccount {
                         provider_id: provider_id.clone(),
+                        account_id: account_id.clone(),
+                        kind,
                     });
                 })],
                 dismiss_on_select: false,
                 ..Default::default()
             });
-        } else {
-            let prompt_provider = provider.clone();
+            let provider_id = provider.id.clone();
+            let account_id = account.id.clone();
+            let kind = account.kind;
+            let cannot_delete_active = account.active && provider.accounts.len() > 1;
             items.push(SelectionItem {
-                name: if provider.oauth_configured {
-                    "Switch to API key".to_string()
-                } else if provider.api_key_configured {
-                    "Replace API key".to_string()
+                name: format!("Remove {}", account.name),
+                description: Some(if cannot_delete_active {
+                    "Switch to another account before removing this one.".to_string()
                 } else {
-                    "Set API key".to_string()
+                    format!("Delete this {} account.", account_kind_label(kind))
+                }),
+                is_disabled: cannot_delete_active,
+                actions: if cannot_delete_active {
+                    Vec::new()
+                } else {
+                    vec![Box::new(move |tx| {
+                        tx.send(AppEvent::DeleteProviderAccount {
+                            provider_id: provider_id.clone(),
+                            account_id: account_id.clone(),
+                            kind,
+                        });
+                    })]
                 },
-                description: Some(
-                    if provider.oauth_configured {
-                        "Stored in Xkodr's encrypted credential store. Replaces OAuth."
-                    } else {
-                        "Stored in Xkodr's encrypted credential store."
-                    }
-                    .to_string(),
-                ),
-                actions: vec![Box::new(move |tx| {
-                    tx.send(AppEvent::ModelManagerUi(
-                        ModelManagerUiAction::PromptApiKey(prompt_provider.clone()),
-                    ));
-                })],
                 dismiss_on_select: false,
                 ..Default::default()
             });
         }
 
-        if provider.api_key_configured {
-            let provider_id = provider.id.clone();
-            items.push(SelectionItem {
-                name: "Remove API key".to_string(),
-                description: Some("Delete the stored key for this provider.".to_string()),
-                actions: vec![Box::new(move |tx| {
-                    tx.send(AppEvent::DeleteProviderApiKey {
-                        provider_id: provider_id.clone(),
-                    });
-                })],
-                dismiss_on_select: false,
-                ..Default::default()
-            });
-        }
+        let prompt_provider = provider.clone();
+        items.push(SelectionItem {
+            name: "Add API key account".to_string(),
+            description: Some(
+                "Store another named key without replacing existing accounts.".to_string(),
+            ),
+            actions: vec![Box::new(move |tx| {
+                tx.send(AppEvent::ModelManagerUi(
+                    ModelManagerUiAction::PromptApiKeyName(prompt_provider.clone()),
+                ));
+            })],
+            dismiss_on_select: false,
+            ..Default::default()
+        });
 
         if provider.oauth_supported {
-            let provider_id = provider.id.clone();
+            let prompt_provider = provider.clone();
             items.push(SelectionItem {
-                name: if provider.api_key_configured {
-                    "Switch to OAuth".to_string()
-                } else if provider.oauth_configured {
-                    "Log in again with OAuth".to_string()
-                } else {
-                    "Log in with OAuth".to_string()
-                },
-                description: Some(
-                    if provider.api_key_configured {
-                        "Continue authentication in your browser. Replaces the API key."
-                    } else {
-                        "Continue authentication in your browser."
-                    }
-                    .to_string(),
-                ),
+                name: "Add OAuth account".to_string(),
+                description: Some("Sign in to another named account in your browser.".to_string()),
                 actions: vec![Box::new(move |tx| {
-                    tx.send(AppEvent::StartProviderOauth {
-                        provider_id: provider_id.clone(),
-                    });
-                })],
-                dismiss_on_select: false,
-                ..Default::default()
-            });
-        }
-
-        if provider.oauth_configured && !provider.api_key_configured {
-            let provider_id = provider.id.clone();
-            items.push(SelectionItem {
-                name: "Remove OAuth login".to_string(),
-                description: Some(
-                    "Delete the stored OAuth credentials for this provider.".to_string(),
-                ),
-                actions: vec![Box::new(move |tx| {
-                    tx.send(AppEvent::DeleteProviderOauth {
-                        provider_id: provider_id.clone(),
-                    });
+                    tx.send(AppEvent::ModelManagerUi(
+                        ModelManagerUiAction::PromptOauthName(prompt_provider.clone()),
+                    ));
                 })],
                 dismiss_on_select: false,
                 ..Default::default()
@@ -300,7 +285,16 @@ impl ChatWidget {
 
         self.show_model_manager_selection(
             &format!("{} Authentication", provider.display_name),
-            &format!("Current: {}", provider_auth_status(&provider)),
+            &format!(
+                "{} saved account(s) · active: {}",
+                provider.accounts.len(),
+                provider
+                    .accounts
+                    .iter()
+                    .find(|account| account.active)
+                    .map(|account| account.name.as_str())
+                    .unwrap_or("none")
+            ),
             items,
             /*is_searchable*/ false,
         );
@@ -504,6 +498,13 @@ fn navigation_item(name: &str, description: String, action: ModelManagerUiAction
         })],
         dismiss_on_select: false,
         ..Default::default()
+    }
+}
+
+fn account_kind_label(kind: ManagedProviderAccountKind) -> &'static str {
+    match kind {
+        ManagedProviderAccountKind::ApiKey => "API key",
+        ManagedProviderAccountKind::Oauth => "OAuth",
     }
 }
 

@@ -44,6 +44,12 @@ impl ProviderApiKeySource {
         if let Some(api_key) = &self.fixed_api_key {
             return Ok(api_key.clone());
         }
+        if let (Some(provider_id), Some(credential_store)) =
+            (&self.provider_id, &self.credential_store)
+            && let Some(api_key) = credential_store.selected_api_key(provider_id)?
+        {
+            return Ok(Some(api_key));
+        }
         if let Some(env_key) = &provider.env_key
             && let Some(api_key) = std::env::var(env_key)
                 .ok()

@@ -552,8 +552,41 @@ pub struct ManagedProviderSettings {
     pub api_key_configured: bool,
     pub oauth_supported: bool,
     pub oauth_configured: bool,
+    pub accounts: Vec<ManagedProviderAccount>,
     pub models: Vec<ManagedModelSettings>,
 }
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ManagedProviderAccount {
+    pub id: String,
+    pub name: String,
+    pub kind: ManagedProviderAccountKind,
+    pub active: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "v2/")]
+pub enum ManagedProviderAccountKind {
+    ApiKey,
+    Oauth,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ModelProviderAccountSelectParams {
+    pub provider_id: String,
+    pub account_id: String,
+    pub kind: ManagedProviderAccountKind,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ModelProviderAccountSelectResponse {}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
@@ -599,6 +632,8 @@ pub struct ModelManagerUpdateResponse {}
 #[ts(export_to = "v2/")]
 pub struct ModelProviderApiKeySetParams {
     pub provider_id: String,
+    #[ts(optional = nullable)]
+    pub account_name: Option<String>,
     pub api_key: String,
 }
 
@@ -607,6 +642,7 @@ impl std::fmt::Debug for ModelProviderApiKeySetParams {
         formatter
             .debug_struct("ModelProviderApiKeySetParams")
             .field("provider_id", &self.provider_id)
+            .field("account_name", &self.account_name)
             .field("api_key", &"<redacted>")
             .finish()
     }
@@ -622,6 +658,8 @@ pub struct ModelProviderApiKeySetResponse {}
 #[ts(export_to = "v2/")]
 pub struct ModelProviderApiKeyDeleteParams {
     pub provider_id: String,
+    #[ts(optional = nullable)]
+    pub account_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
@@ -636,6 +674,8 @@ pub struct ModelProviderApiKeyDeleteResponse {
 #[ts(export_to = "v2/")]
 pub struct ModelProviderOauthDeleteParams {
     pub provider_id: String,
+    #[ts(optional = nullable)]
+    pub account_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
@@ -650,6 +690,8 @@ pub struct ModelProviderOauthDeleteResponse {
 #[ts(export_to = "v2/")]
 pub struct ModelProviderOauthStartParams {
     pub provider_id: String,
+    #[ts(optional = nullable)]
+    pub account_name: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]

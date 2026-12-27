@@ -577,6 +577,60 @@
     const button = document.getElementById(kind);
     button.setAttribute("aria-expanded", "true");
     menu.replaceChildren();
+    if (kind === "account") {
+      const list = document.createElement("div");
+      const drawAccounts = () => {
+        list.replaceChildren();
+        if (composerState.accountError) {
+          const error = document.createElement("div");
+          error.className = "menu-empty";
+          error.setAttribute("role", "alert");
+          error.textContent = composerState.accountError;
+          list.append(error);
+        }
+        for (const provider of composerState.accountProviders || []) {
+          if (!provider.accounts?.length) continue;
+          const heading = document.createElement("div");
+          heading.className = "menu-empty";
+          heading.textContent = provider.displayName || provider.id;
+          list.append(heading);
+          for (const account of provider.accounts) {
+            const item = document.createElement("button");
+            item.type = "button";
+            item.role = "menuitemradio";
+            item.textContent = `${account.name} · ${account.kind === "oauth" ? "OAuth" : "API key"}${account.active ? " · Active" : ""}`;
+            item.setAttribute("aria-checked", String(account.active));
+            item.addEventListener("click", () => {
+              if (!account.active) {
+                pendingActions.push({
+                  type: "selectAccount",
+                  providerId: provider.id,
+                  accountId: account.id,
+                  kind: account.kind,
+                });
+              }
+              closeMenu();
+              flushDraft();
+              input.focus();
+            });
+            list.append(item);
+          }
+        }
+        if (!list.childElementCount) {
+          const empty = document.createElement("div");
+          empty.className = "menu-empty";
+          empty.textContent = "No saved provider accounts";
+          list.append(empty);
+        }
+      };
+      if (refresh) send({ type: "refreshAccounts" });
+      drawAccounts();
+      menu.append(list);
+      menu.hidden = false;
+      positionMenu();
+      list.querySelector("button")?.focus({ preventScroll: true });
+      return;
+    }
     const options = kind === "model" ? composerState.models
       : kind === "router" ? composerState.routerOptions
       : kind === "routerTable" ? composerState.routerTableOptions
@@ -660,6 +714,9 @@
     }
     const tablesChanged = composerState && JSON.stringify(composerState.routerTableOptions) !== JSON.stringify(state.routerTableOptions);
     const modelsChanged = composerState && JSON.stringify(composerState.models) !== JSON.stringify(state.models);
+    const accountsChanged = composerState
+      && (JSON.stringify(composerState.accountProviders) !== JSON.stringify(state.accountProviders)
+        || composerState.accountError !== state.accountError);
     composerState = { ...state, threadId: activeThread };
     if (!threadChanged && menuKind === "model" && modelsChanged) {
       const focused = document.activeElement === menu.querySelector("input");
@@ -674,6 +731,10 @@
     if (menuKind === "routerTable" && tablesChanged) {
       closeMenu();
       openMenu("routerTable");
+    }
+    if (menuKind === "account" && accountsChanged) {
+      closeMenu();
+      openMenu("account", { refresh: false });
     }
     revision = Math.max(revision, state.ackRevision || 0);
     if (threadChanged) {
@@ -732,6 +793,11 @@
         button.setAttribute("aria-label", value ? `Change routing table, current: ${value}` : "Change routing table");
       }
     }
+    const accountButton = document.getElementById("account");
+    accountButton.querySelector(".tool-value").textContent = "Manage";
+    accountButton.title = "Change provider account";
+    accountButton.setAttribute("aria-label", "Change provider account");
+    accountButton.disabled = !ready;
     document.getElementById("session-name").textContent = state.sessionName || "";
     const hours = state.timer >= 3600 ? `${Math.floor(state.timer / 3600)}h ` : "";
     document.getElementById("turn-timer").textContent = state.timer
@@ -1602,7 +1668,7 @@
     if (event.target.closest("button")) closeToolsMenu();
   });
   document.getElementById("stop").addEventListener("click", () => send({ type: "key", key: "Escape" }));
-  for (const kind of ["router", "routerTable", "model", "effort"]) {
+  for (const kind of ["router", "routerTable", "model", "account", "effort"]) {
     document.getElementById(kind).addEventListener("click", () => {
       closeToolsMenu();
       openMenu(kind);

@@ -1965,6 +1965,30 @@
         "method": {
           "type": "string",
           "enum": [
+            "modelProvider/account/select"
+          ],
+          "title": "ModelProvider/account/selectRequestMethod"
+        },
+        "params": {
+          "$ref": "#/definitions/ModelProviderAccountSelectParams"
+        }
+      },
+      "title": "ModelProvider/account/selectRequest"
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/RequestId"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
             "modelManager/update"
           ],
           "title": "ModelManager/updateRequestMethod"
@@ -4981,6 +5005,12 @@
             "type"
           ],
           "properties": {
+            "accountName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "appBrand": {
               "default": null,
               "anyOf": [
@@ -5090,6 +5120,13 @@
       "enum": [
         "codex",
         "chatgpt"
+      ]
+    },
+    "ManagedProviderAccountKind": {
+      "type": "string",
+      "enum": [
+        "apiKey",
+        "oauth"
       ]
     },
     "MarketplaceAddParams": {
@@ -5450,12 +5487,37 @@
         }
       ]
     },
+    "ModelProviderAccountSelectParams": {
+      "type": "object",
+      "required": [
+        "accountId",
+        "kind",
+        "providerId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/ManagedProviderAccountKind"
+        },
+        "providerId": {
+          "type": "string"
+        }
+      }
+    },
     "ModelProviderApiKeyDeleteParams": {
       "type": "object",
       "required": [
         "providerId"
       ],
       "properties": {
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "providerId": {
           "type": "string"
         }
@@ -5468,6 +5530,12 @@
         "providerId"
       ],
       "properties": {
+        "accountName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "apiKey": {
           "type": "string"
         },
@@ -5485,6 +5553,12 @@
         "providerId"
       ],
       "properties": {
+        "accountId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "providerId": {
           "type": "string"
         }
@@ -5496,6 +5570,12 @@
         "providerId"
       ],
       "properties": {
+        "accountName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "providerId": {
           "type": "string"
         }

@@ -3,6 +3,7 @@ use super::bedrock_auth::set_user_model_provider_to_bedrock;
 use super::*;
 use crate::auth_mode::auth_mode_to_api;
 use crate::external_auth::ExternalAuthBridge;
+use xkodr_login::OpenAiAccountKind;
 use xkodr_model_provider::is_supported_amazon_bedrock_region;
 
 // Duration before a browser ChatGPT login attempt is abandoned.
@@ -86,6 +87,11 @@ impl AccountRequestProcessor {
             config_manager,
             active_login: Arc::new(Mutex::new(None)),
         }
+    }
+
+    pub(crate) async fn cancel_pending_login(&self) {
+        let mut guard = self.active_login.lock().await;
+        guard.take();
     }
 
     pub(crate) async fn login_account(
@@ -189,6 +195,7 @@ impl AccountRequestProcessor {
                     .await;
             }
             LoginAccountParams::Chatgpt {
+                account_name,
                 app_brand,
                 codex_streamlined_login,
                 use_hosted_login_success_page,
@@ -207,8 +214,13 @@ impl AccountRequestProcessor {
                 } else {
                     LoginSuccessPage::default()
                 };
-                self.login_chatgpt_v2(request_id, codex_streamlined_login, login_success_page)
-                    .await;
+                self.login_chatgpt_v2(
+                    request_id,
+                    codex_streamlined_login,
+                    login_success_page,
+                    account_name,
+                )
+                .await;
             }
             LoginAccountParams::ChatgptDeviceCode => {
                 self.login_chatgpt_device_code_v2(request_id).await;
@@ -265,16 +277,26 @@ impl AccountRequestProcessor {
             }
         }
 
+        let selection_generation = self
+            .auth_manager
+            .selection_generation()
+            .map_err(|error| internal_error(error.to_string()))?;
         match login_with_api_key(
             &self.config.xkodr_home,
             &params.api_key,
             self.config.cli_auth_credentials_store_mode,
             self.config.auth_keyring_backend_kind(),
         ) {
-            Ok(()) => {
-                self.auth_manager.reload().await;
-                Ok(())
-            }
+            Ok(()) => self
+                .auth_manager
+                .switch_account_if_generation(
+                    "Default",
+                    selection_generation,
+                    OpenAiAccountKind::ApiKey,
+                )
+                .await
+                .map(|_| ())
+                .map_err(|err| internal_error(format!("failed to activate api key: {err}"))),
             Err(err) => Err(internal_error(format!("failed to save api key: {err}"))),
         }
     }
@@ -357,6 +379,7 @@ impl AccountRequestProcessor {
         &self,
         codex_streamlined_login: bool,
         login_success_page: LoginSuccessPage,
+        account_name: Option<&str>,
     ) -> std::result::Result<LoginServerOptions, JSONRPCErrorError> {
         let config = self.config.as_ref();
 
@@ -375,7 +398,13 @@ impl AccountRequestProcessor {
             codex_streamlined_login,
             login_success_page,
             ..LoginServerOptions::new(
-                config.xkodr_home.to_path_buf(),
+                match account_name {
+                    Some(name) => self
+                        .auth_manager
+                        .account_home(name)
+                        .map_err(|error| invalid_params(error.to_string()))?,
+                    None => config.xkodr_home.to_path_buf(),
+                },
                 oauth_client_id(),
                 config.forced_chatgpt_workspace_id.clone(),
                 config.cli_auth_credentials_store_mode,
@@ -419,9 +448,10 @@ impl AccountRequestProcessor {
         request_id: ConnectionRequestId,
         codex_streamlined_login: bool,
         login_success_page: LoginSuccessPage,
+        account_name: Option<String>,
     ) {
         let result = self
-            .login_chatgpt_response(codex_streamlined_login, login_success_page)
+            .login_chatgpt_response(codex_streamlined_login, login_success_page, account_name)
             .await;
         self.outgoing.send_result(request_id, result).await;
     }
@@ -430,12 +460,35 @@ impl AccountRequestProcessor {
         &self,
         codex_streamlined_login: bool,
         login_success_page: LoginSuccessPage,
+        account_name: Option<String>,
     ) -> Result<LoginAccountResponse, JSONRPCErrorError> {
+        let selection_generation = self
+            .auth_manager
+            .selection_generation()
+            .map_err(|error| internal_error(error.to_string()))?;
         let opts = self
-            .login_chatgpt_common(codex_streamlined_login, login_success_page)
+            .login_chatgpt_common(
+                codex_streamlined_login,
+                login_success_page,
+                account_name.as_deref(),
+            )
             .await?;
-        let server = run_login_server(opts)
-            .map_err(|err| internal_error(format!("failed to start login server: {err}")))?;
+        let account_home = opts.xkodr_home.clone();
+        let server = match run_login_server(opts) {
+            Ok(server) => server,
+            Err(error) => {
+                if account_name.is_some() {
+                    self.auth_manager
+                        .discard_pending_account(&account_home)
+                        .map_err(|err| {
+                            internal_error(format!("failed to clean up pending account: {err}"))
+                        })?;
+                }
+                return Err(internal_error(format!(
+                    "failed to start login server: {error}"
+                )));
+            }
+        };
         let login_id = Uuid::new_v4();
         let shutdown_handle = server.cancel_handle();
 
@@ -456,8 +509,9 @@ impl AccountRequestProcessor {
         let thread_manager = Arc::clone(&self.thread_manager);
         let active_login = self.active_login.clone();
         let auth_url = server.auth_url.clone();
+        let auth_manager = self.auth_manager.clone();
         tokio::spawn(async move {
-            let (success, error_msg) = match tokio::time::timeout(
+            let (mut success, mut error_msg) = match tokio::time::timeout(
                 LOGIN_CHATGPT_TIMEOUT,
                 server.block_until_done(),
             )
@@ -471,6 +525,41 @@ impl AccountRequestProcessor {
                 }
             };
 
+            {
+                let mut guard = active_login.lock().await;
+                if guard.as_ref().map(ActiveLogin::login_id) != Some(login_id) {
+                    success = false;
+                    error_msg = Some("Login was cancelled".to_string());
+                } else if success {
+                    let result = if let Some(name) = account_name.as_deref() {
+                        auth_manager.add_account(name, &account_home).await
+                    } else {
+                        auth_manager
+                            .switch_account_if_generation(
+                                "Default",
+                                selection_generation,
+                                OpenAiAccountKind::OAuth,
+                            )
+                            .await
+                            .map(|_| ())
+                    };
+                    if let Err(error) = result {
+                        success = false;
+                        error_msg = Some(format!("failed to activate account: {error}"));
+                    }
+                }
+                if guard.as_ref().map(ActiveLogin::login_id) == Some(login_id) {
+                    *guard = None;
+                }
+            }
+
+            if !success
+                && account_name.is_some()
+                && let Err(error) = auth_manager.discard_pending_account(&account_home)
+            {
+                tracing::warn!("failed to clean up pending account: {error}");
+            }
+
             Self::send_chatgpt_login_completion_notifications(
                 &outgoing_clone,
                 config_manager,
@@ -480,12 +569,6 @@ impl AccountRequestProcessor {
                 error_msg,
             )
             .await;
-
-            // Clear the active login if it matches this attempt. It may have been replaced or cancelled.
-            let mut guard = active_login.lock().await;
-            if guard.as_ref().map(ActiveLogin::login_id) == Some(login_id) {
-                *guard = None;
-            }
         });
 
         Ok(LoginAccountResponse::Chatgpt {
@@ -502,10 +585,15 @@ impl AccountRequestProcessor {
     async fn login_chatgpt_device_code_response(
         &self,
     ) -> Result<LoginAccountResponse, JSONRPCErrorError> {
+        let selection_generation = self
+            .auth_manager
+            .selection_generation()
+            .map_err(|error| internal_error(error.to_string()))?;
         let opts = self
             .login_chatgpt_common(
                 /*codex_streamlined_login*/ false,
                 LoginSuccessPage::default(),
+                None,
             )
             .await?;
         let device_code = request_device_code(&opts)
@@ -532,8 +620,9 @@ impl AccountRequestProcessor {
         let config_manager = self.config_manager.clone();
         let thread_manager = Arc::clone(&self.thread_manager);
         let active_login = self.active_login.clone();
+        let auth_manager = self.auth_manager.clone();
         tokio::spawn(async move {
-            let (success, error_msg) = tokio::select! {
+            let (mut success, mut error_msg) = tokio::select! {
                 _ = cancel.cancelled() => {
                     (false, Some("Login was not completed".to_string()))
                 }
@@ -545,6 +634,28 @@ impl AccountRequestProcessor {
                 }
             };
 
+            {
+                let mut guard = active_login.lock().await;
+                if guard.as_ref().map(ActiveLogin::login_id) != Some(login_id) {
+                    success = false;
+                    error_msg = Some("Login was cancelled".to_string());
+                } else if success
+                    && let Err(error) = auth_manager
+                        .switch_account_if_generation(
+                            "Default",
+                            selection_generation,
+                            OpenAiAccountKind::OAuth,
+                        )
+                        .await
+                {
+                    success = false;
+                    error_msg = Some(format!("failed to activate account: {error}"));
+                }
+                if guard.as_ref().map(ActiveLogin::login_id) == Some(login_id) {
+                    *guard = None;
+                }
+            }
+
             Self::send_chatgpt_login_completion_notifications(
                 &outgoing_clone,
                 config_manager,
@@ -554,11 +665,6 @@ impl AccountRequestProcessor {
                 error_msg,
             )
             .await;
-
-            let mut guard = active_login.lock().await;
-            if guard.as_ref().map(ActiveLogin::login_id) == Some(login_id) {
-                *guard = None;
-            }
         });
 
         Ok(LoginAccountResponse::ChatgptDeviceCode {
@@ -750,7 +856,7 @@ impl AccountRequestProcessor {
             }
         }
 
-        match self.auth_manager.logout_with_revoke().await {
+        match self.auth_manager.guarded_logout_with_revoke().await {
             Ok(_) => {}
             Err(err) => {
                 return Err(internal_error(format!("logout failed: {err}")));

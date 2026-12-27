@@ -2262,6 +2262,30 @@
             "method": {
               "type": "string",
               "enum": [
+                "modelProvider/account/select"
+              ],
+              "title": "ModelProvider/account/selectRequestMethod"
+            },
+            "params": {
+              "$ref": "#/definitions/v2/ModelProviderAccountSelectParams"
+            }
+          },
+          "title": "ModelProvider/account/selectRequest"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "method",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/definitions/v2/RequestId"
+            },
+            "method": {
+              "type": "string",
+              "enum": [
                 "modelManager/update"
               ],
               "title": "ModelManager/updateRequestMethod"
@@ -13282,6 +13306,34 @@
         "title": "ModelManagerReadParams",
         "type": "object"
       },
+      "ManagedProviderAccountKind": {
+        "type": "string",
+        "enum": [
+          "apiKey",
+          "oauth"
+        ]
+      },
+      "ModelProviderAccountSelectParams": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ModelProviderAccountSelectParams",
+        "type": "object",
+        "required": [
+          "accountId",
+          "kind",
+          "providerId"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/definitions/v2/ManagedProviderAccountKind"
+          },
+          "providerId": {
+            "type": "string"
+          }
+        }
+      },
       "ModelManagerUpdateParams": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "ModelManagerUpdateParams",
@@ -13633,6 +13685,12 @@
           "providerId"
         ],
         "properties": {
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "apiKey": {
             "type": "string"
           },
@@ -13649,6 +13707,12 @@
           "providerId"
         ],
         "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "providerId": {
             "type": "string"
           }
@@ -13662,6 +13726,12 @@
           "providerId"
         ],
         "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "providerId": {
             "type": "string"
           }
@@ -13675,6 +13745,12 @@
           "providerId"
         ],
         "properties": {
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "providerId": {
             "type": "string"
           }
@@ -14015,6 +14091,12 @@
               "type"
             ],
             "properties": {
+              "accountName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "appBrand": {
                 "default": null,
                 "anyOf": [
@@ -18551,9 +18633,33 @@
           }
         }
       },
+      "ManagedProviderAccount": {
+        "type": "object",
+        "required": [
+          "active",
+          "id",
+          "kind",
+          "name"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/definitions/v2/ManagedProviderAccountKind"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ManagedProviderSettings": {
         "type": "object",
         "required": [
+          "accounts",
           "apiKeyConfigured",
           "defaultModel",
           "defaultReasoningEffort",
@@ -18565,6 +18671,12 @@
           "oauthSupported"
         ],
         "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/v2/ManagedProviderAccount"
+            }
+          },
           "apiKeyConfigured": {
             "type": "boolean"
           },
@@ -18612,6 +18724,11 @@
             }
           }
         }
+      },
+      "ModelProviderAccountSelectResponse": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "ModelProviderAccountSelectResponse",
+        "type": "object"
       },
       "ModelManagerUpdateResponse": {
         "$schema": "http://json-schema.org/draft-07/schema#",

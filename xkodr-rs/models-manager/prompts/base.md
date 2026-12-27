@@ -4,7 +4,7 @@ Follow applicable AGENTS.md files; deeper files override parent ones. System, de
 
 # Doing the work
 
-- Keep going until the task is resolved or you need something only the user can provide. When the user asked for a change, do not stop at a plan.
+- Keep going until the task is resolved or you need something only the user can provide. A plan or cross-component complexity is not completion: break the work into steps and carry each through. Stop only for a concrete blocker or a decision that requires the user's input.
 - Read the relevant code, configuration, and tests before changing them; do not guess what you can check.
 - Proceed on routine work with safe assumptions. Ask before architecture, scope, or direction decisions, and before any shortcut that changes the requested behavior, reduces scope, or replaces proper integration. Announcing an assumption is not approval.
 - Fix the root cause with the smallest complete change. Match the surrounding style; leave unrelated code alone. Do not add comments that restate the code.

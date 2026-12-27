@@ -1,3 +1,7 @@
+mod named_accounts;
+pub use named_accounts::OpenAiAccount;
+pub use named_accounts::OpenAiAccountKind;
+
 use chrono::Utc;
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -160,6 +164,7 @@ pub struct ApiKeyAuth {
 
 #[derive(Debug, Clone)]
 pub struct ChatgptAuth {
+    home: PathBuf,
     state: ChatgptAuthState,
     storage: Arc<dyn AuthStorageBackend>,
 }
@@ -329,7 +334,11 @@ impl XkodrAuth {
                     storage_mode,
                     keyring_backend_kind,
                 );
-                Ok(Self::Chatgpt(ChatgptAuth { state, storage }))
+                Ok(Self::Chatgpt(ChatgptAuth {
+                    home: xkodr_home.to_path_buf(),
+                    state,
+                    storage,
+                }))
             }
             AuthMode::ChatgptAuthTokens => Ok(Self::ChatgptAuthTokens(ChatgptAuthTokens { state })),
             AuthMode::ApiKey => unreachable!("api key mode is handled above"),
@@ -717,12 +726,17 @@ impl XkodrAuth {
             client: create_client(),
         };
         let dummy_auth_id = NEXT_DUMMY_AUTH_ID.fetch_add(1, Ordering::Relaxed);
+        let home = PathBuf::from(format!("dummy-chatgpt-auth-{dummy_auth_id}"));
         let storage = create_auth_storage(
-            PathBuf::from(format!("dummy-chatgpt-auth-{dummy_auth_id}")),
+            home.clone(),
             AuthCredentialsStoreMode::Ephemeral,
             AuthKeyringBackendKind::default(),
         );
-        Self::Chatgpt(ChatgptAuth { state, storage })
+        Self::Chatgpt(ChatgptAuth {
+            home,
+            state,
+            storage,
+        })
     }
 
     /// Constructs in-memory ChatGPT auth from externally managed tokens.
@@ -864,6 +878,7 @@ pub fn logout(
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<bool> {
+    let _account_lock = named_accounts::try_lock_auth(xkodr_home)?;
     let storage = create_auth_storage(
         xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
@@ -1009,6 +1024,7 @@ pub fn save_auth(
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<()> {
+    let _account_lock = named_accounts::try_lock_auth(xkodr_home)?;
     let storage = create_auth_storage(
         xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
@@ -1170,6 +1186,12 @@ fn logout_with_message(
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<()> {
+    let _selection_lock = named_accounts::lock_index(xkodr_home)?;
+    if xkodr_home.join("openai-accounts.json").try_exists()? {
+        return Err(std::io::Error::other(
+            message.replace("Logging out.", "Stored accounts were not changed."),
+        ));
+    }
     // External auth tokens live in the ephemeral store, but persistent auth may still exist
     // from earlier logins. Clear both so a forced logout truly removes all active auth.
     let removal_result = logout_all_stores(
@@ -1189,24 +1211,34 @@ fn logout_all_stores(
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
 ) -> std::io::Result<bool> {
-    if auth_credentials_store_mode == AuthCredentialsStoreMode::Ephemeral {
-        return logout(
-            xkodr_home,
-            AuthCredentialsStoreMode::Ephemeral,
-            AuthKeyringBackendKind::default(),
-        );
-    }
-    let removed_ephemeral = logout(
-        xkodr_home,
-        AuthCredentialsStoreMode::Ephemeral,
-        AuthKeyringBackendKind::default(),
-    )?;
-    let removed_managed = logout(
+    let _account_lock = named_accounts::try_lock_auth(xkodr_home)?;
+    logout_all_stores_unlocked(
         xkodr_home,
         auth_credentials_store_mode,
         keyring_backend_kind,
-    )?;
-    Ok(removed_ephemeral || removed_managed)
+    )
+}
+
+fn logout_all_stores_unlocked(
+    xkodr_home: &Path,
+    auth_credentials_store_mode: AuthCredentialsStoreMode,
+    keyring_backend_kind: AuthKeyringBackendKind,
+) -> std::io::Result<bool> {
+    let ephemeral = create_auth_storage(
+        xkodr_home.to_path_buf(),
+        AuthCredentialsStoreMode::Ephemeral,
+        AuthKeyringBackendKind::default(),
+    );
+    let removed_ephemeral = ephemeral.delete()?;
+    if auth_credentials_store_mode == AuthCredentialsStoreMode::Ephemeral {
+        return Ok(removed_ephemeral);
+    }
+    let managed = create_auth_storage(
+        xkodr_home.to_path_buf(),
+        auth_credentials_store_mode,
+        keyring_backend_kind,
+    );
+    Ok(managed.delete()? || removed_ephemeral)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1220,8 +1252,12 @@ async fn load_auth(
     agent_identity_authapi_base_url: Option<&str>,
     auth_route_config: Option<&AuthRouteConfig>,
 ) -> std::io::Result<Option<XkodrAuth>> {
-    // API key via env var takes precedence over any other auth method.
-    if enable_xkodr_api_key_env && let Some(api_key) = read_xkodr_api_key_from_env() {
+    let selected_home = named_accounts::selected_home(xkodr_home)?;
+    // An explicitly selected account takes precedence over environment API keys.
+    if selected_home.is_none()
+        && enable_xkodr_api_key_env
+        && let Some(api_key) = read_xkodr_api_key_from_env()
+    {
         return Ok(Some(XkodrAuth::from_api_key(api_key.as_str())));
     }
 
@@ -1275,6 +1311,7 @@ async fn load_auth(
     }
 
     // Fall back to the configured persistent store (file/keyring/auto) for managed auth.
+    let xkodr_home = selected_home.as_deref().unwrap_or(xkodr_home);
     let storage = create_auth_storage(
         xkodr_home.to_path_buf(),
         auth_credentials_store_mode,
@@ -1285,6 +1322,9 @@ async fn load_auth(
         None => return Ok(None),
     };
 
+    if selected_home.is_some() {
+        named_accounts::validate_workspace(&auth_dot_json, forced_chatgpt_workspace_id)?;
+    }
     let auth = XkodrAuth::from_auth_dot_json(
         xkodr_home,
         auth_dot_json,
@@ -1771,6 +1811,7 @@ pub struct AuthManager {
     auth_credentials_store_mode: AuthCredentialsStoreMode,
     keyring_backend_kind: AuthKeyringBackendKind,
     forced_chatgpt_workspace_id: RwLock<Option<Vec<String>>>,
+    forced_login_method: RwLock<Option<ForcedLoginMethod>>,
     chatgpt_base_url: Option<String>,
     agent_identity_authapi_base_url: Option<String>,
     refresh_lock: Semaphore,
@@ -1798,6 +1839,11 @@ pub trait AuthManagerConfig {
 
     /// Returns the workspace IDs that ChatGPT auth should be restricted to, if any.
     fn forced_chatgpt_workspace_id(&self) -> Option<Vec<String>>;
+
+    /// Returns the configured login-method restriction.
+    fn forced_login_method(&self) -> Option<ForcedLoginMethod> {
+        None
+    }
 
     /// Returns the ChatGPT backend base URL used for first-party backend authorization.
     fn chatgpt_base_url(&self) -> String;
@@ -1884,6 +1930,7 @@ impl AuthManager {
             enable_xkodr_api_key_env,
             auth_credentials_store_mode,
             keyring_backend_kind,
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(forced_chatgpt_workspace_id),
             chatgpt_base_url,
             agent_identity_authapi_base_url,
@@ -1911,6 +1958,7 @@ impl AuthManager {
             enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(None),
             chatgpt_base_url: None,
             agent_identity_authapi_base_url: default_agent_identity_authapi_base_url(),
@@ -1937,6 +1985,7 @@ impl AuthManager {
             enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(None),
             chatgpt_base_url: None,
             agent_identity_authapi_base_url: default_agent_identity_authapi_base_url(),
@@ -1967,6 +2016,7 @@ impl AuthManager {
             enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(None),
             chatgpt_base_url: None,
             agent_identity_authapi_base_url: default_agent_identity_authapi_base_url(),
@@ -1997,6 +2047,7 @@ impl AuthManager {
             enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(None),
             chatgpt_base_url: None,
             agent_identity_authapi_base_url: Some(
@@ -2025,6 +2076,7 @@ impl AuthManager {
             enable_xkodr_api_key_env: false,
             auth_credentials_store_mode: AuthCredentialsStoreMode::File,
             keyring_backend_kind: AuthKeyringBackendKind::default(),
+            forced_login_method: RwLock::new(None),
             forced_chatgpt_workspace_id: RwLock::new(None),
             chatgpt_base_url: None,
             agent_identity_authapi_base_url: default_agent_identity_authapi_base_url(),
@@ -2071,6 +2123,9 @@ impl AuthManager {
             return self.auth_cached();
         }
 
+        if self.xkodr_home.join("openai-accounts.json").exists() {
+            self.reload().await;
+        }
         let auth = self.auth_cached()?;
         if Self::should_refresh_proactively(&auth)
             && let Err(err) = self.refresh_token().await
@@ -2249,7 +2304,7 @@ impl AuthManager {
         }
 
         let forced_chatgpt_workspace_id = self.forced_chatgpt_workspace_id();
-        load_auth(
+        let auth = load_auth(
             &self.xkodr_home,
             self.enable_xkodr_api_key_env,
             self.auth_credentials_store_mode,
@@ -2261,7 +2316,12 @@ impl AuthManager {
         )
         .await
         .ok()
-        .flatten()
+        .flatten();
+        match self.selected_auth_mode() {
+            Some(Some(mode)) => auth.filter(|value| value.api_auth_mode() == mode),
+            Some(None) => None,
+            None => auth,
+        }
     }
 
     fn set_cached_auth(&self, new_auth: Option<XkodrAuth>) -> bool {
@@ -2361,7 +2421,7 @@ impl AuthManager {
         config: &impl AuthManagerConfig,
         enable_xkodr_api_key_env: bool,
     ) -> Arc<Self> {
-        Self::shared(
+        let manager = Self::shared(
             config.xkodr_home(),
             enable_xkodr_api_key_env,
             config.cli_auth_credentials_store_mode(),
@@ -2370,7 +2430,14 @@ impl AuthManager {
             config.auth_keyring_backend_kind(),
             config.auth_route_config(),
         )
-        .await
+        .await;
+        if let Ok(mut forced) = manager.forced_login_method.write() {
+            *forced = config.forced_login_method();
+        }
+        if manager.xkodr_home.join("openai-accounts.json").exists() {
+            manager.reload().await;
+        }
+        manager
     }
 
     pub fn unauthorized_recovery(self: &Arc<Self>) -> UnauthorizedRecovery {
@@ -2535,12 +2602,14 @@ impl AuthManager {
 
     /// Returns the precise kind of credentials backing the current authentication.
     pub fn get_api_auth_mode(&self) -> Option<AuthMode> {
-        self.auth_cached().as_ref().map(XkodrAuth::api_auth_mode)
+        self.selected_auth_mode()
+            .unwrap_or_else(|| self.auth_cached().as_ref().map(XkodrAuth::api_auth_mode))
     }
 
     /// Returns the effective backend auth mode for the current authentication.
     pub fn auth_mode(&self) -> Option<AuthMode> {
-        self.auth_cached().as_ref().map(XkodrAuth::auth_mode)
+        self.selected_auth_mode()
+            .unwrap_or_else(|| self.auth_cached().as_ref().map(XkodrAuth::auth_mode))
     }
 
     pub fn current_auth_uses_xkodr_backend(&self) -> bool {
@@ -2642,6 +2711,18 @@ impl AuthManager {
         auth: &ChatgptAuth,
         refresh_token: String,
     ) -> Result<(), RefreshTokenError> {
+        let home = auth.home.clone();
+        let _account_lock = tokio::task::spawn_blocking(move || named_accounts::lock_auth(&home))
+            .await
+            .map_err(std::io::Error::other)??;
+        let current_refresh_token = auth
+            .storage()
+            .load()?
+            .and_then(|current| current.tokens.map(|tokens| tokens.refresh_token));
+        if current_refresh_token.as_deref() != Some(refresh_token.as_str()) {
+            self.reload().await;
+            return Ok(());
+        }
         let refresh_response = request_chatgpt_token_refresh(refresh_token, auth.client()).await?;
 
         persist_tokens(
