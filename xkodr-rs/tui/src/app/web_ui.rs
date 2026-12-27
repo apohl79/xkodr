@@ -3,11 +3,14 @@
 use std::io::Cursor;
 use std::io::Write;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 
 use base64::Engine;
 use serde_json::json;
+use xkodr_app_server_client::web_ui::WebUiFrame;
+use xkodr_app_server_client::web_ui::WebUiHistoryCell;
 use xkodr_app_server_protocol::ClientRequest;
 use xkodr_app_server_protocol::RequestId;
 use xkodr_app_server_protocol::ThreadWebUiOpenParams;
@@ -28,6 +31,8 @@ use crate::web_ui::WebUiSession;
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(/*millis*/ 80);
 const HISTORY_BYTES: usize = 1_000_000;
+/// JSON size of a history cell's fields other than its HTML.
+const HISTORY_CELL_OVERHEAD_BYTES: usize = 160;
 
 impl App {
     pub(super) fn open_web_ui(
@@ -439,8 +444,9 @@ impl App {
             session.history.clear();
             session.history_end = None;
             session.history_row_end = None;
-            session.browser_stream_kind = None;
-            session.browser_stream_source_len = 0;
+            // Keep the stream kind so the next frame resets receivers even
+            // when the new view has no stream of its own.
+            session.browser_stream_source_len = usize::MAX;
             session.browser_stream_prefix.clear();
             session.browser_stream_stable_pages = 0;
             session.width = width;
@@ -497,7 +503,8 @@ impl App {
                 if hidden {
                     return CachedHistoryCell {
                         cell: cell.clone(),
-                        html: String::new(),
+                        html: "".into(),
+                        bytes: 0,
                         row_start: 0,
                         row_end: 1,
                         row_total: 1,
@@ -512,10 +519,12 @@ impl App {
                         row_end,
                         Some(index),
                     );
-                    if json!(&html).to_string().len() <= HISTORY_BYTES / 2 || rows <= 1 {
+                    let bytes = json!(&html).to_string().len();
+                    if bytes <= HISTORY_BYTES / 2 || rows <= 1 {
                         break CachedHistoryCell {
                             cell: cell.clone(),
-                            html,
+                            html: html.into(),
+                            bytes,
                             row_start,
                             row_end,
                             row_total,
@@ -524,17 +533,24 @@ impl App {
                     rows /= 2;
                 }
             });
-            let fragment = json!({
-                "id": format!("{}-{index}", active_thread.map(|id| id.to_string()).unwrap_or_default()),
-                "html": cached.html, "rowStart": cached.row_start,
-                "rowEnd": cached.row_end, "rowTotal": cached.row_total, "hidden": hidden,
-                "timestampMs": self.transcript_cell_activity[index].0.and_then(|time| time.checked_mul(1000)),
-            });
-            bytes = bytes.saturating_add(fragment.to_string().len());
+            bytes = bytes.saturating_add(cached.bytes + HISTORY_CELL_OVERHEAD_BYTES);
             if bytes > HISTORY_BYTES {
                 break;
             }
-            history.push(fragment);
+            history.push(WebUiHistoryCell {
+                id: format!(
+                    "{}-{index}",
+                    active_thread.map(|id| id.to_string()).unwrap_or_default()
+                ),
+                html: Some(Arc::clone(&cached.html)),
+                row_start: cached.row_start,
+                row_end: cached.row_end,
+                row_total: cached.row_total,
+                hidden,
+                timestamp_ms: self.transcript_cell_activity[index]
+                    .0
+                    .and_then(|time| time.checked_mul(1000)),
+            });
             if cached.row_start > 0 {
                 break;
             }
@@ -706,14 +722,14 @@ impl App {
             })
             .collect();
         let default_viewport = &viewports[&width.to_string()];
-        let frame = json!({
+        let head = json!({
             "type": "frame", "threadId": session.thread_id.to_string(),
             "fullImage": full_image,
             "activeThreadId": active_thread.map(|id| id.to_string()),
             "primaryThreadId": self.primary_thread_id.map(|id| id.to_string()),
             "title": self.chat_widget.thread_name(), "width": width,
             "turnActive": self.chat_widget.browser_turn_active(),
-            "history": history, "historyStart": first, "historyEnd": end, "historyTotal": self.transcript_cells.len(),
+            "historyStart": first, "historyEnd": end, "historyTotal": self.transcript_cells.len(),
             "historyRowEnd": session.history_row_end,
             "viewports": viewports,
             "live": default_viewport["live"],
@@ -736,6 +752,7 @@ impl App {
             },
         })
         .to_string();
+        let frame = WebUiFrame { head, history };
         session.frames.send_if_modified(|previous| {
             if previous.as_ref() == Some(&frame) {
                 false

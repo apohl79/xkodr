@@ -44,13 +44,10 @@ pub(super) async fn snapshot(
             None if !state.frame_received.load(Ordering::SeqCst) => state.thread_id.clone(),
             None => return secured(StatusCode::SERVICE_UNAVAILABLE),
             Some(frame) => {
-                let Ok(frame) = serde_json::from_str::<serde_json::Value>(frame) else {
+                let Some(primary) = &frame.primary_thread_id else {
                     return secured(StatusCode::SERVICE_UNAVAILABLE);
                 };
-                let Some(primary) = frame["primaryThreadId"].as_str() else {
-                    return secured(StatusCode::SERVICE_UNAVAILABLE);
-                };
-                primary.to_owned()
+                primary.clone()
             }
         }
     };
