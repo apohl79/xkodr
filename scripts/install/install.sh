@@ -635,6 +635,22 @@ restart_bridge_connectors() {
   esac
 }
 
+# The broker controller and router model can stay unchanged across releases.
+# Use the PID only to inspect the command, never to signal a process.
+service_pid() {
+  [ -f "$1" ] || return 0
+  sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$1" | head -n 1
+}
+
+service_uses_release() (
+  command_line="$(ps -ww -p "$1" -o command= 2>/dev/null)" || return 1
+  resources="$(CDPATH='' cd "$2" && pwd -P)/xkodr-resources"
+  case "$command_line" in
+    *" $resources/$3 "*|*" $2/xkodr-resources/$3 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+)
+
 configure_first_run_host_gui() {
   [ "$EXPERIMENTAL" = false ] || return 0
 
@@ -661,69 +677,53 @@ configure_first_run_host_gui() {
   # The broker rejects a bootstrap that is readable by group or others.
   /bin/chmod 600 "$bootstrap_config" || die "Could not secure the remote-agent bootstrap."
 
-  # Idempotent: starts the broker (and so the local Host GUI) when it is not
-  # running, including after an earlier setup that left only the bootstrap.
   "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
+  set -- ensure --xkodr-home "$XKODR_HOME_DIR" --initialize-empty-config-if-fresh
+  broker_pid="$(service_pid "$XKODR_HOME_DIR/remote-agent/broker.pid")"
+  if [ -n "$broker_pid" ] &&
+    ! service_uses_release "$broker_pid" "$release_dir" "remote-agent/remote-agent.pyz"; then
+    step "Restarting the Host GUI broker from the installed release"
+    set -- "$@" --restart
+  fi
   XKODR_REMOTE_AGENT_BOOTSTRAP="$bootstrap_config" \
-    "$CURRENT_LINK/bin/xkodr-remote-agentd" ensure \
-    --xkodr-home "$XKODR_HOME_DIR" --initialize-empty-config-if-fresh >/dev/null ||
-    printf 'WARNING: Could not start the local Host GUI; run: xkodr-remote-agentd ensure --initialize-empty-config-if-fresh\n' >&2
+    "$CURRENT_LINK/bin/xkodr-remote-agentd" "$@" >/dev/null ||
+    printf 'WARNING: Could not start the installed Host GUI broker. Run: xkodr-remote-agentd ensure --restart --initialize-empty-config-if-fresh\n' >&2
 
   if [ "$zshrc_app_server_action" = "launchagent" ]; then
     app_server_restart_pending=true
   fi
 }
 
-embedder_daemon_is_running() {
-  state_path="$1"
-  [ -f "$state_path" ] || return 1
-  pid="$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$state_path" | head -n 1)"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
-}
-
 restart_model_router_daemon() {
-  # POSIX sh has no locals; do not reuse the global release_dir here.
-  daemon_release_dir="$1"
-  runtime_dir="$daemon_release_dir/xkodr-resources/model-router/runtime"
+  runtime_dir="$1/xkodr-resources/model-router/runtime"
   runtime_real_dir="$(CDPATH='' cd "$runtime_dir" && pwd -P)"
   runtime_state_dir="$(dirname "$runtime_real_dir")"
   state_path="$runtime_state_dir/embedder-daemon.json"
-  legacy_state_path="$runtime_dir/embedder-daemon.json"
+  legacy_state_path="$CURRENT_LINK/xkodr-resources/model-router/runtime/embedder-daemon.json"
   if [ ! -f "$state_path" ] && [ -f "$legacy_state_path" ]; then
     state_path="$legacy_state_path"
   fi
-  embedder="$daemon_release_dir/xkodr-resources/model-router/reference-router-embedder.py"
-  python="$(runtime_python "$daemon_release_dir" "$runtime_dir")"
+  embedder="$1/xkodr-resources/model-router/reference-router-embedder.py"
+  python="$(runtime_python "$1" "$runtime_dir")"
 
-  if ! embedder_daemon_is_running "$state_path"; then
+  router_pid="$(service_pid "$state_path")"
+  if [ -z "$router_pid" ] || ! kill -0 "$router_pid" 2>/dev/null; then
     [ -f "$state_path" ] && rm -f "$state_path"
     return 0
   fi
-
-  if ! prompt_user_available; then
-    step "Model-router semantic runtime is running; leaving it unchanged in non-interactive mode"
-    [ "$state_path" = "$runtime_state_dir/embedder-daemon.json" ] ||
-      cp "$state_path" "$runtime_state_dir/embedder-daemon.json"
-    skip_model_router_warm=true
-    return 0
-  fi
-
-  if ! prompt_yes_no "The model-router semantic runtime is running. Gracefully restart it for the upgraded runtime?"; then
-    step "Leaving the running model-router semantic runtime unchanged"
-    [ "$state_path" = "$runtime_state_dir/embedder-daemon.json" ] ||
-      cp "$state_path" "$runtime_state_dir/embedder-daemon.json"
-    skip_model_router_warm=true
+  if [ "$state_path" != "$legacy_state_path" ] &&
+    service_uses_release "$router_pid" "$1" "model-router/reference-router-embedder.py"; then
     return 0
   fi
 
   step "Gracefully restarting model-router semantic runtime"
-  if "$python" -B "$embedder" "$runtime_dir" --stop-daemon "$state_path"; then
-    step "Model-router semantic runtime stopped"
-  else
-    printf 'WARNING: Could not stop the running model-router semantic runtime. Leaving it unchanged.\n' >&2
-    [ "$state_path" = "$runtime_state_dir/embedder-daemon.json" ] ||
-      cp "$state_path" "$runtime_state_dir/embedder-daemon.json"
-    skip_model_router_warm=true
+  # Older embedders can exit before sending the shutdown acknowledgement.
+  if ! "$python" -B "$embedder" "$runtime_dir" --stop-daemon "$state_path" 2>/dev/null; then
+    sleep 1
+    if kill -0 "$router_pid" 2>/dev/null; then
+      printf 'WARNING: Could not stop the running model-router semantic runtime. Leaving it unchanged.\n' >&2
+      skip_model_router_warm=true
+    fi
   fi
 }
 
@@ -2045,18 +2045,6 @@ if [ -n "$router_runtime_id" ] || [ -n "$router_runtime_asset" ] || \
     "$router_runtime_tag" \
     "$target"
 
-  if [ "$EXPERIMENTAL" = false ]; then
-    current_runtime_dir="$CURRENT_LINK/xkodr-resources/model-router/runtime"
-    current_runtime_id=""
-    if [ -f "$current_runtime_dir/model-router-runtime.json" ]; then
-      current_runtime_id="$(runtime_manifest_field \
-        "$current_runtime_dir/model-router-runtime.json" runtimeId)"
-    fi
-    if [ -n "$current_runtime_id" ] && [ "$current_runtime_id" != "$router_runtime_id" ]; then
-      restart_model_router_daemon "$CURRENT_LINK"
-    fi
-  fi
-
   if ! runtime_is_complete \
     "$MODEL_ROUTER_RUNTIME_ROOT/$target/$router_runtime_id" \
     "$target" \
@@ -2089,6 +2077,9 @@ if [ -n "$router_runtime_id" ] || [ -n "$router_runtime_asset" ] || \
       "$target" \
       "$router_runtime_id" \
       /dev/null
+  fi
+  if [ "$EXPERIMENTAL" = false ]; then
+    restart_model_router_daemon "$release_dir"
   fi
   if [ "$skip_model_router_warm" = false ]; then
     warm_router_runtime "$release_dir"
