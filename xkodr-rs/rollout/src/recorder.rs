@@ -1236,6 +1236,7 @@ async fn fill_missing_thread_item_metadata_from_state_db(
 
 fn fill_missing_thread_item_metadata(item: &mut ThreadItem, state_item: ThreadItem) {
     let ThreadItem {
+        name,
         path: _state_path,
         thread_id: _state_thread_id,
         first_user_message,
@@ -1256,6 +1257,9 @@ fn fill_missing_thread_item_metadata(item: &mut ThreadItem, state_item: ThreadIt
         recency_at,
     } = state_item;
 
+    if item.name.is_none() {
+        item.name = name;
+    }
     if item.first_user_message.is_none() {
         item.first_user_message = first_user_message;
     }
@@ -2006,6 +2010,15 @@ fn thread_item_from_state_metadata(
     parent_thread_id: Option<ThreadId>,
 ) -> ThreadItem {
     ThreadItem {
+        name: match item.history_mode {
+            ThreadHistoryMode::Legacy => item.distinct_title(),
+            ThreadHistoryMode::Paginated => item
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty()),
+        }
+        .map(str::to_owned),
         path: item.rollout_path,
         thread_id: Some(item.id),
         first_user_message: item.first_user_message,

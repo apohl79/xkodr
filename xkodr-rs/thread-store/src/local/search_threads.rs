@@ -1,13 +1,14 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 
 use xkodr_install_context::InstallContext;
+use xkodr_protocol::protocol::ThreadHistoryMode;
 use xkodr_rollout::RolloutConfig;
+use xkodr_rollout::find_thread_names_by_ids;
 use xkodr_rollout::first_rollout_content_match_snippet;
 use xkodr_rollout::parse_cursor;
 use xkodr_rollout::search_rollout_matches;
 
 use super::LocalThreadStore;
-use super::helpers::resolve_thread_names;
 use super::helpers::set_thread_name;
 use super::helpers::stored_thread_from_rollout_item;
 use super::list_threads::list_rollout_threads;
@@ -71,12 +72,11 @@ pub(super) async fn search_threads(
     .map_err(|err| ThreadStoreError::Internal {
         message: format!("failed to search rollout contents: {err}"),
     })?;
-    if matching_rollouts.is_empty() {
-        return Ok(ThreadSearchPage {
-            items: Vec::new(),
-            next_cursor: None,
-        });
-    }
+    let name_snippet = xkodr_rollout::thread_name_matcher(search_term).map_err(|err| {
+        ThreadStoreError::Internal {
+            message: format!("failed to search thread names: {err}"),
+        }
+    })?;
     let mut matching_items = Vec::new();
     let mut page_cursor = cursor;
     let scan_page_size = params.page_size.saturating_mul(8).clamp(256, 2048);
@@ -106,7 +106,21 @@ pub(super) async fn search_threads(
             sort_direction,
         )
         .await?;
-        for item in page.items {
+        let unnamed_legacy_ids = page
+            .items
+            .iter()
+            .filter(|item| item.history_mode == ThreadHistoryMode::Legacy && item.name.is_none())
+            .filter_map(|item| item.thread_id)
+            .collect::<HashSet<_>>();
+        let legacy_names = find_thread_names_by_ids(&store.config.xkodr_home, &unnamed_legacy_ids)
+            .await
+            .unwrap_or_default();
+        for mut item in page.items {
+            if item.name.is_none()
+                && let Some(id) = item.thread_id
+            {
+                item.name = legacy_names.get(&id).cloned();
+            }
             let logical_path = xkodr_rollout::plain_rollout_path(item.path.as_path());
             let Some(snippet) = (match remaining_rollouts.remove(logical_path.as_path()) {
                 Some(Some(snippet)) => Some(snippet),
@@ -116,7 +130,8 @@ pub(super) async fn search_threads(
                         message: format!("failed to read rollout search match: {err}"),
                     })?,
                 None => None,
-            }) else {
+            })
+            .or_else(|| item.name.as_deref().and_then(&name_snippet)) else {
                 continue;
             };
             matching_items.push(ThreadSearchItem { item, snippet });
@@ -125,10 +140,7 @@ pub(super) async fn search_threads(
             }
         }
         page_cursor = page.next_cursor;
-        if matching_items.len() > params.page_size
-            || remaining_rollouts.is_empty()
-            || page_cursor.is_none()
-        {
+        if matching_items.len() > params.page_size || page_cursor.is_none() {
             break;
         }
     }
@@ -146,21 +158,26 @@ pub(super) async fn search_threads(
     .and_then(|cursor| serde_json::to_value(cursor).ok())
     .and_then(|value| value.as_str().map(str::to_owned));
 
-    let mut items = matching_items
+    let items = matching_items
         .into_iter()
-        .filter_map(|item| {
+        .filter_map(|mut item| {
+            let name = item.item.name.take();
             stored_thread_from_rollout_item(
                 item.item,
                 params.archived,
                 store.config.default_model_provider_id.as_str(),
             )
-            .map(|thread| StoredThreadSearchResult {
-                thread,
-                snippet: item.snippet,
+            .map(|mut thread| {
+                if let Some(name) = name {
+                    set_thread_name(&mut thread, name);
+                }
+                StoredThreadSearchResult {
+                    thread,
+                    snippet: item.snippet,
+                }
             })
         })
         .collect::<Vec<_>>();
-    set_thread_search_result_names(store, &mut items).await;
 
     Ok(ThreadSearchPage { items, next_cursor })
 }
@@ -186,21 +203,5 @@ fn cursor_from_thread_search_item(
     match sort_key {
         ThreadSortKey::RecencyAt => parse_cursor(&format!("{timestamp}|{}", item.item.thread_id?)),
         ThreadSortKey::CreatedAt | ThreadSortKey::UpdatedAt => parse_cursor(timestamp),
-    }
-}
-
-async fn set_thread_search_result_names(
-    store: &LocalThreadStore,
-    items: &mut [StoredThreadSearchResult],
-) {
-    let thread_history_modes = items
-        .iter()
-        .map(|item| (item.thread.thread_id, item.thread.history_mode))
-        .collect::<HashMap<_, _>>();
-    let names = resolve_thread_names(store, &thread_history_modes).await;
-    for item in items {
-        if let Some(name) = names.get(&item.thread.thread_id).cloned() {
-            set_thread_name(&mut item.thread, name);
-        }
     }
 }

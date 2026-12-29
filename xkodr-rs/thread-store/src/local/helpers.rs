@@ -234,16 +234,9 @@ pub(super) async fn resolve_thread_names(
 pub(super) fn distinct_thread_metadata_title(
     metadata: &ThreadMetadata,
 ) -> Option<(String, xkodr_state::ThreadTitleSource)> {
-    let title = metadata.title.trim();
-    if title.is_empty() {
-        None
-    } else if metadata.title_source != xkodr_state::ThreadTitleSource::Derived {
-        Some((title.to_string(), metadata.title_source))
-    } else if metadata.first_user_message.as_deref().map(str::trim) == Some(title) {
-        None
-    } else {
-        Some((title.to_string(), metadata.title_source))
-    }
+    metadata
+        .distinct_title()
+        .map(|title| (title.to_owned(), metadata.title_source))
 }
 
 pub(super) fn set_thread_name_from_title(

@@ -244,6 +244,12 @@ fn case_insensitive_literal_regex(search_term: impl AsRef<str>) -> io::Result<Re
         .map_err(io::Error::other)
 }
 
+/// Match stored names with the same literal and excerpt rules as conversation text.
+pub fn thread_name_matcher(search_term: &str) -> io::Result<impl Fn(&str) -> Option<String>> {
+    let regex = case_insensitive_literal_regex(search_term)?;
+    Ok(move |name: &str| excerpt_around_match(name, &regex))
+}
+
 fn content_match_snippet(jsonl_line: &str, search_term: &Regex) -> Option<String> {
     let rollout_line = serde_json::from_str::<RolloutLine>(jsonl_line.trim()).ok()?;
     let text = conversation_text_from_item(&rollout_line.item)?;

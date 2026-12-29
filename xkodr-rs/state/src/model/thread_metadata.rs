@@ -301,6 +301,18 @@ impl ThreadMetadataBuilder {
 }
 
 impl ThreadMetadata {
+    /// Legacy titles derived from the first prompt are previews, not names.
+    pub fn distinct_title(&self) -> Option<&str> {
+        let title = self.title.trim();
+        if title.is_empty()
+            || (self.title_source == ThreadTitleSource::Derived
+                && self.first_user_message.as_deref().map(str::trim) == Some(title))
+        {
+            return None;
+        }
+        Some(title)
+    }
+
     /// Preserve SQLite-owned Git fields when rollout-derived metadata is reconciled.
     pub fn prefer_existing_git_info(&mut self, existing: &Self) {
         if matches!(self.history_mode, ThreadHistoryMode::Paginated)

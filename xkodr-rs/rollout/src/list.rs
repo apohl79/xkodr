@@ -51,6 +51,8 @@ pub struct ThreadItem {
     pub path: PathBuf,
     /// Thread ID from session metadata.
     pub thread_id: Option<ThreadId>,
+    /// Display name supplied by the state database, when available.
+    pub name: Option<String>,
     /// First user message captured for this thread, if any.
     pub first_user_message: Option<String>,
     /// Best available user-facing preview for discovery and list display.
@@ -826,6 +828,7 @@ async fn build_thread_item(
             summary_updated_at = updated_at.or_else(|| created_at.clone());
         }
         return Some(ThreadItem {
+            name: None,
             path,
             thread_id,
             first_user_message,
