@@ -61,12 +61,12 @@ class _Relay:
         default_factory=lambda: deque(maxlen=MAX_RELAY_EVENTS)
     )
     sources: OrderedDict[str, str] = field(default_factory=OrderedDict)
-    transcript_snapshots: dict[str, "_TranscriptSnapshot"] = field(default_factory=dict)
+    transcript_snapshots: dict[str, "TranscriptSnapshot"] = field(default_factory=dict)
     next_sequence: int = 1
 
 
 @dataclass(frozen=True)
-class _TranscriptSnapshot:
+class TranscriptSnapshot:
     token: str
     peer_host_id: str
     entries: tuple[dict[str, Any], ...]
@@ -560,42 +560,14 @@ class PeerSessionOperations:
                 raise BrokerError.not_found()
             if relay.workspace_id != workspace_id:
                 raise BrokerError.internal()
-            snapshot, offset = _transcript_snapshot(
-                relay,
+            return read_transcript(
+                relay.transcript_snapshots,
                 peer_host_id,
                 thread,
+                workspace_id,
                 cursor,
+                self._max_result_bytes,
             )
-            page, next_offset = _transcript_page(
-                snapshot.entries,
-                offset,
-                min(_TRANSCRIPT_PAGE_BYTES, self._max_result_bytes // 2),
-            )
-            output_text = entries_text(page)
-            if next_offset is None:
-                relay.transcript_snapshots.pop(snapshot.token, None)
-                next_cursor = None
-            else:
-                next_cursor = f"transcript_{snapshot.token}_{next_offset}"
-        result: dict[str, Any] = {
-            "threadId": thread_id,
-            "workspaceId": workspace_id,
-            "isRunning": _is_running(thread),
-            "status": _status_name(thread),
-            "nextCursor": next_cursor,
-            **_session_name_field(thread),
-        }
-        if output_text:
-            result["outputText"] = output_text
-        if page:
-            result["items"] = page
-        active_turn_id = _active_turn_id(thread)
-        if active_turn_id is not None:
-            result["activeTurnId"] = active_turn_id
-            result["activitySummary"] = "Remote session is running."
-        if _encoded_size(result) > self._max_result_bytes:
-            raise BrokerError.limit_exceeded()
-        return result
 
     def _status(
         self,
@@ -1150,28 +1122,71 @@ def _relay_cursor(sequence: int) -> str:
     return f"relay_{sequence}"
 
 
+def read_transcript(
+    snapshots: dict[str, TranscriptSnapshot],
+    peer_host_id: str,
+    thread: Mapping[str, Any],
+    workspace_id: str,
+    cursor: str | None,
+    max_result_bytes: int,
+    *,
+    active_turn_id: str | None = None,
+) -> dict[str, Any]:
+    """Page one attachment's history while the caller holds its attachment lock."""
+
+    snapshot, offset = _transcript_snapshot(snapshots, peer_host_id, thread, cursor)
+    page, next_offset = _transcript_page(
+        snapshot.entries, offset, min(_TRANSCRIPT_PAGE_BYTES, max_result_bytes // 2)
+    )
+    output_text = entries_text(page)
+    result: dict[str, Any] = {
+        "threadId": _thread_id(thread),
+        "workspaceId": workspace_id,
+        "isRunning": _is_running(thread),
+        "status": _status_name(thread),
+        "nextCursor": (
+            None if next_offset is None else f"transcript_{snapshot.token}_{next_offset}"
+        ),
+        **_session_name_field(thread),
+    }
+    if output_text:
+        result["outputText"] = output_text
+    if page:
+        result["items"] = page
+    active_turn_id = active_turn_id or _active_turn_id(thread)
+    if active_turn_id is not None:
+        result["activeTurnId"] = active_turn_id
+        result["activitySummary"] = "Remote session is running."
+    if _encoded_size(result) > max_result_bytes:
+        raise BrokerError.limit_exceeded()
+    if next_offset is None:
+        snapshots.pop(snapshot.token, None)
+    else:
+        snapshots[snapshot.token] = snapshot
+    return result
+
+
 def _transcript_snapshot(
-    relay: _Relay,
+    snapshots: dict[str, TranscriptSnapshot],
     peer_host_id: str,
     thread: Mapping[str, Any],
     cursor: Any,
-) -> tuple[_TranscriptSnapshot, int]:
+) -> tuple[TranscriptSnapshot, int]:
     if cursor is None:
         snapshot_count = sum(
             snapshot.peer_host_id == peer_host_id
-            for snapshot in relay.transcript_snapshots.values()
+            for snapshot in snapshots.values()
         )
         if snapshot_count >= _MAX_TRANSCRIPT_SNAPSHOTS_PER_PEER:
             raise BrokerError.limit_exceeded()
-        snapshot = _TranscriptSnapshot(
+        snapshot = TranscriptSnapshot(
             token=secrets.token_hex(16),
             peer_host_id=peer_host_id,
             entries=tuple(_transcript_entries(thread)),
         )
-        relay.transcript_snapshots[snapshot.token] = snapshot
         return snapshot, 0
     token, offset = _transcript_cursor(cursor)
-    snapshot = relay.transcript_snapshots.get(token)
+    snapshot = snapshots.get(token)
     if snapshot is None or not secrets.compare_digest(snapshot.peer_host_id, peer_host_id):
         raise BrokerError.not_found()
     return snapshot, offset

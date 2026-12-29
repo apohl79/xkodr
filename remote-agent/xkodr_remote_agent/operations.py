@@ -18,6 +18,7 @@ from .models import (
     OperationState,
 )
 from .peer_session_contract import validate_session_params
+from .peer_sessions import TranscriptSnapshot, read_transcript
 from .workspaces import WorkspaceRegistry
 
 
@@ -203,7 +204,7 @@ class SessionOperations:
         self._max_message_bytes = max_message_bytes
         self._max_result_bytes = max_result_bytes
         self._max_wait_seconds = max_wait_seconds
-        self._attachments: set[str] = set()
+        self._attachments: dict[str, dict[str, TranscriptSnapshot]] = {}
         self._attachment_transitions: set[str] = set()
         self._pending_attachments = 0
         self._active_turns: dict[str, str] = {}
@@ -312,27 +313,32 @@ class SessionOperations:
         )
 
     def read(self, request: Mapping[str, Any]) -> dict[str, Any]:
-        _exact_fields(
-            request,
-            {"threadId", "cursor", "limit"},
-            {"threadId"},
-        )
-        thread_id = _identifier(request["threadId"])
-        thread = self._allowed_thread(thread_id)
-        result: dict[str, Any] = {
-            "threadId": thread_id,
-            "workspaceId": self._workspace_id(thread),
-            "isRunning": _is_running(thread),
-            "status": _status_name(thread),
-            "events": [],
-            "nextCursor": request.get("cursor"),
-        }
-        active_turn_id = self._active_turns.get(thread_id)
-        if active_turn_id is not None and result["isRunning"]:
-            result["activeTurnId"] = active_turn_id
-        if _encoded_size(result) > self._max_result_bytes:
-            raise BrokerError.limit_exceeded()
-        return result
+        params = validate_session_params("session/read", request)
+        thread_id = params["threadId"]
+        cursor = params.get("cursor")
+        with self._lock:
+            snapshots = self._attachments.get(thread_id)
+            if snapshots is None or thread_id in self._attachment_transitions:
+                raise BrokerError.not_found()
+        thread = self._allowed_thread(thread_id, include_turns=cursor is None)
+        active_turn_id = None
+        if cursor is not None and _is_running(thread):
+            active_turn_id = self._controller._latest_active_turn_id(thread_id)
+        with self._lock:
+            if (
+                self._attachments.get(thread_id) is not snapshots
+                or thread_id in self._attachment_transitions
+            ):
+                raise BrokerError.not_found()
+            return read_transcript(
+                snapshots,
+                self._entity_id,
+                thread,
+                self._workspace_id(thread),
+                cursor,
+                self._max_result_bytes,
+                active_turn_id=active_turn_id,
+            )
 
     def status(self, request: Mapping[str, Any]) -> dict[str, Any]:
         thread_id = self._thread_request(request)
@@ -553,7 +559,7 @@ class SessionOperations:
                 raise BrokerError.unauthorized()
             with self._lock:
                 self._pending_attachments -= 1
-                self._attachments.add(thread_id)
+                self._attachments[thread_id] = {}
                 self._attachment_transitions.remove(thread_id)
         except BaseException:
             with self._lock:
@@ -630,7 +636,7 @@ class SessionOperations:
         try:
             self._controller._unsubscribe(thread_id)
             with self._lock:
-                self._attachments.remove(thread_id)
+                del self._attachments[thread_id]
         finally:
             with self._lock:
                 self._attachment_transitions.discard(thread_id)
@@ -641,9 +647,11 @@ class SessionOperations:
             result={"threadId": thread_id},
         )
 
-    def _allowed_thread(self, thread_id: str) -> Mapping[str, Any]:
+    def _allowed_thread(
+        self, thread_id: str, *, include_turns: bool = False
+    ) -> Mapping[str, Any]:
         thread = _thread(
-            self._controller._read_session(thread_id, include_turns=False)
+            self._controller._read_session(thread_id, include_turns=include_turns)
         )
         if _thread_id(thread) != thread_id:
             raise BrokerError.internal()
