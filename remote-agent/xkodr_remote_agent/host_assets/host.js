@@ -752,6 +752,16 @@
     applyProjectActivity(workspaceId, result.projects || []);
   }
 
+  function recordProjectSessions(workspaceId, projectName, sessions) {
+    sessionCache.set(projectSessionKey(workspaceId, projectName), sessions);
+    for (const session of sessions) {
+      // Project lists can predate a live completion. Only seed unseen sessions.
+      if (session.status && !activity.sessions.has(session.threadId)) {
+        activity.observe(session, workspaceId, projectName);
+      }
+    }
+  }
+
   async function refreshProjectSessions() {
     const workspaceId = selectedWorkspace;
     const projectName = selectedProject;
@@ -764,7 +774,7 @@
       || request !== sessionRequest || workspaceId !== selectedWorkspace
       || projectName !== selectedProject) return;
     const sessions = result.sessions || [];
-    sessionCache.set(projectSessionKey(workspaceId, projectName), sessions);
+    recordProjectSessions(workspaceId, projectName, sessions);
     const tabs = byId("sessions");
     const visible = new Set([...tabs.children].map((tab) => tab.dataset.threadId));
     const terminalTab = tabs.querySelector(".terminal-tab");
@@ -1006,7 +1016,7 @@
       api(query("project/sessions", { workspaceId, projectName }))
         .then((response) => {
           if (!isCurrentView()) return;
-          sessionCache.set(key, response.sessions || []);
+          recordProjectSessions(workspaceId, projectName, response.sessions || []);
           const previousThread = activeThread;
           const threadId = applyProjectSessions(response.sessions || []);
           if (threadId !== previousThread && !terminals.active) {
@@ -1038,7 +1048,7 @@
         projectName,
       }));
       if (!accepts()) return;
-      sessionCache.set(key, response.sessions || []);
+      recordProjectSessions(workspaceId, projectName, response.sessions || []);
       const threadId = applyProjectSessions(response.sessions || []);
       if (terminals.active) return;
       if (threadId) {
@@ -1094,7 +1104,6 @@
     element.tabIndex = 0;
     element.title = session.title || session.threadId;
     activity.attach(element, selectedWorkspace, selectedProject, session.threadId);
-    if (session.status) activity.observe(session, selectedWorkspace, selectedProject);
     const label = text("span", session.title || session.threadId, "session-title");
     const close = text("button", "×", "close-tab");
     close.type = "button";
