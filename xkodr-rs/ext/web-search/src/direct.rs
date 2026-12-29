@@ -58,12 +58,31 @@ impl ToolExecutor<ToolCall> for DirectWebFetchTool {
     }
 
     fn spec(&self) -> ToolSpec {
-        function_spec(
-            FETCH_TOOL_NAME,
-            "Fetch a public HTTP(S) web page and return its readable text. Follows redirects and reports HTTP errors. Use this instead of curl or shell commands to read public web pages, docs and articles.",
-            "url",
-            "Public HTTP(S) URL to fetch.",
-        )
+        ToolSpec::Function(ResponsesApiTool {
+            name: FETCH_TOOL_NAME.to_string(),
+            description: format!(
+                "Fetch a public HTTP(S) web page and return its readable text. Follows redirects and reports HTTP errors. Use this instead of curl or shell commands to read public web pages, docs and articles. Each call returns at most {MAX_OUTPUT_CHARS} characters; when the page is longer, the output ends with a note giving the `offset` to pass to read the next part."
+            ),
+            strict: false,
+            parameters: JsonSchema::object(
+                BTreeMap::from([
+                    (
+                        "url".to_string(),
+                        JsonSchema::string(Some("Public HTTP(S) URL to fetch.".to_string())),
+                    ),
+                    (
+                        "offset".to_string(),
+                        JsonSchema::integer(Some(
+                            "Character offset to start reading from. Defaults to 0.".to_string(),
+                        )),
+                    ),
+                ]),
+                Some(vec!["url".to_string()]),
+                Some(false.into()),
+            ),
+            output_schema: None,
+            defer_loading: None,
+        })
     }
 
     fn exposure(&self) -> ToolExposure {
@@ -75,7 +94,7 @@ impl ToolExecutor<ToolCall> for DirectWebFetchTool {
             let args: FetchArgs = parse_arguments(call.function_arguments()?)?;
             let url = public_url(&args.url)?;
             let body = fetch_body(&self.http_client_factory, url).await?;
-            let output = truncate_output(strip_html(&body));
+            let output = page_output(&strip_html(&body), args.offset.unwrap_or(0));
             Ok(Box::new(SearchOutput::new(output)) as Box<dyn ToolOutput>)
         })
     }
@@ -135,6 +154,7 @@ impl ToolExecutor<ToolCall> for DirectWebSearchTool {
 #[derive(Deserialize)]
 struct FetchArgs {
     url: String,
+    offset: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -426,6 +446,25 @@ fn truncate_output(value: String) -> String {
     }
     let mut output = value.chars().take(MAX_OUTPUT_CHARS).collect::<String>();
     output.push_str("\n\n[output truncated]");
+    output
+}
+
+fn page_output(text: &str, offset: usize) -> String {
+    let total = text.chars().count();
+    if offset >= total && total > 0 {
+        return format!("[offset {offset} is past the end of the page ({total} characters)]");
+    }
+    let mut output = text
+        .chars()
+        .skip(offset)
+        .take(MAX_OUTPUT_CHARS)
+        .collect::<String>();
+    let end = offset + output.chars().count();
+    if end < total {
+        output.push_str(&format!(
+            "\n\n[output truncated at character {end} of {total}; call web_fetch again with offset {end} to continue]"
+        ));
+    }
     output
 }
 
