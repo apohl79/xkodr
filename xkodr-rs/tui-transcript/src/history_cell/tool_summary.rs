@@ -430,9 +430,9 @@ impl HistoryCell for ToolCallSummaryCell {
     fn display_lines(&self, width: u16) -> Vec<Line<'static>> {
         let mut lines = match &self.last_preview {
             Some(ToolCallSummaryPreview::Command { command, output }) => {
-                let mut highlighted = highlight_bash_to_lines(command);
-                let first = highlighted
-                    .drain(..1)
+                // Only the first line is shown, and this runs on every frame.
+                let first = highlight_bash_to_lines(command.lines().next().unwrap_or_default())
+                    .into_iter()
                     .next()
                     .unwrap_or_else(|| Line::from(self.display_label().to_string()));
                 let verb = if self

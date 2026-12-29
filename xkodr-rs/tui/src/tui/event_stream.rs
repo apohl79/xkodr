@@ -24,6 +24,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
+use std::task::Wake;
+use std::task::Waker;
 
 use crossterm::event::Event;
 use tokio::sync::broadcast;
@@ -132,17 +134,62 @@ impl<S: EventSource + Default> EventBroker<S> {
 }
 
 /// Real crossterm-backed event source.
-pub struct CrosstermEventSource(pub crossterm::event::EventStream);
+///
+/// While crossterm waits for input, its reader thread holds the lock that every
+/// `EventStream::poll_next` call spins on, so a pending stream is polled again only after
+/// crossterm wakes it.
+pub struct CrosstermEventSource {
+    stream: crossterm::event::EventStream,
+    wake: Arc<CrosstermWake>,
+    pending: bool,
+}
+
+#[derive(Default)]
+struct CrosstermWake {
+    woken: AtomicBool,
+    task: Mutex<Option<Waker>>,
+}
+
+impl Wake for CrosstermWake {
+    fn wake(self: Arc<Self>) {
+        self.woken.store(true, Ordering::SeqCst);
+        let task = self
+            .task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(task) = task {
+            task.wake();
+        }
+    }
+}
 
 impl Default for CrosstermEventSource {
     fn default() -> Self {
-        Self(crossterm::event::EventStream::new())
+        Self {
+            stream: crossterm::event::EventStream::new(),
+            wake: Arc::default(),
+            pending: false,
+        }
     }
 }
 
 impl EventSource for CrosstermEventSource {
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<EventResult>> {
-        Pin::new(&mut self.get_mut().0).poll_next(cx)
+        let this = self.get_mut();
+        // Register before checking the flag so a concurrent wake is never lost.
+        *this
+            .wake
+            .task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cx.waker().clone());
+        if this.pending && !this.wake.woken.swap(false, Ordering::SeqCst) {
+            return Poll::Pending;
+        }
+        let waker = Waker::from(Arc::clone(&this.wake));
+        let poll = Pin::new(&mut this.stream).poll_next(&mut Context::from_waker(&waker));
+        this.pending = poll.is_pending();
+        poll
     }
 }
 
