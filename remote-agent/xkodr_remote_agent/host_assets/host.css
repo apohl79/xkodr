@@ -321,9 +321,9 @@ aside button.project {
 .state-completed { display: inline-grid; place-items: center; background: #5ad3ac; color: #14211d; font-size: 8px; font-weight: 800; line-height: 1; }
 .state-completed::after { content: "✓"; }
 @keyframes host-spin { to { transform: rotate(360deg); } }
-.tab-strip { position: relative; isolation: isolate; display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 4px; background: var(--tabbar); }
+.tab-strip { position: relative; isolation: isolate; display: flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 4px; background: var(--tabbar); }
 .tab-strip::after { position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; height: 1px; background: var(--border); content: ""; pointer-events: none; }
-.tab-strip #session-menu-button { display: grid; flex: none; width: 30px; height: 30px; place-items: center; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 25px; line-height: 1; }
+.tab-strip #session-menu-button { display: grid; flex: none; width: 36px; height: 36px; place-items: center; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 25px; line-height: 1; }
 .tab-strip #session-menu-button:hover, .tab-strip #session-menu-button[aria-expanded="true"] { background: var(--hover); }
 #agent-sessions-button { flex: none; padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); font-size: 11px; }
 #agent-sessions-count { color: var(--muted); }
@@ -374,8 +374,8 @@ aside button.project {
 #plugin-panel-background-tabs .session-tab { align-self: start; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 4px 4px; }
 #plugin-panel-background-tabs .session-tab[aria-selected="true"] { align-self: start; background: linear-gradient(to top, var(--raised), var(--canvas)); border-top: 0; }
 #plugin-panel-background-tabs .new-browser-tab { display: none; }
-.new-browser-tab { flex: none; border: 0; padding: 2px 7px; background: transparent; color: var(--accent); }
-.new-browser-tab:hover { background: var(--hover); }
+.tab-strip .new-browser-tab { display: grid; flex: none; align-self: center; width: 36px; height: 36px; place-items: center; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 25px; line-height: 1; }
+.tab-strip .new-browser-tab:hover { background: var(--hover); }
 .plugin-panel-tab { min-width: 0; }
 .plugin-panel-tab.background-panel { color: var(--muted); }
 #session-layout:has(> .background-only) { flex-direction: column; }
