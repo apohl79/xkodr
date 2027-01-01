@@ -88,7 +88,7 @@ function ensureRuntime() {
     for (const [module, digest] of [
       [
         "electron-chrome-extensions",
-        "90411be233a92821b2873b9062584553d8a9f994a057f6efa34d32e267ee28ac",
+        "42b620ed66cb80dc464400b5cabefbdd8aefab57ecfba4603303418da51ace8c",
       ],
       [
         "electron-chrome-extensions/preload",

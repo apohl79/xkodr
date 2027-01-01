@@ -97,6 +97,25 @@ diff --git a/dist/chrome-extension-api.preload.js b/dist/chrome-extension-api.pr
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
+@@ -1013,6 +1013,9 @@
+           return false;
+         }
+       }
++      if ((info.currentWindow || info.lastFocusedWindow) && this.ctx.store.lastFocusedWindowId !== tab.windowId) {
++        return false;
++      }
+       if (isSet(info.windowId)) {
+         if (info.windowId === _TabsAPI.WINDOW_ID_CURRENT) {
+           if (this.ctx.store.lastFocusedWindowId !== tab.windowId) return false;
+@@ -1136,7 +1139,7 @@
+     const win = this.ctx.store.tabToWindow.get(tab);
+     this.ctx.store.setActiveTab(tab);
+     this.ctx.store.tabDetailsCache.forEach((tabInfo, cacheTabId) => {
+-      tabInfo.active = tabId === cacheTabId;
++      if (tabInfo.windowId === win?.id) tabInfo.active = tabId === cacheTabId;
+     });
+     this.ctx.router.broadcastEvent("tabs.onActivated", {
+       tabId,
 @@ -1880,6 +1880,8 @@
      this.sender = void 0;
    }
