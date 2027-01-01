@@ -1,6 +1,7 @@
 """Session-scoped browser automation requests for native Host GUI panels."""
 
 from collections import deque
+from dataclasses import dataclass
 import json
 import math
 import re
@@ -14,7 +15,7 @@ from .host_outside_projects import OTHER_WORKSPACE
 
 
 _ACTIONS = {
-    "open", "list", "navigate", "back", "forward", "reload", "snapshot",
+    "open", "open_on_session_host", "list", "navigate", "back", "forward", "reload", "snapshot",
     "evaluate", "click", "fill", "select", "scroll", "screenshot", "close",
     "frames", "inspect", "wait_for", "focus", "observe", "diagnostics",
     "pointer", "key", "type", "cdp", "cdp_events", "extensions",
@@ -36,6 +37,12 @@ _PANEL_ID = re.compile(
 )
 
 
+@dataclass(frozen=True)
+class _Provider:
+    seen: float
+    local: bool
+
+
 class HostBrowser:
     def __init__(self, panels):
         self.panels = panels
@@ -44,13 +51,35 @@ class HostBrowser:
         self.queues = {}
         self.poll_cursor = 0
         # Native desktop GUIs that can render panels for sessions they do not
-        # show, keyed by (username, providerId) -> last poll time.
+        # show, keyed by (username, providerId). Only authenticated polls establish locality.
         self.providers = {}
         # Panels created on a provider on behalf of a session: panelId -> (threadId, providerId).
         self.fallback_panels = {}
 
+    def placement(self, username, body):
+        thread_id = body.get("threadId")
+        if not isinstance(thread_id, str) or not 0 < len(thread_id) <= 1024:
+            raise BrokerError.invalid_request("A session thread ID is required")
+        guis = self.panels.session_guis
+        with guis.lock:
+            viewers = {
+                local for entry in guis.entries.values() if entry["threadId"] == thread_id
+                for local in entry.get("viewers", {}).values()
+            }
+        return {"result": {
+            "localViewer": True in viewers,
+            "remoteViewer": False in viewers,
+            "localRenderer": self._provider(username, local_only=True) is not None,
+        }}
+
     def command(self, account, body):
         thread_id, action, arguments, timeout = self._validate(body)
+        if action == "open_on_session_host":
+            provider_id = self._provider(account["username"], local_only=True)
+            if provider_id is None:
+                raise BrokerError.unavailable("No native desktop is connected locally on the session host")
+            return self._provider_command(account, thread_id, "open", arguments, timeout, provider_id,
+                                          local_only=True)
         panel_id = arguments.get("panelId")
         with self.condition:
             self._prune_fallback()
@@ -68,7 +97,7 @@ class HostBrowser:
             if candidates:
                 target = max(candidates, key=lambda session: session["browserSeenAt"])
                 account = self.panels.auth.account(target["cookie"])
-        if not candidates and (provider_id := self._provider(account)) is not None:
+        if not candidates and (provider_id := self._provider(account["username"])) is not None:
             if action == "list":
                 return {"result": self._provider_list(thread_id, self._all_providers())}
             return self._provider_command(account, thread_id, action, arguments, timeout, provider_id)
@@ -118,8 +147,8 @@ class HostBrowser:
 
     def _prune_fallback(self):
         now = time.monotonic()
-        for key, seen in list(self.providers.items()):
-            if now - seen > _PROVIDER_FRESH_SECONDS:
+        for key, provider in list(self.providers.items()):
+            if now - provider.seen > _PROVIDER_FRESH_SECONDS:
                 del self.providers[key]
         live = {provider for _, provider in self.providers}
         for panel_id, (_, provider) in list(self.fallback_panels.items()):
@@ -131,12 +160,12 @@ class HostBrowser:
             self._prune_fallback()
             return sorted({provider for _, provider in self.providers})
 
-    def _provider(self, account):
+    def _provider(self, username, *, local_only=False):
         with self.condition:
             self._prune_fallback()
             fresh = [
-                (seen, provider) for (username, provider), seen in self.providers.items()
-                if username == account["username"]
+                (info.seen, provider) for (owner, provider), info in self.providers.items()
+                if owner == username and (not local_only or info.local)
             ]
         return max(fresh)[1] if fresh else None
 
@@ -148,11 +177,12 @@ class HostBrowser:
                     return username
         raise BrokerError.unavailable("The desktop rendering this panel is no longer connected")
 
-    def _provider_command(self, account, thread_id, action, arguments, timeout, provider_id):
+    def _provider_command(self, account, thread_id, action, arguments, timeout, provider_id,
+                          *, local_only=False):
         username = self._provider_account(provider_id)
         result = self._submit(
             {"username": username}, thread_id, action, arguments, timeout,
-            (username, f"\0{provider_id}"), "", "", fallback=True,
+            (username, f"\0{provider_id}"), "", "", fallback=True, local_only=local_only,
         )
         value = result.get("result")
         with self.condition:
@@ -186,7 +216,7 @@ class HostBrowser:
         return panels
 
     def _submit(self, account, thread_id, action, arguments, timeout, owner,
-                workspace_id, project_name, fallback=False):
+                workspace_id, project_name, fallback=False, *, local_only=False):
         request_id = str(uuid.uuid4())
         request = {
             "requestId": request_id,
@@ -199,6 +229,7 @@ class HostBrowser:
             "arguments": arguments,
             "timeout": timeout,
             "fallback": fallback,
+            "localOnly": local_only,
             "event": threading.Event(),
         }
         with self.condition:
@@ -229,7 +260,7 @@ class HostBrowser:
         return {"result": request.get("result")}
 
     def poll(self, account, workspace_id, project_name, thread_id, sessions=_LEGACY_POLL,
-             provider_id=None):
+             provider_id=None, *, local=False):
         registrations = [{
             "workspaceId": workspace_id,
             "projectName": project_name,
@@ -266,7 +297,14 @@ class HostBrowser:
         owners = list(registered)
         if provider_id is not None:
             with self.condition:
-                self.providers[(account["username"], provider_id)] = time.monotonic()
+                self._prune_fallback()
+                key = (account["username"], provider_id)
+                if any(
+                    existing == provider_id and (owner != key[0] or info.local != local)
+                    for (owner, existing), info in self.providers.items()
+                ):
+                    raise BrokerError.unauthorized("Browser provider connection changed")
+                self.providers[key] = _Provider(seen_at, local)
             owners.append((account["username"], f"\0{provider_id}"))
         deadline = time.monotonic() + 2
         with self.condition:
@@ -276,7 +314,10 @@ class HostBrowser:
                     owner = owners[index]
                     queue = self.queues.get(owner)
                     while queue:
-                        request = self.pending.get(queue.popleft())
+                        request = self.pending.get(queue[0])
+                        if request is not None and request["localOnly"] and not local:
+                            break
+                        queue.popleft()
                         if request is not None:
                             self.poll_cursor = (index + 1) % len(owners)
                             request["delivered"] = True
@@ -290,7 +331,8 @@ class HostBrowser:
                                     )
                                 }
                             }
-                    self.queues.pop(owner, None)
+                    if not queue:
+                        self.queues.pop(owner, None)
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     return {"command": None}
@@ -302,10 +344,7 @@ class HostBrowser:
             session = self._session(account, thread_id, workspace_id, project_name)
             with self.panels.lock:
                 session["browserSeenAt"] = time.monotonic()
-        elif isinstance(provider_id, str) and _PANEL_ID.fullmatch(provider_id):
-            with self.condition:
-                self.providers[(account["username"], provider_id)] = time.monotonic()
-        else:
+        elif not isinstance(provider_id, str) or not _PANEL_ID.fullmatch(provider_id):
             raise BrokerError.invalid_request("Browser provider ID is invalid")
         request_id = body.get("requestId")
         if not isinstance(request_id, str) or not _PANEL_ID.fullmatch(request_id):
@@ -369,11 +408,11 @@ class HostBrowser:
         ):
             raise BrokerError.invalid_request("Browser timeout must be between 1 and 120 seconds")
 
-        if action not in ("open", "list", "extensions"):
+        if action not in ("open", "open_on_session_host", "list", "extensions"):
             panel_id = arguments.get("panelId")
             if not isinstance(panel_id, str) or not _PANEL_ID.fullmatch(panel_id):
                 raise BrokerError.invalid_request("A valid website panelId is required")
-        if action in ("open", "navigate"):
+        if action in ("open", "open_on_session_host", "navigate"):
             url = arguments.get("url")
             if not isinstance(url, str) or len(url.encode()) > 16_384:
                 raise BrokerError.invalid_request("A bounded website URL is required")

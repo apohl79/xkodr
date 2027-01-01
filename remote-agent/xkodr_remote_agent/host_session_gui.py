@@ -323,6 +323,7 @@ def proxy_session_gui(handler, entry, token, resource, cookie):
         upstream = socket.create_connection(
             (address.hostname, address.port), timeout=10
         )
+        viewer = object()
         try:
             upstream.sendall(
                 (
@@ -341,6 +342,10 @@ def proxy_session_gui(handler, entry, token, resource, cookie):
                 response.extend(data)
             if not response.startswith(b"HTTP/1.1 101 "):
                 raise BrokerError.unavailable("GUI connection was rejected")
+            with handler.server.session_guis.lock:
+                entry.setdefault("viewers", {})[viewer] = getattr(
+                    handler.server, "local_access_token", None
+                ) is not None
             handler.wfile.write(response)
             handler.wfile.flush()
             handler.close_connection = True
@@ -372,6 +377,8 @@ def proxy_session_gui(handler, entry, token, resource, cookie):
         except OSError:
             return
         finally:
+            with handler.server.session_guis.lock:
+                entry.get("viewers", {}).pop(viewer, None)
             upstream.close()
         return
     if resource not in ("", "webui.js", "webui.css", "favicon.svg"):

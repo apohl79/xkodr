@@ -350,6 +350,7 @@ impl MessageProcessor {
                 session_source,
                 environment_manager,
                 thread_extensions(ThreadExtensionDependencies {
+                    home: config.xkodr_home.to_path_buf(),
                     event_sink: app_server_extension_event_sink(
                         outgoing.clone(),
                         thread_state_manager.clone(),

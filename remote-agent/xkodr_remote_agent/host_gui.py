@@ -432,7 +432,7 @@ class HostHandler(BaseHTTPRequestHandler):
             if local_token is not None:
                 authorization = self.headers.get("Authorization", "")
                 local_browser = (
-                    self.command == "POST" and path == "/api/browser/command"
+                    self.command == "POST" and path in ("/api/browser/command", "/api/browser/placement")
                     and secrets.compare_digest(authorization, f"Bearer {local_token}")
                 )
                 if self.command == "GET" and self.path == "/" and secrets.compare_digest(
@@ -531,6 +531,9 @@ class HostHandler(BaseHTTPRequestHandler):
                 if not isinstance(body, dict):
                     raise ValueError("Expected JSON object")
             if local_browser:
+                if path == "/api/browser/placement":
+                    self.reply(200, self.server.browser.placement(self.server.auth.owner, body))
+                    return
                 self.connection.settimeout(125)
                 local_login = self.server.auth.owner_session()
                 try:
@@ -995,6 +998,7 @@ class HostHandler(BaseHTTPRequestHandler):
                             account, workspace_id, project_name, thread_id,
                             **({"sessions": body["sessions"]} if "sessions" in body else {}),
                             provider_id=body.get("providerId"),
+                            local=local_token is not None,
                         ))
                     elif path == "/api/browser/remote":
                         self.reply(200, browser.remote(

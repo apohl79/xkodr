@@ -22,6 +22,7 @@ use crate::thread_state::ThreadListenerCommand;
 use crate::thread_state::ThreadStateManager;
 
 pub(crate) struct ThreadExtensionDependencies {
+    pub(crate) home: std::path::PathBuf,
     pub(crate) event_sink: Arc<dyn ExtensionEventSink>,
     pub(crate) auth_manager: Arc<AuthManager>,
     pub(crate) state_db: Option<StateDbHandle>,
@@ -37,6 +38,7 @@ pub(crate) fn thread_extensions(
     dependencies: ThreadExtensionDependencies,
 ) -> Arc<ExtensionRegistry<Config>> {
     let ThreadExtensionDependencies {
+        home,
         event_sink,
         auth_manager,
         state_db,
@@ -57,6 +59,10 @@ pub(crate) fn thread_extensions(
             |config: &Config| config.features.enabled(xkodr_features::Feature::Goals),
         );
     }
+    builder.prompt_contributor(Arc::new(crate::browser_context::BrowserContext {
+        home,
+        environments: Arc::clone(&environment_manager),
+    }));
     xkodr_mcp_extension::install_executor_plugins(&mut builder, environment_manager);
     xkodr_web_search_extension::install(&mut builder, auth_manager.clone());
     xkodr_image_generation_extension::install(&mut builder, auth_manager, |config: &Config| {
