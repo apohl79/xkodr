@@ -6737,7 +6737,15 @@
     "ModelManagerReadParams": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "ModelManagerReadParams",
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "ManagedProviderAccountKind": {
       "type": "string",
@@ -6764,6 +6772,15 @@
         },
         "providerId": {
           "type": "string"
+        },
+        "threadId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "useShared": {
+          "type": "boolean"
         }
       }
     },
@@ -12072,7 +12089,8 @@
         "active",
         "id",
         "kind",
-        "name"
+        "name",
+        "sessionActive"
       ],
       "properties": {
         "active": {
@@ -12086,6 +12104,9 @@
         },
         "name": {
           "type": "string"
+        },
+        "sessionActive": {
+          "type": "boolean"
         }
       }
     },
@@ -12101,7 +12122,8 @@
         "id",
         "models",
         "oauthConfigured",
-        "oauthSupported"
+        "oauthSupported",
+        "sessionAccountSelectionSupported"
       ],
       "properties": {
         "accounts": {
@@ -12138,6 +12160,9 @@
           "type": "boolean"
         },
         "oauthSupported": {
+          "type": "boolean"
+        },
+        "sessionAccountSelectionSupported": {
           "type": "boolean"
         }
       }

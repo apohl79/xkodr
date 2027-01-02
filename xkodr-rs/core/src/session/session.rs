@@ -102,6 +102,8 @@ pub(crate) enum PendingScriptedInteractionContinuation {
 
 #[derive(Clone)]
 pub(crate) struct SessionConfiguration {
+    pub(super) provider_account_selections: BTreeMap<String, (String, String)>,
+    pub(super) provider_account_selection_changed: bool,
     /// Provider identifier ("openai", "openrouter", ...).
     pub(super) provider: ModelProviderInfo,
 
@@ -575,12 +577,26 @@ impl Session {
     }
 
     pub(crate) async fn model_client_for_turn(&self, turn_context: &TurnContext) -> ModelClient {
-        let mut session_configuration = self.default_turn_configuration().await;
-        session_configuration.provider = turn_context.config.model_provider.clone();
-        Self::model_client(
-            Arc::clone(&self.services.auth_manager),
-            &session_configuration,
-            turn_context.config.as_ref(),
+        let config = turn_context.config.as_ref();
+        ModelClient::from_model_provider(
+            turn_context.provider.clone(),
+            config.model_provider_id.clone(),
+            if config.features.enabled(Feature::UseAgentIdentity) {
+                AgentIdentityAuthPolicy::ChatGptAuth
+            } else {
+                AgentIdentityAuthPolicy::JwtOnly
+            },
+            turn_context.session_source.clone(),
+            turn_context.originator.clone(),
+            config.model_verbosity,
+            config.features.enabled(Feature::EnableRequestCompression),
+            Self::build_model_client_beta_features_header(config),
+            matches!(turn_context.history_mode, ThreadHistoryMode::Paginated),
+            config
+                .features
+                .enabled(Feature::ConcurrentReasoningSummaries),
+            config.http_client_factory(),
+            config.required_model_provider_pin.clone(),
         )
     }
 
@@ -589,10 +605,15 @@ impl Session {
         turn_context: &TurnContext,
     ) -> xkodr_core_client::ModelClientSession {
         let client = self.services.model_client.load_full();
-        if client.is_configured_for(
-            &turn_context.config.model_provider_id,
-            turn_context.provider.info(),
-        ) {
+        if turn_context
+            .extension_data
+            .get::<super::provider_accounts::ProviderAccountSelectionChanged>()
+            .is_none()
+            && client.is_configured_for(
+                &turn_context.config.model_provider_id,
+                turn_context.provider.info(),
+            )
+        {
             client.new_session()
         } else {
             self.model_client_for_turn(turn_context).await.new_session()
@@ -872,6 +893,15 @@ impl Session {
                 e
             })?);
         let session_result: anyhow::Result<Arc<Self>> = async {
+            if !config.ephemeral
+                && matches!(&initial_history, InitialHistory::Resumed(_))
+                && thread_store.as_any().is::<LocalThreadStore>()
+                && state_db_ctx.is_none()
+            {
+                anyhow::bail!(
+                    "cannot resume thread: session account selection storage is unavailable"
+                );
+            }
             let rollout_path = if let Some(live_thread) = live_thread_init.as_ref() {
                 live_thread.local_rollout_path().await?
             } else {
@@ -1036,6 +1066,22 @@ impl Session {
                 initial_auto_compact_window_ids,
             );
             if let Some(state_db) = state_db_ctx.as_ref() {
+                session_configuration.provider_account_selections = state_db
+                    .thread_provider_account_selections(&thread_id.to_string())
+                    .await?;
+                if session_configuration
+                    .provider_account_selections
+                    .values()
+                    .any(|(account_id, kind)| {
+                        account_id.is_empty() || !matches!(kind.as_str(), "oauth" | "apiKey")
+                    })
+                {
+                    anyhow::bail!("invalid persisted provider account selection");
+                }
+                state.session_configuration.provider_account_selections =
+                    session_configuration.provider_account_selections.clone();
+                state.session_configuration.provider_account_selection_changed =
+                    !session_configuration.provider_account_selections.is_empty();
                 match state_db.model_router_session_mode(&thread_id.to_string()).await {
                     Ok(Some(mode)) => state.set_model_router_session_mode(Some(mode)),
                     Ok(None) => {}

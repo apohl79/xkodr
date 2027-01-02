@@ -9,6 +9,7 @@ use xkodr_api::Provider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_http_client::HttpClientFactory;
 use xkodr_login::AuthManager;
+use xkodr_login::OpenAiAccountKind;
 use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
 use xkodr_models_manager::manager::ModelsEndpointClient;
@@ -45,6 +46,7 @@ const ANTHROPIC_ACCOUNTS_PATH: [&str; 3] = ["providers", "anthropic", "accounts"
 #[derive(Clone)]
 pub(crate) struct AnthropicModelProvider {
     configured: ConfiguredModelProvider,
+    account_override: Option<(String, OpenAiAccountKind)>,
     oauth_accounts: Arc<Mutex<CachedOAuthAccounts>>,
     credential_directory: Option<PathBuf>,
     claude_code_version_cache: Option<ClaudeCodeVersionCache>,
@@ -117,7 +119,7 @@ impl AnthropicModelProvider {
     ) -> Self {
         let credential_directory = credential_directory(auth_manager.as_ref());
         let configured = ConfiguredModelProvider::new(provider_info, auth_manager);
-        Self::from_configured(configured, credential_directory)
+        Self::from_configured(configured, credential_directory, None)
     }
 
     pub(crate) fn new_for_configured_id(
@@ -131,12 +133,31 @@ impl AnthropicModelProvider {
             provider_info,
             auth_manager,
         );
-        Self::from_configured(configured, credential_directory)
+        Self::from_configured(configured, credential_directory, None)
+    }
+
+    pub(crate) fn new_for_configured_id_with_account(
+        provider_id: String,
+        provider_info: ModelProviderInfo,
+        auth_manager: Option<Arc<AuthManager>>,
+        account_id: String,
+        kind: OpenAiAccountKind,
+    ) -> Self {
+        let credential_directory = credential_directory(auth_manager.as_ref());
+        let configured = ConfiguredModelProvider::new_for_configured_id_with_account(
+            provider_id,
+            provider_info,
+            auth_manager,
+            account_id.clone(),
+            kind.clone(),
+        );
+        Self::from_configured(configured, credential_directory, Some((account_id, kind)))
     }
 
     fn from_configured(
         configured: ConfiguredModelProvider,
         credential_directory: io::Result<PathBuf>,
+        account_override: Option<(String, OpenAiAccountKind)>,
     ) -> Self {
         let (credential_directory, unavailable_kind) = match credential_directory {
             Ok(directory) => (Some(directory), io::ErrorKind::NotFound),
@@ -152,6 +173,7 @@ impl AnthropicModelProvider {
             });
         Self {
             configured,
+            account_override,
             oauth_accounts: Arc::new(Mutex::new(CachedOAuthAccounts {
                 loaded: None,
                 selected_account: None,
@@ -174,6 +196,9 @@ impl AnthropicModelProvider {
     }
 
     fn explicitly_selected_oauth_account(&self) -> io::Result<bool> {
+        if let Some((_, kind)) = &self.account_override {
+            return Ok(matches!(kind, OpenAiAccountKind::OAuth));
+        }
         let Some(directory) = self.credential_directory.as_deref() else {
             return Ok(false);
         };
@@ -211,9 +236,27 @@ impl AnthropicModelProvider {
             Ok(loaded) => loaded,
             Err(error) => return OAuthAccounts::Unavailable(error.kind()),
         };
-        let selected = match selected_anthropic_oauth_account(directory) {
-            Ok(selected) => selected,
-            Err(error) => return OAuthAccounts::Unavailable(error.kind()),
+        let selected = if let Some((account_id, OpenAiAccountKind::OAuth)) = &self.account_override
+        {
+            match loaded.accounts.iter().find(|account| {
+                account
+                    .source_path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    == Some(account_id)
+            }) {
+                Some(account) => account
+                    .source_path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(str::to_string),
+                None => return OAuthAccounts::Unavailable(io::ErrorKind::NotFound),
+            }
+        } else {
+            match selected_anthropic_oauth_account(directory) {
+                Ok(selected) => selected,
+                Err(error) => return OAuthAccounts::Unavailable(error.kind()),
+            }
         };
         let selection_explicit = match anthropic_oauth_selection_is_explicit(directory) {
             Ok(selection_explicit) => selection_explicit,
@@ -284,19 +327,29 @@ impl ModelProvider for AnthropicModelProvider {
 
     fn account_state(&self) -> ProviderAccountResult {
         Ok(ProviderAccountState {
-            account: self
-                .configured
-                .provider_api_key()
-                .ok()
-                .flatten()
-                .map(|_| ProviderAccount::ApiKey),
+            account: match &self.account_override {
+                Some((_, OpenAiAccountKind::ApiKey)) => Some(ProviderAccount::ApiKey),
+                Some((_, OpenAiAccountKind::OAuth)) => None,
+                None => self
+                    .configured
+                    .provider_api_key()
+                    .ok()
+                    .flatten()
+                    .map(|_| ProviderAccount::ApiKey),
+            },
             requires_openai_auth: false,
         })
     }
 
     fn api_provider(&self) -> ModelProviderFuture<'_, Result<Provider>> {
         Box::pin(async move {
-            let mut provider = self.info().to_api_provider(/*auth_mode*/ None)?;
+            let mut info = self.info().clone();
+            if self.account_override.is_some() {
+                info.env_key = None;
+                info.experimental_bearer_token = None;
+                info.auth = None;
+            }
+            let mut provider = info.to_api_provider(/*auth_mode*/ None)?;
             if self.uses_oauth() {
                 provider
                     .query_params

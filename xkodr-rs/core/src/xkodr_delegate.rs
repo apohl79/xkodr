@@ -102,6 +102,14 @@ pub(crate) async fn run_xkodr_thread_interactive(
     }))
     .or_cancel(&cancel_token)
     .await??;
+    if let Some(selection) = parent_ctx
+        .extension_data
+        .get::<crate::session::provider_accounts::ProviderAccountSelectionChanged>(
+    ) {
+        session
+            .inherit_provider_account_selections(selection.0.clone())
+            .await;
+    }
     // Use a child token so parent cancel cascades but we can scope it to this task
     let cancel_token_events = cancel_token.child_token();
     let cancel_token_ops = cancel_token.child_token();

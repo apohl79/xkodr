@@ -494,7 +494,7 @@ impl AppServerSession {
         self.client
             .request_typed(ClientRequest::ModelManagerRead {
                 request_id,
-                params: ModelManagerReadParams {},
+                params: ModelManagerReadParams { thread_id: None },
             })
             .await
             .map_err(|err| {

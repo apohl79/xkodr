@@ -29,6 +29,7 @@ pub use provider::SharedModelProvider;
 pub use provider::configured_provider_has_credentials;
 pub use provider::create_model_provider;
 pub use provider::create_model_provider_for_configured_id;
+pub use provider::create_model_provider_for_configured_id_with_account;
 pub use xkodr_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
 pub use xkodr_model_provider_info::CHATGPT_XKODR_BASE_URL;
 pub use xkodr_protocol::account::ProviderAccount;

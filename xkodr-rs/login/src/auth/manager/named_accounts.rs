@@ -127,8 +127,22 @@ fn named_home(home: &Path, id: &str) -> PathBuf {
     home.join("openai-accounts").join(id)
 }
 
+pub(super) fn account_home(home: &Path, name: &str) -> io::Result<PathBuf> {
+    if name == "Default" {
+        return Ok(home.to_path_buf());
+    }
+    read_index(home)?
+        .names
+        .get(name)
+        .map(|id| named_home(home, id))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "account not found"))
+}
+
 impl AuthManager {
     pub(super) fn selected_auth_mode(&self) -> Option<Option<AuthMode>> {
+        if self.named_account_override.is_some() {
+            return Some(self.auth_cached().as_ref().map(XkodrAuth::api_auth_mode));
+        }
         if self.has_external_auth() || read_xkodr_access_token_from_env().is_some() {
             return None;
         }

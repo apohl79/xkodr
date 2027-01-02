@@ -249,6 +249,22 @@ impl XkodrThread {
         self.session.model_router_session_mode().await
     }
 
+    pub async fn provider_account_selections(
+        &self,
+    ) -> std::collections::BTreeMap<String, (String, String)> {
+        self.session.provider_account_selections().await
+    }
+
+    pub async fn set_provider_account_selection(
+        &self,
+        provider_id: &str,
+        selection: Option<(&str, &str)>,
+    ) -> anyhow::Result<()> {
+        self.session
+            .set_provider_account_selection(provider_id, selection)
+            .await
+    }
+
     /// Returns the session telemetry handle for thread-scoped production instrumentation.
     pub fn session_telemetry(&self) -> SessionTelemetry {
         self.session.services.session_telemetry.clone()

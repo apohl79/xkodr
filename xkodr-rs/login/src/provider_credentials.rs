@@ -96,6 +96,21 @@ impl ProviderCredentialStore {
             .cloned())
     }
 
+    pub fn named_api_key(&self, provider_id: &str, name: &str) -> std::io::Result<Option<String>> {
+        validate_provider_id(provider_id)?;
+        let credentials = self.load()?;
+        Ok(credentials
+            .named_api_keys
+            .get(provider_id)
+            .and_then(|keys| keys.get(name))
+            .or_else(|| {
+                (name == "Default")
+                    .then(|| credentials.api_keys.get(provider_id))
+                    .flatten()
+            })
+            .cloned())
+    }
+
     pub fn has_api_key(&self, provider_id: &str) -> std::io::Result<bool> {
         self.api_key(provider_id).map(|api_key| api_key.is_some())
     }

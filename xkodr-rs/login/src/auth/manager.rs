@@ -1819,6 +1819,7 @@ pub struct AuthManager {
     agent_identity_bootstrap_cooldown: Mutex<AgentIdentityBootstrapCooldown>,
     external_auth: RwLock<Option<Arc<dyn ExternalAuth>>>,
     auth_route_config: Option<AuthRouteConfig>,
+    named_account_override: Option<(String, OpenAiAccountKind)>,
 }
 
 /// Configuration view required to construct a shared [`AuthManager`].
@@ -1883,6 +1884,97 @@ impl AuthManager {
         &self.xkodr_home
     }
 
+    pub async fn auth_manager_for_named_account(
+        &self,
+        name: &str,
+        expected_kind: OpenAiAccountKind,
+    ) -> std::io::Result<Arc<Self>> {
+        if self.has_external_auth() || read_xkodr_access_token_from_env().is_some() {
+            return Err(std::io::Error::other(
+                "account-specific auth is unavailable while external auth is active",
+            ));
+        }
+        let forced_login_method = *self
+            .forced_login_method
+            .read()
+            .map_err(|_| std::io::Error::other("login method restriction is unavailable"))?;
+        if matches!(
+            (forced_login_method, &expected_kind),
+            (Some(ForcedLoginMethod::Api), OpenAiAccountKind::OAuth)
+                | (Some(ForcedLoginMethod::Chatgpt), OpenAiAccountKind::ApiKey)
+        ) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "account type is disabled by the forced login method",
+            ));
+        }
+        let account_home = named_accounts::account_home(&self.xkodr_home, name)?;
+        let storage = create_auth_storage(
+            account_home.clone(),
+            self.auth_credentials_store_mode,
+            self.keyring_backend_kind,
+        );
+        let auth_dot_json = storage.load()?.ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, "account has no credentials")
+        })?;
+        let account_kind = match auth_dot_json.resolved_mode() {
+            AuthMode::ApiKey => OpenAiAccountKind::ApiKey,
+            AuthMode::Chatgpt => OpenAiAccountKind::OAuth,
+            _ => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "unsupported account type",
+                ));
+            }
+        };
+        if account_kind != expected_kind {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "account type changed",
+            ));
+        }
+        named_accounts::validate_workspace(
+            &auth_dot_json,
+            self.forced_chatgpt_workspace_id().as_deref(),
+        )?;
+        let agent_identity_authapi_base_url =
+            agent_identity_authapi_base_url(self.chatgpt_base_url.as_deref()).ok();
+        let auth = XkodrAuth::from_auth_dot_json(
+            &account_home,
+            auth_dot_json,
+            self.auth_credentials_store_mode,
+            self.chatgpt_base_url.as_deref(),
+            self.keyring_backend_kind,
+            agent_identity_authapi_base_url.as_deref(),
+            self.auth_route_config.as_ref(),
+        )
+        .await?;
+        Ok(Arc::new(Self {
+            provider_credentials: Some(crate::ProviderCredentialStore::new(
+                self.xkodr_home.clone(),
+            )),
+            xkodr_home: self.xkodr_home.clone(),
+            inner: RwLock::new(CachedAuth {
+                auth: Some(auth),
+                permanent_refresh_failure: None,
+            }),
+            auth_change_tx: watch::channel(0).0,
+            enable_xkodr_api_key_env: false,
+            auth_credentials_store_mode: self.auth_credentials_store_mode,
+            keyring_backend_kind: self.keyring_backend_kind,
+            forced_chatgpt_workspace_id: RwLock::new(self.forced_chatgpt_workspace_id()),
+            forced_login_method: RwLock::new(forced_login_method),
+            chatgpt_base_url: self.chatgpt_base_url.clone(),
+            agent_identity_authapi_base_url,
+            refresh_lock: Semaphore::new(/*permits*/ 1),
+            agent_identity_lock: Semaphore::new(/*permits*/ 1),
+            agent_identity_bootstrap_cooldown: Mutex::default(),
+            external_auth: RwLock::new(None),
+            auth_route_config: self.auth_route_config.clone(),
+            named_account_override: Some((name.to_string(), expected_kind)),
+        }))
+    }
+
     #[doc(hidden)]
     pub fn provider_credentials(&self) -> crate::ProviderCredentialStore {
         self.provider_credentials
@@ -1939,6 +2031,7 @@ impl AuthManager {
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
             auth_route_config,
+            named_account_override: None,
         }
     }
 
@@ -1967,6 +2060,7 @@ impl AuthManager {
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
             auth_route_config: None,
+            named_account_override: None,
         })
     }
 
@@ -1994,6 +2088,7 @@ impl AuthManager {
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
             auth_route_config: None,
+            named_account_override: None,
         })
     }
 
@@ -2025,6 +2120,7 @@ impl AuthManager {
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
             auth_route_config: None,
+            named_account_override: None,
         })
     }
 
@@ -2060,6 +2156,7 @@ impl AuthManager {
             agent_identity_bootstrap_cooldown: Mutex::default(),
             external_auth: RwLock::new(None),
             auth_route_config: None,
+            named_account_override: None,
         })
     }
 
@@ -2087,6 +2184,7 @@ impl AuthManager {
                 Arc::new(BearerTokenRefresher::new(config)) as Arc<dyn ExternalAuth>
             )),
             auth_route_config: None,
+            named_account_override: None,
         })
     }
 
@@ -2123,7 +2221,9 @@ impl AuthManager {
             return self.auth_cached();
         }
 
-        if self.xkodr_home.join("openai-accounts.json").exists() {
+        if self.named_account_override.is_some()
+            || self.xkodr_home.join("openai-accounts.json").exists()
+        {
             self.reload().await;
         }
         let auth = self.auth_cached()?;
@@ -2304,6 +2404,62 @@ impl AuthManager {
         }
 
         let forced_chatgpt_workspace_id = self.forced_chatgpt_workspace_id();
+        if let Some((name, expected_kind)) = self.named_account_override.as_ref() {
+            let forced_login_method = *self.forced_login_method.read().ok()?;
+            if matches!(
+                (forced_login_method, expected_kind),
+                (Some(ForcedLoginMethod::Api), OpenAiAccountKind::OAuth)
+                    | (Some(ForcedLoginMethod::Chatgpt), OpenAiAccountKind::ApiKey)
+            ) {
+                return None;
+            }
+            let account_home = match named_accounts::account_home(&self.xkodr_home, name) {
+                Ok(home) => home,
+                Err(error) => {
+                    tracing::warn!(account = name, %error, "failed to resolve named account");
+                    return None;
+                }
+            };
+            let storage = create_auth_storage(
+                account_home.clone(),
+                self.auth_credentials_store_mode,
+                self.keyring_backend_kind,
+            );
+            let auth_dot_json = match storage.load() {
+                Ok(Some(auth)) => auth,
+                Ok(None) => return None,
+                Err(error) => {
+                    tracing::warn!(account = name, %error, "failed to load named account");
+                    return None;
+                }
+            };
+            let account_kind = match auth_dot_json.resolved_mode() {
+                AuthMode::ApiKey => OpenAiAccountKind::ApiKey,
+                AuthMode::Chatgpt => OpenAiAccountKind::OAuth,
+                _ => return None,
+            };
+            if &account_kind != expected_kind
+                || named_accounts::validate_workspace(
+                    &auth_dot_json,
+                    forced_chatgpt_workspace_id.as_deref(),
+                )
+                .is_err()
+            {
+                return None;
+            }
+            let auth = XkodrAuth::from_auth_dot_json(
+                &account_home,
+                auth_dot_json,
+                self.auth_credentials_store_mode,
+                self.chatgpt_base_url.as_deref(),
+                self.keyring_backend_kind,
+                self.agent_identity_authapi_base_url.as_deref(),
+                self.auth_route_config.as_ref(),
+            )
+            .await
+            .ok()?;
+            return Some(auth);
+        }
         let auth = load_auth(
             &self.xkodr_home,
             self.enable_xkodr_api_key_env,

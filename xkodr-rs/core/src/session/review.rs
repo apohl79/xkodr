@@ -96,6 +96,14 @@ pub(super) async fn spawn_review_thread(
         review_turn_id.clone(),
     ));
     extension_data.insert(parent_turn_context.turn_skills.snapshot.clone());
+    if let Some(selection) = parent_turn_context
+        .extension_data
+        .get::<super::provider_accounts::ProviderAccountSelectionChanged>()
+    {
+        extension_data.insert(super::provider_accounts::ProviderAccountSelectionChanged(
+            selection.0.clone(),
+        ));
+    }
 
     let review_turn_context = TurnContext {
         sub_id: review_turn_id.clone(),

@@ -472,7 +472,7 @@ impl ModelClient {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_model_provider(
+    pub fn from_model_provider(
         model_provider: SharedModelProvider,
         provider_id: String,
         agent_identity_policy: AgentIdentityAuthPolicy,

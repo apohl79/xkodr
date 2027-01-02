@@ -74,9 +74,8 @@ pub(super) async fn run_remote_compact_attempt(
     let mut network_retries = 0;
     loop {
         let result = sess
-            .services
-            .model_client
-            .load()
+            .model_client_for_turn(turn_context)
+            .await
             .compact_conversation_history(
                 &prompt,
                 &turn_context.model_info,
@@ -84,7 +83,10 @@ pub(super) async fn run_remote_compact_attempt(
                 CompactConversationRequestSettings {
                     effort: turn_context.reasoning_effort.clone(),
                     summary: turn_context.reasoning_summary,
-                    service_tier: if sess.services.auth_manager.auth_mode()
+                    service_tier: if turn_context
+                        .auth_manager
+                        .as_ref()
+                        .and_then(|manager| manager.auth_mode())
                         == Some(AuthMode::ApiKey)
                     {
                         None

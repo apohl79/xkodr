@@ -5,4 +5,4 @@ import type { ReasoningEffort } from "../ReasoningEffort";
 import type { ManagedModelSettings } from "./ManagedModelSettings";
 import type { ManagedProviderAccount } from "./ManagedProviderAccount";
 
-export type ManagedProviderSettings = { id: string, displayName: string, defaultModel: string, fastModel: string, defaultReasoningEffort: ReasoningEffort, apiKeyConfigured: boolean, oauthSupported: boolean, oauthConfigured: boolean, accounts: Array<ManagedProviderAccount>, models: Array<ManagedModelSettings>, };
+export type ManagedProviderSettings = { id: string, displayName: string, defaultModel: string, fastModel: string, defaultReasoningEffort: ReasoningEffort, apiKeyConfigured: boolean, oauthSupported: boolean, oauthConfigured: boolean, sessionAccountSelectionSupported: boolean, accounts: Array<ManagedProviderAccount>, models: Array<ManagedModelSettings>, };

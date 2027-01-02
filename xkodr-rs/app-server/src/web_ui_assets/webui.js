@@ -582,8 +582,31 @@
     menu.replaceChildren();
     if (kind === "account") {
       const list = document.createElement("div");
+      let scope = "session";
       const drawAccounts = () => {
         list.replaceChildren();
+        const scopeHeading = document.createElement("div");
+        scopeHeading.className = "menu-empty account-scope-heading";
+        scopeHeading.textContent = "Apply account to";
+        list.append(scopeHeading);
+        const scopeOptions = document.createElement("div");
+        scopeOptions.className = "account-scope";
+        scopeOptions.setAttribute("role", "group");
+        scopeOptions.setAttribute("aria-label", "Account scope");
+        for (const [value, label] of [["session", "This session"], ["shared", "All sessions"]]) {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.role = "menuitemradio";
+          option.textContent = label;
+          option.setAttribute("aria-checked", String(scope === value));
+          option.addEventListener("click", () => {
+            scope = value;
+            drawAccounts();
+            list.querySelector(".account-scope [aria-checked='true']")?.focus({ preventScroll: true });
+          });
+          scopeOptions.append(option);
+        }
+        list.append(scopeOptions);
         if (composerState.accountError) {
           const error = document.createElement("div");
           error.className = "menu-empty";
@@ -593,23 +616,45 @@
         }
         for (const provider of composerState.accountProviders || []) {
           if (!provider.accounts?.length) continue;
+          if (scope === "session" && provider.sessionAccountSelectionSupported === false) continue;
           const heading = document.createElement("div");
           heading.className = "menu-empty";
           heading.textContent = provider.displayName || provider.id;
           list.append(heading);
+          if (scope === "session") {
+            const defaultItem = document.createElement("button");
+            defaultItem.type = "button";
+            defaultItem.role = "menuitem";
+            defaultItem.textContent = "Use shared default";
+            defaultItem.addEventListener("click", () => {
+              pendingActions.push({ type: "clearSessionAccount", providerId: provider.id });
+              closeMenu();
+              flushDraft();
+              input.focus();
+            });
+            list.append(defaultItem);
+          }
           for (const account of provider.accounts) {
+            const sessionActive = Boolean(account.sessionActive);
+            const sharedActive = Boolean(account.active);
+            const active = scope === "session" ? sessionActive : sharedActive;
+            const activeLabels = [
+              sessionActive ? "This session" : null,
+              sharedActive ? "Shared" : null,
+            ].filter(Boolean);
             const item = document.createElement("button");
             item.type = "button";
             item.role = "menuitemradio";
-            item.textContent = `${account.name} · ${account.kind === "oauth" ? "OAuth" : "API key"}${account.active ? " · Active" : ""}`;
-            item.setAttribute("aria-checked", String(account.active));
+            item.textContent = `${account.name} · ${account.kind === "oauth" ? "OAuth" : "API key"}${activeLabels.length ? ` · Active: ${activeLabels.join(" + ")}` : ""}`;
+            item.setAttribute("aria-checked", String(active));
             item.addEventListener("click", () => {
-              if (!account.active) {
+              if (scope === "session" || !sharedActive) {
                 pendingActions.push({
                   type: "selectAccount",
                   providerId: provider.id,
                   accountId: account.id,
                   kind: account.kind,
+                  scope,
                 });
               }
               closeMenu();

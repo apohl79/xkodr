@@ -16,6 +16,15 @@
     },
     "providerId": {
       "type": "string"
+    },
+    "threadId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "useShared": {
+      "type": "boolean"
     }
   },
   "definitions": {

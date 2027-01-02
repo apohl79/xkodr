@@ -1,4 +1,5 @@
 use std::fmt;
+use std::io;
 use std::sync::Arc;
 
 use xkodr_login::AuthManager;
@@ -10,6 +11,7 @@ use xkodr_protocol::error::Result;
 pub(crate) struct ProviderApiKeySource {
     provider_id: Option<String>,
     credential_store: Option<ProviderCredentialStore>,
+    account_name: Option<String>,
     fixed_api_key: Option<Option<String>>,
 }
 
@@ -22,6 +24,7 @@ impl fmt::Debug for ProviderApiKeySource {
                 "credential_store_configured",
                 &self.credential_store.is_some(),
             )
+            .field("account_name", &self.account_name)
             .field("fixed_api_key_configured", &self.fixed_api_key.is_some())
             .finish()
     }
@@ -36,13 +39,36 @@ impl ProviderApiKeySource {
         Self {
             provider_id,
             credential_store,
+            account_name: None,
             fixed_api_key: None,
         }
+    }
+
+    pub(crate) fn for_account(mut self, account_name: String) -> Self {
+        self.account_name = Some(account_name);
+        self
     }
 
     pub(crate) fn resolve(&self, provider: &ModelProviderInfo) -> Result<Option<String>> {
         if let Some(api_key) = &self.fixed_api_key {
             return Ok(api_key.clone());
+        }
+        if let Some(account_name) = &self.account_name {
+            let (Some(provider_id), Some(credential_store)) =
+                (&self.provider_id, &self.credential_store)
+            else {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "provider account is unavailable",
+                )
+                .into());
+            };
+            return credential_store
+                .named_api_key(provider_id, account_name)?
+                .map(Some)
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::NotFound, "provider account not found").into()
+                });
         }
         if let (Some(provider_id), Some(credential_store)) =
             (&self.provider_id, &self.credential_store)

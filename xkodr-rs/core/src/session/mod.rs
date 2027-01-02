@@ -184,6 +184,7 @@ mod model_router_availability;
 pub(crate) mod model_router_script_context;
 mod model_router_usage;
 pub(crate) mod multi_agents;
+pub(crate) mod provider_accounts;
 mod remote_activity;
 mod rename_session;
 mod review;
@@ -760,6 +761,8 @@ impl Session {
             get_service_tier(config.service_tier.clone(), fast_mode_enabled, &model_info)
         };
         let session_configuration = SessionConfiguration {
+            provider_account_selections: BTreeMap::new(),
+            provider_account_selection_changed: false,
             provider: config.model_provider.clone(),
             collaboration_mode,
             model_reasoning_summary: config.model_reasoning_summary,

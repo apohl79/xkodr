@@ -531,7 +531,10 @@ pub struct ModelProviderCapabilitiesReadResponse {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]
-pub struct ModelManagerReadParams {}
+pub struct ModelManagerReadParams {
+    #[ts(optional = nullable)]
+    pub thread_id: Option<String>,
+}
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
@@ -552,6 +555,7 @@ pub struct ManagedProviderSettings {
     pub api_key_configured: bool,
     pub oauth_supported: bool,
     pub oauth_configured: bool,
+    pub session_account_selection_supported: bool,
     pub accounts: Vec<ManagedProviderAccount>,
     pub models: Vec<ManagedModelSettings>,
 }
@@ -564,6 +568,7 @@ pub struct ManagedProviderAccount {
     pub name: String,
     pub kind: ManagedProviderAccountKind,
     pub active: bool,
+    pub session_active: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, JsonSchema, TS)]
@@ -581,6 +586,10 @@ pub struct ModelProviderAccountSelectParams {
     pub provider_id: String,
     pub account_id: String,
     pub kind: ManagedProviderAccountKind,
+    #[ts(optional = nullable)]
+    pub thread_id: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_shared: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, JsonSchema, TS)]

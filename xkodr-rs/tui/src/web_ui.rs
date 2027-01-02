@@ -44,6 +44,12 @@ pub(crate) enum BrowserInput {
         #[serde(rename = "accountId")]
         account_id: String,
         kind: xkodr_app_server_protocol::ManagedProviderAccountKind,
+        #[serde(default)]
+        scope: AccountSelectionScope,
+    },
+    ClearSessionAccount {
+        #[serde(rename = "providerId")]
+        provider_id: String,
     },
     Paste {
         text: String,
@@ -109,6 +115,14 @@ pub(crate) enum BrowserInput {
     },
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum AccountSelectionScope {
+    Session,
+    #[default]
+    Shared,
+}
+
 impl BrowserInput {
     fn terminal_event(&self) -> Option<TuiEvent> {
         match self {
@@ -125,6 +139,7 @@ impl BrowserInput {
             | Self::RefreshModels
             | Self::RefreshAccounts
             | Self::SelectAccount { .. }
+            | Self::ClearSessionAccount { .. }
             | Self::Image { .. }
             | Self::ImageRequest { .. }
             | Self::AttachmentImageRequest { .. }

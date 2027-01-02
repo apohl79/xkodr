@@ -138,10 +138,14 @@ pub(crate) async fn run_turn(
 ) -> XkodrResult<Option<String>> {
     let mut client_session = match prewarmed_client_session {
         Some(client_session)
-            if client_session.is_configured_for(
-                &turn_context.config.model_provider_id,
-                turn_context.provider.info(),
-            ) =>
+            if turn_context
+                .extension_data
+                .get::<super::provider_accounts::ProviderAccountSelectionChanged>()
+                .is_none()
+                && client_session.is_configured_for(
+                    &turn_context.config.model_provider_id,
+                    turn_context.provider.info(),
+                ) =>
         {
             client_session
         }

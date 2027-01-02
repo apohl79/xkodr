@@ -5,8 +5,10 @@ pub(crate) use xkodr_core_environment::TurnEnvironment;
 use xkodr_core_skills::HostSkillsSnapshot;
 pub use xkodr_core_turn_context::TurnContext;
 pub(crate) use xkodr_core_turn_context::TurnSkillsContext;
+use xkodr_login::OpenAiAccountKind;
 use xkodr_model_provider::SharedModelProvider;
 use xkodr_model_provider::create_model_provider_for_configured_id;
+use xkodr_model_provider::create_model_provider_for_configured_id_with_account;
 
 pub(super) enum TurnMultiAgentRuntime {
     ResolveAndStore,
@@ -132,11 +134,27 @@ impl Session {
         );
         let session_source = session_configuration.session_source.clone();
         let auth_manager_for_context = auth_manager.clone();
-        let provider_for_context = create_turn_model_provider(
-            per_turn_config.model_provider_id.clone(),
-            per_turn_config.model_provider.clone(),
-            auth_manager,
-        );
+        let provider_for_context = match session_configuration
+            .provider_account_selections
+            .get(&per_turn_config.model_provider_id)
+        {
+            Some((account_id, kind)) => create_model_provider_for_configured_id_with_account(
+                per_turn_config.model_provider_id.clone(),
+                per_turn_config.model_provider.clone(),
+                auth_manager,
+                account_id.clone(),
+                match kind.as_str() {
+                    "oauth" => OpenAiAccountKind::OAuth,
+                    "apiKey" => OpenAiAccountKind::ApiKey,
+                    _ => unreachable!("provider account kind is validated before use"),
+                },
+            ),
+            None => create_turn_model_provider(
+                per_turn_config.model_provider_id.clone(),
+                per_turn_config.model_provider.clone(),
+                auth_manager,
+            ),
+        };
         let session_telemetry_for_context = session_telemetry;
         let available_models = models_manager.try_list_models().unwrap_or_default();
         let mut per_turn_config = per_turn_config;
@@ -161,6 +179,11 @@ impl Session {
         let (current_date, timezone) = local_time_context();
         let extension_data = Arc::new(xkodr_extension_api::ExtensionData::new(sub_id.clone()));
         extension_data.insert(skills_snapshot.clone());
+        if session_configuration.provider_account_selection_changed {
+            extension_data.insert(super::provider_accounts::ProviderAccountSelectionChanged(
+                session_configuration.provider_account_selections.clone(),
+            ));
+        }
         TurnContext {
             sub_id,
             trace_id: current_span_trace_id(),
@@ -373,6 +396,39 @@ impl Session {
             sub_id,
             skills_snapshot,
         );
+        if turn_context.config.model_provider_id == "openai"
+            && let Some((account_id, kind)) = session_configuration
+                .provider_account_selections
+                .get("openai")
+        {
+            let kind = match kind.as_str() {
+                "oauth" => OpenAiAccountKind::OAuth,
+                "apiKey" => OpenAiAccountKind::ApiKey,
+                _ => unreachable!("provider account kind is validated before use"),
+            };
+            let scoped_manager = match self
+                .services
+                .auth_manager
+                .auth_manager_for_named_account(account_id, kind.clone())
+                .await
+            {
+                Ok(manager) => Some(manager),
+                Err(error) => {
+                    warn!(%error, "failed to resolve session OpenAI account");
+                    None
+                }
+            };
+            let mut provider_info = turn_context.config.model_provider.clone();
+            provider_info.auth = None;
+            turn_context.provider = create_model_provider_for_configured_id_with_account(
+                turn_context.config.model_provider_id.clone(),
+                provider_info,
+                scoped_manager.clone(),
+                account_id.clone(),
+                kind,
+            );
+            turn_context.auth_manager = scoped_manager;
+        }
 
         if let Some(final_schema) = final_output_json_schema {
             turn_context.final_output_json_schema = final_schema;

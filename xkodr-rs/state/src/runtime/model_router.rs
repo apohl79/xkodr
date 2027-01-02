@@ -10,6 +10,59 @@ const SECONDS_PER_DAY: i64 = 86_400;
 const SECONDS_PER_DAY_USIZE: usize = 86_400;
 
 impl StateRuntime {
+    /// Reads the persisted provider account selections for a thread.
+    pub async fn thread_provider_account_selections(
+        &self,
+        thread_id: &str,
+    ) -> anyhow::Result<BTreeMap<String, (String, String)>> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT provider_id, account_id, account_kind FROM thread_provider_account_selections \
+             WHERE thread_id = ? ORDER BY provider_id",
+        )
+        .bind(thread_id)
+        .fetch_all(self.pool.as_ref())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(provider_id, account_id, account_kind)| {
+                (provider_id, (account_id, account_kind))
+            })
+            .collect())
+    }
+
+    /// Replaces or clears one persisted provider account selection for a thread.
+    pub async fn set_thread_provider_account_selection(
+        &self,
+        thread_id: &str,
+        provider_id: &str,
+        selection: Option<(&str, &str)>,
+    ) -> anyhow::Result<()> {
+        if let Some((account_id, account_kind)) = selection {
+            sqlx::query(
+                "INSERT INTO thread_provider_account_selections \
+                 (thread_id, provider_id, account_id, account_kind) VALUES (?, ?, ?, ?) \
+                 ON CONFLICT(thread_id, provider_id) DO UPDATE SET \
+                    account_id = excluded.account_id, account_kind = excluded.account_kind",
+            )
+            .bind(thread_id)
+            .bind(provider_id)
+            .bind(account_id)
+            .bind(account_kind)
+            .execute(self.pool.as_ref())
+            .await?;
+        } else {
+            sqlx::query(
+                "DELETE FROM thread_provider_account_selections \
+                 WHERE thread_id = ? AND provider_id = ?",
+            )
+            .bind(thread_id)
+            .bind(provider_id)
+            .execute(self.pool.as_ref())
+            .await?;
+        }
+        Ok(())
+    }
+
     /// Reads the persisted router-mode override for a thread.
     pub async fn model_router_session_mode(
         &self,

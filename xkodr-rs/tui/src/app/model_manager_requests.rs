@@ -137,6 +137,8 @@ impl App {
                                 provider_id,
                                 account_id,
                                 kind,
+                                thread_id: None,
+                                use_shared: false,
                             },
                         },
                     )
@@ -207,7 +209,7 @@ async fn read_model_manager(
     request_handle
         .request_typed(ClientRequest::ModelManagerRead {
             request_id,
-            params: ModelManagerReadParams {},
+            params: ModelManagerReadParams { thread_id: None },
         })
         .await
         .wrap_err("modelManager/read failed in TUI")

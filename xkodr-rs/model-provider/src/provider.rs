@@ -8,8 +8,10 @@ use xkodr_api::ApiError;
 use xkodr_api::Provider;
 use xkodr_api::SharedAuthProvider;
 use xkodr_login::AuthManager;
+use xkodr_login::OpenAiAccountKind;
 use xkodr_login::XkodrAuth;
 use xkodr_model_provider_info::ModelProviderInfo;
+use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 use xkodr_model_provider_info::WireApi;
 use xkodr_models_manager::manager::ModelsEndpointClient;
 use xkodr_models_manager::manager::OpenAiModelsManager;
@@ -234,6 +236,85 @@ pub fn create_model_provider_for_configured_id(
     }
 }
 
+pub fn create_model_provider_for_configured_id_with_account(
+    provider_id: String,
+    provider_info: ModelProviderInfo,
+    auth_manager: Option<Arc<AuthManager>>,
+    account_id: String,
+    kind: OpenAiAccountKind,
+) -> SharedModelProvider {
+    if provider_info.is_amazon_bedrock() {
+        Arc::new(AccountSelectionErrorProvider {
+            info: provider_info,
+            auth_manager,
+        })
+    } else if provider_info.is_native_anthropic() {
+        Arc::new(AnthropicModelProvider::new_for_configured_id_with_account(
+            provider_id,
+            provider_info,
+            auth_manager,
+            account_id,
+            kind,
+        ))
+    } else {
+        Arc::new(ConfiguredModelProvider::new_for_configured_id_with_account(
+            provider_id,
+            provider_info,
+            auth_manager,
+            account_id,
+            kind,
+        ))
+    }
+}
+
+#[derive(Debug)]
+struct AccountSelectionErrorProvider {
+    info: ModelProviderInfo,
+    auth_manager: Option<Arc<AuthManager>>,
+}
+
+impl ModelProvider for AccountSelectionErrorProvider {
+    fn info(&self) -> &ModelProviderInfo {
+        &self.info
+    }
+
+    fn auth_manager(&self) -> Option<Arc<AuthManager>> {
+        self.auth_manager.clone()
+    }
+
+    fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>> {
+        Box::pin(async { None })
+    }
+
+    fn account_state(&self) -> ProviderAccountResult {
+        Ok(ProviderAccountState {
+            account: None,
+            requires_openai_auth: false,
+        })
+    }
+
+    fn api_auth(
+        &self,
+    ) -> ModelProviderFuture<'_, xkodr_protocol::error::Result<SharedAuthProvider>> {
+        Box::pin(async {
+            Err(XkodrErr::UnsupportedOperation(
+                "session account selection is not supported for Bedrock".to_string(),
+            ))
+        })
+    }
+
+    fn models_manager(
+        &self,
+        _xkodr_home: PathBuf,
+        config_model_catalog: Option<ModelsResponse>,
+    ) -> SharedModelsManager {
+        let model_catalog = config_model_catalog
+            .or_else(|| xkodr_models_manager::bundled_models_response().ok())
+            .unwrap_or_default();
+        Arc::new(StaticModelsManager::new(self.auth_manager(), model_catalog))
+    }
+}
+
 /// Reports whether a configured provider currently has usable runtime credentials.
 pub fn configured_provider_has_credentials(
     provider_id: &str,
@@ -255,8 +336,10 @@ pub fn configured_provider_has_credentials(
 #[derive(Clone, Debug)]
 pub(crate) struct ConfiguredModelProvider {
     info: ModelProviderInfo,
+    provider_id: Option<String>,
     auth_manager: Option<Arc<AuthManager>>,
     api_key_source: ProviderApiKeySource,
+    account_override: Option<(String, OpenAiAccountKind)>,
 }
 
 impl ConfiguredModelProvider {
@@ -280,13 +363,30 @@ impl ConfiguredModelProvider {
         provider_info: ModelProviderInfo,
         auth_manager: Option<Arc<AuthManager>>,
     ) -> Self {
-        let api_key_source = ProviderApiKeySource::new(provider_id, auth_manager.as_ref());
+        let api_key_source = ProviderApiKeySource::new(provider_id.clone(), auth_manager.as_ref());
         let auth_manager = auth_manager_for_provider(auth_manager, &provider_info);
         Self {
             info: provider_info,
+            provider_id,
             auth_manager,
             api_key_source,
+            account_override: None,
         }
+    }
+
+    pub(crate) fn new_for_configured_id_with_account(
+        provider_id: String,
+        provider_info: ModelProviderInfo,
+        auth_manager: Option<Arc<AuthManager>>,
+        account_id: String,
+        kind: OpenAiAccountKind,
+    ) -> Self {
+        let mut provider = Self::new_for_configured_id(provider_id, provider_info, auth_manager);
+        if kind == OpenAiAccountKind::ApiKey {
+            provider.api_key_source = provider.api_key_source.for_account(account_id.clone());
+        }
+        provider.account_override = Some((account_id, kind));
+        provider
     }
 
     pub(crate) fn provider_api_key(&self) -> xkodr_protocol::error::Result<Option<String>> {
@@ -298,6 +398,29 @@ impl ConfiguredModelProvider {
             Some(api_key) => Ok(Some(api_key)),
             None => self.info.api_key(),
         }
+    }
+
+    async fn selected_openai_auth(
+        &self,
+    ) -> xkodr_protocol::error::Result<Option<(Arc<AuthManager>, XkodrAuth)>> {
+        let Some((account_id, kind)) = &self.account_override else {
+            return Ok(None);
+        };
+        if self.provider_id.as_deref() != Some(OPENAI_PROVIDER_ID) {
+            return Ok(None);
+        }
+        let auth_manager = self.auth_manager.as_ref().ok_or_else(|| {
+            XkodrErr::Io(std::io::Error::other("account auth manager is unavailable"))
+        })?;
+        let scoped_auth_manager = auth_manager
+            .auth_manager_for_named_account(account_id, kind.clone())
+            .await
+            .map_err(XkodrErr::Io)?;
+        let auth = scoped_auth_manager
+            .auth()
+            .await
+            .ok_or_else(|| XkodrErr::Io(std::io::Error::other("selected account has no auth")))?;
+        Ok(Some((scoped_auth_manager, auth)))
     }
 }
 
@@ -319,6 +442,16 @@ impl ModelProvider for ConfiguredModelProvider {
 
     fn auth(&self) -> ModelProviderFuture<'_, Option<XkodrAuth>> {
         Box::pin(async move {
+            if self.provider_id.as_deref() == Some(OPENAI_PROVIDER_ID)
+                && self.account_override.is_some()
+            {
+                return self
+                    .selected_openai_auth()
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|(_, auth)| auth);
+            }
             match self.auth_manager.as_ref() {
                 Some(auth_manager) => auth_manager.auth().await,
                 None => None,
@@ -326,17 +459,99 @@ impl ModelProvider for ConfiguredModelProvider {
         })
     }
 
+    fn api_provider(&self) -> ModelProviderFuture<'_, xkodr_protocol::error::Result<Provider>> {
+        Box::pin(async move {
+            if self.account_override.is_some()
+                && self.provider_id.as_deref() == Some(OPENAI_PROVIDER_ID)
+            {
+                let (_, auth) = self.selected_openai_auth().await?.ok_or_else(|| {
+                    XkodrErr::Io(std::io::Error::other("selected account missing"))
+                })?;
+                let mut provider = self.info().clone();
+                provider.env_key = None;
+                provider.experimental_bearer_token = None;
+                provider.auth = None;
+                return provider.to_api_provider(Some(auth.auth_mode()));
+            }
+            if let Some((_, OpenAiAccountKind::ApiKey)) = &self.account_override {
+                self.required_provider_api_key()?;
+                let mut provider = self.info().clone();
+                provider.env_key = None;
+                provider.experimental_bearer_token = None;
+                provider.auth = None;
+                return provider.to_api_provider(Some(xkodr_protocol::auth::AuthMode::ApiKey));
+            }
+            let auth = self.auth().await;
+            self.info()
+                .to_api_provider(auth.as_ref().map(XkodrAuth::auth_mode))
+        })
+    }
+
     fn api_auth(
         &self,
     ) -> ModelProviderFuture<'_, xkodr_protocol::error::Result<SharedAuthProvider>> {
         Box::pin(async move {
+            if self.provider_id.as_deref() == Some(OPENAI_PROVIDER_ID)
+                && self.account_override.is_some()
+            {
+                let (_, auth) = self.selected_openai_auth().await?.ok_or_else(|| {
+                    XkodrErr::Io(std::io::Error::other("selected account missing"))
+                })?;
+                let mut provider = self.info().clone();
+                provider.env_key = None;
+                provider.experimental_bearer_token = None;
+                provider.auth = None;
+                return resolve_provider_auth(Some(&auth), &provider);
+            }
             let auth = self.auth().await;
             let api_key = self.required_provider_api_key()?;
             resolve_provider_auth_with_api_key(auth.as_ref(), self.info(), api_key)
         })
     }
 
+    fn api_auth_for_scope(
+        &self,
+        scope: ProviderAuthScope,
+    ) -> ModelProviderFuture<'_, xkodr_protocol::error::Result<ResolvedProviderAuth>> {
+        Box::pin(async move {
+            if self.provider_id.as_deref() == Some(OPENAI_PROVIDER_ID)
+                && self.account_override.is_some()
+            {
+                let (auth_manager, auth) = self.selected_openai_auth().await?.ok_or_else(|| {
+                    XkodrErr::Io(std::io::Error::other("selected account missing"))
+                })?;
+                let mut provider = self.info().clone();
+                provider.env_key = None;
+                provider.experimental_bearer_token = None;
+                provider.auth = None;
+                return resolve_provider_auth_for_scope(
+                    Some(auth_manager),
+                    Some(&auth),
+                    &provider,
+                    scope,
+                )
+                .await;
+            }
+            if self.account_override.is_some() || !provider_uses_first_party_auth_path(self.info())
+            {
+                return self.api_auth().await.map(ResolvedProviderAuth::new);
+            }
+            let auth = self.auth().await;
+            resolve_provider_auth_for_scope(self.auth_manager(), auth.as_ref(), self.info(), scope)
+                .await
+        })
+    }
+
     fn account_state(&self) -> ProviderAccountResult {
+        if let Some((_, kind)) = &self.account_override
+            && self.provider_id.as_deref() == Some(OPENAI_PROVIDER_ID)
+        {
+            return Ok(ProviderAccountState {
+                account: matches!(kind, OpenAiAccountKind::ApiKey)
+                    .then_some(ProviderAccount::ApiKey),
+                requires_openai_auth: self.info.requires_openai_auth,
+            });
+        }
         let account = if self.info.requires_openai_auth {
             self.auth_manager
                 .as_ref()

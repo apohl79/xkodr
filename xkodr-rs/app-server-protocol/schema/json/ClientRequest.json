@@ -5406,7 +5406,15 @@
       }
     },
     "ModelManagerReadParams": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "ModelManagerUpdateParams": {
       "oneOf": [
@@ -5503,6 +5511,15 @@
         },
         "providerId": {
           "type": "string"
+        },
+        "threadId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "useShared": {
+          "type": "boolean"
         }
       }
     },

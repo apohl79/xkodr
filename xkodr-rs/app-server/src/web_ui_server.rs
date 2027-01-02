@@ -467,12 +467,18 @@ async fn browser_socket(mut socket: WebSocket, state: Arc<SessionState>) {
                             browser.hidden = input["hidden"] == true;
                             continue;
                         }
-                        let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "refreshAccounts" | "selectAccount" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
+                        let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "refreshAccounts" | "selectAccount" | "clearSessionAccount" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
                         if !valid || !state.producer_connected.load(Ordering::SeqCst) { break; }
                         if input["type"] == "selectAccount"
                             && (!input["providerId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 128)
                                 || !input["accountId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 1024)
-                                || !matches!(input["kind"].as_str(), Some("apiKey" | "oauth")))
+                                || !matches!(input["kind"].as_str(), Some("apiKey" | "oauth"))
+                                || !(input.get("scope").is_none() || matches!(input["scope"].as_str(), Some("session" | "shared"))))
+                        {
+                            break;
+                        }
+                        if input["type"] == "clearSessionAccount"
+                            && !input["providerId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 128)
                         {
                             break;
                         }

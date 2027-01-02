@@ -24,12 +24,14 @@ use xkodr_app_server_protocol::ModelProviderOauthDeleteParams;
 use xkodr_app_server_protocol::ModelProviderOauthDeleteResponse;
 use xkodr_app_server_protocol::ModelProviderOauthStartParams;
 use xkodr_app_server_protocol::ModelProviderOauthStartResponse;
+use xkodr_core::ThreadManager;
 use xkodr_core::config::Config;
 use xkodr_login::AuthManager;
 use xkodr_login::OpenAiAccountKind;
 use xkodr_login::ProviderCredentialStore;
 use xkodr_login::XkodrAuth;
 use xkodr_login::login_with_api_key;
+use xkodr_model_provider_info::AMAZON_BEDROCK_PROVIDER_ID;
 use xkodr_model_provider_info::ANTHROPIC_PROVIDER_ID;
 use xkodr_model_provider_info::OPENAI_PROVIDER_ID;
 use xkodr_models_manager::instructions::load_prompt_override;
@@ -41,6 +43,7 @@ use xkodr_models_manager::registry::ManagedModel;
 use xkodr_models_manager::registry::ModelRegistry;
 use xkodr_models_manager::registry::ProviderModelConfig;
 use xkodr_models_manager::registry::SharedModelRegistry;
+use xkodr_protocol::ThreadId;
 use xkodr_protocol::config_types::ForcedLoginMethod;
 use xkodr_protocol::openai_models::ReasoningEffort;
 use xkodr_protocol::openai_models::ReasoningEffortPreset;
@@ -73,6 +76,7 @@ pub(crate) struct ModelManagerRequestProcessor {
     auth_manager: Arc<AuthManager>,
     registry: SharedModelRegistry,
     models_manager: SharedModelsManager,
+    thread_manager: Arc<ThreadManager>,
     credentials: ProviderCredentialStore,
     anthropic_oauth_login_state: Arc<Mutex<AnthropicOauthLoginState>>,
     anthropic_oauth_operation_lock: Arc<AsyncMutex<()>>,
@@ -83,6 +87,7 @@ impl ModelManagerRequestProcessor {
         config: Arc<Config>,
         auth_manager: Arc<AuthManager>,
         models_manager: SharedModelsManager,
+        thread_manager: Arc<ThreadManager>,
     ) -> Self {
         Self {
             registry: config.model_registry.clone(),
@@ -92,10 +97,28 @@ impl ModelManagerRequestProcessor {
             config,
             auth_manager,
             models_manager,
+            thread_manager,
         }
     }
 
-    pub(crate) fn read(&self) -> Result<ModelManagerReadResponse, JSONRPCErrorError> {
+    pub(crate) async fn read(
+        &self,
+        params: xkodr_app_server_protocol::ModelManagerReadParams,
+    ) -> Result<ModelManagerReadResponse, JSONRPCErrorError> {
+        let session_selections = if let Some(thread_id) = params.thread_id.as_deref() {
+            let thread_id =
+                ThreadId::from_string(thread_id).map_err(|_| invalid_params("invalid threadId"))?;
+            Some(
+                self.thread_manager
+                    .get_thread(thread_id)
+                    .await
+                    .map_err(|_| invalid_params("thread not found"))?
+                    .provider_account_selections()
+                    .await,
+            )
+        } else {
+            None
+        };
         let mut registry = self.registry.snapshot();
         let remote_models = self.models_manager.try_get_raw_remote_models().ok();
         // Configured third-party providers may not have been persisted in the
@@ -177,6 +200,22 @@ impl ModelManagerRequestProcessor {
                     }
                 })
                 .collect();
+            let mut accounts = self.provider_accounts(&provider_id)?;
+            if let Some(selections) = &session_selections {
+                if let Some((account_id, kind)) = selections.get(&provider_id) {
+                    for account in &mut accounts {
+                        account.session_active = account.id == *account_id
+                            && match account.kind {
+                                ManagedProviderAccountKind::ApiKey => kind == "apiKey",
+                                ManagedProviderAccountKind::Oauth => kind == "oauth",
+                            };
+                    }
+                } else {
+                    for account in &mut accounts {
+                        account.session_active = account.active;
+                    }
+                }
+            }
             providers.push(ManagedProviderSettings {
                 id: provider_id.clone(),
                 display_name: provider.display_name,
@@ -186,7 +225,13 @@ impl ModelManagerRequestProcessor {
                 api_key_configured,
                 oauth_supported,
                 oauth_configured,
-                accounts: self.provider_accounts(&provider_id)?,
+                session_account_selection_supported: provider_id != AMAZON_BEDROCK_PROVIDER_ID
+                    && !self
+                        .config
+                        .model_providers
+                        .get(&provider_id)
+                        .is_some_and(|provider_info| provider_info.is_amazon_bedrock()),
+                accounts,
                 models,
             });
         }
@@ -202,7 +247,22 @@ impl ModelManagerRequestProcessor {
                 .map_err(credential_error)?,
             oauth_supported: false,
             oauth_configured: false,
-            accounts: self.provider_accounts(&deepgram_provider_id)?,
+            session_account_selection_supported: false,
+            accounts: {
+                let mut accounts = self.provider_accounts(&deepgram_provider_id)?;
+                if let Some(selections) = &session_selections {
+                    if let Some((account_id, kind)) = selections.get(&deepgram_provider_id) {
+                        for account in &mut accounts {
+                            account.session_active = account.id == *account_id && kind == "apiKey";
+                        }
+                    } else {
+                        for account in &mut accounts {
+                            account.session_active = account.active;
+                        }
+                    }
+                }
+                accounts
+            },
             models: Vec::new(),
         });
         Ok(ModelManagerReadResponse { providers })
@@ -351,6 +411,7 @@ impl ModelManagerRequestProcessor {
                             id: account.name.clone(),
                             name: account.name,
                             active: account.active,
+                            session_active: false,
                             kind: ManagedProviderAccountKind::ApiKey,
                         })
                         .collect()
@@ -368,6 +429,7 @@ impl ModelManagerRequestProcessor {
                             id: account.name.clone(),
                             name: account.name,
                             active: account.active,
+                            session_active: false,
                             kind: match account.kind {
                                 OpenAiAccountKind::ApiKey => ManagedProviderAccountKind::ApiKey,
                                 OpenAiAccountKind::OAuth => ManagedProviderAccountKind::Oauth,
@@ -394,6 +456,7 @@ impl ModelManagerRequestProcessor {
                 name: account.name,
                 kind: ManagedProviderAccountKind::ApiKey,
                 active: account.active && !oauth_active,
+                session_active: false,
             })
             .collect();
         accounts.extend(oauth.into_iter().map(|account| ManagedProviderAccount {
@@ -401,6 +464,7 @@ impl ModelManagerRequestProcessor {
             name: account.name,
             kind: ManagedProviderAccountKind::Oauth,
             active: account.active,
+            session_active: false,
         }));
         Ok(accounts)
     }
@@ -409,12 +473,82 @@ impl ModelManagerRequestProcessor {
         &self,
         params: ModelProviderAccountSelectParams,
     ) -> Result<ModelProviderAccountSelectResponse, JSONRPCErrorError> {
+        if params.use_shared {
+            let thread_id = params
+                .thread_id
+                .as_deref()
+                .ok_or_else(|| invalid_params("threadId is required to clear a session account"))?;
+            let thread_id =
+                ThreadId::from_string(thread_id).map_err(|_| invalid_params("invalid threadId"))?;
+            let thread = self
+                .thread_manager
+                .get_thread(thread_id)
+                .await
+                .map_err(|_| invalid_params("thread not found"))?;
+            thread
+                .set_provider_account_selection(&params.provider_id, None)
+                .await
+                .map_err(|error| internal_error(error.to_string()))?;
+            return Ok(ModelProviderAccountSelectResponse {});
+        }
         if !self
             .provider_accounts(&params.provider_id)?
             .iter()
             .any(|account| account.id == params.account_id && account.kind == params.kind)
         {
             return Err(invalid_params("account not found for provider and kind"));
+        }
+        if matches!(
+            (self.config.forced_login_method, params.kind),
+            (
+                Some(ForcedLoginMethod::Chatgpt),
+                ManagedProviderAccountKind::ApiKey
+            ) | (
+                Some(ForcedLoginMethod::Api),
+                ManagedProviderAccountKind::Oauth
+            )
+        ) && params.provider_id == OPENAI_PROVIDER_ID
+        {
+            return Err(invalid_params(
+                "account type is disabled by the forced login method",
+            ));
+        }
+        if let Some(thread_id) = params.thread_id.as_deref() {
+            if params.provider_id == self.deepgram_credential_provider_id() {
+                return Err(invalid_params(
+                    "session account selection is not supported for Deepgram",
+                ));
+            }
+            if params.provider_id == AMAZON_BEDROCK_PROVIDER_ID
+                || self
+                    .config
+                    .model_providers
+                    .get(&params.provider_id)
+                    .is_some_and(|provider_info| provider_info.is_amazon_bedrock())
+            {
+                return Err(invalid_params(
+                    "session account selection is not supported for Amazon Bedrock",
+                ));
+            }
+            let thread_id =
+                ThreadId::from_string(thread_id).map_err(|_| invalid_params("invalid threadId"))?;
+            let thread = self
+                .thread_manager
+                .get_thread(thread_id)
+                .await
+                .map_err(|_| invalid_params("thread not found"))?;
+            let kind = match params.kind {
+                ManagedProviderAccountKind::ApiKey => "apiKey",
+                ManagedProviderAccountKind::Oauth => "oauth",
+            };
+            thread
+                .set_provider_account_selection(
+                    &params.provider_id,
+                    Some((&params.account_id, kind)),
+                )
+                .await
+                .map_err(|error| internal_error(error.to_string()))?;
+            return Ok(ModelProviderAccountSelectResponse {});
         }
         let _guard = self.anthropic_oauth_operation_lock.lock().await;
         if params.provider_id == ANTHROPIC_PROVIDER_ID {
@@ -427,20 +561,6 @@ impl ModelManagerRequestProcessor {
             return Ok(ModelProviderAccountSelectResponse {});
         }
         if params.provider_id == OPENAI_PROVIDER_ID {
-            if matches!(
-                (self.config.forced_login_method, params.kind),
-                (
-                    Some(ForcedLoginMethod::Chatgpt),
-                    ManagedProviderAccountKind::ApiKey
-                ) | (
-                    Some(ForcedLoginMethod::Api),
-                    ManagedProviderAccountKind::Oauth
-                )
-            ) {
-                return Err(invalid_params(
-                    "account type is disabled by the forced login method",
-                ));
-            }
             self.auth_manager
                 .switch_account(
                     &params.account_id,

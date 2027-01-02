@@ -459,6 +459,7 @@ impl MessageProcessor {
             Arc::clone(&config),
             auth_manager.clone(),
             models_manager.clone(),
+            Arc::clone(&thread_manager),
         );
         let model_router_report_processor =
             ModelRouterReportRequestProcessor::new(state_db.clone());
@@ -1058,9 +1059,10 @@ impl MessageProcessor {
                 .model_provider_capabilities_read()
                 .await
                 .map(|response| Some(response.into())),
-            ClientRequest::ModelManagerRead { params: _, .. } => self
+            ClientRequest::ModelManagerRead { params, .. } => self
                 .model_manager_processor
-                .read()
+                .read(params)
+                .await
                 .map(|response| Some(response.into())),
             ClientRequest::ModelManagerUpdate { params, .. } => self
                 .model_manager_processor
@@ -1117,7 +1119,10 @@ impl MessageProcessor {
                 .await
                 .map(|response| Some(response.into())),
             ClientRequest::ModelProviderAccountSelect { params, .. } => {
-                if params.provider_id == "openai" {
+                if params.provider_id == "openai"
+                    && params.thread_id.is_none()
+                    && !params.use_shared
+                {
                     self.account_processor.cancel_pending_login().await;
                 }
                 self.model_manager_processor

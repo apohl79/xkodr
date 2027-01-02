@@ -12,6 +12,7 @@ use serde_json::json;
 use xkodr_app_server_client::web_ui::WebUiFrame;
 use xkodr_app_server_client::web_ui::WebUiHistoryCell;
 use xkodr_app_server_protocol::ClientRequest;
+use xkodr_app_server_protocol::ManagedProviderAccountKind;
 use xkodr_app_server_protocol::ModelManagerReadParams;
 use xkodr_app_server_protocol::ModelManagerReadResponse;
 use xkodr_app_server_protocol::ModelProviderAccountSelectParams;
@@ -28,6 +29,7 @@ use crate::app_event::WebUiOpenMode;
 use crate::app_server_session::AppServerSession;
 use crate::chatwidget::BrowserStreamContent;
 use crate::tui::Tui;
+use crate::web_ui::AccountSelectionScope;
 use crate::web_ui::BrowserInput;
 use crate::web_ui::CachedHistoryCell;
 use crate::web_ui::FullImageResponse;
@@ -211,7 +213,9 @@ impl App {
                             "webui-account-read-{}",
                             uuid::Uuid::new_v4()
                         )),
-                        params: ModelManagerReadParams {},
+                        params: ModelManagerReadParams {
+                            thread_id: self.chat_widget.thread_id().map(|id| id.to_string()),
+                        },
                     })
                     .await;
                 if let Some(session) = &mut tui.web_ui {
@@ -232,6 +236,7 @@ impl App {
                 provider_id,
                 account_id,
                 kind,
+                scope,
             }) if !provider_id.is_empty()
                 && provider_id.len() <= 128
                 && !account_id.is_empty()
@@ -250,6 +255,16 @@ impl App {
                                     provider_id,
                                     account_id,
                                     kind,
+                                    use_shared: false,
+                                    thread_id: match scope {
+                                        AccountSelectionScope::Session => Some(
+                                            self.chat_widget
+                                                .thread_id()
+                                                .unwrap_or(thread_id)
+                                                .to_string(),
+                                        ),
+                                        AccountSelectionScope::Shared => None,
+                                    },
                                 },
                             },
                         )
@@ -261,7 +276,69 @@ impl App {
                                     "webui-account-read-{}",
                                     uuid::Uuid::new_v4()
                                 )),
-                                params: ModelManagerReadParams {},
+                                params: ModelManagerReadParams {
+                                    thread_id: self
+                                        .chat_widget
+                                        .thread_id()
+                                        .map(|id| id.to_string()),
+                                },
+                            },
+                        )
+                        .await
+                }
+                .await;
+                if let Some(session) = &mut tui.web_ui {
+                    match result {
+                        Ok(accounts) => {
+                            session.account_manager = Some(accounts);
+                            session.account_error = None;
+                            self.app_event_tx.send(AppEvent::RefreshModelCatalog);
+                        }
+                        Err(error) => {
+                            session.account_error =
+                                Some(format!("Could not switch account: {error:#}"));
+                        }
+                    }
+                    session.last_publish = None;
+                }
+            }
+            Ok(BrowserInput::ClearSessionAccount { provider_id })
+                if !provider_id.is_empty() && provider_id.len() <= 128 =>
+            {
+                let request_handle = app_server.request_handle();
+                let selected_thread = self
+                    .chat_widget
+                    .thread_id()
+                    .unwrap_or(thread_id)
+                    .to_string();
+                let result = async {
+                    request_handle
+                        .request_typed::<ModelProviderAccountSelectResponse>(
+                            ClientRequest::ModelProviderAccountSelect {
+                                request_id: RequestId::String(format!(
+                                    "webui-account-clear-{}",
+                                    uuid::Uuid::new_v4()
+                                )),
+                                params: ModelProviderAccountSelectParams {
+                                    provider_id,
+                                    account_id: String::new(),
+                                    kind: ManagedProviderAccountKind::ApiKey,
+                                    thread_id: Some(selected_thread.clone()),
+                                    use_shared: true,
+                                },
+                            },
+                        )
+                        .await?;
+                    request_handle
+                        .request_typed::<ModelManagerReadResponse>(
+                            ClientRequest::ModelManagerRead {
+                                request_id: RequestId::String(format!(
+                                    "webui-account-read-{}",
+                                    uuid::Uuid::new_v4()
+                                )),
+                                params: ModelManagerReadParams {
+                                    thread_id: Some(selected_thread),
+                                },
                             },
                         )
                         .await
@@ -813,6 +890,7 @@ impl App {
                     json!({
                         "id": provider.id,
                         "displayName": provider.display_name,
+                        "sessionAccountSelectionSupported": provider.session_account_selection_supported,
                         "accounts": provider.accounts,
                     })
                 })
