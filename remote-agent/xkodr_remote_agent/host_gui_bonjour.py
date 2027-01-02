@@ -89,7 +89,8 @@ class HostGuiBonjour:
                 addresses = _addresses()
                 if not addresses:
                     raise OSError("No active LAN address")
-                with Zeroconf(ip_version=IPVersion.All) as announcement:
+                announcement = Zeroconf(ip_version=IPVersion.All)
+                try:
                     info = ServiceInfo(
                         SERVICE_TYPE,
                         name,
@@ -104,6 +105,12 @@ class HostGuiBonjour:
                     while not self._stopping.wait(5):
                         if _addresses() != addresses or time.monotonic() >= deadline:
                             break
+                finally:
+                    announcement.close()
+                    # Zeroconf stops its private loop but never closes it, which
+                    # leaks a kqueue and socketpair per announcement round.
+                    if not announcement.loop.is_running():
+                        announcement.loop.close()
             except Exception:
                 if not warned:
                     logger.warning(

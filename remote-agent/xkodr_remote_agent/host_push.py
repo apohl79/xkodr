@@ -7,7 +7,6 @@ import logging
 import os
 from pathlib import Path
 import re
-import select
 import subprocess
 import tempfile
 import threading
@@ -22,6 +21,7 @@ from .host_apns import HostAPNs
 from .host_outside_projects import OTHER_WORKSPACE, session_inventory
 from .host_pairing_scope import project_allowed
 from .host_workspace import NOTIFYING_CLIENTS
+from .readable import readable
 from .workspaces import load_bootstrap_descriptor
 
 
@@ -336,7 +336,7 @@ class HostPush:
                 while not self._wake.is_set() and len(events) < events.maxlen:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0 or not (
-                        transport.buffer or select.select([transport.socket], [], [], remaining)[0]
+                        transport.buffer or readable([transport.socket], remaining)
                     ):
                         break
                     client.handle_message(client.receive_message())

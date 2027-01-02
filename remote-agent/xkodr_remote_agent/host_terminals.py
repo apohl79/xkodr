@@ -7,13 +7,13 @@ import logging
 import os
 from pathlib import Path
 import secrets
-import select
 import socket
 import struct
 import threading
 import time
 
 from .errors import BrokerError, map_controller_error
+from .readable import readable
 from .host_outside_projects import OTHER_WORKSPACE
 from .host_pairing_scope import project_allowed
 
@@ -100,9 +100,9 @@ class _Terminal:
         try:
             while self.state == "running":
                 # Poll between messages; timed-out partial frames cannot be resumed.
-                if not transport.buffer and not select.select(
-                    [transport.socket], [], [], 1
-                )[0]:
+                if not transport.buffer and not readable(
+                    [transport.socket], 1
+                ):
                     continue
                 message = self.client.receive_message()
                 error = message.get("error")
@@ -371,9 +371,9 @@ class _TerminalSocket:
                     pinged = time.monotonic()
                 # TLS sockets may hold decrypted bytes that select() cannot see.
                 if not getattr(self.connection, "pending", lambda: 0)():
-                    ready = select.select(
-                        [self.connection, wake], [], [], _ACCESS_INTERVAL
-                    )[0]
+                    ready = readable(
+                        [self.connection, wake], _ACCESS_INTERVAL
+                    )
                     if wake in ready:
                         try:
                             wake.recv(4096)

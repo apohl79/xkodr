@@ -2,11 +2,11 @@
 
 from collections import deque
 import json
-import select
 import ssl
 import time
 
 from .errors import BrokerError, map_controller_error
+from .readable import readable
 
 
 _TEXT_LIMIT = 16_384
@@ -139,10 +139,10 @@ class VoiceTurnStream:
                 raise BrokerError.unavailable("The Xkodr voice turn timed out")
             transport = self.client._transport
             if not self.client.has_buffered_message():
-                readable, _, _ = select.select(
-                    [transport.socket, connection], [], [], min(remaining, 1.0)
+                ready = readable(
+                    [transport.socket, connection], min(remaining, 1.0)
                 )
-                if connection in readable:
+                if connection in ready:
                     timeout = connection.gettimeout()
                     connection.setblocking(False)
                     try:
@@ -157,7 +157,7 @@ class VoiceTurnStream:
                         return
                     finally:
                         connection.settimeout(timeout)
-                if transport.socket not in readable:
+                if transport.socket not in ready:
                     continue
             transport.socket.settimeout(remaining)
             self.client.handle_message(self.client.receive_message())

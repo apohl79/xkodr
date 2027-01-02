@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import secrets
-import select
 import shutil
 import socket
 import threading
@@ -15,6 +14,7 @@ from urllib.parse import quote, urlsplit
 
 from .controller import _default_client_factory
 from .errors import BrokerError
+from .readable import readable
 from .host_pairing_scope import require_project
 from .workspaces import load_bootstrap_descriptor
 
@@ -61,9 +61,9 @@ class _Producer:
             transport = self.client._transport
             while not self.stopped.is_set():
                 # Poll between messages; timed-out partial frames cannot be resumed.
-                if not transport.buffer and not select.select(
-                    [transport.socket], [], [], 1
-                )[0]:
+                if not transport.buffer and not readable(
+                    [transport.socket], 1
+                ):
                     continue
                 self.client.handle_message(self.client.receive_message())
         except Exception:
@@ -361,8 +361,8 @@ def proxy_session_gui(handler, entry, token, resource, cookie):
                         break
                     last_check = time.monotonic()
                 pending = getattr(handler.connection, "pending", lambda: 0)()
-                ready, _, _ = select.select(
-                    [upstream, handler.connection], [], [], 0 if pending else 2
+                ready = readable(
+                    [upstream, handler.connection], 0 if pending else 2
                 )
                 if pending and handler.connection not in ready:
                     ready.append(handler.connection)
