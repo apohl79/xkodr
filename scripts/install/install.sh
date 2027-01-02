@@ -694,6 +694,76 @@ configure_first_run_host_gui() {
   fi
 }
 
+# Graceful restarts cannot replace a hung service, so stop it with TERM and then KILL.
+stop_process_hard() {
+  [ -n "$1" ] && kill -0 "$1" 2>/dev/null || return 0
+  kill "$1" 2>/dev/null || true
+  attempts=0
+  while kill -0 "$1" 2>/dev/null && [ "$attempts" -lt 10 ]; do
+    attempts=$((attempts + 1))
+    sleep 1
+  done
+  if kill -0 "$1" 2>/dev/null; then
+    kill -KILL "$1" 2>/dev/null || true
+    sleep 1
+  fi
+  ! kill -0 "$1" 2>/dev/null
+}
+
+app_server_uses_release() {
+  command_line="$(ps -ww -p "$1" -o command= 2>/dev/null)" || return 1
+  resources="$(CDPATH='' cd "$release_dir" && pwd -P)"
+  case "$command_line" in
+    "$resources/bin/xkodr app-server"* | "$release_dir/bin/xkodr app-server"* | "$CURRENT_LINK/bin/xkodr app-server"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Runs last: whatever the earlier restart steps did (or skipped, or failed
+# silently), the Host GUI broker and app-server must end on the new release.
+ensure_latest_services_running() {
+  [ "$EXPERIMENTAL" = false ] || return 0
+
+  broker_pid="$(service_pid "$XKODR_HOME_DIR/remote-agent/broker.pid")"
+  if [ -n "$broker_pid" ] && kill -0 "$broker_pid" 2>/dev/null &&
+    ! service_uses_release "$broker_pid" "$release_dir" "remote-agent/remote-agent.pyz"; then
+    step "Stopping the outdated Host GUI broker (pid $broker_pid)"
+    stop_process_hard "$broker_pid" || die "Could not stop the outdated Host GUI broker (pid $broker_pid)."
+    XKODR_REMOTE_AGENT_BOOTSTRAP="$XKODR_HOME_DIR/remote-agent/bootstrap.toml" \
+      "$CURRENT_LINK/bin/xkodr-remote-agentd" ensure --xkodr-home "$XKODR_HOME_DIR" \
+      --initialize-empty-config-if-fresh >/dev/null ||
+      die "Could not start the installed Host GUI broker."
+    broker_pid="$(service_pid "$XKODR_HOME_DIR/remote-agent/broker.pid")"
+    if [ -z "$broker_pid" ] ||
+      ! service_uses_release "$broker_pid" "$release_dir" "remote-agent/remote-agent.pyz"; then
+      die "The Host GUI broker is not running from the installed release."
+    fi
+    step "Host GUI broker restarted (pid $broker_pid)"
+  fi
+
+  server_pid="$(service_pid "$XKODR_HOME_DIR/app-server-daemon/app-server.pid")"
+  if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null &&
+    ! app_server_uses_release "$server_pid"; then
+    step "Stopping the outdated Xkodr app-server (pid $server_pid)"
+    "$XKODR_BIN_PATH" app-server daemon stop >/dev/null 2>&1 || true
+    stop_process_hard "$server_pid" || die "Could not stop the outdated Xkodr app-server (pid $server_pid)."
+    if [ "$zshrc_app_server_action" = "launchagent" ]; then
+      launchctl kickstart -k "gui/$(id -u)/$LAUNCH_AGENT_LABEL" >/dev/null 2>&1 || true
+    fi
+    attempts=0
+    until app_server_is_running || [ "$attempts" -ge 30 ]; do
+      [ "$attempts" -ne 5 ] || "$XKODR_BIN_PATH" app-server daemon start >/dev/null 2>&1 || true
+      attempts=$((attempts + 1))
+      sleep 1
+    done
+    server_pid="$(service_pid "$XKODR_HOME_DIR/app-server-daemon/app-server.pid")"
+    if [ -z "$server_pid" ] || ! app_server_uses_release "$server_pid"; then
+      die "The Xkodr app-server is not running from the installed release."
+    fi
+    step "Xkodr app-server restarted (pid $server_pid)"
+  fi
+}
+
 restart_model_router_daemon() {
   runtime_dir="$1/xkodr-resources/model-router/runtime"
   runtime_real_dir="$(CDPATH='' cd "$runtime_dir" && pwd -P)"
@@ -2134,6 +2204,7 @@ gui_progress 70
 configure_host_push
 restart_app_server_through_launch_agent
 restart_bridge_connectors
+ensure_latest_services_running
 
 gui_progress 85
 # Deploy statusline script
