@@ -262,6 +262,7 @@ impl ChatWidget {
                         model: faster_model.clone(),
                         turn: turn.clone(),
                         prompt: prompt.clone(),
+                        browser_provider_id: xkodr_tui_events::current_browser_input_provider(),
                     });
                 })],
                 dismiss_on_select: true,

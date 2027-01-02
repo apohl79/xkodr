@@ -3,6 +3,10 @@
 use super::*;
 
 impl ChatWidget {
+    pub fn set_browser_input_provider(&mut self, provider_id: Option<String>) {
+        self.input_queue.browser_input_provider = provider_id;
+    }
+
     pub fn handle_key_event(&mut self, key_event: KeyEvent) {
         if self.bottom_pane.has_active_view()
             && !matches!(

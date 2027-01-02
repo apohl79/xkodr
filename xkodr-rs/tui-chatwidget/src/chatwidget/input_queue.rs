@@ -7,7 +7,6 @@ use std::collections::VecDeque;
 
 use super::PendingSteer;
 use super::QueuedUserMessage;
-use super::UserMessage;
 use super::UserMessageHistoryRecord;
 use super::user_message_preview_text;
 
@@ -20,6 +19,8 @@ pub(super) struct PendingInputPreview {
 
 #[derive(Debug, Default)]
 pub(super) struct InputQueueState {
+    pub(super) browser_input_provider: Option<String>,
+    pub(super) initial_browser_provider: Option<String>,
     /// User inputs queued while a turn is in progress.
     pub(super) queued_user_messages: VecDeque<QueuedUserMessage>,
     /// History records for queued user messages. Slash commands such as `/goal`
@@ -30,7 +31,7 @@ pub(super) struct InputQueueState {
     /// A user turn has been submitted to core, but `TurnStarted` has not arrived yet.
     pub(super) user_turn_pending_start: bool,
     /// User messages that tried to steer a non-regular turn and must be retried first.
-    pub(super) rejected_steers_queue: VecDeque<UserMessage>,
+    pub(super) rejected_steers_queue: VecDeque<QueuedUserMessage>,
     /// History records for rejected steers. Slash commands such as `/goal` can
     /// render history that differs from the text submitted to core, so this stays
     /// in lockstep with `rejected_steers_queue`, with missing entries treated as
@@ -50,6 +51,7 @@ impl InputQueueState {
     }
 
     pub(super) fn clear(&mut self) {
+        self.initial_browser_provider = None;
         self.queued_user_messages.clear();
         self.queued_user_message_history_records.clear();
         self.user_turn_pending_start = false;

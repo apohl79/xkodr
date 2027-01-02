@@ -611,6 +611,13 @@ impl TurnRequestProcessor {
             None
         };
         let (thread_id, thread) = self.load_thread(&params.thread_id).await?;
+        if params
+            .browser_provider_id
+            .as_ref()
+            .is_some_and(|id| Uuid::parse_str(id).is_err())
+        {
+            return Err(invalid_request("invalid browser provider id"));
+        }
         let exclusive = params.exclusive;
         let params_thread_id = params.thread_id.clone();
         self.ensure_direct_input_allowed(thread.as_ref()).await?;
@@ -687,14 +694,42 @@ impl TurnRequestProcessor {
             thread_settings,
             required_model_provider,
         };
-        let turn_id = thread
+        let turn_id = Uuid::now_v7().to_string();
+        if !self
+            .session_extension_manager
+            .record_browser_turn(thread_id, turn_id.clone(), params.browser_provider_id)
+            .await
+        {
+            return Err(internal_error(
+                "too many pending browser turn origins".to_string(),
+            ));
+        }
+        let submitted = thread
             .submit_user_input_with_client_user_message_id(
                 turn_op,
                 self.request_trace_context(&request_id).await,
                 client_user_message_id,
+                turn_id.clone(),
             )
-            .await
-            .map_err(|err| internal_error(format!("failed to start turn: {err}")))?;
+            .await;
+        let (turn_id, receipt) = match submitted {
+            Ok(result) => result,
+            Err(err) => {
+                self.session_extension_manager
+                    .forget_browser_turn(thread_id, &turn_id)
+                    .await;
+                return Err(internal_error(format!("failed to start turn: {err}")));
+            }
+        };
+        let manager = self.session_extension_manager.clone();
+        let receipt_turn_id = turn_id.clone();
+        tokio::spawn(async move {
+            if !matches!(receipt.await, Ok(true)) {
+                manager
+                    .forget_browser_turn(thread_id, &receipt_turn_id)
+                    .await;
+            }
+        });
         if environment_variables_supplied
             && self
                 .thread_state_manager

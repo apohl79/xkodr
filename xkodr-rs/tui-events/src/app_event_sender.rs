@@ -19,6 +19,14 @@ use xkodr_protocol::ThreadId;
 use crate::app_event::AppEvent;
 use crate::session_log;
 
+tokio::task_local! {
+    pub static BROWSER_INPUT_PROVIDER: Option<String>;
+}
+
+pub fn current_browser_input_provider() -> Option<String> {
+    BROWSER_INPUT_PROVIDER.try_with(Clone::clone).ok().flatten()
+}
+
 #[derive(Clone, Debug)]
 pub struct AppEventSender {
     pub app_event_tx: UnboundedSender<AppEvent>,

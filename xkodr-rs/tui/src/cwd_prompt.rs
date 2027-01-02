@@ -130,7 +130,9 @@ pub(crate) async fn run_cwd_selection_prompt(
     while !screen.is_done() {
         if let Some(event) = events.next().await {
             match event {
-                TuiEvent::Key(key_event) => screen.handle_key(key_event),
+                TuiEvent::Key(key_event) | TuiEvent::BrowserKey(key_event, _) => {
+                    screen.handle_key(key_event)
+                }
                 TuiEvent::Paste(_) => {}
                 TuiEvent::Draw | TuiEvent::Resize => {
                     tui.draw(u16::MAX, |frame| {

@@ -626,6 +626,7 @@ impl App {
             AppCommand::UserTurn {
                 items,
                 pending_steer_id,
+                browser_provider_id,
                 cwd,
                 approval_policy,
                 active_permission_profile,
@@ -735,6 +736,7 @@ impl App {
                     let response = app_server
                         .turn_start(
                             thread_id,
+                            browser_provider_id.clone(),
                             items.to_vec(),
                             cwd.clone(),
                             *approval_policy,

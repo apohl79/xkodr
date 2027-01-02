@@ -258,6 +258,7 @@ pub(crate) fn dispatch(
     params: DynamicToolCallParams,
     conversation: Arc<XkodrThread>,
     environments: Arc<EnvironmentManager>,
+    provider_id: Option<String>,
 ) -> bool {
     let action = match params.namespace.as_deref() {
         Some("browser_panel") => Some(params.tool.as_str()),
@@ -285,7 +286,14 @@ pub(crate) fn dispatch(
                     text: result.to_string(),
                 })
             } else {
-                command(&home, &params.thread_id, &action, params.arguments).await
+                command(
+                    &home,
+                    &params.thread_id,
+                    &action,
+                    params.arguments,
+                    provider_id.as_deref(),
+                )
+                .await
             }
         })
         .await;
@@ -329,8 +337,9 @@ async fn command(
     thread_id: &str,
     action: &str,
     arguments: Value,
+    provider_id: Option<&str>,
 ) -> Result<DynamicToolCallOutputContentItem, String> {
-    let result = request(home, thread_id, action, arguments).await?;
+    let result = request_for_provider(home, thread_id, action, arguments, provider_id).await?;
     if action == "screenshot" {
         let data = result
             .get("base64")
@@ -357,6 +366,16 @@ pub(crate) async fn request(
     thread_id: &str,
     action: &str,
     arguments: Value,
+) -> Result<Value, String> {
+    request_for_provider(home, thread_id, action, arguments, None).await
+}
+
+async fn request_for_provider(
+    home: &Path,
+    thread_id: &str,
+    action: &str,
+    arguments: Value,
+    provider_id: Option<&str>,
 ) -> Result<Value, String> {
     let unavailable = || {
         "Native GUI browser unavailable; open this session in a native Host GUI connected to this host"
@@ -394,6 +413,7 @@ pub(crate) async fn request(
     }
     let body = serde_json::to_vec(&json!({
         "threadId": thread_id, "command": action, "arguments": arguments, "timeout": 30,
+        "providerId": provider_id,
     }))
     .map_err(|err| err.to_string())?;
     if body.len() > 64 * 1024 {

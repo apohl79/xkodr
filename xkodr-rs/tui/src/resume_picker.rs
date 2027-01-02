@@ -32,7 +32,9 @@ impl SessionPickerTui for Tui {
         &self,
     ) -> Pin<Box<dyn tokio_stream::Stream<Item = SessionPickerEvent> + Send + 'static>> {
         Box::pin(Tui::event_stream(self).map(|event| match event {
-            TuiEvent::Key(key_event) => SessionPickerEvent::Key(key_event),
+            TuiEvent::Key(key_event) | TuiEvent::BrowserKey(key_event, _) => {
+                SessionPickerEvent::Key(key_event)
+            }
             TuiEvent::Paste(pasted) => SessionPickerEvent::Paste(pasted),
             TuiEvent::Resize => SessionPickerEvent::Resize,
             TuiEvent::Draw => SessionPickerEvent::Draw,

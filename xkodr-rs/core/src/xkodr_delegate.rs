@@ -120,6 +120,7 @@ pub(crate) async fn run_xkodr_thread_interactive(
     let parent_ctx_clone = Arc::clone(&parent_ctx);
     let io = Arc::new(io);
     let caller_io = SessionIo {
+        submission_receipts: Arc::clone(&io.submission_receipts),
         tx_sub: tx_ops,
         rx_event: rx_sub,
         deferred_submissions: io.deferred_submissions.clone(),
@@ -225,6 +226,7 @@ pub(crate) async fn run_xkodr_thread_one_shot(
     Ok((
         session,
         SessionIo {
+            submission_receipts: Arc::default(),
             rx_event: rx_bridge,
             tx_sub: tx_closed,
             deferred_submissions: None,

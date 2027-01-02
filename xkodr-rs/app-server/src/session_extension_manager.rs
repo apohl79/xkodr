@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::PathBuf;
@@ -103,6 +104,7 @@ struct SessionExtensionManagerInner {
     grants_path: PathBuf,
     persistent_grants: Mutex<Vec<PersistentGrant>>,
     threads: Mutex<HashMap<ThreadId, SessionExtensionThreadState>>,
+    browser_turns: Mutex<HashMap<ThreadId, VecDeque<(String, Option<String>)>>>,
 }
 
 #[derive(Default)]
@@ -172,6 +174,7 @@ impl SessionExtensionManager {
                 grants_path,
                 persistent_grants: Mutex::new(persistent_grants),
                 threads: Mutex::new(HashMap::new()),
+                browser_turns: Mutex::new(HashMap::new()),
             }),
         }
     }
@@ -252,11 +255,23 @@ impl SessionExtensionManager {
         params: DynamicToolCallParams,
         conversation: Arc<XkodrThread>,
     ) -> bool {
+        let provider_id = if let Ok(thread_id) = ThreadId::from_string(&params.thread_id) {
+            self.inner
+                .browser_turns
+                .lock()
+                .await
+                .get(&thread_id)
+                .and_then(|turns| turns.iter().find(|(id, _)| id == &params.turn_id))
+                .and_then(|(_, provider)| provider.clone())
+        } else {
+            None
+        };
         if crate::browser_tools::dispatch(
             self.inner.config.xkodr_home.to_path_buf(),
             params.clone(),
             conversation.clone(),
             self.inner.thread_manager.environment_manager(),
+            provider_id,
         ) {
             return true;
         }
@@ -295,6 +310,31 @@ impl SessionExtensionManager {
             return true;
         }
         self.inner.remote_agent.dispatch(params, conversation).await
+    }
+
+    pub(crate) async fn record_browser_turn(
+        &self,
+        thread_id: ThreadId,
+        turn_id: String,
+        provider_id: Option<String>,
+    ) -> bool {
+        let mut turns = self.inner.browser_turns.lock().await;
+        let thread_turns = turns.entry(thread_id).or_default();
+        if thread_turns.len() >= 32 {
+            return false;
+        }
+        thread_turns.push_back((turn_id, provider_id));
+        true
+    }
+
+    pub(crate) async fn forget_browser_turn(&self, thread_id: ThreadId, turn_id: &str) {
+        let mut turns = self.inner.browser_turns.lock().await;
+        if let Some(thread_turns) = turns.get_mut(&thread_id) {
+            thread_turns.retain(|(id, _)| id != turn_id);
+            if thread_turns.is_empty() {
+                turns.remove(&thread_id);
+            }
+        }
     }
 
     async fn approve_remote_tool(
@@ -357,6 +397,7 @@ impl SessionExtensionManager {
     /// Cancels the per-thread lifecycle state when the root thread is removed.
     pub(crate) async fn stop_thread(&self, thread_id: ThreadId) {
         self.stop_remote_for_thread(thread_id).await;
+        self.inner.browser_turns.lock().await.remove(&thread_id);
         let enabled_extensions = {
             let mut threads = self.inner.threads.lock().await;
             let Some(state) = threads.remove(&thread_id) else {

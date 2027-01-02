@@ -267,6 +267,7 @@ window.XkodrPluginPanels = class {
   publish(context) {
     context?.frame.contentWindow.postMessage({
       type: "xkodr-plugin-actions", actions: this.actions, composerButtons: this.composerButtons,
+      browserProviderId: this.providerId,
     }, location.origin);
   }
 
@@ -369,14 +370,23 @@ window.XkodrPluginPanels = class {
       && JSON.parse(entry.key)[3] === threadId);
   }
 
-  listFallbackWebsites(threadId) {
-    return this.fallbackWebsites(threadId).map((entry) => this.listWebsites(entry.key)
+  listFallbackWebsites(threadId, includeNative = false) {
+    const websites = [...this.entries.values()].filter((entry) => entry.website && (includeNative || entry.fallback)
+      && JSON.parse(entry.key)[3] === threadId).map((entry) => this.listWebsites(entry.key)
       .find((item) => item.panelId === entry.panelId));
+    if (!includeNative) return websites;
+    const views = [...this.entries.values()].filter((entry) => entry.remote
+      && JSON.parse(entry.key)[3] === threadId).map((entry) => ({
+      panelId: entry.panelId,
+      remoteView: true,
+      visible: entry.key === this.contextKey(this.context()) && !entry.frame.hidden,
+    }));
+    return [...websites, ...views];
   }
 
   getFallbackWebsite(panelId, threadId) {
     const entry = this.entries.get(panelId);
-    if (!entry?.fallback || JSON.parse(entry.key)[3] !== threadId) {
+    if (!entry?.website || JSON.parse(entry.key)[3] !== threadId) {
       throw new Error("Website panel is closed or missing.");
     }
     entry.usedAt = Date.now();

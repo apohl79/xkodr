@@ -469,6 +469,12 @@ async fn browser_socket(mut socket: WebSocket, state: Arc<SessionState>) {
                         }
                         let valid = matches!(input["type"].as_str(), Some("key" | "paste" | "image" | "imageRequest" | "attachmentImageRequest" | "file" | "history" | "draft" | "removeImage" | "settings" | "routingTable" | "refreshModels" | "refreshAccounts" | "selectAccount" | "clearSessionAccount" | "question" | "resize" | "recallScheduledPrompt" | "recallQueuedPrompt"));
                         if !valid || !state.producer_connected.load(Ordering::SeqCst) { break; }
+                        if input["type"] == "key"
+                            && !input["browserProviderId"].is_null()
+                            && !input["browserProviderId"].as_str().is_some_and(|id| Uuid::parse_str(id).is_ok())
+                        {
+                            break;
+                        }
                         if input["type"] == "selectAccount"
                             && (!input["providerId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 128)
                                 || !input["accountId"].as_str().is_some_and(|id| !id.is_empty() && id.len() <= 1024)

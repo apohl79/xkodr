@@ -103,9 +103,9 @@ impl ChatWidget {
     ) -> (bool, Option<AppCommand>) {
         if !self.is_session_configured() {
             tracing::warn!("cannot submit user message before session is configured; queueing");
-            self.input_queue
-                .queued_user_messages
-                .push_front(QueuedUserMessage::from(user_message));
+            let mut queued = QueuedUserMessage::from(user_message);
+            queued.browser_provider_id = self.input_queue.browser_input_provider.clone();
+            self.input_queue.queued_user_messages.push_front(queued);
             self.input_queue
                 .queued_user_message_history_records
                 .push_front(history_record);
@@ -273,6 +273,7 @@ impl ChatWidget {
         let pending_steer_id = (!render_in_history).then(|| uuid::Uuid::new_v4().to_string());
         let pending_steer = pending_steer_id.clone().map(|id| PendingSteer {
             id: Some(id),
+            browser_provider_id: self.input_queue.browser_input_provider.clone(),
             user_message: UserMessage {
                 text: text.clone(),
                 local_images: local_images.clone(),
@@ -296,7 +297,8 @@ impl ChatWidget {
             service_tier,
             /*final_output_json_schema*/ None,
             collaboration_mode,
-        );
+        )
+        .with_browser_provider_id(self.input_queue.browser_input_provider.clone());
         if let Some(id) = pending_steer_id {
             op = op.with_pending_steer_id(id);
         }

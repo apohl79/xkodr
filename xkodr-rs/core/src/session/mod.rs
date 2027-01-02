@@ -335,7 +335,10 @@ use xkodr_utils_absolute_path::AbsolutePathBuf;
 /// Runtime state lives on `Session`; keeping these endpoints separate lets all
 /// submission senders be dropped to terminate the session loop. The shared
 /// completion future observes that shutdown.
+pub(crate) type SubmissionReceipts = Arc<Mutex<HashMap<String, oneshot::Sender<bool>>>>;
+
 pub(crate) struct SessionIo {
+    pub(crate) submission_receipts: SubmissionReceipts,
     pub(crate) tx_sub: Sender<Submission>,
     pub(crate) rx_event: Receiver<Event>,
     pub(crate) deferred_submissions: Option<Arc<deferred_submissions::DeferredSubmissions>>,
@@ -844,12 +847,15 @@ impl Session {
 
         // This task will run until Op::Shutdown is received.
         let session_for_loop = Arc::clone(&session);
+        let submission_receipts: SubmissionReceipts = Arc::default();
+        let loop_receipts = Arc::clone(&submission_receipts);
         let session_loop_handle = tokio::spawn(async move {
-            submission_loop(session_for_loop, config, rx_sub)
+            submission_loop(session_for_loop, config, rx_sub, loop_receipts)
                 .instrument(info_span!("session_loop", thread_id = %thread_id))
                 .await;
         });
         let io = SessionIo {
+            submission_receipts,
             tx_sub,
             rx_event,
             deferred_submissions: session
@@ -891,17 +897,25 @@ impl SessionIo {
         op: Op,
         trace: Option<W3cTraceContext>,
         client_user_message_id: Option<String>,
-    ) -> XkodrResult<String> {
+        id: String,
+    ) -> XkodrResult<(String, oneshot::Receiver<bool>)> {
         debug_assert!(matches!(op, Op::UserInput { .. }));
-        let id = new_submission_id();
         let sub = Submission {
             id: id.clone(),
             op,
             client_user_message_id,
             trace,
         };
-        self.submit_with_id(sub).await?;
-        Ok(id)
+        let (sender, receiver) = oneshot::channel();
+        self.submission_receipts
+            .lock()
+            .await
+            .insert(id.clone(), sender);
+        if let Err(error) = self.submit_with_id(sub).await {
+            self.submission_receipts.lock().await.remove(&id);
+            return Err(error);
+        }
+        Ok((id, receiver))
     }
 
     /// Use sparingly: prefer `submit()` so submission IDs are generated consistently.

@@ -118,7 +118,7 @@ async fn run_startup_hooks_review_app(
             return Ok(StartupHooksReviewOutcome::Continue);
         };
         match event {
-            TuiEvent::Key(key_event) => {
+            TuiEvent::Key(key_event) | TuiEvent::BrowserKey(key_event, _) => {
                 if matches!(key_event.kind, KeyEventKind::Press | KeyEventKind::Repeat) {
                     view.handle_key_event(key_event);
                 }

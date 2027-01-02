@@ -1489,6 +1489,7 @@ pub(super) async fn submission_loop(
     sess: Arc<Session>,
     config: Arc<Config>,
     rx_sub: Receiver<Submission>,
+    receipts: super::SubmissionReceipts,
 ) {
     // To break out of this loop, send Op::Shutdown.
     let mut shutdown_received = false;
@@ -1517,12 +1518,20 @@ pub(super) async fn submission_loop(
             )
             .await
         else {
+            if let Some(receipt) = receipts.lock().await.remove(&initial_id) {
+                let _ = receipt.send(false);
+            }
             if let Some(submissions) = catalog_submissions {
                 submissions.finish(&initial_id);
             }
             continue;
         };
         let dispatch_id = sub.id.clone();
+        if initial_id != dispatch_id
+            && let Some(receipt) = receipts.lock().await.remove(&initial_id)
+        {
+            let _ = receipt.send(false);
+        }
         let cancellation = if let Some(submissions) = catalog_submissions {
             submissions.cancellation(&dispatch_id)
         } else {
@@ -1663,6 +1672,10 @@ pub(super) async fn submission_loop(
             }
             None => dispatch.await,
         };
+        if let Some(receipt) = receipts.lock().await.remove(&dispatch_id) {
+            let started = sess.turn_context_for_sub_id(&dispatch_id).await.is_some();
+            let _ = receipt.send(started);
+        }
         if let Some(submissions) = catalog_submissions {
             submissions.finish(&dispatch_id);
         }

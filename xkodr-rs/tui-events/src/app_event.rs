@@ -197,6 +197,7 @@ pub enum AppEvent {
         model: String,
         turn: AppCommand,
         prompt: UserMessage,
+        browser_provider_id: Option<String>,
     },
 
     /// Deliver a synthetic history lookup response to a specific thread channel.
@@ -259,6 +260,7 @@ pub enum AppEvent {
     /// sees only the explicit prompt carried in `text` once the new session is configured.
     ClearUiAndSubmitUserMessage {
         text: String,
+        browser_provider_id: Option<String>,
     },
 
     /// Open the resume picker inside the running TUI session.
@@ -937,6 +939,7 @@ pub enum AppEvent {
     SubmitUserMessageWithMode {
         text: String,
         collaboration_mode: CollaborationModeMask,
+        browser_provider_id: Option<String>,
     },
 
     /// Open the approval popup.

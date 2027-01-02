@@ -71,6 +71,9 @@ pub struct TurnStartParams {
     pub thread_id: String,
     #[ts(optional = nullable)]
     pub client_user_message_id: Option<String>,
+    /// Native desktop provider that initiated this turn.
+    #[ts(optional = nullable)]
+    pub browser_provider_id: Option<String>,
     pub input: Vec<UserInput>,
     /// Optional metadata to enrich Xkodr's ResponsesAPI turn metadata.
     ///

@@ -345,14 +345,15 @@ impl XkodrThread {
         op: Op,
         trace: Option<W3cTraceContext>,
         client_user_message_id: Option<String>,
-    ) -> XkodrResult<String> {
+        id: String,
+    ) -> XkodrResult<(String, tokio::sync::oneshot::Receiver<bool>)> {
         self.session
             .services
             .agent_control
             .ensure_execution_capacity_for_op(self.session.thread_id(), &op)
             .await?;
         self.io
-            .submit_user_input_with_client_user_message_id(op, trace, client_user_message_id)
+            .submit_user_input_with_client_user_message_id(op, trace, client_user_message_id, id)
             .await
     }
 

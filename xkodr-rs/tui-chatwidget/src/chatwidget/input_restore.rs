@@ -11,18 +11,27 @@ impl ChatWidget {
         self.suppress_initial_user_message_submit = suppressed;
     }
 
+    pub fn set_initial_browser_provider(&mut self, provider_id: Option<String>) {
+        self.input_queue.initial_browser_provider = provider_id;
+    }
+
     pub fn submit_initial_user_message_if_pending(&mut self) {
         if self.suppress_initial_user_message_submit {
             return;
         }
         if self.blocks_direct_input {
+            self.input_queue.initial_browser_provider = None;
             if let Some(user_message) = self.initial_user_message.take() {
                 self.restore_user_message_to_composer(user_message);
             }
             return;
         }
         if let Some(user_message) = self.initial_user_message.take() {
+            let provider = self.input_queue.initial_browser_provider.take();
+            let previous_provider =
+                std::mem::replace(&mut self.input_queue.browser_input_provider, provider);
             self.submit_user_message(user_message);
+            self.input_queue.browser_input_provider = previous_provider;
         }
     }
 
@@ -56,13 +65,19 @@ impl ChatWidget {
                 rejected_messages.len(),
                 UserMessageHistoryRecord::UserMessageText,
             );
+            let provider = rejected_messages
+                .first()
+                .and_then(|first| first.browser_provider_id.clone());
             let (message, history_record) = merge_user_messages_with_history_record(
                 rejected_messages
                     .into_iter()
+                    .map(QueuedUserMessage::into_user_message)
                     .zip(history_records)
                     .collect::<Vec<_>>(),
             );
-            Some((QueuedUserMessage::from(message), history_record))
+            let mut queued = QueuedUserMessage::from(message);
+            queued.browser_provider_id = provider;
+            Some((queued, history_record))
         }
     }
 
@@ -90,7 +105,7 @@ impl ChatWidget {
                 .pop_back()
                 .unwrap_or(UserMessageHistoryRecord::UserMessageText);
             Some(Self::composer_state_from_user_message(
-                user_message_for_restore(user_message, &history_record),
+                user_message_for_restore(user_message.into_user_message(), &history_record),
                 Vec::new(),
             ))
         }
@@ -195,9 +210,9 @@ impl ChatWidget {
             );
             return false;
         };
-        self.input_queue
-            .rejected_steers_queue
-            .push_back(pending_steer.user_message);
+        let mut queued = QueuedUserMessage::from(pending_steer.user_message);
+        queued.browser_provider_id = pending_steer.browser_provider_id;
+        self.input_queue.rejected_steers_queue.push_back(queued);
         self.input_queue
             .rejected_steer_history_records
             .push_back(pending_steer.history_record);
@@ -236,12 +251,21 @@ impl ChatWidget {
                 .input_queue
                 .pending_steers
                 .drain(..)
-                .map(|pending| (pending.user_message, pending.history_record))
                 .collect::<Vec<_>>();
             if !pending_steers.is_empty() {
-                let (user_message, history_record) =
-                    merge_user_messages_with_history_record(pending_steers);
+                let provider = pending_steers
+                    .first()
+                    .and_then(|first| first.browser_provider_id.clone());
+                let (user_message, history_record) = merge_user_messages_with_history_record(
+                    pending_steers
+                        .into_iter()
+                        .map(|pending| (pending.user_message, pending.history_record))
+                        .collect(),
+                );
+                let previous_provider =
+                    std::mem::replace(&mut self.input_queue.browser_input_provider, provider);
                 self.submit_user_message_with_history_record(user_message, history_record);
+                self.input_queue.browser_input_provider = previous_provider;
             } else if let Some(combined) = self.drain_pending_messages_for_restore() {
                 self.restore_composer_state(combined);
             }
@@ -291,7 +315,9 @@ impl ChatWidget {
         let mut to_merge: Vec<UserMessage> = rejected_messages
             .into_iter()
             .zip(rejected_history_records.iter())
-            .map(|(message, history_record)| user_message_for_restore(message, history_record))
+            .map(|(message, history_record)| {
+                user_message_for_restore(message.into_user_message(), history_record)
+            })
             .collect();
         to_merge.extend(
             self.input_queue
@@ -435,6 +461,12 @@ impl ChatWidget {
                 .iter()
                 .map(|pending| pending.id.clone())
                 .collect(),
+            pending_steer_providers: self
+                .input_queue
+                .pending_steers
+                .iter()
+                .map(|pending| pending.browser_provider_id.clone())
+                .collect(),
             pending_steer_history_records: self
                 .input_queue
                 .pending_steers
@@ -496,6 +528,8 @@ impl ChatWidget {
             let mut pending_steer_compare_keys = input_state.pending_steer_compare_keys;
             let mut pending_steer_ids = input_state.pending_steer_ids;
             pending_steer_ids.resize(input_state.pending_steers.len(), None);
+            let mut pending_steer_providers = input_state.pending_steer_providers;
+            pending_steer_providers.resize(input_state.pending_steers.len(), None);
             let pending_steers = input_state.pending_steers;
             let mut queued_user_messages = input_state.queued_user_messages;
             let mut queued_user_message_history_records =
@@ -507,6 +541,7 @@ impl ChatWidget {
                     .zip(pending_steer_ids)
                     .map(|((user_message, history_record), id)| PendingSteer {
                         id,
+                        browser_provider_id: pending_steer_providers.pop_front().flatten(),
                         compare_key: pending_steer_compare_keys.pop_front().unwrap_or_else(|| {
                             PendingSteerCompareKey {
                                 message: user_message.text.clone(),
@@ -522,7 +557,11 @@ impl ChatWidget {
                 self.input_queue.pending_steers.clear();
                 let mut safety_retry_follow_ups = pending_steers
                     .into_iter()
-                    .map(QueuedUserMessage::from)
+                    .map(|message| {
+                        let mut queued = QueuedUserMessage::from(message);
+                        queued.browser_provider_id = pending_steer_providers.pop_front().flatten();
+                        queued
+                    })
                     .collect::<VecDeque<_>>();
                 safety_retry_follow_ups.append(&mut queued_user_messages);
                 queued_user_messages = safety_retry_follow_ups;

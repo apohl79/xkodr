@@ -1113,6 +1113,7 @@ impl AppServerSession {
     pub async fn turn_start(
         &mut self,
         thread_id: ThreadId,
+        browser_provider_id: Option<String>,
         items: Vec<UserInput>,
         cwd: PathBuf,
         approval_policy: AskForApproval,
@@ -1136,6 +1137,7 @@ impl AppServerSession {
                 params: TurnStartParams {
                     thread_id: thread_id.to_string(),
                     client_user_message_id: None,
+                    browser_provider_id,
                     input: items,
                     responsesapi_client_metadata: None,
                     additional_context: None,

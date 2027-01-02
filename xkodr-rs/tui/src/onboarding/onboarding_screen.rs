@@ -287,7 +287,7 @@ pub(crate) async fn run_onboarding_app(
     while !onboarding_screen.is_done() {
         if let Some(event) = tui_events.next().await {
             match event {
-                TuiEvent::Key(key_event) => {
+                TuiEvent::Key(key_event) | TuiEvent::BrowserKey(key_event, _) => {
                     onboarding_screen.handle_key_event(key_event);
                     if !directory_trust_persisted {
                         directory_trust_persisted = persist_selected_trust(

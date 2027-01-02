@@ -184,6 +184,11 @@ pub(crate) async fn apply_bespoke_event_handling(
                 .await;
         }
         EventMsg::TurnComplete(turn_complete_event) => {
+            if let Some(manager) = &session_extension_manager {
+                manager
+                    .forget_browser_turn(conversation_id, &event_turn_id)
+                    .await;
+            }
             outgoing.abort_turn_server_requests().await;
             session_script_registry
                 .close_prompts_for_turn(
@@ -1226,6 +1231,11 @@ pub(crate) async fn apply_bespoke_event_handling(
         }
         // If this is a TurnAborted, reply to any pending interrupt requests.
         EventMsg::TurnAborted(turn_aborted_event) => {
+            if let Some(manager) = &session_extension_manager {
+                manager
+                    .forget_browser_turn(conversation_id, &event_turn_id)
+                    .await;
+            }
             outgoing.abort_turn_server_requests().await;
             session_script_registry
                 .close_prompts_for_turn(

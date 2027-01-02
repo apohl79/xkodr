@@ -6,7 +6,7 @@ pub(crate) use xkodr_tui_overlays::pager_overlay::Overlay;
 
 pub(crate) fn handle_event(overlay: &mut Overlay, tui: &mut Tui, event: TuiEvent) -> Result<()> {
     match event {
-        TuiEvent::Key(key_event) => {
+        TuiEvent::Key(key_event) | TuiEvent::BrowserKey(key_event, _) => {
             let viewport_area = tui.terminal.viewport_area;
             let frame_requester = tui.frame_requester();
             overlay.handle_key_event(viewport_area, &frame_requester, key_event);

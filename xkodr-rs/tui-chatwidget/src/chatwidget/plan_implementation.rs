@@ -37,6 +37,7 @@ pub(super) fn selection_view_params(
                 tx.send(AppEvent::SubmitUserMessageWithMode {
                     text: user_text.clone(),
                     collaboration_mode: mask.clone(),
+                    browser_provider_id: xkodr_tui_events::current_browser_input_provider(),
                 });
             })];
             (actions, None)
@@ -59,6 +60,7 @@ pub(super) fn selection_view_params(
             let actions: Vec<SelectionAction> = vec![Box::new(move |tx| {
                 tx.send(AppEvent::ClearUiAndSubmitUserMessage {
                     text: user_text.clone(),
+                    browser_provider_id: xkodr_tui_events::current_browser_input_provider(),
                 });
             })];
             (actions, None)

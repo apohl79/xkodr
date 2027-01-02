@@ -1256,11 +1256,26 @@ See the Xkodr keymap documentation for supported actions and examples."
         }
 
         if self.overlay.is_some() {
+            let event = match event {
+                TuiEvent::BrowserKey(key, _) => TuiEvent::Key(key),
+                event => event,
+            };
             let _ = self.handle_backtrack_overlay_event(tui, event).await?;
         } else {
             match event {
                 TuiEvent::Key(key_event) => {
                     self.handle_key_event(tui, app_server, key_event).await;
+                }
+                TuiEvent::BrowserKey(key_event, provider_id) => {
+                    self.chat_widget
+                        .set_browser_input_provider(Some(provider_id.clone()));
+                    xkodr_tui_events::BROWSER_INPUT_PROVIDER
+                        .scope(
+                            Some(provider_id),
+                            self.handle_key_event(tui, app_server, key_event),
+                        )
+                        .await;
+                    self.chat_widget.set_browser_input_provider(None);
                 }
                 TuiEvent::Paste(pasted) => {
                     // Many terminals convert newlines to \r when pasting (e.g., iTerm2),

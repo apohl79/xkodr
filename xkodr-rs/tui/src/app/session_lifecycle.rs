@@ -1011,6 +1011,7 @@ impl App {
         app_server: &mut AppServerSession,
         session_start_source: Option<ThreadStartSource>,
         initial_user_message: Option<crate::chatwidget::UserMessage>,
+        browser_provider_id: Option<String>,
     ) {
         // Start a fresh in-memory session while preserving resumability via persisted rollout
         // history. If an initial message is provided, `enqueue_primary_thread_session` suppresses it
@@ -1052,6 +1053,7 @@ impl App {
                         started,
                         ThreadAttachPresentation::SessionLineage,
                         initial_user_message,
+                        browser_provider_id,
                     )
                     .await
                 {
@@ -1088,6 +1090,7 @@ impl App {
         started: AppServerStartedThread,
         presentation: ThreadAttachPresentation,
         initial_user_message: Option<crate::chatwidget::UserMessage>,
+        browser_provider_id: Option<String>,
     ) -> Result<()> {
         // Initial messages are for freshly attached primary threads only. Thread switches and
         // resume/fork flows pass `None` so they cannot replay old history and then auto-submit a new
@@ -1099,6 +1102,8 @@ impl App {
             initial_user_message,
         );
         self.replace_chat_widget(ChatWidget::new_with_app_event(init));
+        self.chat_widget
+            .set_initial_browser_provider(browser_provider_id);
         if started.blocks_direct_input {
             self.mark_primary_thread_parent_owned(started.session.thread_id);
         }
@@ -1380,6 +1385,7 @@ impl App {
                         resumed,
                         ThreadAttachPresentation::SessionLineage,
                         /*initial_user_message*/ None,
+                        /*browser_provider_id*/ None,
                     )
                     .await
                 {

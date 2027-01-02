@@ -23,7 +23,7 @@ impl App {
             AppEvent::NewSession => {
                 self.start_fresh_session_with_summary_hint(
                     tui, app_server, /*session_start_source*/ None,
-                    /*initial_user_message*/ None,
+                    /*initial_user_message*/ None, /*browser_provider_id*/ None,
                 )
                 .await;
             }
@@ -40,6 +40,7 @@ impl App {
                     app_server,
                     Some(ThreadStartSource::Clear),
                     /*initial_user_message*/ None,
+                    /*browser_provider_id*/ None,
                 )
                 .await;
             }
@@ -50,7 +51,10 @@ impl App {
                 self.update_tool_call_rendering_setting_with_app_server(app_server, mode)
                     .await;
             }
-            AppEvent::ClearUiAndSubmitUserMessage { text } => {
+            AppEvent::ClearUiAndSubmitUserMessage {
+                text,
+                browser_provider_id,
+            } => {
                 self.clear_terminal_ui(tui, /*redraw_header*/ false)?;
                 self.reset_app_ui_state_after_clear();
 
@@ -63,6 +67,7 @@ impl App {
                         Vec::new(),
                         Vec::new(),
                     ),
+                    browser_provider_id,
                 )
                 .await;
             }
@@ -172,6 +177,7 @@ impl App {
                                     forked,
                                     ThreadAttachPresentation::SessionLineage,
                                     /*initial_user_message*/ None,
+                                    /*browser_provider_id*/ None,
                                 )
                                 .await
                             {
@@ -267,6 +273,7 @@ impl App {
                                 forked,
                                 ThreadAttachPresentation::PromptEdit,
                                 /*initial_user_message*/ None,
+                                /*browser_provider_id*/ None,
                             )
                             .await
                         {
@@ -450,6 +457,7 @@ impl App {
                 model,
                 turn,
                 prompt,
+                browser_provider_id,
             } => {
                 self.retry_safety_buffered_turn(
                     tui,
@@ -460,6 +468,7 @@ impl App {
                         model,
                         turn,
                         prompt,
+                        browser_provider_id,
                     },
                 )
                 .await;
@@ -1635,9 +1644,13 @@ impl App {
             AppEvent::SubmitUserMessageWithMode {
                 text,
                 collaboration_mode,
+                browser_provider_id,
             } => {
                 self.chat_widget
+                    .set_browser_input_provider(browser_provider_id);
+                self.chat_widget
                     .submit_user_message_with_mode(text, collaboration_mode);
+                self.chat_widget.set_browser_input_provider(None);
             }
             AppEvent::ManageSkillsClosed => {
                 self.chat_widget.handle_manage_skills_closed();

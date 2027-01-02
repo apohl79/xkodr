@@ -192,6 +192,8 @@
   let inFlight = null;
   let dirty = false;
   let submitPending = false;
+  let browserProviderId = window.parent !== window && window.name.startsWith("xkodr-browser-provider:")
+    ? window.name.slice("xkodr-browser-provider:".length) : null;
   const pendingActions = [];
   let menuKind = null;
   let faviconTurnActive = false;
@@ -392,6 +394,7 @@
 
   function send(message) {
     if (!ready || !socket || socket.readyState !== WebSocket.OPEN) return false;
+    if (message.type === "key") message = { ...message, browserProviderId };
     socket.send(JSON.stringify(message));
     return true;
   }
@@ -1924,6 +1927,8 @@
       else (composerState?.dialog ? live : input).focus({ preventScroll: true });
     }
     if (event.data?.type === "xkodr-plugin-actions") {
+      browserProviderId = typeof event.data.browserProviderId === "string"
+        ? event.data.browserProviderId : null;
       const actions = Array.isArray(event.data.actions) ? event.data.actions : [];
       if (JSON.stringify(actions) !== JSON.stringify(pluginActions)) {
         clearLinkTargetPreview();

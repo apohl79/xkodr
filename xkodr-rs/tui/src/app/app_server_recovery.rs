@@ -328,6 +328,7 @@ impl App {
             started,
             ThreadAttachPresentation::SessionLineage,
             /*initial_user_message*/ None,
+            /*browser_provider_id*/ None,
         )
         .await
         .map_err(|err| format!("failed to attach the replacement thread: {err:#}"))?;

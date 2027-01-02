@@ -1250,6 +1250,7 @@
       if (!frame) {
         frame = document.createElement("iframe");
         frame.className = "session-frame";
+        frame.name = `xkodr-browser-provider:${pluginPanels.providerId}`;
         frame.allow = "microphone";
         frame.title = openedSession.title || "Xkodr session";
         frame.addEventListener("load", () => {

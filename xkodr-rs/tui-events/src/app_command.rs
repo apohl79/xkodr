@@ -28,6 +28,7 @@ pub enum AppCommand {
     UserTurn {
         items: Vec<UserInput>,
         pending_steer_id: Option<String>,
+        browser_provider_id: Option<String>,
         cwd: PathBuf,
         approval_policy: AskForApproval,
         active_permission_profile: Option<ActivePermissionProfile>,
@@ -123,6 +124,7 @@ impl AppCommand {
         Self::UserTurn {
             items,
             pending_steer_id: None,
+            browser_provider_id: None,
             cwd,
             approval_policy,
             active_permission_profile,
@@ -141,6 +143,17 @@ impl AppCommand {
         } = &mut self
         {
             *pending_steer_id = Some(id);
+        }
+        self
+    }
+
+    pub fn with_browser_provider_id(mut self, provider_id: Option<String>) -> Self {
+        if let Self::UserTurn {
+            browser_provider_id,
+            ..
+        } = &mut self
+        {
+            *browser_provider_id = provider_id;
         }
         self
     }

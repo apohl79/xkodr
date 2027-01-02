@@ -14,6 +14,7 @@ pub(super) struct SafetyBufferedRetry {
     pub(super) model: String,
     pub(super) turn: AppCommand,
     pub(super) prompt: UserMessage,
+    pub(super) browser_provider_id: Option<String>,
 }
 
 const SAFETY_RETRY_TURN_WINDOW: u32 = 2;
@@ -31,6 +32,7 @@ impl App {
             model,
             mut turn,
             prompt,
+            browser_provider_id,
         } = retry;
         if self.active_thread_id != Some(thread_id)
             || self.chat_widget.thread_id() != Some(thread_id)
@@ -67,6 +69,7 @@ impl App {
         let AppCommand::UserTurn {
             items,
             pending_steer_id,
+            browser_provider_id: turn_provider,
             model: turn_model,
             effort,
             collaboration_mode,
@@ -79,6 +82,7 @@ impl App {
             return;
         };
         *pending_steer_id = None;
+        *turn_provider = browser_provider_id;
         *turn_model = model.clone();
         *effort = Some(ReasoningEffortConfig::Low);
         *collaboration_mode = collaboration_mode.as_ref().map(|mode| {
@@ -158,6 +162,7 @@ impl App {
                 started,
                 ThreadAttachPresentation::SessionLineage,
                 /*initial_user_message*/ None,
+                /*browser_provider_id*/ None,
             )
             .await
         {

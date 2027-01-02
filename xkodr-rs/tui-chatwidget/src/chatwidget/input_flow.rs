@@ -126,6 +126,7 @@ impl ChatWidget {
                     user_message,
                     action,
                     pending_pastes,
+                    browser_provider_id: self.input_queue.browser_input_provider.clone(),
                 });
             self.input_queue
                 .queued_user_message_history_records
@@ -152,16 +153,22 @@ impl ChatWidget {
             let Some((queued_message, history_record)) = self.pop_next_queued_user_message() else {
                 break;
             };
+            let previous_provider = std::mem::replace(
+                &mut self.input_queue.browser_input_provider,
+                queued_message.browser_provider_id.clone(),
+            );
             match queued_message.action {
                 QueuedInputAction::Plain => {
                     submitted_follow_up = self.submit_user_message_with_history_record(
                         queued_message.into_user_message(),
                         history_record,
                     );
+                    self.input_queue.browser_input_provider = previous_provider;
                     break;
                 }
                 QueuedInputAction::ParseSlash => {
                     let drain = self.submit_queued_slash_prompt(queued_message);
+                    self.input_queue.browser_input_provider = previous_provider;
                     if drain == QueueDrain::Stop {
                         submitted_follow_up = self.is_user_turn_pending_or_running();
                         break;
@@ -169,6 +176,7 @@ impl ChatWidget {
                 }
                 QueuedInputAction::RunShell => {
                     let drain = self.submit_queued_shell_prompt(queued_message.into_user_message());
+                    self.input_queue.browser_input_provider = previous_provider;
                     if drain == QueueDrain::Stop {
                         submitted_follow_up = self.is_user_turn_pending_or_running();
                         break;

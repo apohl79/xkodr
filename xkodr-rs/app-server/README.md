@@ -1740,6 +1740,14 @@ entries. All entries are authenticated before any browser heartbeat is updated.
 Commands include their session routing fields so switching the selected session
 does not redirect a command to a different page.
 
+For turns submitted by a native GUI, `turn/start` may carry `browserProviderId`,
+identifying the desktop that submitted the turn. New panels open on that
+desktop, and commands for an existing panel go to its renderer. If the
+initiating desktop disconnects, browser commands report an error instead of
+silently switching to another desktop. Clients without a native desktop omit
+the field; when more than one desktop could render a new panel, the host
+requires an unambiguous desktop instead of choosing one arbitrarily.
+
 Native website downloads are captured automatically in private temporary storage
 without a save dialog. `downloads` lists up to 12 retained downloads for a panel,
 including their `downloadId`, filename, state, and byte counts. After a download

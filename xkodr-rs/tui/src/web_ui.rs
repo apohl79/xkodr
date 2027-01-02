@@ -33,6 +33,8 @@ pub(crate) enum BrowserInput {
         alt: bool,
         #[serde(default)]
         shift: bool,
+        #[serde(default, rename = "browserProviderId")]
+        browser_provider_id: Option<String>,
     },
     RecallScheduledPrompt,
     RecallQueuedPrompt,
@@ -131,7 +133,14 @@ impl BrowserInput {
                 ctrl,
                 alt,
                 shift,
-            } => browser_key(key, *ctrl, *alt, *shift).map(TuiEvent::Key),
+                browser_provider_id,
+            } => browser_key(key, *ctrl, *alt, *shift).map(|key| {
+                if let Some(provider_id) = browser_provider_id {
+                    TuiEvent::BrowserKey(key, provider_id.clone())
+                } else {
+                    TuiEvent::Key(key)
+                }
+            }),
             Self::Paste { text } if text.len() <= 1_000_000 => Some(TuiEvent::Paste(text.clone())),
             Self::Paste { .. }
             | Self::RecallScheduledPrompt

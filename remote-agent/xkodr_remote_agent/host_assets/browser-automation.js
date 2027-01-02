@@ -76,7 +76,7 @@ window.XkodrBrowserAutomation = class {
     } else if (action === "open") {
       contextKey = this.panels.fallbackKey(command.threadId, this.sessions.contexts());
     } else if (action === "list") {
-      return this.panels.listFallbackWebsites(command.threadId);
+      return this.panels.listFallbackWebsites(command.threadId, args.includeNative === true);
     } else if (action !== "extensions") {
       contextKey = this.panels.getFallbackWebsite(args.panelId, command.threadId).key;
     }

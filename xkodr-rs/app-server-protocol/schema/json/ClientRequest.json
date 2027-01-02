@@ -10836,6 +10836,13 @@
             }
           ]
         },
+        "browserProviderId": {
+          "description": "Native desktop provider that initiated this turn.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "clientUserMessageId": {
           "type": [
             "string",

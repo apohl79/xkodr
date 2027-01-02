@@ -41,6 +41,7 @@ _PANEL_ID = re.compile(
 class _Provider:
     seen: float
     local: bool
+    threads: frozenset
 
 
 class HostBrowser:
@@ -74,53 +75,96 @@ class HostBrowser:
 
     def command(self, account, body):
         thread_id, action, arguments, timeout = self._validate(body)
+        provider_id = body.get("providerId")
+        if provider_id is not None and (
+            not isinstance(provider_id, str) or not _PANEL_ID.fullmatch(provider_id)
+        ):
+            raise BrokerError.invalid_request("Browser provider ID is invalid")
         if action == "open_on_session_host":
             provider_id = self._provider(account["username"], local_only=True)
             if provider_id is None:
                 raise BrokerError.unavailable("No native desktop is connected locally on the session host")
             return self._provider_command(account, thread_id, "open", arguments, timeout, provider_id,
                                           local_only=True)
+        if provider_id is not None:
+            deadline = time.monotonic() + min(timeout, 5)
+            with self.condition:
+                while True:
+                    self._prune_fallback()
+                    match = next(
+                        ((owner, info) for (owner, provider), info in self.providers.items()
+                         if provider == provider_id and thread_id in info.threads),
+                        None,
+                    )
+                    if match is not None:
+                        owner, _ = match
+                        break
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise BrokerError.unavailable(
+                            "The desktop that started this turn is no longer connected to this session"
+                        )
+                    self.condition.wait(remaining)
+            with self.panels.lock:
+                session = self.panels.sessions.get((owner, thread_id))
+                if session is None:
+                    raise BrokerError.unavailable("The desktop that started this turn no longer has this session open")
+                account = self.panels.auth.account(session["cookie"])
+            self._session(account, thread_id)
+        else:
+            with self.panels.lock:
+                candidates = [
+                    session for (_, thread), session in self.panels.sessions.items()
+                    if thread == thread_id and time.monotonic() - session.get("browserSeenAt", 0) <= 5
+                ]
+                owners = {session["username"] for session in candidates}
+                if len(owners) > 1:
+                    raise BrokerError.unavailable("The desktop that started this turn is unknown")
+                if candidates:
+                    account = self.panels.auth.account(candidates[0]["cookie"])
         panel_id = arguments.get("panelId")
         with self.condition:
             self._prune_fallback()
             placed = self.fallback_panels.get(panel_id)
-        if placed is not None and placed[0] == thread_id:
-            return self._provider_command(account, thread_id, action, arguments, timeout, placed[1])
-        # Commands use the local host-owner bearer; a connected GUI may use
-        # another account, including an authenticated remote GUI.
-        with self.panels.lock:
-            candidates = [
-                session for (_, thread), session in self.panels.sessions.items()
-                if thread == thread_id
-                and time.monotonic() - session.get("browserSeenAt", 0) <= 5
-            ]
-            if candidates:
-                target = max(candidates, key=lambda session: session["browserSeenAt"])
-                account = self.panels.auth.account(target["cookie"])
-        if not candidates and (provider_id := self._provider(account["username"])) is not None:
-            if action == "list":
-                return {"result": self._provider_list(thread_id, self._all_providers())}
-            return self._provider_command(account, thread_id, action, arguments, timeout, provider_id)
-        session = self._session(account, thread_id)
-        with self.panels.lock:
-            if time.monotonic() - session.get("browserSeenAt", 0) > 5:
-                raise BrokerError.unavailable(
-                    "Browser automation requires this session open in the native Host GUI"
-                )
-        result = self._submit(
-            account, thread_id, action, arguments, timeout,
-            (account["username"], thread_id), session["workspaceId"], session["projectName"],
-        )
         if action == "list":
-            providers = self._all_providers()
-            if providers:
-                listed = result["result"] or []
-                known = {panel.get("panelId") for panel in listed}
-                result["result"] = listed + [
-                    panel for panel in self._provider_list(thread_id, providers)
-                    if panel["panelId"] not in known
-                ]
-        return result
+            listed = self._provider_list(
+                thread_id, self._session_providers(thread_id), include_native=True,
+                viewer_id=provider_id,
+            )
+            return {"result": listed}
+        if panel_id is not None:
+            if placed is None or placed[0] != thread_id:
+                self._provider_list(
+                    thread_id, self._session_providers(thread_id), include_native=True
+                )
+                with self.condition:
+                    placed = self.fallback_panels.get(panel_id)
+            if placed is None or placed[0] != thread_id:
+                raise BrokerError.not_found("Website panel is closed or missing")
+            result = self._provider_command(account, thread_id, action, arguments, timeout, placed[1])
+            if action == "set_presentation" and provider_id != placed[1]:
+                listed = self._provider_list(
+                    thread_id, self._session_providers(thread_id), include_native=True,
+                    viewer_id=provider_id,
+                )
+                result["result"]["visible"] = next(
+                    (panel["visible"] for panel in listed if panel["panelId"] == panel_id), False
+                )
+            return result
+        if provider_id is None:
+            providers = self._session_providers(thread_id)
+            if not providers:
+                with self.condition:
+                    self._prune_fallback()
+                    providers = sorted(
+                        provider for owner, provider in self.providers if owner == account["username"]
+                    )
+            if len(providers) > 1:
+                raise BrokerError.unavailable("The desktop that started this turn is unknown")
+            provider_id = providers[0] if providers else None
+        if provider_id is None:
+            raise BrokerError.unavailable("No native desktop is connected")
+        return self._provider_command(account, thread_id, action, arguments, timeout, provider_id)
 
     def remote(self, account, workspace_id, project_name, thread_id, body):
         """Let a viewer GUI that opened this session drive its fallback panels."""
@@ -138,7 +182,7 @@ class HostBrowser:
         with self.condition:
             self._prune_fallback()
             placed = self.fallback_panels.get(arguments.get("panelId"))
-            providers = self._all_providers()
+            providers = self._session_providers(thread_id)
         if action == "list":
             return {"result": self._provider_list(thread_id, providers)}
         if placed is None or placed[0] != thread_id:
@@ -155,10 +199,14 @@ class HostBrowser:
             if provider not in live:
                 del self.fallback_panels[panel_id]
 
-    def _all_providers(self):
+    def _session_providers(self, thread_id):
         with self.condition:
             self._prune_fallback()
-            return sorted({provider for _, provider in self.providers})
+            placed = {provider for thread, provider in self.fallback_panels.values() if thread == thread_id}
+            return sorted(
+                provider for (owner, provider), info in self.providers.items()
+                if thread_id in info.threads or provider in placed
+            )
 
     def _provider(self, username, *, local_only=False):
         with self.condition:
@@ -194,25 +242,37 @@ class HostBrowser:
                 self.fallback_panels.pop(arguments.get("panelId"), None)
         return result
 
-    def _provider_list(self, thread_id, provider_ids):
+    def _provider_list(self, thread_id, provider_ids, *, include_native=False, viewer_id=None):
         panels = []
+        views = {}
         for provider_id in provider_ids:
             try:
                 username = self._provider_account(provider_id)
                 listed = self._submit(
-                    {"username": username}, thread_id, "list", {}, 15,
+                    {"username": username}, thread_id, "list", {"includeNative": include_native}, 15,
                     (username, f"\0{provider_id}"), "", "", fallback=True,
                 )["result"] or []
-            except BrokerError:
+            except BrokerError as error:
+                if include_native:
+                    raise BrokerError.unavailable("A desktop with session panels is unavailable") from error
                 continue
             with self.condition:
-                for panel_id, (thread, provider) in list(self.fallback_panels.items()):
-                    if (thread, provider) == (thread_id, provider_id):
-                        del self.fallback_panels[panel_id]
+                if include_native:
+                    for panel_id, (thread, provider) in list(self.fallback_panels.items()):
+                        if (thread, provider) == (thread_id, provider_id):
+                            del self.fallback_panels[panel_id]
                 for panel in listed:
                     if _PANEL_ID.fullmatch(str(panel.get("panelId"))):
+                        if panel.get("remoteView") is True:
+                            if provider_id == viewer_id:
+                                views[panel["panelId"]] = panel.get("visible") is True
+                            continue
                         self.fallback_panels[panel["panelId"]] = (thread_id, provider_id)
                         panels.append({**panel, "remote": True, "providerId": provider_id})
+        if include_native:
+            for panel in panels:
+                if panel["providerId"] != viewer_id:
+                    panel["visible"] = views.get(panel["panelId"], False)
         return panels
 
     def _submit(self, account, thread_id, action, arguments, timeout, owner,
@@ -286,6 +346,11 @@ class HostBrowser:
                     raise BrokerError.invalid_request("Browser poll session is invalid")
                 if account["role"] != "admin" and registration["workspaceId"] == OTHER_WORKSPACE:
                     raise BrokerError.unauthorized("Workspace access denied")
+                if (
+                    sessions is not _LEGACY_POLL
+                    and (account["username"], registration["threadId"]) not in self.panels.sessions
+                ):
+                    continue
                 session = self._session(
                     account, registration["threadId"],
                     registration["workspaceId"], registration["projectName"],
@@ -304,7 +369,10 @@ class HostBrowser:
                     for (owner, existing), info in self.providers.items()
                 ):
                     raise BrokerError.unauthorized("Browser provider connection changed")
-                self.providers[key] = _Provider(seen_at, local)
+                self.providers[key] = _Provider(
+                    seen_at, local, frozenset(thread for _, thread in registered)
+                )
+                self.condition.notify_all()
             owners.append((account["username"], f"\0{provider_id}"))
         deadline = time.monotonic() + 2
         with self.condition:
